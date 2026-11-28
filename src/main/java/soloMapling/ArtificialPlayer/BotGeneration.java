@@ -192,7 +192,7 @@ public class BotGeneration {
     public static int createBot(Point pos, MapleMap map, int baseClass, int minLevel, int maxLevel,
                                 int forcedJobId) {
         return createBotOn(pos, map, baseClass, minLevel, maxLevel, forcedJobId,
-                BotChannelRouter.nextChannel(BotChannelRouter.DEFAULT_CHANNEL));
+                BotChannelRouter.nextChannel(BotChannelRouter.DEFAULT_CHANNEL), null);
     }
 
     /**
@@ -212,11 +212,18 @@ public class BotGeneration {
     public static int createBotOnChannel(Point pos, MapleMap map, int baseClass, int minLevel,
                                          int maxLevel, int forcedJobId, int channel) {
         int resolved = BotChannelRouter.resolveChannel(channel);
-        return createBotOn(pos, map, baseClass, minLevel, maxLevel, forcedJobId, resolved);
+        return createBotOn(pos, map, baseClass, minLevel, maxLevel, forcedJobId, resolved, null);
+    }
+
+    /** Creates and starts a PQ lobby recruit with a dynamic portal arrival. */
+    public static int createLobbyRecruit(Point pos, MapleMap map, int level, int jobId, int channel,
+                                        BotTypeManager.BotType type) {
+        int resolved = BotChannelRouter.resolveChannel(channel);
+        return createBotOn(pos, map, jobId / 100, level, level, jobId, resolved, type);
     }
 
     private static int createBotOn(Point pos, MapleMap map, int baseClass, int minLevel,
-                                   int maxLevel, int forcedJobId, int channel) {
+                                   int maxLevel, int forcedJobId, int channel, BotTypeManager.BotType recruitType) {
         // NONE means every channel is at capacity - skip the spawn rather than
         // squeezing one in past the cap.
         //
@@ -283,6 +290,12 @@ public class BotGeneration {
         // Summon, if this job owns one and the roll says so. Same point as pets: level/job/gear
         // are settled and the bot is on its map, so the entity can be shown right away.
         soloMapling.ArtificialPlayer.BotSummonSystem.BotSummonSystem.grant(bot);
+        // placeOnMap already sent the raised spawn frame. The recruit's movement driver
+        // takes over at FSM startup and lands the bot from that same height.
+        if (recruitType != null) {
+            BotTypeManager.startLobbyRecruit(bot, recruitType);
+            return botId;
+        }
         // Choreography sleeps ~2.5-6s in total; play it on a virtual thread so
         // mass spawning isn't gated on each bot's arrival animation. Drop-down ->
         // turn-around ordering is preserved because it's one sequential task.

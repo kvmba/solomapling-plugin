@@ -321,11 +321,20 @@ public class BotTypeManager {
     }
 
     public static void manuallyStartBot(Character fakechar) {
+        manuallyStartBot(fakechar, freshSpawnDelayMs());
+    }
+
+    static void startLobbyRecruit(Character bot, BotType type) {
+        type.createAndSetBot(bot);
+        manuallyStartBot(bot, freshSpawnDelayMs(), true);
+    }
+
+    private static long freshSpawnDelayMs() {
         // Freshly spawned: delay the first FSM tick past the spawn choreography window so a
         // new bot never starts acting mid-drop-down/turn-around. The random spread also
         // staggers first actions across a batch.
-        manuallyStartBot(fakechar, BotGeneration.SPAWN_CHOREOGRAPHY_MAX_MS
-                + java.util.concurrent.ThreadLocalRandom.current().nextLong(0, 3000));
+        return BotGeneration.SPAWN_CHOREOGRAPHY_MAX_MS
+                + java.util.concurrent.ThreadLocalRandom.current().nextLong(0, 3000);
     }
 
     // First-tick delay for a bot that was CONVERTED in place (convertBotType). Unlike a fresh spawn
@@ -336,12 +345,20 @@ public class BotTypeManager {
     private static final long CONVERT_FIRST_TICK_JITTER_MS = 800;
 
     public static void manuallyStartBot(Character fakechar, long initialDelayMs) {
+        manuallyStartBot(fakechar, initialDelayMs, false);
+    }
+
+    private static void manuallyStartBot(Character fakechar, long initialDelayMs, boolean lobbyArrival) {
         BotSM bot = getBotById(fakechar.getId());
         if (bot == null || bot.getRunning()) {
             return;
         }
         bot.setRunning(true);
-        bot.startScheduledTask(initialDelayMs);
+        if (lobbyArrival) {
+            bot.startScheduledTask(initialDelayMs, true);
+        } else {
+            bot.startScheduledTask(initialDelayMs);
+        }
     }
 
     public static void manuallyStopBot(Character fakechar) {

@@ -38,7 +38,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PqLobbySpawnTest {
-    private record Spawn(Point position, int family, int low, int high, int job, int channel) {
+    private record Spawn(Point position, int level, int job, int channel, BotTypeManager.BotType type) {
     }
 
     private final List<Spawn> created = new ArrayList<>();
@@ -89,11 +89,11 @@ class PqLobbySpawnTest {
         when(map.getNPCById(9020000)).thenReturn(lakelis);
         when(channel.getMapFactory().getMap(anyInt())).thenReturn(map);
         generation = mockStatic(BotGeneration.class);
-        generation.when(() -> BotGeneration.createBotOnChannel(
-                any(Point.class), eq(map), anyInt(), anyInt(), anyInt(), anyInt(), anyInt()))
+        generation.when(() -> BotGeneration.createLobbyRecruit(
+                any(Point.class), eq(map), anyInt(), anyInt(), anyInt(), any()))
                 .thenAnswer(call -> {
                     created.add(new Spawn(call.getArgument(0), call.getArgument(2), call.getArgument(3),
-                            call.getArgument(4), call.getArgument(5), call.getArgument(6)));
+                            call.getArgument(4), call.getArgument(5)));
                     return 1_000 + created.size();
                 });
         types = mockStatic(BotTypeManager.class);
@@ -138,12 +138,11 @@ class PqLobbySpawnTest {
             var observedPaths = new HashSet<Integer>();
             for (Spawn spawn : created) {
                 observedPaths.add(spawn.job() / 10 * 10);
-                assertTrue(spawn.low() > point.minLevel() && spawn.low() < point.maxLevel(),
+                assertTrue(spawn.level() > point.minLevel() && spawn.level() < point.maxLevel(),
                         point.name() + ": " + spawn);
-                assertEquals(spawn.low(), spawn.high());
-                assertEquals(spawn.job() / 100, spawn.family());
+                assertEquals(type, spawn.type());
                 assertEquals(2, spawn.channel());
-                int advancement = spawn.low() >= 120 ? 2 : spawn.low() >= 70 ? 1 : 0;
+                int advancement = spawn.level() >= 120 ? 2 : spawn.level() >= 70 ? 1 : 0;
                 assertEquals(advancement, spawn.job() % 10, point.name() + ": " + spawn);
             }
             assertEquals(new HashSet<>(paths), observedPaths, point.name());
@@ -262,8 +261,8 @@ class PqLobbySpawnTest {
 
     @Test
     void rejectedSpawnIsNotReportedAsStarted() {
-        generation.when(() -> BotGeneration.createBotOnChannel(
-                any(Point.class), eq(map), anyInt(), anyInt(), anyInt(), anyInt(), eq(2)))
+        generation.when(() -> BotGeneration.createLobbyRecruit(
+                any(Point.class), eq(map), anyInt(), anyInt(), eq(2), eq(BotTypeManager.BotType.OPQ_BOT)))
                 .thenReturn(-1);
 
         assertTrue(PqBotSpawner.spawnRecruitBatch(PqRecruitPoints.ORBIS,

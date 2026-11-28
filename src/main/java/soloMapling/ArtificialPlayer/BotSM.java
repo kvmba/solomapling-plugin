@@ -726,6 +726,11 @@ public abstract class BotSM implements EventSubscriber {
         BotTickService.register(getChr().getId(), tickRunnable, initialDelayMs, getRandomDelay());
     }
 
+    /** Starts a newly placed lobby recruit; PQ movement drivers can take over its arrival. */
+    public void startScheduledTask(long initialDelayMs, boolean lobbyArrival) {
+        startScheduledTask(initialDelayMs);
+    }
+
     public synchronized void updateScheduleDelay(long newDelayMs) {
         if (this.currentDelay == newDelayMs) {
             return; // No change needed

@@ -49,6 +49,15 @@ public final class GCMovement {
 
     /* Put a bot under dynamic control: build its profile, warm the map graph, start the tick. */
     public static boolean enable(Character bot) {
+        return enable(bot, false);
+    }
+
+    /** Picks up the airborne spawn frame already sent by {@link #placeOnMap}. */
+    public static boolean enableOnArrival(Character bot) {
+        return enable(bot, true);
+    }
+
+    private static boolean enable(Character bot, boolean arriving) {
         if (bot == null) {
             return false;
         }
@@ -72,7 +81,9 @@ public final class GCMovement {
             st.lock.lock();
             try {
                 st.movementProfile = BotMovementProfile.fromCharacter(bot);
-                if (bot.getMap() != null) {
+                if (arriving) {
+                    GCMovementDriver.onMapChange(st, bot);
+                } else if (bot.getMap() != null) {
                     st.lastMap = bot.getMap();
                     Point cur = bot.getPosition();
                     Point ground = BotPhysicsEngine.findGroundPoint(bot.getMap(), new Point(cur.x, cur.y - 1));

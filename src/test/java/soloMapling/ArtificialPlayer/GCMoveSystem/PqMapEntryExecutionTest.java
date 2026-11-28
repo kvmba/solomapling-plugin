@@ -1,6 +1,9 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Client;
+import org.gms.client.inventory.Inventory;
+import org.gms.client.inventory.InventoryType;
 import org.gms.config.GameConfig;
 import org.gms.constants.game.CharacterStance;
 import org.gms.constants.id.MapId;
@@ -22,17 +25,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands;
+import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantExpedition;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalArena;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
+import soloMapling.server.BotTickService;
 
 import java.awt.Point;
 import java.lang.reflect.InvocationTargetException;
@@ -289,6 +296,61 @@ class PqMapEntryExecutionTest {
         assertTrue(avatar.movementLocked);
         assertEquals(CharacterStance.STAND_LEFT_STANCE, avatar.bot.getStance());
         assertEquals(point, avatar.bot.getPosition());
+        assertFalse(GCMovement.isEnabled(avatar.bot));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BotTypeManager.BotType.class, names = {"CARNIVAL_PQ_BOT", "OPQ_BOT"})
+    void aNewLobbyRecruitHoldsTheSpawnHeightThenFallsOntoTheRecruitSpot(BotTypeManager.BotType type) throws Exception {
+        Avatar avatar = avatar(CharacterStance.STAND_RIGHT_STANCE, false);
+        Client client = mock(Client.class);
+        when(avatar.bot.getClient()).thenReturn(client);
+        when(client.getChannelServer()).thenReturn(channel);
+        Inventory equipped = mock(Inventory.class);
+        when(avatar.bot.getInventory(InventoryType.EQUIPPED)).thenReturn(equipped);
+        Character viewer = mock(Character.class);
+        when(lobby.getAllPlayers()).thenReturn(List.of(viewer));
+        Point floor = new Point(13, 132);
+        placeManually(avatar, floor);
+
+        assertFalse(GCMovement.isEnabled(avatar.bot));
+        Method start = BotTypeManager.class.getDeclaredMethod(
+                "startLobbyRecruit", Character.class, BotTypeManager.BotType.class);
+        start.setAccessible(true);
+        try (var wheel = mockStatic(BotTickService.class)) {
+            start.invoke(null, avatar.bot, type);
+            BotMovementState state = GCMovement.stateOf(avatar.bot);
+            assertNotNull(state);
+            // Cancel the scheduled task, then drive the live state with virtual ticks.
+            GCMovementDriver.stop(state);
+            state.tickStopped = false;
+            Point raised = GCMovement.entrySpawnPoint(floor);
+            long dropAt = state.portalDropAtMs;
+            assertTrue(CharacterStance.isJumping(avatar.entryStance));
+            assertTrue(dropAt > MovementClock.nowMs());
+            assertEquals(raised, avatar.bot.getPosition());
+
+            tick(state);
+            assertEquals(raised, avatar.bot.getPosition());
+
+            MovementClock.advance(dropAt - MovementClock.nowMs());
+            tick(state);
+            assertTrue(state.inAir);
+            for (int i = 0; state.inAir && i < 20; i++) {
+                MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
+                tick(state);
+            }
+            assertEquals(floor, avatar.bot.getPosition());
+            assertTrue(CharacterStance.isStanding(avatar.bot.getStance()));
+        } finally {
+            BotMovementState state = GCMovement.stateOf(avatar.bot);
+            if (state != null) {
+                state.portalDropAtMs = 0L;
+                state.inAir = false;
+            }
+            BotTypeManager.manuallyStopBot(avatar.bot);
+            CharacterStorage.removeActiveBot(avatar.bot.getId());
+        }
         assertFalse(GCMovement.isEnabled(avatar.bot));
     }
 

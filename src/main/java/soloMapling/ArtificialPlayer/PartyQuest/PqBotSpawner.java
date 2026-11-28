@@ -162,10 +162,8 @@ public final class PqBotSpawner {
             int level = ThreadLocalRandom.current().nextInt(low, high + 1);
             int job = paths.get(i) + (level >= 120 ? 2 : level >= 70 ? 1 : 0);
             Point position = i < spots.size() ? spots.get(i) : anchor;
-            int id = BotGeneration.createBotOnChannel(position, map, job / 100, level, level,
-                    job, channelId);
+            int id = BotGeneration.createLobbyRecruit(position, map, level, job, channelId, type);
             if (id > 0) {
-                BotTypeManager.setAndStartBots(List.of(id), type);
                 ids.add(id);
             }
         }

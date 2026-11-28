@@ -99,10 +99,17 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      */
     @Override
     public synchronized void startScheduledTask(long initialDelayMs) {
+        startScheduledTask(initialDelayMs, false);
+    }
+
+    @Override
+    public synchronized void startScheduledTask(long initialDelayMs, boolean lobbyArrival) {
         potionSim.tick(getChr());
-        // Enable before the FSM starts and before any arrival warp, so the map-entry choreography
-        // sees the bot as dynamic-controlled and skips the recorded portal drop.
-        GCMovement.enable(getChr());
+        if (lobbyArrival) {
+            GCMovement.enableOnArrival(getChr());
+        } else {
+            GCMovement.enable(getChr());
+        }
         bindRun();
         GrindTickRegistry.getInstance().register(this);
         super.startScheduledTask(initialDelayMs);

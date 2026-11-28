@@ -1108,9 +1108,10 @@ final class GCMovementDriver {
         // drop, jump stance) and FULL combat start this tick instead of waiting up to one observer poll.
         if (ObserverTracker.hasRealPlayerNow(map)) {
             ObserverTracker.markObservedNow(map);
-            // Ours: the movement above is already instant - also wake the arriving bot's macro brain so
-            // it acts promptly instead of on its slow 2-6s/10s wheel. See BotMapEntryResponder (B).
-            soloMapling.ArtificialPlayer.BotMapEntryResponder.onBotArrivedObserved(bot);
+            // Preserve the first-tick delay for a fresh spawn; only wake bots arriving from another placement.
+            if (entry.lastMap != null) {
+                soloMapling.ArtificialPlayer.BotMapEntryResponder.onBotArrivedObserved(bot);
+            }
         }
         Point spawn = bot.getPosition();
         Point ground = BotPhysicsEngine.findGroundPoint(map, new Point(spawn.x, spawn.y - 1));

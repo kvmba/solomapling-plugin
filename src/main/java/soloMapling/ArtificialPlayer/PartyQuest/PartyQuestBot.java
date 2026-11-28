@@ -142,20 +142,19 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
 
     @Override
     public synchronized void startScheduledTask(long initialDelayMs) {
+        startScheduledTask(initialDelayMs, false);
+    }
+
+    @Override
+    public synchronized void startScheduledTask(long initialDelayMs, boolean lobbyArrival) {
         // Seed level-based HP before a portal or the movement driver exposes the bot to mobs.
         potionSim.tick(getChr());
-        // Both engine sessions span the FSM's RUNNING lifetime, not the object's - the same rule
-        // the sweep registration below follows, and for the same reason: a bot wrapped but never
-        // started (the GM createAndSetBot paths) would otherwise hold a live driver thread and the
-        // shared movement lock for good, because stopScheduledTask - the only release seam - never
-        // runs for it. Enable BEFORE delegating (the same order the constructor used), so the walk
-        // helpers in {@link PqActions} have a driver and the map-entry choreography already sees the
-        // bot as dynamic-controlled and skips the recorded drop.
-        //
-        // Why the engine at all: the recorded-path engine replayed a Haste-speed player's packets
-        // at 1:1 (quest bots walked ~40% too fast) and only ever had data for a handful of maps
-        // (any other quest room left the bot unable to move).
-        GCMovement.enable(getChr());
+        // Start the driver with the FSM so stopScheduledTask owns its cleanup.
+        if (lobbyArrival) {
+            GCMovement.enableOnArrival(getChr());
+        } else {
+            GCMovement.enable(getChr());
+        }
         // The fight rides the shared 250ms combat sweep, the same ticker the grind brains use.
         // {@link #grindTick} gates on "actually inside a quest room and in a party", so a bot in
         // the lobby, between rooms or waiting for a run pays only the cheap gate; the registration
