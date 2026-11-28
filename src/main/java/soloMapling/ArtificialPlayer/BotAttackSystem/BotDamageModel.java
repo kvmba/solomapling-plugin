@@ -175,7 +175,7 @@ public final class BotDamageModel {
     }
 
     /** The skill's WZ effect at this bot's derived skill level, or null when unreadable. */
-    private static StatEffect effectFor(int skillId, int botLevel) {
+    static StatEffect effectFor(int skillId, int botLevel) {
         Skill skill = SkillFactory.getSkill(skillId);
         if (skill == null) {
             return null;

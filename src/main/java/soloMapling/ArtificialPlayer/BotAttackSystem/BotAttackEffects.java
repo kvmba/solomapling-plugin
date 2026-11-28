@@ -180,6 +180,9 @@ public final class BotAttackEffects {
         if (!GCMovement.broadcastActiveAttack(bot, packet, BotAttackData.animationDurationMs(bodyActionId))) {
             return StrikeResult.REJECTED;
         }
+        if (skillId == Cleric.HEAL) {
+            BotBuffEffects.applyPartyHeal(bot, map);
+        }
         if (timing == ImpactTiming.IMMEDIATE) {
             // Unchanged routes still apply HP now and request the host's delayed hit pose.
             return applyHits(bot, map, hits, skillId, hitDelay, onLanded);

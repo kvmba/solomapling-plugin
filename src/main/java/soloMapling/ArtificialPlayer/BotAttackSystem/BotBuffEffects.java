@@ -8,6 +8,7 @@ import org.gms.client.SkillFactory;
 import org.gms.constants.id.ItemId;
 import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Buccaneer;
+import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.Marauder;
@@ -15,12 +16,15 @@ import org.gms.constants.skills.ThunderBreaker;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.Server;
 import org.gms.net.server.world.Party;
+import org.gms.net.server.world.PartyCharacter;
 import org.gms.server.StatEffect;
+import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -426,6 +430,44 @@ public final class BotBuffEffects {
         return effect.getDuration();
     }
 
+    /** Apply the party side of a Heal cast already broadcast by the attack path. */
+    static void applyPartyHeal(Character bot, MapleMap map) {
+        Party party = bot.getParty();
+        if (party == null || bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getId()) != bot) return;
+
+        StatEffect heal = BotDamageModel.effectFor(Cleric.HEAL, bot.getLevel());
+        if (heal == null) return;
+        Rectangle range = heal.getAttackBox(bot.getPosition(), bot.isFacingLeft());
+        if (range == null) return;
+
+        List<Character> targets = new ArrayList<>();
+        for (PartyCharacter member : party.getMembers()) {
+            // Party records can retain a character after it has left the field.
+            if (!(map.getMapObject(member.getId()) instanceof Character target) || target == bot
+                    || BotHelpers.isBot(target) || target.getMap() != map || !target.isLoggedInWorld()
+                    || !party.equals(target.getParty()) || !target.isAlive() || !range.contains(target.getPosition())) {
+                continue;
+            }
+            targets.add(target);
+        }
+
+        // The host Heal formula includes the caster in the divisor.
+        int restoredHp = (int) (bot.getCurrentMaxHp() * (float) heal.getHp() / (100f * (targets.size() + 1)));
+        for (Character target : targets) {
+            if (!isPresentForHeal(target, map) || !party.equals(target.getParty()) || !target.isAlive()) {
+                continue;
+            }
+            if (restoredHp > 0) target.addHP(restoredHp);
+            if (isPresentForHeal(target, map)) {
+                showReceivedBuff(target, Cleric.HEAL, map);
+            }
+        }
+    }
+
+    private static boolean isPresentForHeal(Character target, MapleMap map) {
+        return target.getMap() == map && target.isLoggedInWorld() && map.getMapObject(target.getId()) == target;
+    }
+
     /*
      * A bot grants a buff to an explicit target list: shows the cast animation on
      * the bot, then applies the REAL buff to each (real players get the actual
@@ -451,7 +493,7 @@ public final class BotBuffEffects {
                 showBuff(target, skillId);            // party-member bots stay cosmetic
             } else {
                 effect.applyToTarget(bot, target);    // real player gets the working buff
-                showReceivedBuff(target, skillId);    // + the "received a party buff" particle
+                showReceivedBuff(target, skillId, target.getMap());
             }
         }
     }
@@ -464,9 +506,9 @@ public final class BotBuffEffects {
      * showBuffEffect broadcast to the rest of the map (others see it on them). effectId
      * 2 = the party-receive variant. Works regardless of party membership - it's just packets.
      */
-    private static void showReceivedBuff(Character target, int skillId) {
+    private static void showReceivedBuff(Character target, int skillId, MapleMap map) {
         target.sendPacket(PacketCreator.showOwnBuffEffect(skillId, 2));
-        target.getMap().broadcastMessage(target, PacketCreator.showBuffEffect(target.getId(), skillId, 2), false);
+        map.broadcastMessage(target, PacketCreator.showBuffEffect(target.getId(), skillId, 2), false);
     }
 
     /*
@@ -508,7 +550,7 @@ public final class BotBuffEffects {
         // Same layout dispatch as a bot's own aura: a GM may hand over any skill id
         // (incl. a dash / infusion / charge), and its observers must get the extended frame.
         broadcastAura(target, skillId, effect, durationMs);
-        showReceivedBuff(target, skillId);
+        showReceivedBuff(target, skillId, target.getMap());
     }
 
     /* The bot's party members on the same map within party-buff range (excludes the bot). */

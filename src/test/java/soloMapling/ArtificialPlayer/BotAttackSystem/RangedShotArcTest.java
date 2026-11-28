@@ -2,13 +2,19 @@ package soloMapling.ArtificialPlayer.BotAttackSystem;
 
 import org.gms.client.Character;
 import org.gms.client.Job;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.WeaponType;
 import org.gms.config.GameConfig;
+import org.gms.constants.skills.Cleric;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
+import org.gms.net.server.world.Party;
+import org.gms.net.server.world.PartyCharacter;
 import org.gms.property.ServiceProperty;
+import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
@@ -16,6 +22,7 @@ import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.service.ConfigService;
+import org.gms.util.PacketCreator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,21 +34,29 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -283,6 +298,62 @@ class RangedShotArcTest {
         assertTrue(grindInAttackRange(undead), "the chase must hold for Heal even when the bolt's arc fails");
     }
 
+    @Test
+    void healRestoresNearbyLivingPartyMembersOncePerCastAndShowsTheEffect() throws Exception {
+        createBot(Job.CLERIC, new Point());
+        map = spy(map);
+        when(bot.getMap()).thenReturn(map);
+        when(bot.getObjectId()).thenReturn(BOT_ID);
+        when(bot.getType()).thenReturn(MapObjectType.PLAYER);
+        when(bot.isAlive()).thenReturn(true);
+        when(bot.getCurrentMaxHp()).thenReturn(1_000);
+        inject(bot);
+        Party party = new Party(42, new PartyCharacter());
+        when(bot.getParty()).thenReturn(party);
+        Character nearby = healTarget(party, 123, new Point(60, 0), true);
+        Character outOfRange = healTarget(party, 124, new Point(400, 0), true);
+        Character defeated = healTarget(party, 125, new Point(90, 0), false);
+        Character leftMap = healTarget(party, 126, new Point(100, 0), true);
+        map.removeMapObject(leftMap);
+        Character changingChannel = healTarget(party, 127, new Point(120, 0), true);
+        when(changingChannel.isLoggedInWorld()).thenReturn(false);
+        Monster first = inject(monster(9300170, 99451, new Point(50, 0)));
+        Monster second = inject(monster(9300170, 99452, new Point(80, 0)));
+        when(first.getStats().isUndead()).thenReturn(true);
+        when(second.getStats().isUndead()).thenReturn(true);
+
+        Skill heal = mock(Skill.class);
+        StatEffect effect = mock(StatEffect.class);
+        when(heal.getMaxLevel()).thenReturn(30);
+        when(heal.getEffect(30)).thenReturn(effect);
+        when(effect.getHp()).thenReturn((short) 300);
+        when(effect.getAttackBox(new Point(), false)).thenReturn(new Rectangle(-300, -200, 600, 400));
+        try (MockedStatic<SkillFactory> skills = mockStatic(SkillFactory.class);
+             MockedStatic<GCMovement> movement = mockStatic(GCMovement.class)) {
+            skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
+            movement.when(() -> GCMovement.isEnabled(bot)).thenReturn(true);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(false, true);
+
+            assertFalse(BotAttackDriver.botAttack(bot).hit(), "a rejected cast cannot heal");
+            verify(nearby, never()).addHP(anyInt());
+            verify(nearby, never()).sendPacket(any());
+            BotAttackDriver.AttackResult cast = BotAttackDriver.botAttack(bot);
+            assertTrue(cast.hit(), cast.reason());
+        }
+
+        verify(first).damage(eq(bot), anyInt(), eq(false));
+        verify(second).damage(eq(bot), anyInt(), eq(false));
+        verify(nearby).addHP(1_500);
+        byte[] ownEffect = PacketCreator.showOwnBuffEffect(Cleric.HEAL, 2).getBytes();
+        byte[] foreignEffect = PacketCreator.showBuffEffect(nearby.getId(), Cleric.HEAL, 2).getBytes();
+        verify(nearby).sendPacket(argThat(packet -> Arrays.equals(ownEffect, packet.getBytes())));
+        verify(map).broadcastMessage(eq(nearby), argThat(packet -> Arrays.equals(foreignEffect, packet.getBytes())), eq(false));
+        for (Character excluded : List.of(outOfRange, defeated, leftMap, changingChannel)) {
+            verify(excluded, never()).addHP(anyInt());
+            verify(excluded, never()).sendPacket(any());
+        }
+    }
+
     /**
      * The remote-firing search returns a spatial PREFILTER, not the legal set: no rectangle can
      * express the 20-degree wedge (see BotAttackDriver.firingPositions).
@@ -388,6 +459,23 @@ class RangedShotArcTest {
         return mob;
     }
 
+    private Character healTarget(Party party, int id, Point position, boolean alive) throws ReflectiveOperationException {
+        Character target = mock(Character.class);
+        when(target.getId()).thenReturn(id);
+        when(target.getObjectId()).thenReturn(id);
+        when(target.getType()).thenReturn(MapObjectType.PLAYER);
+        when(target.getMap()).thenReturn(map);
+        when(target.getParty()).thenReturn(party);
+        when(target.getPosition()).thenReturn(position);
+        when(target.isAlive()).thenReturn(alive);
+        when(target.isLoggedInWorld()).thenReturn(true);
+        PartyCharacter member = mock(PartyCharacter.class);
+        when(member.getId()).thenReturn(id);
+        when(member.getPlayer()).thenReturn(target);
+        party.addMember(member);
+        return inject(target);
+    }
+
     /**
      * A boss-flagged mob whose body stands {@code bodyHeight} above its foothold (the WZ bbox's
      * upward span): the geometry the boss pad is derived from.
@@ -403,10 +491,10 @@ class RangedShotArcTest {
     }
 
     @SuppressWarnings("unchecked")
-    private Monster inject(Monster mob) throws Exception {
+    private <T extends MapObject> T inject(T object) throws ReflectiveOperationException {
         Field objects = MapleMap.class.getDeclaredField("mapobjects");
         objects.setAccessible(true);
-        ((Map<Integer, MapObject>) objects.get(map)).put(mob.getObjectId(), mob);
-        return mob;
+        ((Map<Integer, MapObject>) objects.get(map)).put(object.getObjectId(), object);
+        return object;
     }
 }
