@@ -2,15 +2,21 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
 import org.gms.client.Job;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.WeaponType;
+import org.gms.client.status.MonsterStatus;
+import org.gms.client.status.MonsterStatusEffect;
 import org.gms.constants.game.CharacterStance;
 import org.gms.constants.skills.Fighter;
+import org.gms.constants.skills.Hunter;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
 import org.gms.net.packet.Packet;
 import org.gms.property.ServiceProperty;
+import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.life.LifeFactory;
 import org.gms.server.life.MonsterInformationProvider;
@@ -258,6 +264,55 @@ class LpqReviewRegressionTest {
             verify(far).damage(bot, 150, false);
             verify(map).killMonster(far, bot, false, 1);
             verify(far, never()).showHitReaction(any(), anyInt(), anyInt());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void arrowBombRollsStunForEachDamagingImpact(boolean secondRoll) throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.HUNTER);
+        state.alertResetScheduled = true;
+        Monster near = monster(9300005, 99181, new Point(120, 0));
+        Monster far = monster(9300005, 99182, new Point(240, 0));
+        Monster missed = monster(9300005, 99183, new Point(360, 0));
+        inject(map, bot);
+        for (Monster mob : List.of(near, far, missed)) {
+            inject(map, mob);
+            when(mob.getStati(any())).thenReturn(null);
+        }
+        Skill skill = mock(Skill.class);
+        StatEffect effect = mock(StatEffect.class);
+        when(skill.getId()).thenReturn(Hunter.ARROW_BOMB);
+        when(skill.getMaxLevel()).thenReturn(30);
+        when(skill.getEffect(30)).thenReturn(effect); // level-40 Hunter reaches the WZ cap
+        when(effect.getMonsterStati()).thenReturn(Map.of(MonsterStatus.STUN, 1));
+        when(effect.getDuration()).thenReturn(6_000);
+        when(effect.makeChanceResult()).thenReturn(true, secondRoll);
+
+        try (var timer = mockStatic(BotTiming.class); var skills = mockStatic(SkillFactory.class)) {
+            skills.when(() -> SkillFactory.getSkill(Hunter.ARROW_BOMB)).thenReturn(skill);
+            assertEquals(PENDING, BotAttackEffects.rangedStrike(bot,
+                    Map.of(near, List.of(100), far, List.of(BotAttackData.encodeCritLine(100)), missed, List.of(0)),
+                    Hunter.ARROW_BOMB, 20, 2060000, 22, 0, 4, (short) 340));
+            verify(effect, never()).makeChanceResult();
+
+            var impact = ArgumentCaptor.forClass(Runnable.class);
+            timer.verify(() -> BotTiming.after(eq(440L), impact.capture()));
+            impact.getValue().run();
+            var stun = ArgumentCaptor.forClass(MonsterStatusEffect.class);
+            verify(near).applyStatus(eq(bot), stun.capture(), eq(false), eq(6_000L));
+            assertSame(skill, stun.getValue().getSkill());
+            assertEquals(Map.of(MonsterStatus.STUN, 1), stun.getValue().getStati());
+            verify(far, never()).applyStatus(any(), any(), anyBoolean(), anyLong());
+
+            timer.verify(() -> BotTiming.after(eq(540L), impact.capture()));
+            impact.getValue().run();
+            timer.verify(() -> BotTiming.after(eq(640L), impact.capture()));
+            impact.getValue().run();
+            verify(far, times(secondRoll ? 1 : 0)).applyStatus(eq(bot), any(), eq(false), eq(6_000L));
+            verify(missed, never()).applyStatus(any(), any(), anyBoolean(), anyLong());
+            verify(effect, times(2)).makeChanceResult();
         }
     }
 

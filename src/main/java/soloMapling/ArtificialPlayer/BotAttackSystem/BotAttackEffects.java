@@ -1,6 +1,8 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
 import org.gms.client.inventory.Equip;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
@@ -11,6 +13,7 @@ import org.gms.constants.inventory.ItemConstants;
 import org.gms.constants.skills.Bishop;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.FPWizard;
+import org.gms.constants.skills.Hunter;
 import org.gms.constants.skills.Magician;
 import org.gms.constants.skills.Marauder;
 import org.gms.constants.skills.Ranger;
@@ -18,6 +21,7 @@ import org.gms.constants.skills.Sniper;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.world.World;
 import org.gms.server.ItemInformationProvider;
+import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterDropEntry;
 import org.gms.server.life.MonsterGlobalDropEntry;
@@ -232,7 +236,7 @@ public final class BotAttackEffects {
                 total += damage;
                 hitDamage = Math.max(hitDamage, damage);
             }
-            if (applyDamageAndLoot(bot, map, hit.getKey(), total, hitDamage, hitDelay)) {
+            if (applyDamageAndLoot(bot, map, hit.getKey(), total, hitDamage, hitDelay, skillId)) {
                 anyKilled = true;
             }
         }
@@ -284,7 +288,7 @@ public final class BotAttackEffects {
                 skill, skillLevel, facingMask,
                 /* numAttackedAndDamage */ (1 << 4) | 1,
                 targets, BotAttackData.DEFAULT_ATTACK_SPEED, bodyActionId, /* display */ 0), false);
-        return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0);
+        return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0, skill);
     }
 
     /*
@@ -296,12 +300,29 @@ public final class BotAttackEffects {
         if (bot == null || bot.getMap() == null || target == null || !target.isAlive() || damage <= 0) {
             return false;
         }
-        return applyDamageAndLoot(bot, bot.getMap(), target, damage, damage, (short) 0);
+        return applyDamageAndLoot(bot, bot.getMap(), target, damage, damage, (short) 0, 0);
+    }
+
+    private static void applySurvivingHitEffects(Character bot, Monster target, int hitDamage,
+                                                 short hitDelay, int skillId) {
+        if (hitDamage <= 0) {
+            return;
+        }
+        target.showHitReaction(bot, hitDamage, hitDelay);
+        if (skillId != Hunter.ARROW_BOMB || !target.isAlive()) {
+            return;
+        }
+        Skill skill = SkillFactory.getSkill(skillId);
+        StatEffect effect = BotDamageModel.effectFor(skill, bot.getLevel());
+        if (effect != null && effect.makeChanceResult()) {
+            target.applyStatus(bot, new MonsterStatusEffect(effect.getMonsterStati(), skill, null, false),
+                    false, effect.getDuration());
+        }
     }
 
     /* Apply HP damage; on death, credit EXP + the death broadcast (no vanilla drops) and spawn our own loot. */
     private static boolean applyDamageAndLoot(Character bot, MapleMap map, Monster target, int damage, int hitDamage,
-                                              short hitDelay) {
+                                              short hitDelay, int skillId) {
         if (AriantPqData.isArena(map.getId())) {
             // Another hit can make it catchable during this swing's flight. Recheck under the
             // host's damage lock and keep at least 1 HP even when the rolled damage is lethal.
@@ -312,7 +333,7 @@ public final class BotAttackEffects {
             } finally {
                 target.unlockMonster();
             }
-            if (hitDamage > 0) target.showHitReaction(bot, hitDamage, hitDelay);
+            applySurvivingHitEffects(bot, target, hitDamage, hitDelay, skillId);
             return false;
         }
         Map<Integer, Integer> expBefore = companionPartyExp(bot);
@@ -330,8 +351,8 @@ public final class BotAttackEffects {
                 : bot.getParty() != null ? 1 : 0);
 
         boolean killed = target.damage(bot, damage, false); // register damage; false = allow death
-        if (!killed && hitDamage > 0) {
-            target.showHitReaction(bot, hitDamage, hitDelay);
+        if (!killed) {
+            applySurvivingHitEffects(bot, target, hitDamage, hitDelay, skillId);
         }
         if (killed) {
             // withDrops=false: keep the EXP distribution + death broadcast, skip the
