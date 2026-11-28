@@ -58,7 +58,11 @@ public final class BotAttackProfile {
     }
 
     public static BotAttackProfile meleeAoe(int skill, int lines) {
-        return new BotAttackProfile(Route.CLOSE, AOE_MOBS, lines, 130, 80, 780, (short) 320, MELEE_SPEED, skill, 0);
+        return meleeAoe(skill, lines, AOE_MOBS);
+    }
+
+    static BotAttackProfile meleeAoe(int skill, int lines, int mobs) {
+        return new BotAttackProfile(Route.CLOSE, mobs, lines, 130, 80, 780, (short) 320, MELEE_SPEED, skill, 0);
     }
 
     public static BotAttackProfile meleeAoeVar(int skill, int altSkill, int lines) {

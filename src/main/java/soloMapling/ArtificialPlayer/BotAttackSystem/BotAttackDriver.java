@@ -5,8 +5,10 @@ import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
+import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.Hermit;
+import org.gms.constants.skills.Pirate;
 import org.gms.constants.skills.Warrior;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
@@ -33,7 +35,7 @@ import java.util.function.Consumer;
  * Targeting and route-dispatch model adapted from GreenCatMS bot combat. Credit: NutNNut.
  * Bot attack driver. Resolves the bot's attacks from its class + weapon (BotAttackConfig),
  * then each tick picks the AoE skill when 2+ mobs are in reach else the
- * single-target one, faces the nearest, rolls fixed per-line damage, and strikes via the
+ * single-target one, turns for the selected skill, rolls fixed per-line damage, and strikes via the
  * profile's route (melee / ranged / magic). Re-attacks are throttled per bot via
  * nextAttackByBot; clearBot() releases a despawned bot's timer. botAttack() is
  * cooldown-gated; forceAttack() ignores it for the !bot attack GM test.
@@ -365,7 +367,8 @@ public final class BotAttackDriver {
             return AttackResult.miss("no targetable mobs within " + SEEK_RANGE + "px (none, or all on a separate ledge)");
         }
         BotAttackProfile profile = selection.profile();
-        boolean facingLeft = faceTarget(bot, selection.facingTarget());
+        boolean facingLeft = selection.facingLeft();
+        face(bot, facingLeft);
         List<Monster> targets = selection.targets();
         if (targets.isEmpty()) {
             return AttackResult.miss(profile == HEAL_PROFILE ? "no undead in heal range"
@@ -500,7 +503,7 @@ public final class BotAttackDriver {
     }
 
     private record AttackSelection(BotAttackProfile profile, List<Monster> targets,
-                                   Point facingTarget, boolean ultimate) {}
+                                   boolean facingLeft, boolean ultimate) {}
 
     // Shared by the actual swing and the chase's hold/progress check. Cooldowns prevent a
     // swing, not a firing position; aura gates, facing, AUTO profile and target cap are identical.
@@ -514,10 +517,13 @@ public final class BotAttackDriver {
             case AUTO -> single != null ? single : (aoe != null ? aoe : ultimate);
         };
         if (primary == null) return null;
-        Monster nearest = nearestMob(bot, primary, weapon);
+        Point botPos = bot.getPosition();
+        if (botPos == null) return null;
+        List<MapObject> candidates = bot.getMap().getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES);
+        Monster nearest = nearestMob(bot, botPos, candidates, primary, weapon);
         if (nearest == null) return null;
-        Point facingTarget = nearest.getPosition();
-        boolean facingLeft = facingTarget.x < bot.getPosition().x;
+        boolean targetOnLeft = nearest.getPosition().x < botPos.x;
+        boolean facingLeft = targetOnLeft;
         BotAttackProfile profile = primary;
         List<Monster> targets = null;
         if (choice == Choice.AUTO) {
@@ -526,10 +532,20 @@ public final class BotAttackDriver {
             } else {
                 boolean ultReady = ultimate != null && now >= nextUltimateByBot.getOrDefault(bot.getId(), 0L);
                 BotAttackProfile pack = ultReady ? ultimate : aoe;
-                List<Monster> packTargets = pack == null ? List.of() : mobsInReach(bot, pack, weapon, facingLeft);
-                if (packTargets.size() >= 2) {
-                    profile = pack;
-                    targets = packTargets;
+                if (pack != null) {
+                    int packSkill = pack.skillFor(weapon);
+                    boolean packFacingLeft = targetOnLeft != attacksBehind(packSkill);
+                    List<Monster> packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
+                    // The closest single target can be on the other side of a reachable pirate pack.
+                    if (packTargets.size() < 2 && isPirateMeleeAoe(packSkill)) {
+                        packFacingLeft = !packFacingLeft;
+                        packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
+                    }
+                    if (packTargets.size() >= 2) {
+                        profile = pack;
+                        facingLeft = packFacingLeft;
+                        targets = packTargets;
+                    }
                 }
             }
             if (!BotComboOrb.finisherReady(bot) && BotComboOrb.isFinisher(profile.skillFor(weapon))) {
@@ -538,9 +554,20 @@ public final class BotAttackDriver {
                 targets = null; // the replacement skill can have a different WZ box
             }
         }
-        if (targets == null) targets = mobsInReach(bot, profile, weapon, facingLeft);
+        if (targets == null) {
+            facingLeft = targetOnLeft != attacksBehind(profile.skillFor(weapon));
+            targets = mobsInReach(bot, botPos, candidates, profile, weapon, facingLeft);
+        }
         if (profile == HEAL_PROFILE) targets = undeadOnly(targets);
-        return new AttackSelection(profile, cap(targets, profile.numAttacked), facingTarget, profile == ultimate);
+        return new AttackSelection(profile, cap(targets, profile.numAttacked), facingLeft, profile == ultimate);
+    }
+
+    private static boolean isPirateMeleeAoe(int skillId) {
+        return attacksBehind(skillId) || skillId == Pirate.SOMERSAULT_KICK;
+    }
+
+    private static boolean attacksBehind(int skillId) {
+        return skillId == Brawler.BACK_SPIN_BLOW;
     }
 
     /*
@@ -575,14 +602,11 @@ public final class BotAttackDriver {
     }
 
     /* Alive mobs inside the attack's reach box, nearest first. */
-    private static List<Monster> mobsInReach(Character bot, BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
-        Point botPos = bot.getPosition();
-        if (botPos == null) {
-            return List.of();
-        }
+    private static List<Monster> mobsInReach(Character bot, Point botPos, List<MapObject> candidates,
+                                             BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
         List<Monster> found = new ArrayList<>();
         Rectangle box = reachBox(botPos, profile, weapon, facingLeft);
-        for (MapObject mo : bot.getMap().getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES)) {
+        for (MapObject mo : candidates) {
             Monster m = (Monster) mo;
             if (PqActions.huntFilterAdmits(bot, m) && inReach(bot, botPos, box, profile, m)) {
                 found.add(m);
@@ -642,7 +666,13 @@ public final class BotAttackDriver {
 
     private static Rectangle reachBox(Point p, BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
         int skillId = profile.skillFor(weapon);
+        boolean rearAttack = attacksBehind(skillId);
         Rectangle wz = wzBox(skillId, profile.skillLevel, p, facingLeft);
+        if (wz != null && isPirateMeleeAoe(skillId)) {
+            // Keep Backspin's rear box and include the WZ edges: both skills end at foothold y=0,
+            // which Rectangle.contains would otherwise exclude for mobs standing level with the bot.
+            return new Rectangle(wz.x, wz.y, wz.width + 1, wz.height + 1);
+        }
 
         Rectangle box = (wz != null)
                 ? wz
@@ -662,7 +692,7 @@ public final class BotAttackDriver {
         }
 
         if (!surround) {
-            box = clipForward(box, p.x, facingLeft);
+            box = clipForward(box, p.x, facingLeft != rearAttack);
         }
         return box;
     }
@@ -698,39 +728,37 @@ public final class BotAttackDriver {
     }
 
     /*
-     * Orient the bot toward the target before measuring reach and swinging; returns true when it now
-     * faces left. GCMovement-driven bots (the roaming grinders) must face through GCMovement.face: that
+     * Face in the direction chosen for this swing. GCMovement-driven bots must use GCMovement.face: that
      * sets the authoritative facingDir and broadcasts the turn, so the bot stays pointed at the mob
      * instead of snapping back to its travel facing the instant the swing ends. The legacy stance-flip
      * only set Character.stance, which GCMovement re-derives from facingDir and overwrites every tick -
      * so a mob behind the bot got a one-frame swing then an immediate revert. Bots not under dynamic
      * control (e.g. the GM TestAttackBot) fall back to that legacy flip.
      */
-    private static boolean faceTarget(Character bot, Point target) {
-        boolean left = target.x < bot.getPosition().x;
+    private static void face(Character bot, boolean facingLeft) {
         if (GCMovement.isEnabled(bot)) {
-            GCMovement.face(bot, left);
+            GCMovement.face(bot, facingLeft);
+        } else if (facingLeft) {
+            MovementCommands.microTurnAroundToLeft(bot);
         } else {
-            MovementCommands.botFaceTowardsPoint(bot, target);
+            MovementCommands.microTurnAroundToRight(bot);
         }
-        return left; // damage uses the selected direction even if a legacy turn recording is absent
     }
 
     /* The closest live mob within the seek radius (any direction), or null. */
-    private static Monster nearestMob(Character bot, BotAttackProfile profile, WeaponType weapon) {
-        Point botPos = bot.getPosition();
-        if (botPos == null) {
-            return null;
-        }
+    private static Monster nearestMob(Character bot, Point botPos, List<MapObject> candidates,
+                                      BotAttackProfile profile, WeaponType weapon) {
         Monster nearest = null;
         Monster nearestInReach = null;
         double bestSq = Double.MAX_VALUE;
         double bestReachSq = Double.MAX_VALUE;
+        boolean rearAttack = attacksBehind(profile.skillFor(weapon));
         Rectangle leftBox = reachBox(botPos, profile, weapon, true);
         Rectangle rightBox = reachBox(botPos, profile, weapon, false);
-        for (MapObject mo : bot.getMap().getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES)) {
+        for (MapObject mo : candidates) {
             Monster m = (Monster) mo;
-            if (!m.isAlive() || m.getPosition() == null) {
+            Point mobPos = m.getPosition();
+            if (!m.isAlive() || mobPos == null) {
                 continue;
             }
             // Content whose room mixes both sides' summons (Monster Carnival) restricts which
@@ -739,9 +767,9 @@ public final class BotAttackDriver {
             if (!PqActions.huntFilterAdmits(bot, m)) {
                 continue;
             }
-            double dsq = botPos.distanceSq(m.getPosition());
-            if (dsq < bestReachSq && inReach(bot, botPos,
-                    m.getPosition().x < botPos.x ? leftBox : rightBox, profile, m)) {
+            double dsq = botPos.distanceSq(mobPos);
+            boolean facingLeft = (mobPos.x < botPos.x) != rearAttack;
+            if (dsq < bestReachSq && inReach(bot, botPos, facingLeft ? leftBox : rightBox, profile, m)) {
                 bestReachSq = dsq;
                 nearestInReach = m;
             }
@@ -792,7 +820,8 @@ public final class BotAttackDriver {
      */
     private static String reachDiagnostic(Character bot, BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
         Point botPos = bot.getPosition();
-        Monster nearest = nearestMob(bot, profile, weapon);
+        Monster nearest = botPos == null ? null : nearestMob(bot, botPos,
+                bot.getMap().getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES), profile, weapon);
         if (nearest == null) {
             return "no targetable mobs within " + SEEK_RANGE + "px (none, or all on a separate ledge)";
         }

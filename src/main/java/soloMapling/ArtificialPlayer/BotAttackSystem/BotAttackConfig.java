@@ -82,6 +82,7 @@ public final class BotAttackConfig {
     // 1st-job pirate basics - same weapon-driven fork: a knuckle brawls, a gun shoots. The
     // advanced lines (510+/520+) are registered outright and never reach this seed.
     private static final BotAttackProfile PIRATE_KNUCKLE = melee(Pirate.FLASH_FIST, 1);
+    private static final BotAttackProfile PIRATE_KNUCKLE_AOE = meleeAoe(Pirate.SOMERSAULT_KICK, 1);
     private static final BotAttackProfile PIRATE_GUN = ranged(Pirate.DOUBLE_SHOT, 2);
 
     // Dragon/Dark Knight's main attack (spear or pole-arm form), used as both single and mob swing.
@@ -150,7 +151,7 @@ public final class BotAttackConfig {
         // Weapon only refines the render (knuckle = melee swing, gun = ranged shot with bullets).
         // 1st job (Pirate 500) is weapon-driven like the 1st-job rogue; see PIRATE_KNUCKLE below.
         // Brawler line - knuckle melee
-        put(Job.BRAWLER,      melee(Brawler.DOUBLE_UPPERCUT, 2), meleeAoe(Brawler.BACK_SPIN_BLOW, 2));
+        put(Job.BRAWLER,      melee(Brawler.DOUBLE_UPPERCUT, 2), meleeAoe(Brawler.BACK_SPIN_BLOW, 1, 3));
         put(Job.MARAUDER,     melee(Marauder.ENERGY_BLAST, 1),   meleeAoe(Marauder.SHOCKWAVE, 1));
         put(Job.BUCCANEER,    melee(Buccaneer.BARRAGE, 6),       meleeAoe(Buccaneer.DEMOLITION, 6));
         // Gunslinger line - gun ranged. A gunner only shows a flying bullet when the skill's Skill.wz
@@ -273,6 +274,10 @@ public final class BotAttackConfig {
         // 1st-job pirates fork the same way (knuckle = melee, gun = ranged); see PIRATE_KNUCKLE.
         if (single == null && job.isA(Job.PIRATE)) {
             single = (weapon == WeaponType.GUN) ? PIRATE_GUN : PIRATE_KNUCKLE;
+            if (aoe == null && weapon == WeaponType.KNUCKLE
+                    && level >= BotSkillLevelGate.minLevelForSkill(Pirate.SOMERSAULT_KICK)) {
+                aoe = PIRATE_KNUCKLE_AOE;
+            }
         }
 
         // Beginners (job 0) and any unregistered job fall back to a plain skill-0 weapon swing.
