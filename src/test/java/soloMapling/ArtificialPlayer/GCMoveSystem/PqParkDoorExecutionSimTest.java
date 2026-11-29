@@ -10,6 +10,9 @@ import org.gms.net.server.world.Party;
 import org.gms.property.ServiceProperty;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.life.Monster;
+import org.gms.server.maps.Foothold;
+import org.gms.server.maps.FootholdTree;
+import org.gms.server.maps.GenericPortal;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
@@ -275,6 +278,64 @@ class PqParkDoorExecutionSimTest {
 
     private static void tickN(Sim sim, int ticks) {
         tickN(sim, ticks, true);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"920010000,np00,71,false", "103000900,in00,27,true"})
+    void portalEdgesRequireTheActualEntranceToBeInRange(int mapId, String portalName, int foothold,
+                                                       boolean expected) {
+        assumeTrue(wzAvailable(mapId), "GMS083 WZ needed");
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(mapId);
+        Portal portal = map.getPortal(portalName);
+        assertNotNull(portal);
+
+        var graph = BotNavigationGraphProvider.rebuildGraph(map);
+        int region = graph.regionIdByFootholdId.get(foothold);
+        var edges = graph.getOutgoing(region).stream()
+                .filter(edge -> edge.type == BotNavigationGraph.EdgeType.PORTAL && edge.portalId == portal.getId())
+                .map(edge -> edge.startPoint + " -> " + edge.endPoint)
+                .toList();
+        assertEquals(expected, !edges.isEmpty(), () -> portalName + " edges from FH " + foothold + ": " + edges);
+    }
+
+    @Test
+    void walksIntoPortalRangeOnASlopeEvenOnePixelFromTheAnchor() {
+        int mapId = 922019990;
+        MapleMap map = new MapleMap(mapId, 0, 0, mapId, 0f);
+        map.setMapLineBoundings(-100, 850, -160, 460);
+        FootholdTree tree = new FootholdTree(new Point(-160, -100), new Point(460, 850));
+        tree.insert(new Foothold(new Point(-60, 512), new Point(60, 752), 1));
+        tree.insert(new Foothold(new Point(260, 0), new Point(420, 0), 2));
+        map.setFootholds(tree);
+
+        GenericPortal entrance = new GenericPortal(Portal.TELEPORT_PORTAL);
+        entrance.setId(1);
+        entrance.setName("in");
+        entrance.setPosition(new Point(0, 0));
+        entrance.setTargetMapId(mapId);
+        entrance.setTarget("out");
+        map.addPortal(entrance);
+        Point goal = new Point(300, 0);
+        GenericPortal exit = new GenericPortal(Portal.TELEPORT_PORTAL);
+        exit.setId(2);
+        exit.setName("out");
+        exit.setPosition(goal);
+        map.addPortal(exit);
+
+        // The approach at (0, 632) is valid. The next pixel downhill at (1, 634) is outside the
+        // real portal's range but inside both the normal launch box and the precision stop band.
+        Sim sim = sim(map, new Point(1, 634));
+        GCMovement.move(sim.st().bot, goal.x, goal.y);
+        sim.st().portalEnterReadyTicks = 0;
+        var approach = BotNavigationManager.resolveTarget(sim.st(), goal, true);
+        assertFalse(approach.consumedTick);
+        assertEquals(new Point(0, 632), approach.targetPos);
+        assertTrue(sim.st().navPreciseTarget, "still outside the portal's range: keep walking to the anchor");
+        for (int i = 0; i < 40 && !sim.p().equals(goal); i++) {
+            sim.st().portalEnterReadyTicks = 0;
+            tickN(sim, 1);
+        }
+        assertEquals(goal, sim.p(), () -> GCMovement.movementStateReport(sim.st().bot));
     }
 
     @ParameterizedTest

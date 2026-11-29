@@ -393,14 +393,13 @@ final class DeadPitGuard {
             if (p.x < loX - PORTAL_X_SLACK_PX || p.x > hiX + PORTAL_X_SLACK_PX) {
                 continue;
             }
-            // In-map retry portals may be drawn high above the floor. Use the same floor
-            // the planner attaches the portal edge to, not a separate height cutoff.
+            // Use the same reachable entry floor as the planner, including elevated retry portals.
             Portal exit = BotNavigationGraphProvider.localPortalTarget(map, portal);
             if (exit != null) {
                 if (p.x >= loX && p.x <= hiX) {
-                    Foothold start = BotNavigationGraphProvider.portalFoothold(map, portal);
+                    Foothold start = BotNavigationGraphProvider.portalEntryFoothold(map, portal);
                     if (start != null && rootOf(roots, start) == componentRoot) {
-                        Foothold end = BotNavigationGraphProvider.portalFoothold(map, exit);
+                        Foothold end = BotNavigationGraphProvider.portalFoothold(map, exit.getPosition());
                         if (end != null && rootOf(roots, end) != componentRoot) return true;
                     }
                 }

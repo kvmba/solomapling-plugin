@@ -763,16 +763,15 @@ class BotMovementManager {
     /*
      * Stop-distance used when navPreciseTarget is true.
      * WALK edges use 4px to absorb terrain micro-bumps on sloped footholds.
-     * JUMP and straight down-jump DROP edges use 0px because the bot must walk INTO the
-     * authored launch window, not stop just outside it. Other precise edge types
-     * (CLIMB, PORTAL, non-windowed fallback cases) use 1px to reach the exact anchor.
+     * JUMP, straight down-jump DROP and PORTAL edges use 0px: one pixel short of the
+     * anchor can be outside the launch window or the actual portal range.
+     * Other precise edge types use 1px.
      */
     static int preciseNavStopDist(BotNavigationGraph.Edge navEdge) {
         if (navEdge != null
                 && (navEdge.type == BotNavigationGraph.EdgeType.JUMP
+                || navEdge.type == BotNavigationGraph.EdgeType.PORTAL
                 || (navEdge.type == BotNavigationGraph.EdgeType.DROP && navEdge.launchStepX == 0))) {
-            // Bot must walk INTO the launch window, not just near it. The launch window checks
-            // are strict, so stopDist=1 can halt the bot exactly 1px before the valid range.
             return 0;
         }
         if (navEdge != null && navEdge.type != BotNavigationGraph.EdgeType.WALK) {

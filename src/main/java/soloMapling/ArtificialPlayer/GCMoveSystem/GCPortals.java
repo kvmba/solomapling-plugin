@@ -4,6 +4,8 @@ import org.gms.client.Character;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 
+import java.awt.Point;
+
 /*
  * Client-free portal entry for the (clientless) dynamic bots.
  *
@@ -16,11 +18,17 @@ import org.gms.server.maps.Portal;
  */
 // Ported from GreenCatMS. Credit: NutNNut.
 final class GCPortals {
+    // Match the host's ChangeMapHandler, including portals above their approach floor.
+    private static final int MAX_ENTRY_DISTANCE_SQ = 400_000;
+
     private GCPortals() {
     }
 
-    /* Step bot through portal to its destination. Returns false only if nothing
-     *  could be resolved or warped at all. */
+    static boolean withinEntryRange(Point entrance, int x, int y) {
+        return entrance.distanceSq(x, y) <= MAX_ENTRY_DISTANCE_SQ;
+    }
+
+    /* Step a bot through a nearby portal to its destination. */
     static boolean enter(Character bot, Portal portal) {
         if (bot == null || portal == null || bot.getMap() == null) {
             return false;
@@ -28,6 +36,11 @@ final class GCPortals {
         if (GCTravel.isDead(bot)) {
             return false; // a corpse does not step through portals — see GCTravel.isDead
         }
+        Point feet = bot.getPosition();
+        if (!withinEntryRange(portal.getPosition(), feet.x, feet.y)) {
+            return false;
+        }
+
         int targetMapId = portal.getTargetMapId();
         try {
             MapleMap to = bot.getEventInstance() == null

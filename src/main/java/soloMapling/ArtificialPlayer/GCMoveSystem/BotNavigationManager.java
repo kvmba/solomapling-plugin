@@ -22,7 +22,6 @@ import java.util.concurrent.ThreadLocalRandom;
 // Ported from GreenCatMS. Credit: NutNNut.
 final class BotNavigationManager {
     private static final Logger log = LoggerFactory.getLogger(BotNavigationManager.class);
-    private static final int JUMP_READY_X_TOLERANCE = 10;
     private static final int EDGE_READY_X_TOLERANCE = 14;
     private static final int NO_MOVEMENT_WALK_TOLERANCE = 4;
 
@@ -1157,7 +1156,7 @@ final class BotNavigationManager {
                                                             BotNavigationGraph.Edge edge) {
         // Landed gate: never activate a portal while airborne. A down-jump or knockback that clips
         // the portal's trigger box mid-fall must NOT warp — the bot lands and walks in first.
-        if (entry.inAir || !isReadyForEdge(botPos, edge)) {
+        if (entry.inAir || !isReadyForPortal(bot.getMap(), botPos, edge)) {
             entry.portalEnterReadyTicks = -1;
             return null;
         }
@@ -1209,7 +1208,7 @@ final class BotNavigationManager {
                     && !canExecuteClimbExitFromCurrentPosition(graph, entry.bot.getMap(), botPos, edge)
                     : !canExecuteClimbEntryFromCurrentPosition(entry.bot.getMap(), botPos, edge,
                     findRopeForRegion(entry.bot.getMap(), graph.getRegion(edge.toRegionId)));
-            case PORTAL -> !isReadyForEdge(botPos, edge) || entry.portalEnterReadyTicks > 0; // precise while walking the extra jitter ticks in
+            case PORTAL -> !isReadyForPortal(entry.bot.getMap(), botPos, edge) || entry.portalEnterReadyTicks > 0;
             // Precise until the bot is on the anchor: see atBlinkAnchor. The generic ready band
             // (14px) is wider than the gate that fires the blink (4px), so trusting it stopped
             // the bot mid-approach and left it standing in the gap - "walked to the door row and
@@ -1960,17 +1959,13 @@ final class BotNavigationManager {
         return bot.getMapId() != oldMapId || !bot.getPosition().equals(oldPos);
     }
 
-    private static boolean isReadyForEdge(Point botPos, BotNavigationGraph.Edge edge) {
-        int dx = Math.abs(botPos.x - edge.startPoint.x);
-        int dy = Math.abs(botPos.y - edge.startPoint.y);
-
-        return switch (edge.type) {
-            case JUMP -> dx <= JUMP_READY_X_TOLERANCE && dy <= BotMovementManager.cfg.JUMP_Y_THRESH;
-            case DROP, CLIMB, PORTAL, TELEPORT -> dx <= EDGE_READY_X_TOLERANCE
-                    && dy <= BotMovementManager.cfg.JUMP_Y_THRESH * 2;
-            default -> dx <= BotMovementManager.cfg.STOP_DIST + 8
-                    && dy <= BotMovementManager.cfg.JUMP_Y_THRESH * 2;
-        };
+    private static boolean isReadyForPortal(MapleMap map, Point feet, BotNavigationGraph.Edge edge) {
+        if (Math.abs(feet.x - edge.startPoint.x) > EDGE_READY_X_TOLERANCE
+                || Math.abs(feet.y - edge.startPoint.y) > BotMovementManager.cfg.JUMP_Y_THRESH * 2) {
+            return false;
+        }
+        Portal portal = map.getPortal(edge.portalId);
+        return portal != null && GCPortals.withinEntryRange(portal.getPosition(), feet.x, feet.y);
     }
 
     static boolean canExecuteJumpFromCurrentPosition(BotNavigationGraph graph,
