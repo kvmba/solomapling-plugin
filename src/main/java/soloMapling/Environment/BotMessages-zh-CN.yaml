@@ -231,11 +231,11 @@ gacha.congrats: "诶恭喜 {0}！"
 # Drop game
 # ---------------------------------------------------------------------------
 dropgame.busy: "正在和 {0} 玩！这局结束后再来。"
-dropgame.rules: "掉落游戏！中级：1000万 / 精英：5000万"
+dropgame.rules: "掉落游戏！中级：1千万 / 精英：5千万"
 dropgame.put_mesos: "把金币放进来然后确认！"
 dropgame.trade_cancelled: "交易已取消。"
 dropgame.too_slow: "太慢了！交易超时。"
-dropgame.wrong_amount: "金额不对！只能是 1000万 或 5000万。"
+dropgame.wrong_amount: "金额不对！只能是 1千万 或 5千万。"
 dropgame.tier_locked: "{0} 档位锁定！"
 dropgame.loot_pool_error: "战利品表出错。退款并重置。"
 dropgame.invite_failed: "组队邀请发不出去。重置。"

@@ -8,6 +8,7 @@ import soloMapling.ArtificialPlayer.BotBlockList;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.server.BotTiming;
 import soloMapling.Environment.BotMessages;
+import soloMapling.Environment.SoloMaplingLanguageConfig;
 
 import java.util.List;
 
@@ -18,6 +19,7 @@ import static soloMapling.ArtificialPlayer.BotHelpers.convertItemIdToName;
 import static soloMapling.ArtificialPlayer.BotHelpers.isUnusableItem;
 import static soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeCommands.getTradePartnerCharacter;
 import static soloMapling.DebugUtilities.debugprint;
+import static soloMapling.FreeMarket.FMEconomyManager.formatChinesePrice;
 import static soloMapling.FreeMarket.FMEconomyManager.formatPriceToShorthand;
 import static soloMapling.itemPool.ItemUtilities.isEquip;
 
@@ -247,7 +249,10 @@ public class BotTradeSM {
         int mesoOffering = getParent().getTradeWants().getMesoOffering();
         if (mesoOffering > 0) {
             BotTradeCommands.setMeso(getChr(), mesoOffering);
-            BotTradeCommands.writeTradeChat(getChr(), BotMessages.get("trade.meso_offer", mesoOffering));
+            String price = SoloMaplingLanguageConfig.isChinese()
+                    ? formatChinesePrice(mesoOffering)
+                    : Integer.toString(mesoOffering);
+            BotTradeCommands.writeTradeChat(getChr(), BotMessages.get("trade.meso_offer", price));
         }
 
         // Also offer any items we might be exchanging

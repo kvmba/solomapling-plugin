@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.server.maps.PlayerShop;
 import org.gms.server.maps.PlayerShopItem;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
+import soloMapling.Environment.SoloMaplingLanguageConfig;
 import soloMapling.server.MethodScheduler;
 import org.gms.util.PacketCreator;
 
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Random;
 
 import static soloMapling.BotLogger.log;
+import static soloMapling.FreeMarket.FMEconomyManager.formatChinesePrice;
 
 public class ShopOfferResponse {
 
@@ -190,6 +192,9 @@ public class ShopOfferResponse {
     }
 
     public static String formatPrice(long price) {
+        if (SoloMaplingLanguageConfig.isChinese()) {
+            return formatChinesePrice(price);
+        }
         if (price >= 1_000_000_000 && price % 1_000_000_000 == 0) {
             return (price / 1_000_000_000) + "b";
         } else if (price >= 1_000_000 && price % 1_000_000 == 0) {

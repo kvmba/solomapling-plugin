@@ -2,6 +2,7 @@ package soloMapling.FreeMarket.ShopOfferSystem;
 
 import org.gms.server.maps.PlayerShopItem;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -11,8 +12,15 @@ import static soloMapling.ArtificialPlayer.BotHelpers.itemNameOrNull;
 
 public class OfferParser {
 
-    private static final Pattern PRICE_PATTERN = Pattern.compile("(\\d+\\.?\\d*)\\s*(k|m|b)?", Pattern.CASE_INSENSITIVE);
+    private static final String DECIMAL = "\\d+(?:\\.\\d*)?";
+    private static final String CHINESE_UNIT = "(?:千?[万萬]|[亿億])";
+    private static final Pattern PRICE_PATTERN = Pattern.compile(
+            "(?<amount>-?" + DECIMAL + ")(?:"
+                    + "(?<unsupported>e[+-]?\\d+|\\s*" + CHINESE_UNIT + DECIMAL + "\\s*" + CHINESE_UNIT + ")"
+                    + "|\\s*(?<unit>" + CHINESE_UNIT + "|[kmb]|[we](?![a-z0-9])))?",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern ORDINAL_PATTERN = Pattern.compile("(1st|2nd|3rd|([4-9]|\\d{2,})th)", Pattern.CASE_INSENSITIVE);
+    private static final BigDecimal MAX_LONG_PRICE = BigDecimal.valueOf(Long.MAX_VALUE);
 
     public static class ParsedOffer {
         private final String itemName;
@@ -34,8 +42,7 @@ public class OfferParser {
     }
 
     public static ParsedOffer parse(String message, List<PlayerShopItem> shopItems) {
-        long price = extractPrice(message);
-        if (price <= 0) return null;
+        if (!PRICE_PATTERN.matcher(message).find()) return null;
 
         String lower = message.toLowerCase();
         int requestedOrdinal = extractOrdinal(lower);
@@ -63,6 +70,10 @@ public class OfferParser {
         }
 
         if (matchedName == null || matchingIndices.isEmpty()) return null;
+
+        // A matched item name may itself start with a unit, e.g. "50000 万能疗伤药".
+        long price = extractPrice(lower.replace(matchedName.toLowerCase(), " "));
+        if (price <= 0 || price > Integer.MAX_VALUE) return null;
 
         int selectedIdx;
         if (requestedOrdinal > 0 && requestedOrdinal <= matchingIndices.size()) {
@@ -112,23 +123,21 @@ public class OfferParser {
         long bestPrice = -1;
 
         while (matcher.find()) {
-            try {
-                double value = Double.parseDouble(matcher.group(1));
-                String suffix = matcher.group(2);
-                if (suffix != null) {
-                    switch (suffix.toLowerCase()) {
-                        case "k": value *= 1_000; break;
-                        case "m": value *= 1_000_000; break;
-                        case "b": value *= 1_000_000_000; break;
-                    }
-                }
-                long parsed = (long) value;
-                if (parsed > bestPrice) {
-                    bestPrice = parsed;
-                }
-            } catch (NumberFormatException e) {
-                // skip malformed
-            }
+            // Do not accept a fragment of scientific notation or a compound Chinese amount.
+            if (matcher.group("unsupported") != null) return -1;
+            int scale = switch (matcher.group("unit")) {
+                case "k", "K" -> 3;
+                case "万", "萬", "w", "W" -> 4;
+                case "m", "M" -> 6;
+                case "千万", "千萬" -> 7;
+                case "亿", "億", "e", "E" -> 8;
+                case "b", "B" -> 9;
+                case null, default -> 0;
+            };
+            BigDecimal value = new BigDecimal(matcher.group("amount")).movePointRight(scale);
+            if (value.signum() < 0) continue;
+            if (value.compareTo(MAX_LONG_PRICE) > 0) return Long.MAX_VALUE;
+            bestPrice = Math.max(bestPrice, value.longValue());
         }
 
         return bestPrice;

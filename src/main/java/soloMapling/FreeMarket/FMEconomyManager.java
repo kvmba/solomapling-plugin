@@ -3,8 +3,11 @@ package soloMapling.FreeMarket;
 import org.gms.client.Character;
 import org.gms.client.Job;
 import org.gms.server.maps.HiredMerchant;
+import soloMapling.Environment.SoloMaplingLanguageConfig;
 
 import java.awt.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Map;
 
 import java.time.LocalTime;
@@ -223,14 +226,19 @@ public class FMEconomyManager {
     }
 
     /**
-     * Converts an integer price to a concise English notation (k for thousands, m for millions, b for billions)
-     * with customizable decimal precision.
+     * Formats a price in the server's notation with the requested decimal precision.
      *
      * @param price The integer price to convert
      * @param decimalPlaces The number of decimal places to display (0 for none)
-     * @return A string representation of the price in English notation
+     * @return A localized shorthand representation of the price
      */
     public static String formatPriceToShorthand(int price, int decimalPlaces) {
+        return SoloMaplingLanguageConfig.isChinese()
+                ? formatChinesePrice(price, decimalPlaces)
+                : formatEnglishShorthand(price, decimalPlaces);
+    }
+
+    private static String formatEnglishShorthand(int price, int decimalPlaces) {
         if (price < 1000) {
             return String.valueOf(price);
         }
@@ -263,7 +271,34 @@ public class FMEconomyManager {
     }
 
     public static String formatPriceToShorthand(int price) {
-        return formatPriceToShorthand(price, 1);
+        return SoloMaplingLanguageConfig.isChinese()
+                ? formatChinesePrice(price)
+                : formatEnglishShorthand(price, 1);
+    }
+
+    /** Exact Chinese notation for a quote that the player can use as-is. */
+    public static String formatChinesePrice(long price) {
+        return formatChinesePrice(price, 8);
+    }
+
+    private static String formatChinesePrice(long price, int decimalPlaces) {
+        int scale;
+        String unit;
+        if (price >= 100_000_000) {
+            scale = 8;
+            unit = "亿";
+        } else if (price >= 10_000_000) {
+            scale = 7;
+            unit = "千万";
+        } else if (price >= 10_000) {
+            scale = 4;
+            unit = "万";
+        } else {
+            return Long.toString(price);
+        }
+        return BigDecimal.valueOf(price, scale)
+                .setScale(Math.clamp(decimalPlaces, 0, scale), RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString() + unit;
     }
 
     public static int getPriceStylingNotation(int number) {

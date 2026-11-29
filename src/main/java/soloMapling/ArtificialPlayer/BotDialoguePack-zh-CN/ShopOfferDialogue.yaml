@@ -638,6 +638,6 @@ ShopOffer:
   # Nudge for visitors who chat at the shop without a parsable offer.
   OfferHint:
     text:
-      - "提示：出价请直接打价格（如 50m、1.5b）加物品名。有重复物品可用 1st/2nd/3rd 区分！"
+      - "提示：出价请打物品名和价格（如 100万/100w、5千万、1.5亿/1.5e）。有重复物品可用 1st/2nd/3rd 区分！"
     emote: 0
     wait: 0
