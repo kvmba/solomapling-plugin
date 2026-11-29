@@ -141,6 +141,7 @@ public final class PqLobbyRotation {
         private final BotTypeManager.BotType type;
         private final Channel channel;
         private final List<Integer> paths;
+        private int nextCoveragePath;
         private long nextRotationAt;
         private boolean retireNext;
 
@@ -165,15 +166,14 @@ public final class PqLobbyRotation {
                     }
                 }
             }
-            List<Integer> missing = new ArrayList<>();
-            for (int i = 0; i < counts.length; i++) {
-                if (counts[i] == 0) {
-                    missing.add(paths.get(i));
+            for (int offset = 0; offset < counts.length; offset++) {
+                int path = (nextCoveragePath + offset) % counts.length;
+                if (counts[path] == 0) {
+                    // A repeatedly recruited career must not block the other vacancies.
+                    nextCoveragePath = (path + 1) % counts.length;
+                    PqBotSpawner.spawnRecruitBatch(point, type, channel, List.of(paths.get(path)));
+                    return;
                 }
-            }
-            if (!missing.isEmpty()) {
-                PqBotSpawner.spawnRecruitBatch(point, type, channel, missing);
-                return;
             }
             if (now < nextRotationAt) {
                 return;

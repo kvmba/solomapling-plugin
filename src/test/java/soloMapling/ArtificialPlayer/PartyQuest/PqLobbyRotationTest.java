@@ -117,15 +117,20 @@ class PqLobbyRotationTest {
     }
 
     @Test
-    void pendingInvitationsAndPartiesDoNotCountTowardCoverage() {
+    void replenishesOneMissingCareerPerRoundEvenIfThePreviousCareerIsStillBusy() {
         List<BotSM> bots = cohort(point);
         when(bots.getFirst().getChr().getParty()).thenReturn(mock(Party.class));
         when(queue.hasPendingInvite(bots.get(1).getChr())).thenReturn(true);
+        var lobby = lobby(point, type, channel);
 
-        lobby(point, type, channel).tick(bots, FIRST_TICK);
+        lobby.tick(bots, FIRST_TICK);
+        spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(point, type, channel, List.of(110)));
+        spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(eq(point), eq(type), eq(channel), anyList()));
 
-        spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(
-                point, type, channel, List.of(110, 120)));
+        // The first recruit has already joined a party, so both careers are still missing.
+        lobby.tick(bots, FIRST_TICK + 30_000L);
+        spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(point, type, channel, List.of(120)));
+        spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(eq(point), eq(type), eq(channel), anyList()), times(2));
         generation.verifyNoInteractions();
     }
 
@@ -336,8 +341,8 @@ class PqLobbyRotationTest {
             for (Channel ch : List.of(channel, second)) {
                 for (var point : points) {
                     var type = PqBotSpawner.botTypeFor(point.name());
-                    var paths = PqBotSpawner.recruitPaths(point);
-                    spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(point, type, ch, paths));
+                    int firstPath = PqBotSpawner.recruitPaths(point).getFirst();
+                    spawner.verify(() -> PqBotSpawner.spawnRecruitBatch(point, type, ch, List.of(firstPath)));
                 }
             }
             spawner.clearInvocations();
