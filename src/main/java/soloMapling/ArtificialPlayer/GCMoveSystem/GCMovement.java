@@ -736,9 +736,7 @@ public final class GCMovement {
             BotAuraState.cancelHidesForAction(bot);
             if (st != null) {
                 st.attackMovementLockUntilMs = Math.max(st.attackMovementLockUntilMs, until);
-                st.coarsePlan = null;
-                st.coarsePlanTarget = null;
-                st.coarseActive = false;
+                clearCoarsePlan(st);
                 BotContactDamage.markAlerted(st);
                 if (isGrounded(st) && st.portalDropAtMs == 0L) {
                     BotPhysicsEngine.idleOnGround(st, bot);
@@ -750,6 +748,48 @@ public final class GCMovement {
         } finally {
             lock.unlock();
         }
+    }
+
+    /** Apply a skill's self-displacement without releasing its movement hold or replacing the move goal. */
+    public static void displaceOnHit(Character bot, MapleMap map, Point target) {
+        BotMovementState st = STATES.get(bot.getId());
+        ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
+        lock.lock();
+        try {
+            if (bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getObjectId()) != bot) return;
+            if (st != null ? st.tickStopped || st.climbing || st.portalDropAtMs > 0L
+                    : MovementCommands.isBotMoving(bot) || CharacterStance.isClimbing(bot.getStance())) return;
+
+            Point ground = BotPhysicsEngine.findGroundPoint(map, target);
+            if (st == null) {
+                // A bot without a physics tick needs to finish on the ground.
+                Point destination = ground != null ? ground : target;
+                Foothold fh = BotPhysicsEngine.findGroundFoothold(map, destination);
+                int stance = bot.isFacingLeft() ? CharacterStance.STAND_LEFT_STANCE : CharacterStance.STAND_RIGHT_STANCE;
+                bot.setPosition(destination);
+                bot.setStance(stance);
+                BotMovementManager.sendMovementPacket(bot, new BotPhysicsEngine.MovementSnapshot(0, 0, stance),
+                        fh != null ? fh.getId() : 0);
+                return;
+            }
+
+            boolean airborne = ground == null || Math.abs(ground.y - target.y) > BotPhysicsEngine.GROUND_LINE_SLACK_PX;
+            long attackUntilMs = st.attackMovementLockUntilMs;
+            BotPhysicsEngine.teleportTo(st, bot, airborne ? target : ground, airborne);
+            BotMovementManager.resetEntryStateAfterTeleport(st);
+            clearCoarsePlan(st); // a late impact can interrupt a walk that resumed after the attack
+            st.attackMovementLockUntilMs = attackUntilMs;
+            BotMovementManager.broadcastMovement(st);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private static void clearCoarsePlan(BotMovementState st) {
+        st.coarsePlan = null;
+        st.coarsePlanTarget = null;
+        st.coarseActive = false;
+        st.coarseRegionId = -1;
     }
 
     public static boolean isAttacking(Character bot) {

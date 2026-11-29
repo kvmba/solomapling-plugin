@@ -895,8 +895,16 @@ final class BotPhysicsEngine {
     }
 
     static void teleportTo(BotMovementState entry, Character bot, Point position) {
+        teleportTo(entry, bot, position, false);
+    }
+
+    static void teleportTo(BotMovementState entry, Character bot, Point position, boolean airborne) {
         bot.setPosition(position);
         clearMovementState(entry, position);
+        if (airborne) {
+            entry.inAir = true;
+            entry.fallPeakPhysY = position.y;
+        }
         syncCharacterState(entry);
     }
 
@@ -907,12 +915,7 @@ final class BotPhysicsEngine {
      * airborne tick lands it and broadcasts the fall. Use only when ground exists below spawn.
      */
     static void beginPortalDrop(BotMovementState entry, Character bot, Point spawn) {
-        bot.setPosition(spawn);
-        clearMovementState(entry, spawn);
-        entry.inAir = true;
-        entry.velY = 0f;
-        entry.fallPeakPhysY = spawn.y;
-        syncCharacterState(entry);
+        teleportTo(entry, bot, spawn, true);
     }
 
     static void markDead(BotMovementState entry, Character bot) {

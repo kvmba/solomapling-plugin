@@ -9,6 +9,7 @@ import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
 import org.gms.client.status.MonsterStatusEffect;
 import org.gms.constants.game.CharacterStance;
+import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Fighter;
 import org.gms.constants.skills.Hunter;
 import org.gms.config.GameConfig;
@@ -212,10 +213,95 @@ class LpqReviewRegressionTest {
         verify(mob).showHitReaction(bot, criticalDamage, impactDelay == 0 ? 300 : 0);
     }
 
-    @Test
-    void aMissDoesNotInventAMobHitReaction() throws Exception {
+    private enum FarthestTarget { HIT, DESPAWNED_BEFORE_IMPACT, DESPAWNED_DURING_IMPACT }
+
+    @ParameterizedTest
+    @CsvSource({"-1, HIT", "1, DESPAWNED_BEFORE_IMPACT", "1, DESPAWNED_DURING_IMPACT"})
+    void backspinDisplacesToTheFarthestMobThatWasHit(int side, FarthestTarget farthest) throws Exception {
         MapleMap map = attackMap();
-        createBot(map, new Point(0, 0), Job.BEGINNER);
+        Point origin = new Point(300, 0);
+        createBot(map, origin, Job.BRAWLER);
+        state.alertResetScheduled = true;
+        ObserverTracker.markObservedNow(map);
+        GCMovement.move(bot, 700, 0);
+
+        Monster near = monster(9300005, 99170, new Point(origin.x + side * 30, 0));
+        Monster middle = monster(9300005, 99171, new Point(origin.x + side * 60, 0));
+        Monster far = monster(9300005, 99172, new Point(origin.x + side * 90, 0));
+        Monster outsideCap = monster(9300005, 99173, new Point(origin.x + side * 120, 0));
+        inject(map, bot);
+        for (Monster mob : List.of(outsideCap, middle, far, near)) {
+            inject(map, mob);
+            when(mob.getStati(MonsterStatus.SHOWDOWN)).thenReturn(null);
+        }
+
+        Monster landing = farthest == FarthestTarget.HIT ? far : middle;
+        Point destination = landing.getPosition();
+        when(landing.dropsDisabled()).thenReturn(true);
+        when(landing.damage(eq(bot), anyInt(), eq(false))).thenReturn(true);
+        doAnswer(inv -> {
+            map.removeMapObject(landing);
+            return null;
+        }).when(map).killMonster(landing, bot, false, 1);
+        if (farthest == FarthestTarget.DESPAWNED_DURING_IMPACT) {
+            when(far.dropsDisabled()).thenAnswer(inv -> {
+                map.removeMapObject(far);
+                return true;
+            });
+        }
+
+        try (var timer = mockStatic(BotTiming.class); var attacks = mockStatic(BotAttack.class)) {
+            attacks.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(WeaponType.KNUCKLE);
+            var attack = farthest == FarthestTarget.HIT ? BotAttackDriver.botAttack(bot) : BotAttackDriver.forceAoe(bot);
+            assertTrue(attack.pending(), attack.reason());
+            assertEquals(origin, bot.getPosition());
+            long attackUntil = state.attackMovementLockUntilMs;
+            if (farthest == FarthestTarget.DESPAWNED_BEFORE_IMPACT) map.removeMapObject(far);
+
+            var impact = ArgumentCaptor.forClass(Runnable.class);
+            timer.verify(() -> BotTiming.after(eq(320L), impact.capture()));
+            MovementClock.advance(320);
+            try (var config = mockStatic(GameConfig.class)) {
+                impact.getValue().run();
+            }
+
+            verify(map).killMonster(landing, bot, false, 1);
+            verify(outsideCap, never()).damage(any(), anyInt(), anyBoolean());
+            if (farthest != FarthestTarget.HIT) verify(far, never()).damage(any(), anyInt(), anyBoolean());
+            assertEquals(destination, bot.getPosition());
+            assertEquals(destination.x, state.lastBroadcastX);
+            assertEquals(-side, state.facingDir);
+            assertEquals(attackUntil, state.attackMovementLockUntilMs);
+            assertEquals(new Point(700, 0), state.moveTarget);
+            tick();
+            assertEquals(destination, bot.getPosition(), "chase must wait for the rest of the attack animation");
+        }
+    }
+
+    @Test
+    void aLateBackspinDisplacementRestartsTheCoarseWalkFromTheLanding() throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.BRAWLER);
+        inject(map, bot);
+        GCMovement.move(bot, 700, 0);
+        runTick();
+        assertTrue(state.coarseActive);
+        MovementClock.advance(500);
+        runTick();
+
+        Point destination = new Point(bot.getPosition().x + 120, 0);
+        GCMovement.displaceOnHit(bot, map, destination);
+        assertEquals(destination, bot.getPosition());
+        runTick();
+        assertEquals(destination, bot.getPosition(), "the next walk must start from the landing");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, Brawler.BACK_SPIN_BLOW})
+    void aMissDoesNotCauseHitReactionOrDisplacement(int skillId) throws Exception {
+        MapleMap map = attackMap();
+        Point origin = new Point(0, 0);
+        createBot(map, origin, Job.BEGINNER);
         state.alertResetScheduled = true;
         Monster mob = monster(9300005, 99171, new Point(30, 0));
         inject(map, bot);
@@ -223,13 +309,14 @@ class LpqReviewRegressionTest {
         when(mob.getStati(any())).thenReturn(null);
         try (var timer = mockStatic(BotTiming.class)) {
             assertEquals(PENDING, BotAttackEffects.meleeStrike(bot, Map.of(mob, List.of(0, 0)),
-                    0, 0, 5, 0, 4, (short) 300));
+                    skillId, skillId == 0 ? 0 : 20, 5, 0, 4, (short) 300));
             var impact = ArgumentCaptor.forClass(Runnable.class);
             timer.verify(() -> BotTiming.after(eq(300L), impact.capture()));
             impact.getValue().run();
         }
         verify(mob).damage(bot, 0, false);
         verify(mob, never()).showHitReaction(any(), anyInt(), anyInt());
+        assertEquals(origin, bot.getPosition());
     }
 
     @Test

@@ -1576,7 +1576,7 @@ class BotMovementManager {
         return idx >= 0 ? idx + 1 : -1;
     }
 
-    private static void sendMovementPacket(Character bot, BotPhysicsEngine.MovementSnapshot snapshot, int fhId) {
+    static void sendMovementPacket(Character bot, BotPhysicsEngine.MovementSnapshot snapshot, int fhId) {
         byte[] data = new byte[15];
         data[0] = 1;
         int x = bot.getPosition().x;

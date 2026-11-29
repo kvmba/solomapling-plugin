@@ -11,6 +11,7 @@ import org.gms.client.status.MonsterStatusEffect;
 import org.gms.config.GameConfig;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.constants.skills.Bishop;
+import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.FPWizard;
 import org.gms.constants.skills.Hunter;
@@ -216,7 +217,7 @@ public final class BotAttackEffects {
         }
         Map<Monster, List<Integer>> liveHits = hits;
         for (Monster mob : hits.keySet()) {
-            if (!mob.isAlive() || map.getMapObject(mob.getObjectId()) != mob) {
+            if (!isLiveTarget(map, mob)) {
                 if (hits.size() == 1) return;
                 if (liveHits == hits) liveHits = new LinkedHashMap<>(hits);
                 liveHits.remove(mob);
@@ -227,10 +228,18 @@ public final class BotAttackEffects {
         }
     }
 
+    private static boolean isLiveTarget(MapleMap map, Monster mob) {
+        return mob.isAlive() && map.getMapObject(mob.getObjectId()) == mob;
+    }
+
     private static StrikeResult applyHits(Character bot, MapleMap map, Map<Monster, List<Integer>> hits, int skillId,
                                           short hitDelay, Consumer<Map<Monster, List<Integer>>> onLanded) {
         boolean anyKilled = false;
+        Point backspinOrigin = skillId == Brawler.BACK_SPIN_BLOW ? bot.getPosition() : null;
+        Point backspinDestination = null;
+        double farthestDistanceSq = 0;
         for (Map.Entry<Monster, List<Integer>> hit : hits.entrySet()) {
+            Monster mob = hit.getKey();
             int total = 0;
             int hitDamage = 0;
             for (int line : hit.getValue()) {
@@ -238,10 +247,21 @@ public final class BotAttackEffects {
                 total += damage;
                 hitDamage = Math.max(hitDamage, damage);
             }
-            if (applyDamageAndLoot(bot, map, hit.getKey(), total, hitDamage, hitDelay, skillId)) {
+            // Capture the contact point before damage can kill or displace this target.
+            Point contact = backspinOrigin != null && hitDamage > 0 && mob.isAlive() ? mob.getPosition() : null;
+            StrikeResult result = applyDamageAndLoot(bot, map, mob, total, hitDamage, hitDelay, skillId);
+            if (result == StrikeResult.KILLED) {
                 anyKilled = true;
             }
+            if (contact != null && result != StrikeResult.REJECTED) {
+                double distanceSq = backspinOrigin.distanceSq(contact);
+                if (distanceSq > farthestDistanceSq) {
+                    farthestDistanceSq = distanceSq;
+                    backspinDestination = contact;
+                }
+            }
         }
+        if (backspinDestination != null) GCMovement.displaceOnHit(bot, map, backspinDestination);
         // A landed swing charges a brawler's energy bar (the host adds 102 per mob hit in its own
         // handler). No-op for every other job, so the ordinary bot pays one job check per strike.
         BotEnergyCharge.onAttackLanded(bot, hits.size());
@@ -290,7 +310,7 @@ public final class BotAttackEffects {
                 skill, skillLevel, facingMask,
                 /* numAttackedAndDamage */ (1 << 4) | 1,
                 targets, BotAttackData.DEFAULT_ATTACK_SPEED, bodyActionId, /* display */ 0), false);
-        return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0, skill);
+        return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0, skill) == StrikeResult.KILLED;
     }
 
     /*
@@ -302,7 +322,7 @@ public final class BotAttackEffects {
         if (bot == null || bot.getMap() == null || target == null || !target.isAlive() || damage <= 0) {
             return false;
         }
-        return applyDamageAndLoot(bot, bot.getMap(), target, damage, damage, (short) 0, 0);
+        return applyDamageAndLoot(bot, bot.getMap(), target, damage, damage, (short) 0, 0) == StrikeResult.KILLED;
     }
 
     private static void applySurvivingHitEffects(Character bot, Monster target, int hitDamage,
@@ -323,20 +343,23 @@ public final class BotAttackEffects {
     }
 
     /* Apply HP damage; on death, credit EXP + the death broadcast (no vanilla drops) and spawn our own loot. */
-    private static boolean applyDamageAndLoot(Character bot, MapleMap map, Monster target, int damage, int hitDamage,
-                                              short hitDelay, int skillId) {
+    private static StrikeResult applyDamageAndLoot(Character bot, MapleMap map, Monster target, int damage, int hitDamage,
+                                                   short hitDelay, int skillId) {
+        boolean backspin = skillId == Brawler.BACK_SPIN_BLOW;
         if (AriantPqData.isArena(map.getId())) {
             // Another hit can make it catchable during this swing's flight. Recheck under the
             // host's damage lock and keep at least 1 HP even when the rolled damage is lethal.
             target.lockMonster();
             try {
-                if (!AriantPqData.canWeaken(target)) return false;
+                if (!AriantPqData.canWeaken(target) || (backspin && !isLiveTarget(map, target))) {
+                    return StrikeResult.REJECTED;
+                }
                 target.damage(bot, damage, true);
             } finally {
                 target.unlockMonster();
             }
             applySurvivingHitEffects(bot, target, hitDamage, hitDelay, skillId);
-            return false;
+            return StrikeResult.HIT;
         }
         Map<Integer, Integer> expBefore = companionPartyExp(bot);
 
@@ -352,7 +375,15 @@ public final class BotAttackEffects {
                 : target.getStats().isFfaLoot() ? 2
                 : bot.getParty() != null ? 1 : 0);
 
-        boolean killed = target.damage(bot, damage, false); // register damage; false = allow death
+        // Backspin needs to distinguish a surviving hit from a target removed while the swing resolves.
+        if (backspin) target.lockMonster();
+        boolean killed;
+        try {
+            if (backspin && !isLiveTarget(map, target)) return StrikeResult.REJECTED;
+            killed = target.damage(bot, damage, false); // register damage; false = allow death
+        } finally {
+            if (backspin) target.unlockMonster();
+        }
         if (!killed) {
             applySurvivingHitEffects(bot, target, hitDamage, hitDelay, skillId);
         }
@@ -402,7 +433,7 @@ public final class BotAttackEffects {
             // walks over the pile and picks drops up one at a time (own + free-for-all), and any drop it
             // abandons expires via the normal map item lifetime. See TrainingBot loot handling + DropCommands.
         }
-        return killed;
+        return killed ? StrikeResult.KILLED : StrikeResult.HIT;
     }
 
     private static Map<Integer, Integer> companionPartyExp(Character bot) {
