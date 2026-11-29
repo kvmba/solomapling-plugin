@@ -815,6 +815,17 @@ class BotMovementManager {
     }
 
     private static MoveAction planGroundAction(BotMovementState entry, Foothold currentFh, Point botPos, Point targetPos) {
+        MapleMap map = entry.bot.getMap();
+        if (entry.graphWarmupFallback && targetPos != null
+                && targetPos.y > botPos.y + BotPhysicsEngine.cfg.MAX_SNAP_DROP) {
+            // A verified walk-off must keep its input before the stop controller treats lost
+            // ground as overshoot. Physics still checks the actual step and landing.
+            int walkOffStepX = calcStepX(map, entry.movementProfile, botPos.x, targetPos.x, true, 0, 0);
+            if (BotFallbackMovementManager.shouldWalkOffLedge(entry, botPos, targetPos, walkOffStepX)
+                    && !BotPhysicsEngine.isGroundStepBlockedByWall(map, botPos, walkOffStepX)) {
+                return MoveAction.walk(walkOffStepX);
+            }
+        }
         boolean directionalDrop = isDirectionalDropEdge(entry.navEdge);
         boolean approachingJump = entry.navEdge != null && entry.navEdge.type == BotNavigationGraph.EdgeType.JUMP;
         int stopDist = directionalDrop ? 0 : entry.navPreciseTarget ? preciseNavStopDist(entry.navEdge) : cfg.STOP_DIST;
@@ -844,7 +855,7 @@ class BotMovementManager {
             if (!insideNow) {
                 var held = BotPhysicsEngine.simulateLiveGroundMotion(entry, botPos, currentFh, dir);
                 int landingX = held.lostGround()
-                        ? botPos.x + dir * BotPhysicsEngine.walkStep(entry.bot.getMap(), entry.movementProfile)
+                        ? botPos.x + dir * BotPhysicsEngine.walkStep(map, entry.movementProfile)
                         : held.point().x;
                 // A lost-ground held sim IS the danger case (the momentum carries off the lip):
                 // its estimated landing overflies just the same, so it triggers the brake too.
@@ -854,7 +865,7 @@ class BotMovementManager {
                 }
             }
         }
-        boolean canWalkStep = BotPhysicsEngine.canWalkGroundStep(entry.bot.getMap(), botPos, currentFh, stepX);
+        boolean canWalkStep = BotPhysicsEngine.canWalkGroundStep(map, botPos, currentFh, stepX);
         if (!canWalkStep) {
             if (approachingJump) {
                 // The requested X offset is not this tick's stride. On an overlapping tread, a
@@ -862,12 +873,7 @@ class BotMovementManager {
                 var held = BotPhysicsEngine.simulateLiveGroundMotion(entry, botPos, currentFh, Integer.signum(stepX));
                 if (!held.lostGround() && held.state().hspeed() != 0.0) return MoveAction.walk(stepX);
             }
-            boolean blockedByWall = BotPhysicsEngine.isGroundStepBlockedByWall(entry.bot.getMap(), botPos, stepX);
-            if (!blockedByWall && BotFallbackMovementManager.shouldWalkOffLedge(entry, botPos, targetPos, stepX)) {
-                // Walk-off drops should keep walking in the authored direction until physics
-                // detects lost ground and transitions into a fall with preserved momentum.
-                return MoveAction.walk(stepX);
-            }
+            boolean blockedByWall = BotPhysicsEngine.isGroundStepBlockedByWall(map, botPos, stepX);
             // Ours (LPQ stage-1 shelf loop): a JUMP-window approach whose next full stride would
             // leave the platform. The intent step is clamped to the remaining distance, but the
             // ground physics integrates the real hspeed (a full walkStep) and ignores the clamp —

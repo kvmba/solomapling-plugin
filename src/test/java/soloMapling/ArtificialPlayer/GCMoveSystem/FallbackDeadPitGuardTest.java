@@ -1,9 +1,11 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
+import org.gms.client.Character;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
 import org.gms.property.ServiceProperty;
+import org.gms.provider.wz.WZFiles;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
 import org.gms.server.maps.MapleMap;
@@ -13,13 +15,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 
 import java.awt.Point;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * The bounded-drop rule must hold in the warmup fallback exactly as it does in the baked graph:
@@ -145,6 +154,107 @@ public class FallbackDeadPitGuardTest {
         boolean acted = BotFallbackMovementManager.tryImmediateAction(entry, new Point(-160, 0), terraceTarget);
         assertTrue(acted, "a 150px drop onto a terrace must stay allowed (graph caps at 200px)");
         assertTrue(entry.downJumpPending, "the fallback must queue the crouch for a legal drop");
+    }
+
+    @Test
+    void swimmersWalkOffBothEndsOfTheAquariumPlatforms() {
+        int mapId = 230000000;
+        assumeTrue(Files.isRegularFile(WZFiles.MAP.getBaseFile().resolve(BotNavigationMapLoader.getMapName(mapId) + ".xml")),
+                "The Aquarium regression requires GMS083 Map.wz data");
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(mapId);
+        assertTrue(map.isSwim());
+        BotNavigationGraphProvider.getGraph(map, BotMovementProfile.base());
+
+        // FH 44/48 and 126/135: departing toward these lower goals requires walking off the lip.
+        int[][] routes = {{-489, 100, -760, 474}, {-231, 100, -60, 340},
+                {160, 18, 151, 83}, {240, 4, 330, 340}};
+        MovementClock.useVirtual(100_000);
+        try {
+            for (int[] route : routes) {
+                Point start = new Point(route[0], route[1]);
+                Point target = new Point(route[2], route[3]);
+                BotMovementState entry = movingFallbackBot(map, start);
+                assertWalksOff(entry, start, target);
+                BotMovementManager.tickSwimming(entry, target);
+                assertTrue(entry.swimming);
+            }
+        } finally {
+            MovementClock.reset();
+        }
+    }
+
+    @Test
+    void aDryFallbackCanWalkOffOntoARecoverableTerrace() {
+        MapleMap map = terraceGeometry(230000990, 60);
+        Point start = new Point(0, 0);
+        Point target = new Point(13, 60);
+        BotMovementState entry = movingFallbackBot(map, start);
+        assertFalse(map.isSwim());
+        assertTrue(BotFallbackMovementManager.shouldWalkOffLedge(entry, start, target,
+                BotPhysicsEngine.walkStep(map, entry.movementProfile)));
+
+        MovementClock.useVirtual(100_000);
+        try {
+            assertWalksOff(entry, start, target);
+            for (int tick = 0; tick < 20 && entry.inAir; tick++) {
+                BotMovementManager.tickAirborne(entry, target);
+                MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
+            }
+            assertFalse(entry.inAir);
+            assertEquals(target.y, entry.bot.getPosition().y);
+        } finally {
+            MovementClock.reset();
+        }
+    }
+
+    @Test
+    void aDryFallbackStillRefusesToWalkOffIntoADeadPit() {
+        MapleMap map = terraceGeometry(230000991, 180);
+        Point start = new Point(0, 0);
+        Point target = new Point(13, 180);
+        BotMovementState entry = movingFallbackBot(map, start);
+        assertFalse(BotFallbackMovementManager.shouldWalkOffLedge(entry, start, target,
+                BotPhysicsEngine.walkStep(map, entry.movementProfile)));
+        BotMovementManager.tickGrounded(entry, target);
+        assertFalse(entry.inAir);
+        assertEquals(start.y, entry.bot.getPosition().y);
+    }
+
+    private static MapleMap terraceGeometry(int mapId, int lowerY) {
+        MapleMap map = new MapleMap(mapId, 0, 0, mapId, 0.0f);
+        map.setMapLineBoundings(-300, 350, -120, 260);
+        FootholdTree tree = new FootholdTree(new Point(-120, -300), new Point(260, 350));
+        tree.insert(new Foothold(new Point(-120, 0), new Point(0, 0), 1));
+        tree.insert(new Foothold(new Point(5, lowerY), new Point(260, lowerY), 2));
+        map.setFootholds(tree);
+        return map;
+    }
+
+    private static BotMovementState movingFallbackBot(MapleMap map, Point start) {
+        AtomicReference<Point> position = new AtomicReference<>(start);
+        Character bot = mock(Character.class, withSettings().stubOnly());
+        when(bot.getMap()).thenReturn(map);
+        when(bot.getHp()).thenReturn(50);
+        when(bot.getPosition()).thenAnswer(call -> position.get());
+        doAnswer(call -> {
+            position.set(call.getArgument(0));
+            return null;
+        }).when(bot).setPosition(any(Point.class));
+        BotMovementState entry = new BotMovementState(bot, null);
+        BotPhysicsEngine.resetMotion(entry, start);
+        entry.graphWarmupFallback = true;
+        entry.navPreciseTarget = true;
+        return entry;
+    }
+
+    private static void assertWalksOff(BotMovementState entry, Point start, Point target) {
+        for (int tick = 0; tick < 10 && !entry.inAir; tick++) {
+            BotMovementManager.tickGrounded(entry, target);
+            MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
+        }
+        Point stopped = entry.bot.getPosition();
+        assertTrue(entry.inAir && stopped.x != start.x,
+                () -> "Stuck at the lip: " + start + " -> " + target + ", stopped at " + stopped);
     }
 
     @Test
