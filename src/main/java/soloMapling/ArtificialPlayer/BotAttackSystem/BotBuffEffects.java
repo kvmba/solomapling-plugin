@@ -19,6 +19,7 @@ import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.server.StatEffect;
 import org.gms.server.maps.MapleMap;
+import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
@@ -430,15 +431,40 @@ public final class BotBuffEffects {
         return effect.getDuration();
     }
 
-    /** Apply the party side of a Heal cast already broadcast by the attack path. */
-    static void applyPartyHeal(Character bot, MapleMap map) {
-        Party party = bot.getParty();
-        if (party == null || bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getId()) != bot) return;
+    /** Restore the caster and eligible party members after the Heal cast is broadcast. */
+    static void applyHeal(Character bot, MapleMap map) {
+        if (bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getId()) != bot) return;
 
         StatEffect heal = BotDamageModel.effectFor(Cleric.HEAL, bot.getLevel());
         if (heal == null) return;
+
+        Party party = bot.getParty();
+        List<Character> targets = healTargets(bot, map, heal, party);
+        int maxHp = bot.getCurrentMaxHp();
+        int restoredHp = (int) (maxHp * (float) heal.getHp() / (100f * (targets.size() + 1)));
+        if (restoredHp > 0 && bot.getHp() < maxHp) {
+            // Use the same client binding as BotDeath.kill so recovery cannot revive a just-killed bot.
+            BotClientBinding.runWithBoundPlayer(bot, () -> {
+                if (bot.getMap() == map && bot.isAlive()) {
+                    bot.addHP(restoredHp);
+                }
+            });
+        }
+        for (Character target : targets) {
+            if (!isPresentForHeal(target, map) || !party.equals(target.getParty()) || !target.isAlive()) {
+                continue;
+            }
+            if (restoredHp > 0) target.addHP(restoredHp);
+            if (isPresentForHeal(target, map)) {
+                showReceivedBuff(target, Cleric.HEAL, map);
+            }
+        }
+    }
+
+    private static List<Character> healTargets(Character bot, MapleMap map, StatEffect heal, Party party) {
+        if (party == null) return List.of();
         Rectangle range = heal.getAttackBox(bot.getPosition(), bot.isFacingLeft());
-        if (range == null) return;
+        if (range == null) return List.of();
 
         List<Character> targets = new ArrayList<>();
         for (PartyCharacter member : party.getMembers()) {
@@ -450,18 +476,7 @@ public final class BotBuffEffects {
             }
             targets.add(target);
         }
-
-        // The host Heal formula includes the caster in the divisor.
-        int restoredHp = (int) (bot.getCurrentMaxHp() * (float) heal.getHp() / (100f * (targets.size() + 1)));
-        for (Character target : targets) {
-            if (!isPresentForHeal(target, map) || !party.equals(target.getParty()) || !target.isAlive()) {
-                continue;
-            }
-            if (restoredHp > 0) target.addHP(restoredHp);
-            if (isPresentForHeal(target, map)) {
-                showReceivedBuff(target, Cleric.HEAL, map);
-            }
-        }
+        return targets;
     }
 
     private static boolean isPresentForHeal(Character target, MapleMap map) {

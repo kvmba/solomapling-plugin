@@ -34,6 +34,8 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
+import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
@@ -300,14 +302,9 @@ class RangedShotArcTest {
 
     @Test
     void healRestoresNearbyLivingPartyMembersOncePerCastAndShowsTheEffect() throws Exception {
-        createBot(Job.CLERIC, new Point());
+        createHealBot(749);
         map = spy(map);
         when(bot.getMap()).thenReturn(map);
-        when(bot.getObjectId()).thenReturn(BOT_ID);
-        when(bot.getType()).thenReturn(MapObjectType.PLAYER);
-        when(bot.isAlive()).thenReturn(true);
-        when(bot.getCurrentMaxHp()).thenReturn(1_000);
-        inject(bot);
         Party party = new Party(42, new PartyCharacter());
         when(bot.getParty()).thenReturn(party);
         Character nearby = healTarget(party, 123, new Point(60, 0), true);
@@ -317,24 +314,28 @@ class RangedShotArcTest {
         map.removeMapObject(leftMap);
         Character changingChannel = healTarget(party, 127, new Point(120, 0), true);
         when(changingChannel.isLoggedInWorld()).thenReturn(false);
+        Monster living = inject(monster(9300170, 99450, new Point(20, 0)));
         Monster first = inject(monster(9300170, 99451, new Point(50, 0)));
         Monster second = inject(monster(9300170, 99452, new Point(80, 0)));
         when(first.getStats().isUndead()).thenReturn(true);
         when(second.getStats().isUndead()).thenReturn(true);
 
-        Skill heal = mock(Skill.class);
-        StatEffect effect = mock(StatEffect.class);
-        when(heal.getMaxLevel()).thenReturn(30);
-        when(heal.getEffect(30)).thenReturn(effect);
-        when(effect.getHp()).thenReturn((short) 300);
-        when(effect.getAttackBox(new Point(), false)).thenReturn(new Rectangle(-300, -200, 600, 400));
+        Skill heal = healSkill();
         try (MockedStatic<SkillFactory> skills = mockStatic(SkillFactory.class);
              MockedStatic<GCMovement> movement = mockStatic(GCMovement.class)) {
             skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
-            movement.when(() -> GCMovement.isEnabled(bot)).thenReturn(true);
-            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(false, true);
+            movement.when(() -> GCMovement.isMapObserved(map)).thenReturn(true);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt()))
+                    .thenReturn(false)
+                    .thenAnswer(cast -> {
+                        assertFalse(BotAttackDriver.tryPriorityHeal(bot), "the recovery tick cannot double-cast");
+                        return true;
+                    })
+                    .thenReturn(true);
 
             assertFalse(BotAttackDriver.botAttack(bot).hit(), "a rejected cast cannot heal");
+            assertEquals(0, BotAttackDriver.nextAttackEpochMs(BOT_ID));
+            verify(bot, never()).addHP(anyInt());
             verify(nearby, never()).addHP(anyInt());
             verify(nearby, never()).sendPacket(any());
             BotAttackDriver.AttackResult cast = BotAttackDriver.botAttack(bot);
@@ -343,6 +344,8 @@ class RangedShotArcTest {
 
         verify(first).damage(eq(bot), anyInt(), eq(false));
         verify(second).damage(eq(bot), anyInt(), eq(false));
+        verify(living, never()).damage(eq(bot), anyInt(), eq(false));
+        verify(bot).addHP(1_500);
         verify(nearby).addHP(1_500);
         byte[] ownEffect = PacketCreator.showOwnBuffEffect(Cleric.HEAL, 2).getBytes();
         byte[] foreignEffect = PacketCreator.showBuffEffect(nearby.getId(), Cleric.HEAL, 2).getBytes();
@@ -351,6 +354,51 @@ class RangedShotArcTest {
         for (Character excluded : List.of(outOfRange, defeated, leftMap, changingChannel)) {
             verify(excluded, never()).addHP(anyInt());
             verify(excluded, never()).sendPacket(any());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"749, true", "750, false", "751, false", "0, false"})
+    void priorityHealWorksSoloWithoutMonstersBelowSeventyFivePercent(int hp, boolean expected) throws Exception {
+        createHealBot(hp);
+        Skill heal = healSkill();
+        try (MockedStatic<SkillFactory> skills = mockStatic(SkillFactory.class);
+             MockedStatic<GCMovement> movement = mockStatic(GCMovement.class)) {
+            skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(true);
+            assertEquals(expected, BotAttackDriver.botAttack(bot).hit());
+        }
+        if (expected) {
+            verify(bot).addHP(3_000);
+        } else {
+            verify(bot, never()).addHP(anyInt());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void offscreenRecoveryTriesHealBeforeDrinkingWithoutFighting(boolean climbing) throws Exception {
+        createHealBot(600);
+        Monster undead = inject(monster(9300170, 99453, new Point(50, 0)));
+        when(undead.getStats().isUndead()).thenReturn(true);
+        Skill heal = healSkill();
+        try (MockedStatic<SkillFactory> skills = mockStatic(SkillFactory.class);
+             MockedStatic<GCMovement> movement = mockStatic(GCMovement.class);
+             MockedStatic<BotHelpers> bots = mockStatic(BotHelpers.class)) {
+            skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
+            movement.when(() -> GCMovement.isClimbing(bot)).thenReturn(climbing);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(true);
+            bots.when(() -> BotHelpers.isBot(bot)).thenReturn(true);
+
+            new BotPotionSim().tick(bot);
+        }
+        verify(undead, never()).damage(eq(bot), anyInt(), eq(false));
+        if (climbing) {
+            verify(bot, never()).addHP(anyInt());
+            verify(bot).updateHp(900);
+        } else {
+            verify(bot).addHP(3_000);
+            verify(bot, never()).updateHp(anyInt());
         }
     }
 
@@ -446,6 +494,27 @@ class RangedShotArcTest {
         when(bot.getParty()).thenReturn(null);
         attacks = mockStatic(BotAttack.class, org.mockito.Mockito.CALLS_REAL_METHODS);
         attacks.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(weapon);
+    }
+
+    private void createHealBot(int hp) throws Exception {
+        createBot(Job.CLERIC, new Point());
+        when(bot.getObjectId()).thenReturn(BOT_ID);
+        when(bot.getType()).thenReturn(MapObjectType.PLAYER);
+        when(bot.isAlive()).thenReturn(hp > 0);
+        when(bot.getHp()).thenReturn(hp);
+        when(bot.getCurrentMaxHp()).thenReturn(1_000);
+        when(bot.getMaxHp()).thenReturn(1_000);
+        inject(bot);
+    }
+
+    private static Skill healSkill() {
+        Skill heal = mock(Skill.class);
+        StatEffect effect = mock(StatEffect.class);
+        when(heal.getMaxLevel()).thenReturn(30);
+        when(heal.getEffect(30)).thenReturn(effect);
+        when(effect.getHp()).thenReturn((short) 300);
+        when(effect.getAttackBox(new Point(), false)).thenReturn(new Rectangle(-300, -200, 600, 400));
+        return heal;
     }
 
     private static Monster monster(int id, int oid, Point position) {

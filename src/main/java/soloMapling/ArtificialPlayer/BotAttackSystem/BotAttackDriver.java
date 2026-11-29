@@ -90,9 +90,7 @@ public final class BotAttackDriver {
     // a bot that cannot reach gets a firing ledge instead (BotAttackDriver.firingPositions).
     private static final double ARC_SLOPE = Math.tan(Math.toRadians(20)); // |dy| <= |dx| * ARC_SLOPE
 
-    // Cleric Heal (2301002) damages undead as an AoE in v83 (client-authoritative). A cleric-line bot
-    // casts it at an undead pack instead of its normal bolt; the MAGIC route renders the heal and applies
-    // real damage like any bot magic attack. Heal is not a charge skill, so magicChargeFor(-1) already fits.
+    // Cleric Heal (2301002) restores HP and damages nearby undead in the same cast.
     private static final BotAttackProfile HEAL_PROFILE = BotAttackProfile.magicAoe(Cleric.HEAL, 1);
 
     /*
@@ -127,15 +125,19 @@ public final class BotAttackDriver {
         }
     }
 
-    /* Which configured attack a swing uses: AUTO smart-picks; SINGLE/AOE/ULTIMATE force one slot. */
-    public enum Choice { AUTO, SINGLE, AOE, ULTIMATE }
+    /* AUTO smart-picks; HEAL can cast without a monster; SINGLE/AOE/ULTIMATE force one slot. */
+    public enum Choice { AUTO, HEAL, SINGLE, AOE, ULTIMATE }
 
     /*
-     * Cooldown-gated swing at the in-reach mobs (AUTO: AoE when 2+ mobs are in reach, else
-     * single). Cheap and safe to call every tick; most ticks do nothing. The FSM entry point.
+     * Cooldown-gated combat action: try priority Heal first, then pick an attack for the mobs in reach.
      */
     public static AttackResult botAttack(Character bot) {
         return attack(bot, false, Choice.AUTO);
+    }
+
+    /** Try self-recovery before falling back to a potion, even outside combat. */
+    public static boolean tryPriorityHeal(Character bot) {
+        return attack(bot, false, Choice.HEAL).hit();
     }
 
     /* Force the SINGLE-target attack now, ignoring cooldown (backs !bot attack <id>). */
@@ -312,8 +314,12 @@ public final class BotAttackDriver {
     }
 
     private static AttackResult attack(Character bot, boolean force, Choice choice) {
-        if (bot == null || bot.getMap() == null) {
+        MapleMap map = bot == null ? null : bot.getMap();
+        if (map == null) {
             return AttackResult.miss("bot or map is null");
+        }
+        if (choice == Choice.HEAL && !needsPriorityHeal(bot)) {
+            return AttackResult.miss("no need for Heal");
         }
         if (GCMovement.isClimbing(bot)) {
             return AttackResult.miss("climbing");
@@ -325,12 +331,23 @@ public final class BotAttackDriver {
         if (!force && status != null && status.blocksAttack()) {
             return AttackResult.miss("debuffed: cannot attack");
         }
+        int botId = bot.getId();
         long now = System.currentTimeMillis();
-        if (!force && now < nextAttackByBot.getOrDefault(bot.getId(), 0L)) {
+        Long previousAttackAt = nextAttackByBot.get(botId);
+        if (!force && previousAttackAt != null && now < previousAttackAt) {
             return AttackResult.miss("on cooldown");
         }
         if (!force && GCMovement.isAttacking(bot)) {
             return AttackResult.miss("attack animation");
+        }
+
+        if (choice == Choice.HEAL || (choice == Choice.AUTO && needsPriorityHeal(bot))) {
+            StatEffect heal = BotDamageModel.effectFor(Cleric.HEAL, bot.getLevel());
+            if (heal != null && heal.getHp() > 0 && map.getMapObject(botId) == bot) {
+                choice = Choice.HEAL;
+            } else if (choice == Choice.HEAL) {
+                return AttackResult.miss("Heal unavailable");
+            }
         }
 
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
@@ -358,7 +375,7 @@ public final class BotAttackDriver {
             return AttackResult.miss(bot.getJob() + " has no ultimate attack"
                     + (atks.ultimate() != null ? " (requires its 变身/海盗船 aura)" : ""));
         }
-        if (single == null && aoe == null && ultimate == null) {
+        if (choice != Choice.HEAL && single == null && aoe == null && ultimate == null) {
             return AttackResult.miss("no attack for job " + bot.getJob() + " / weapon " + weapon);
         }
 
@@ -368,9 +385,11 @@ public final class BotAttackDriver {
         }
         BotAttackProfile profile = selection.profile();
         boolean facingLeft = selection.facingLeft();
-        face(bot, facingLeft);
+        if (choice != Choice.HEAL) {
+            face(bot, facingLeft);
+        }
         List<Monster> targets = selection.targets();
-        if (targets.isEmpty()) {
+        if (targets.isEmpty() && choice != Choice.HEAL) {
             return AttackResult.miss(profile == HEAL_PROFILE ? "no undead in heal range"
                     : reachDiagnostic(bot, profile, weapon, facingLeft));
         }
@@ -452,6 +471,14 @@ public final class BotAttackDriver {
                 ? BotFinalAttack.skillIdFor(jobId, weapon) : 0;
         Consumer<Map<Monster, List<Integer>>> onLanded = followUpSkill == 0 ? null
                 : landed -> tryFinalAttack(bot, profile, weapon, followUpSkill, bodyActionId, facingMask, landed.keySet());
+        // The recovery and combat ticks can both choose a cast. Claim the shared cooldown before broadcasting.
+        long cooldownUntil = System.currentTimeMillis() + profile.cooldownMs;
+        if (!force) {
+            boolean claimed = previousAttackAt == null
+                    ? nextAttackByBot.putIfAbsent(botId, cooldownUntil) == null
+                    : nextAttackByBot.replace(botId, previousAttackAt, cooldownUntil);
+            if (!claimed) return AttackResult.miss("on cooldown");
+        }
         BotAttackEffects.StrikeResult result = switch (profile.route) {
             case CLOSE  -> BotAttackEffects.meleeStrike(bot, hits, skillId, profile.skillLevel,
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs, onLanded);
@@ -462,6 +489,7 @@ public final class BotAttackDriver {
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs);
         };
         if (result == BotAttackEffects.StrikeResult.REJECTED) {
+            if (!force) nextAttackByBot.remove(botId, cooldownUntil);
             return AttackResult.miss("attack rejected by movement state");
         }
 
@@ -474,11 +502,11 @@ public final class BotAttackDriver {
             BotDemonRider.apply(bot, skillId, hits);
         }
 
-        nextAttackByBot.put(bot.getId(), now + profile.cooldownMs);
+        if (force) nextAttackByBot.put(botId, cooldownUntil);
         if (selection.ultimate()) { // firing the throttled full-map nuke starts its long cooldown
-            nextUltimateByBot.put(bot.getId(), now + FULL_MAP_ULTIMATE_COOLDOWN_MS);
+            nextUltimateByBot.put(botId, now + FULL_MAP_ULTIMATE_COOLDOWN_MS);
         }
-        String label = targets.size() > 1
+        String label = targets.isEmpty() ? "Heal" : targets.size() > 1
                 ? targets.size() + " mobs (nearest '" + targets.get(0).getName() + "')"
                 : targets.get(0).getName();
         return result == BotAttackEffects.StrikeResult.PENDING ? AttackResult.pending(label, reported)
@@ -514,12 +542,23 @@ public final class BotAttackDriver {
             case SINGLE -> single;
             case AOE -> aoe;
             case ULTIMATE -> ultimate;
+            case HEAL -> HEAL_PROFILE;
             case AUTO -> single != null ? single : (aoe != null ? aoe : ultimate);
         };
         if (primary == null) return null;
         Point botPos = bot.getPosition();
         if (botPos == null) return null;
-        List<MapObject> candidates = bot.getMap().getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES);
+        MapleMap map = bot.getMap();
+        // Recovery still runs offscreen, where the grind loop accounts for combat arithmetically.
+        if (choice == Choice.HEAL && !GCMovement.isMapObserved(map)) {
+            return new AttackSelection(primary, List.of(), bot.isFacingLeft(), false);
+        }
+        List<MapObject> candidates = map.getMapObjectsInRange(botPos, SEEK_RANGE_SQ, MONSTER_TYPES);
+        if (choice == Choice.HEAL) {
+            boolean facingLeft = bot.isFacingLeft();
+            List<Monster> undead = undeadOnly(mobsInReach(bot, botPos, candidates, primary, weapon, facingLeft));
+            return new AttackSelection(primary, cap(undead, primary.numAttacked), facingLeft, false);
+        }
         Monster nearest = nearestMob(bot, botPos, candidates, primary, weapon);
         if (nearest == null) return null;
         boolean targetOnLeft = nearest.getPosition().x < botPos.x;
@@ -581,6 +620,15 @@ public final class BotAttackDriver {
         // unlocked it, so it must not get the doubled line count (which also inflates the damage).
         return BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()).contains(Hermit.SHADOW_PARTNER)
                 ? baseLines * 2 : baseLines;
+    }
+
+    private static boolean needsPriorityHeal(Character bot) {
+        Job job = bot.getJob();
+        if (job == null || !job.isA(Job.CLERIC) || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Cleric.HEAL)) {
+            return false;
+        }
+        int hp = bot.getHp();
+        return hp > 0 && 4L * hp < 3L * bot.getCurrentMaxHp();
     }
 
     // A cleric-line bot (Cleric/Priest/Bishop) whose nearest target is undead: cast Heal-as-damage instead

@@ -104,7 +104,7 @@ public final class BotAttackEffects {
     public static StrikeResult meleeStrike(Character bot, Map<Monster, List<Integer>> hits, int skillId,
                                            int skillLevel, int bodyActionId, int facingMask, int speed, short hitDelay,
                                            Consumer<Map<Monster, List<Integer>>> onLanded) {
-        if (notReady(bot, hits)) {
+        if (notReady(bot, hits, false)) {
             return StrikeResult.REJECTED;
         }
         Packet packet = PacketCreator.closeRangeAttack(bot, skillId, skillLevel, facingMask,
@@ -122,7 +122,7 @@ public final class BotAttackEffects {
     public static StrikeResult rangedStrike(Character bot, Map<Monster, List<Integer>> hits, int skillId,
                                             int skillLevel, int projectile, int bodyActionId, int facingMask,
                                             int speed, short hitDelay, Consumer<Map<Monster, List<Integer>>> onLanded) {
-        if (notReady(bot, hits)) {
+        if (notReady(bot, hits, false)) {
             return StrikeResult.REJECTED;
         }
         Packet packet = PacketCreator.rangedAttack(bot, skillId, skillLevel, facingMask,
@@ -143,11 +143,11 @@ public final class BotAttackEffects {
      */
     public static StrikeResult magicStrike(Character bot, Map<Monster, List<Integer>> hits, int skillId,
                                       int skillLevel, int bodyActionId, int facingMask, int speed, short hitDelay) {
-        if (notReady(bot, hits)) {
+        if (notReady(bot, hits, skillId == Cleric.HEAL)) {
             return StrikeResult.REJECTED;
         }
         Packet packet = PacketCreator.magicAttack(bot, skillId, skillLevel, facingMask,
-                numAttackedAndDamage(hits), toTargets(hits),
+                hits.isEmpty() ? 0 : numAttackedAndDamage(hits), toTargets(hits),
                 BotAttackData.magicChargeFor(skillId), speed, bodyActionId, 0);
         // Single-target v83 spells with a flying bolt (Skill.wz ball frames), not beams or hit-only casts.
         ImpactTiming timing = switch (skillId) {
@@ -158,8 +158,9 @@ public final class BotAttackEffects {
         return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing, null);
     }
 
-    private static boolean notReady(Character bot, Map<Monster, List<Integer>> hits) {
-        return bot == null || bot.getMap() == null || hits == null || hits.isEmpty() || GCMovement.isClimbing(bot);
+    private static boolean notReady(Character bot, Map<Monster, List<Integer>> hits, boolean allowEmpty) {
+        return bot == null || bot.getMap() == null || hits == null || (!allowEmpty && hits.isEmpty())
+                || GCMovement.isClimbing(bot);
     }
 
     /* numAttacked (mobs, high nibble) | numDamage (lines per mob, low nibble). */
@@ -185,7 +186,8 @@ public final class BotAttackEffects {
             return StrikeResult.REJECTED;
         }
         if (skillId == Cleric.HEAL) {
-            BotBuffEffects.applyPartyHeal(bot, map);
+            BotBuffEffects.applyHeal(bot, map);
+            if (hits.isEmpty()) return StrikeResult.HIT;
         }
         if (timing == ImpactTiming.IMMEDIATE) {
             // Unchanged routes still apply HP now and request the host's delayed hit pose.

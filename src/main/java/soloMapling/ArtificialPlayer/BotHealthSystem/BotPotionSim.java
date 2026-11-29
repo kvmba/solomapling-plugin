@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.BotHealthSystem;
 
 import org.gms.client.Character;
 import org.gms.util.PacketCreator;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -66,6 +67,9 @@ public final class BotPotionSim {
         int maxHp = bot.getCurrentMaxHp();
         if (maxHp <= 0 || bot.getHp() >= maxHp) {
             return; // already full - nothing to do
+        }
+        if (BotAttackDriver.tryPriorityHeal(bot)) {
+            return;
         }
         long now = System.currentTimeMillis();
         if (now < nextSipAtMs) {

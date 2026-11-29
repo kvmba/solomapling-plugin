@@ -17,6 +17,7 @@ import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
@@ -75,6 +76,9 @@ public final class CompanionSurvivalController {
         }
         nextCheckAt = now + CHECK_INTERVAL_MS;
 
+        if (BotAttackDriver.tryPriorityHeal(companion)) {
+            return true;
+        }
         if (now >= nextUseAt && useNeededPotion(companion)) {
             nextUseAt = now + USE_COOLDOWN_MS;
         }
