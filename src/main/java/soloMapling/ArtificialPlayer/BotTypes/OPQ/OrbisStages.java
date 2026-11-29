@@ -2,10 +2,13 @@ package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
 import org.gms.server.maps.Reactor;
+import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.PartyQuest.PositionCombination;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
+import soloMapling.Environment.BotMessages;
 
 import java.awt.Point;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -178,26 +181,8 @@ public final class OrbisStages {
     }
 
     // =========================================================================
-    // Stage 7 - break the scars (tower), then settle Papa Pixie's room
+    // Stage 7 - assemble the statue in the tower, then settle Papa Pixie's room
     // =========================================================================
-
-    /**
-     * Break all six scar reactors in the tower.
-     *
-     * <p>These sit in the tower itself rather than a room, and none of them has a script:
-     * Eak's {@code isStatueComplete} only asks whether each reactor's state has moved off
-     * zero, so hitting each once is the entire mechanic. Eak will not send the party on to
-     * Papa Pixie until all six are done.
-     */
-    public static void breakScars(Character bot) {
-        for (Point spot : OrbisPqData.SCAR_SPOTS) {
-            Reactor reactor = nearestReactorInRange(bot, OrbisPqData.SCAR_FIRST, OrbisPqData.SCAR_LAST, spot);
-            if (reactor != null && reactor.getState() == 0
-                    && !PqActions.hitReactor(bot, reactor.getObjectId())) {
-                return;
-            }
-        }
-    }
 
     // Leave the spring's final statue piece for the leader: the room's exit checks their inventory.
     static final int[] PAPA_LOOT = {OrbisPqData.PAPA_MEDAL, OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED};
@@ -250,20 +235,39 @@ public final class OrbisStages {
     }
 
     // =========================================================================
-    // Stage 8 - the last piece onto the statue base
+    // Statue assembly - six pieces before Papa Pixie, then the last piece on the base
     // =========================================================================
 
-    /**
-     * Put the final piece on the statue base.
-     *
-     * <p>The base ({@code 2006001}, "minerva") is item-triggered on one {@code 4001055}; dropping
-     * it inside the base's box is what spawns Minerva, clears the quest and sets
-     * {@code statusStg8}. Hitting the base would do nothing, so this walks to it and drops. The
-     * landing point already accounts for the drop re-seating itself 85px down onto the floor,
-     * which is inside the box - see {@link OrbisPqData#STATUE_BASE_SPOT}.
-     */
-    public static void placeFinalPiece(Character bot) {
-        feedReactor(bot, OrbisPqData.STATUE_BASE_REACTOR, OrbisPqData.STATUE_PIECE_8);
+    private static final int DROP_FLOOR_LOOKUP_OFFSET_PX = 85;
+
+    /** Fit what the bot is carrying first, then recover a misplaced piece the leader dropped. */
+    static void fitStatuePieces(Character bot, boolean finalPiece) {
+        var tower = bot.getMap();
+        int first = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_FIRST;
+        int last = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_LAST;
+        var missing = new HashMap<Integer, Point>();
+        for (Reactor reactor : tower.getReactorsByIdRange(first, last)) {
+            if (!reactor.isAlive() || reactor.getReactorType() != 100) continue;
+            var required = reactor.getReactItem(reactor.getEventState());
+            if (required == null) continue;
+            int itemId = required.getLeft();
+            // Start the host's floor search at the top of the trigger. Scar4 has a shelf
+            // above its box that catches drops aimed directly at the reactor's position.
+            var area = reactor.getArea();
+            Point origin = new Point(reactor.getPosition().x, area.y + DROP_FLOOR_LOOKUP_OFFSET_PX);
+            if (PqActions.countItem(bot, itemId) < required.getRight()) {
+                Point floor = tower.calcDropPos(new Point(origin), origin);
+                if (area.contains(floor)) missing.put(itemId, floor);
+            } else if (PqActions.feedReactorStep(bot, reactor, itemId, origin)
+                    == PqActions.FeedResult.WORKING) return;
+        }
+        if (missing.isEmpty() || bot.getMap() != tower) return;
+        var instance = tower.getEventInstance();
+        Character leader = instance == null ? null : instance.getLeader();
+        if (leader != null && PqActions.collectMisplacedOfferings(bot, missing, leader)
+                == PqActions.LootBeat.PICKED_UP) {
+            SocialCommands.BotSpeak(bot, BotMessages.get("opq.statue_piece_recovered"));
+        }
     }
 
     // =========================================================================
@@ -277,13 +281,5 @@ public final class OrbisStages {
         } else {
             PqActions.attack(bot);
         }
-    }
-
-    private static Reactor nearestReactorInRange(Character bot, int firstId, int lastId, Point spot) {
-        return bot.getMap().getAllReactors().stream()
-                .filter(r -> r.getId() >= firstId && r.getId() <= lastId)
-                .min((a, b) -> Double.compare(
-                        a.getPosition().distance(spot), b.getPosition().distance(spot)))
-                .orElse(null);
     }
 }

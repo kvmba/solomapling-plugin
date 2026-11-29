@@ -1733,6 +1733,11 @@ public final class GCMovement {
         return canReach(bot, x, y, BotMovementCapabilities.of(bot));
     }
 
+    /** Check the next leg of a route, such as carrying a pickup from its floor to a reactor. */
+    public static boolean canPathBetween(Character bot, Point start, Point target) {
+        return canReach(bot, start, target.x, target.y, BotMovementCapabilities.of(bot));
+    }
+
     /**
      * As {@link #canPathTo}, asking only about ordinary traversal - walking, jumping, dropping and
      * ropes, with this body's class movement skill filtered out.
@@ -1750,8 +1755,12 @@ public final class GCMovement {
     }
 
     private static boolean canReach(Character bot, int x, int y, BotMovementCapabilities capabilities) {
+        return canReach(bot, bot == null ? null : bot.getPosition(), x, y, capabilities);
+    }
+
+    private static boolean canReach(Character bot, Point start, int x, int y, BotMovementCapabilities capabilities) {
         var map = bot == null ? null : bot.getMap();
-        if (map == null || bot.getPosition() == null) {
+        if (map == null || start == null) {
             return true;
         }
         BotNavigationGraph graph =
@@ -1762,8 +1771,9 @@ public final class GCMovement {
         // Same platform = a plain walk, no edge chain needed - and MovementPlan.inMap answers
         // null for exactly that case (nothing to plan), so it must be checked for itself or
         // every same-platform target would read as unreachable.
-        int from = graph.findRegionId(map, bot.getPosition());
-        int to = graph.findRegionId(map, new Point(x, y));
+        Point target = new Point(x, y);
+        int from = graph.findRegionId(map, start);
+        int to = graph.findRegionId(map, target);
         if (from >= 0 && from == to) {
             return true;
         }
@@ -1773,8 +1783,7 @@ public final class GCMovement {
         // makes a bot hold a room it can never enter. Seedless on purpose: this is a REACHABILITY
         // question, and the per-bot route jitter would make the answer depend on which of two
         // equally-priced routes that bot happens to prefer.
-        return BotNavigationManager.findPath(graph, map, bot.getPosition(), from, to,
-                new Point(x, y), capabilities) != null;
+        return BotNavigationManager.findPath(graph, map, start, from, to, target, capabilities) != null;
     }
 
     /**

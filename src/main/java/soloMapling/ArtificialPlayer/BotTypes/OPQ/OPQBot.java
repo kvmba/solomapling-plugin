@@ -360,7 +360,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             if (mapId == OPQConstants.OPQ_STAGE_1 && readEimInt("statusStg0", -1) == 1) {
                 stopRoomWork();
                 transitionTo(OPQBotState.STAGE_1_TRANSITION, "Eak opened the tower route");
-                handleStage1Transition();
+                // Eak has moved the party to the upper platform; each member takes in00.
+                var door = map.getPortal("in00");
+                if (door != null) PqActions.walkThroughPortal(getChr(), door);
                 return;
             }
             if (mapId == OPQConstants.OPQ_STAGE_2) {
@@ -369,7 +371,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     stopRoomWork();
                     sharedContext.putBoxAssignment(getChr().getId(), null);
                     transitionTo(OPQBotState.STAGE_2_WAIT, "the music box has accepted its record");
-                    if (musicStatus >= 1 && leaderMap != mapId && OrbisPqData.isOrbisRoom(leaderMap)) {
+                    if (musicStatus >= 1) {
                         walkOutOfCurrentRoom();
                     } else {
                         PqActions.waitNearStageNpc(getChr(), OrbisPqData.EAK);
@@ -406,10 +408,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 handleStage1DropItems();
                 break;
             case STAGE_1_WAIT:
-                handleStage1Wait();
-                break;
             case STAGE_1_TRANSITION:
-                handleStage1Transition();
+                handleStage1Wait();
                 break;
             case MIDDLE_STAGE:
                 handleMiddleStage();
@@ -745,24 +745,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
     }
 
-    private void handleStage1Transition() {
-        Character bot = getChr();
-        Character leader = PqActions.partyLeader(bot);
-        MapleMap here = bot.getMap();
-        MapleMap target = leader == null ? null : leader.getMap();
-        if (target == null || here.getEventInstance() != target.getEventInstance()
-                || !OrbisPqData.isOrbisRoom(target.getId())) {
-            return;
-        }
-        // Eak moves the team to the top platform; the tower is reached via in00 even when
-        // the leader has already left it for another room.
-        var door = here.getPortal("in00");
-        if (door != null) {
-            if (target == here) PqActions.walkToPortal(bot, door);
-            else if (target.getId() != OPQConstants.OPQ_STAGE_1) PqActions.walkThroughPortal(bot, door);
-        }
-    }
-
     // =========================================================================
     // Phase: the stages between the clouds and the music box
     // =========================================================================
@@ -775,57 +757,42 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      * rest: the walkway, the storage room, the sealed room's platforms, the lounge and the
      * levers, plus the tower work (the six scar reactors and the statue base) in between.
      *
-     * <p>Which stage is current is read from the instance's own flags rather than guessed
-     * from the map, because several stages share a map and the flags are the only thing that
-     * says what is still outstanding. The bot stays with the leader: if the leader is not in
-     * the room this stage lives in, the bot walks back to the tower and over, which is how a
-     * player moves between rooms too.
+     * <p>The instance's flags decide which stage is outstanding. Once Eak approves a room,
+     * the bot uses the tower to reach the next stage even if the leader is still at the NPC.
      */
     private void handleMiddleStage() {
         sharedContext_trySetPhase(OPQPhase.STAGE_2);
-        if (rallyInClearedRoom()) return;
+        Character bot = getChr();
+        if (bot.getMapId() == OrbisPqData.STAGE_PAPA) {
+            if (readEimInt("statusStg7", -1) == 1) {
+                stopRoomWork();
+                // Only the leader carrying the last piece can take this door and warp the team.
+                var door = bot.getMap().getPortal("in00");
+                if (door != null) PqActions.walkToPortal(bot, door);
+            } else {
+                OrbisStages.feedPapaReactors(bot);
+            }
+            return;
+        }
 
         int stage = currentMiddleStage();
-        int here = getChr().getMapId();
-        if ((stage != 5 && OrbisPqData.LOUNGE_ROOMS.contains(here))
-                || (stage != 6 && here == OrbisPqData.STAGE_UP)) {
-            stopRoomWork();
-        }
         if (stage < 0) {
-            // Nothing outstanding that the bot can see: hand back to the exit logic, which
-            // follows the leader out when the run is over.
+            stopRoomWork();
             transitionTo(OPQBotState.EXIT_DETECT, "no middle stage outstanding");
             return;
         }
 
-        // The tower work needs no room: the scars are in the tower itself, and the statue
-        // base is the tower's own pedestal.
-        if (stage == OrbisStages.SCARS_STAGE) {
-            if (getChr().getMapId() != OrbisPqData.TOWER_MAP) {
+        if (stage == OrbisStages.SCARS_STAGE || stage == OrbisStages.STATUE_STAGE) {
+            if (bot.getMapId() != OrbisPqData.TOWER_MAP) {
                 walkToTower();
                 return;
             }
-            OrbisStages.breakScars(getChr());
-            waitFor(OPQConstants.NAVIGATE_SETTLE_MS);
+            OrbisStages.fitStatuePieces(bot, stage == OrbisStages.STATUE_STAGE);
             return;
         }
-        if (stage == OrbisStages.STATUE_STAGE) {
-            if (getChr().getMapId() != OrbisPqData.TOWER_MAP) {
-                walkToTower();
-                return;
-            }
-            OrbisStages.placeFinalPiece(getChr());
-            waitFor(OPQConstants.NAVIGATE_SETTLE_MS);
-            return;
-        }
-        // Papa Pixie's room is not on the tower's portal list - Eak warps the party there -
-        // so the bot rides along with the leader and works the room once it arrives.
+        // Eak warps the team into Papa Pixie's room from the tower.
         if (stage == OrbisStages.PAPA_STAGE) {
-            if (getChr().getMapId() != OrbisPqData.STAGE_PAPA) {
-                followLeaderIntoPapaRoom();
-                return;
-            }
-            OrbisStages.feedPapaReactors(getChr());
+            followLeaderIntoPapaRoom();
             return;
         }
 
@@ -852,29 +819,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         doRoomWork(stage);
     }
 
-    /** Like LPQ, regroup at the turn-in post before following the leader out of a cleared room. */
-    private boolean rallyInClearedRoom() {
-        Character bot = getChr();
-        int stage = switch (bot.getMapId()) {
-            case OrbisPqData.STAGE_WALKWAY -> 1;
-            case OrbisPqData.STAGE_STORAGE -> 2;
-            case OrbisPqData.STAGE_SEALED -> 4;
-            case OrbisPqData.STAGE_LOUNGE -> 5;
-            case OrbisPqData.STAGE_UP -> 6;
-            case OrbisPqData.STAGE_PAPA -> 7;
-            default -> 0;
-        };
-        if (stage == 0 || readEimInt("statusStg" + stage, -1) != 1) return false;
-        Character leader = PqActions.partyLeader(bot);
-        if (leader == null || leader.getMap() != bot.getMap()) return false;
-        stopRoomWork();
-        if (stage == 4) PqActions.waitNearPuzzleNpc(bot, OrbisPqData.EAK);
-        else PqActions.waitNearStageNpc(bot, OrbisPqData.EAK);
-        return true;
-    }
-
     private void stopRoomWork() {
         Character bot = getChr();
+        if (bot.getMapId() == OrbisPqData.STAGE_LOUNGE) lounge.stopWalking(bot);
         upwardPassage.stopWalking(bot);
         PqActions.armReactorBeat(bot, -1);
         PqActions.stopPartyLoot(bot);
@@ -949,22 +896,14 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      * ({@code isStatueComplete}) and the gate on his sending the party to Papa Pixie.
      *
      * <p>There is no flag for this - no script sets {@code statusStg7} except the spring - so the
-     * reactors are read directly, exactly as Eak reads them. The scars live only in the tower,
-     * so a bot in another room cannot see them; but standing in Papa Pixie's room means Eak has
-     * already sent the party there, and he only does that once the statue is complete - so that
-     * room counts as "done" rather than bouncing the bot back to the tower it cannot reach.
+     * reactors are read directly, exactly as Eak reads them. The scars live only in the tower.
      */
     private static boolean scarsComplete(Character bot) {
-        if (bot.getMap() == null) {
+        MapleMap room = bot.getMap();
+        if (room == null || room.getId() != OrbisPqData.TOWER_MAP) {
             return false;
         }
-        if (bot.getMapId() == OrbisPqData.STAGE_PAPA) {
-            return true; // Eak only warps here once isStatueComplete()
-        }
-        if (bot.getMapId() != OrbisPqData.TOWER_MAP) {
-            return false;
-        }
-        for (var reactor : bot.getMap().getAllReactors()) {
+        for (var reactor : room.getAllReactors()) {
             if (reactor.getId() >= OrbisPqData.SCAR_FIRST && reactor.getId() <= OrbisPqData.SCAR_LAST) {
                 if (reactor.getState() < 1) {
                     return false;
@@ -983,6 +922,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         if (getChr().getMapId() == OrbisPqData.TOWER_MAP) {
             return;
         }
+        stopRoomWork();
         walkOutOfCurrentRoom();
     }
 
@@ -991,9 +931,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      *
      * <p>The exit belongs to the room the bot is IN, not the room it wants. Most rooms publish it
      * as {@code st00} (entered by {@code party3_roomout}, whose script switches on the map id);
-     * the lounge's sub-rooms, the jail and the prize room use {@code out00}. Papa Pixie's room has
-     * no walk-out (it only lets the leader through), so there the bot stays put and is moved by
-     * the leader-follow or the stage wait instead.
+     * the lounge's sub-rooms, the jail and the prize room use {@code out00}.
      */
     private void walkOutOfCurrentRoom() {
         var exit = getChr().getMap().getPortal(OrbisPqData.ROOM_EXIT_PORTAL_NAME);
@@ -1009,6 +947,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             orchestrator.followLeaderWarp(getChr(),
                     OrbisPqData.PAPA_SPRING_SPOT);
         } else if (getChr().getMapId() == OrbisPqData.TOWER_MAP) {
+            PqActions.stopPartyLoot(getChr());
             PqActions.waitNearStageNpc(getChr(), OrbisPqData.EAK);
         } else {
             walkToTower();

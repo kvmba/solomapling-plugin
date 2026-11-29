@@ -3,11 +3,15 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.Job;
+import org.gms.client.inventory.Item;
+import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
 import org.gms.net.server.world.Party;
+import org.gms.net.server.world.PartyCharacter;
 import org.gms.property.ServiceProperty;
+import org.gms.provider.DataTool;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.Foothold;
@@ -16,6 +20,8 @@ import org.gms.server.maps.GenericPortal;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
+import org.gms.server.maps.Reactor;
+import org.gms.server.maps.ReactorFactory;
 import org.gms.service.ConfigService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -437,6 +443,104 @@ class PqParkDoorExecutionSimTest {
                 assertTrue(tried.isEmpty(), tried::toString);
             }
         }
+    }
+
+    @Test
+    void orbisTakesTheCloudExitAfterEakWhileTheLeaderStays() {
+        int id = OrbisPqData.STAGE_CLOUDS;
+        assumeTrue(wzAvailable(id) && wzAvailable(OrbisPqData.TOWER_MAP), "GMS083 WZ needed");
+        MapleMap clouds = realRoom(id);
+        MapleMap tower = realRoom(OrbisPqData.TOWER_MAP);
+        Sim sim = scriptSim(clouds, tower, new ArrayList<>());
+        Character member = sim.st().bot;
+        Character leader = mock(Character.class);
+        when(leader.getMap()).thenReturn(clouds);
+        when(leader.getMapId()).thenReturn(id);
+        PartyCharacter captain = mock(PartyCharacter.class);
+        when(captain.getPlayer()).thenReturn(leader);
+        when(member.getParty().getLeader()).thenReturn(captain);
+        var instance = clouds.getEventInstance();
+        when(instance.getLeader()).thenReturn(leader);
+        when(instance.getIntProperty("statusStg0")).thenReturn(-1);
+        Point upperPlatform = clouds.getPortal(2).getPosition();
+        sim.pos().set(new Point(upperPlatform));
+        BotPhysicsEngine.teleportTo(sim.st(), member, upperPlatform);
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+
+        var coordinator = mock(OPQOrchestrator.class);
+        when(coordinator.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator)) {
+            var bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.setStateForDebug(OPQBot.OPQBotState.STAGE_1_WAIT);
+            bot.updateState();
+            assertEquals(clouds, member.getMap());
+            assertFalse(GCMovement.hasMoveTarget(member));
+
+            when(instance.getIntProperty("statusStg0")).thenReturn(1);
+            for (int beat = 0; beat < 50 && member.getMap() == clouds; beat++) {
+                bot.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertEquals(tower, member.getMap(), () -> GCMovement.movementStateReport(member));
+    }
+
+    @Test
+    void orbisFitsEveryStatuePieceOnTheRealTowerFloor() {
+        int id = OrbisPqData.TOWER_MAP;
+        assumeTrue(wzAvailable(id), "Map.wz and Reactor.wz needed");
+        MapleMap tower = spy(realRoom(id));
+        tower.generateMapDropRangeCache();
+        Sim sim = scriptSim(tower, tower, new ArrayList<>());
+        Character member = sim.st().bot;
+        doReturn(Job.CLERIC).when(member).getJob();
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
+        var remaining = new HashMap<Integer, Reactor>();
+        for (var entry : mapData(id).getChildByPath("reactor")) {
+            int reactorId = DataTool.getIntConvert("id", entry, 0);
+            if (reactorId != OrbisPqData.STATUE_BASE_REACTOR
+                    && (reactorId < OrbisPqData.SCAR_FIRST || reactorId > OrbisPqData.SCAR_LAST)) continue;
+            Reactor reactor = new Reactor(ReactorFactory.getReactor(reactorId), reactorId);
+            reactor.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            tower.addMapObject(reactor);
+            remaining.put(reactor.getReactItem(reactor.getEventState()).getLeft(), reactor);
+        }
+        assertEquals(7, remaining.size());
+        var instance = tower.getEventInstance();
+        when(instance.getIntProperty(any())).thenAnswer(call -> switch (call.<String>getArgument(0)) {
+            case "statusStg7" -> remaining.size() == 1 ? 1 : -1;
+            case "statusStg8" -> -1;
+            default -> 1;
+        });
+        doAnswer(call -> remaining.containsKey(call.getArgument(0)) ? 1 : 0)
+                .when(member).getItemQuantity(anyInt(), eq(false));
+        doAnswer(call -> {
+            Item item = call.getArgument(2);
+            Point origin = call.getArgument(3);
+            Reactor reactor = remaining.remove(item.getItemId());
+            assertNotNull(reactor);
+            assertTrue(reactor.getArea().contains(member.getPosition()));
+            assertTrue(reactor.getArea().contains(tower.calcDropPos(new Point(origin), origin)));
+            assertEquals(1, item.getQuantity());
+            reactor.setState((byte) 1);
+            return null;
+        }).when(tower).spawnItemDrop(eq(member), eq(member), any(Item.class), any(Point.class), eq(true), eq(false));
+
+        var coordinator = mock(OPQOrchestrator.class);
+        when(coordinator.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            var bot = new OPQBot(member);
+            bot.setRunning(true);
+            for (int beat = 0; beat < 180 && !remaining.isEmpty(); beat++) {
+                bot.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertTrue(remaining.isEmpty(), () -> remaining.keySet() + " " + GCMovement.movementStateReport(member));
     }
 
     @ParameterizedTest

@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 import static soloMapling.ArtificialPlayer.BotHelpers.blockingSleep;
@@ -422,14 +423,14 @@ public final class PqActions {
         }
         Point ground = GCMovement.groundPointBelow(bot.getMap(), aerialTarget.x, aerialTarget.y);
         Point to = ground != null ? ground : aerialTarget;
-        return approachTo(bot, to, to);
+        return approachTo(bot, to, to, null);
     }
 
-    private static Approach approachTo(Character bot, Point floor, Point steering) {
+    private static Approach approachTo(Character bot, Point floor, Point steering, Rectangle interactionArea) {
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
             Point pos = bot.getPosition();
-            if (atApproachFloor(bot, pos, floor)) {
+            if ((interactionArea == null || interactionArea.contains(pos)) && atApproachFloor(bot, pos, floor)) {
                 if (!movementShielded(bot.getId())) GCMovement.stop(bot);
                 control.approach = null;
                 return Approach.IN_POSITION;
@@ -510,7 +511,7 @@ public final class PqActions {
             // approach's answer is the right one here.
             return approachUnder(bot, aerialTarget);
         }
-        return approachTo(bot, ground, aerialTarget);
+        return approachTo(bot, ground, aerialTarget, null);
     }
 
     /**
@@ -931,9 +932,8 @@ public final class PqActions {
      *
      * <p>Item-triggered reactors match {@code item.getQuantity()} against the number in
      * their WZ condition, so the stack size is part of the trigger and cannot be split up.
-     * The drop also re-seats itself onto the floor 85px below the throw
-     * (MapleMap#calcDropPos), so reactor drops need a point whose landing is still inside
-     * the target's box.
+     * The host looks for a floor starting 85px above the drop origin, so the landing has
+     * to be checked against the trigger box.
      */
     public static boolean dropStack(Character bot, int itemId, int qty, Point at) {
         MapleMap map = bot.getMap();
@@ -942,7 +942,7 @@ public final class PqActions {
             var inventory = bot.getInventory(ItemConstants.getInventoryType(itemId));
             inventory.lockInventory();
             try {
-                if (countItem(bot, itemId) < qty) return false;
+                if (bot.getMap() != map || countItem(bot, itemId) < qty) return false;
                 InventoryManipulator.removeById(bot.getClient(),
                         ItemConstants.getInventoryType(itemId), itemId, qty, true, false);
                 return true;
@@ -964,14 +964,25 @@ public final class PqActions {
     /** Distinguish an abandoned approach from a reactor that still needs its item. */
     public static FeedResult feedReactorStep(Character bot, int reactorOid, int itemId) {
         MapleMap map = bot.getMap();
-        Reactor reactor = map.getReactorByOid(reactorOid);
+        return feedReactorStep(bot, map, map.getReactorByOid(reactorOid), itemId, null);
+    }
+
+    /** An explicit drop origin must land inside the trigger before inventory is consumed. */
+    public static FeedResult feedReactorStep(Character bot, Reactor reactor, int itemId, Point dropOrigin) {
+        MapleMap map = bot.getMap();
+        if (map == null || map.getReactorByOid(reactor.getObjectId()) != reactor) return FeedResult.NO_ACTION;
+        return feedReactorStep(bot, map, reactor, itemId, dropOrigin);
+    }
+
+    private static FeedResult feedReactorStep(Character bot, MapleMap map, Reactor reactor, int itemId, Point dropOrigin) {
         if (reactor == null) return FeedResult.NO_ACTION;
         // Bots share this monitor for the check-and-drop; the host's trigger owns its own locks.
         synchronized (reactor) {
-            if (!reactor.isAlive() || reactor.getReactorType() != 100) return FeedResult.NO_ACTION;
+            if (bot.getMap() != map || !reactor.isAlive() || reactor.getReactorType() != 100) return FeedResult.NO_ACTION;
             var required = reactor.getReactItem(reactor.getEventState());
             if (required == null || required.getLeft() != itemId) return FeedResult.NO_ACTION;
-            for (MapObject object : map.getMapObjectsInRect(reactor.getArea(),
+            Rectangle area = reactor.getArea();
+            for (MapObject object : map.getMapObjectsInRect(area,
                     List.of(org.gms.server.maps.MapObjectType.ITEM))) {
                 MapItem drop = (MapItem) object;
                 drop.lockItem();
@@ -984,10 +995,19 @@ public final class PqActions {
                 }
             }
             if (countItem(bot, itemId) < required.getRight()) return FeedResult.NO_ACTION;
-            return switch (approachUnder(bot, reactor.getPosition())) {
+            Point at = dropOrigin == null ? reactor.getPosition() : dropOrigin;
+            Approach approach;
+            if (dropOrigin == null) {
+                approach = approachUnder(bot, at);
+            } else {
+                Point landing = map.calcDropPos(new Point(at), at);
+                if (!area.contains(landing)) return FeedResult.STUCK;
+                approach = approachTo(bot, landing, landing, area);
+            }
+            return switch (approach) {
                 case TRAVELLING -> FeedResult.WORKING;
                 case STUCK -> FeedResult.STUCK;
-                case IN_POSITION -> dropStack(bot, itemId, required.getRight(), reactor.getPosition())
+                case IN_POSITION -> bot.getMap() == map && dropStack(bot, itemId, required.getRight(), at)
                         ? FeedResult.WORKING : FeedResult.NO_ACTION;
             };
         }
@@ -1665,21 +1685,31 @@ public final class PqActions {
 
     /** Collect the specified monster items, including party-protected drops. */
     public static LootBeat collectPartyMonsterLoot(Character bot, int[] itemIds, Predicate<BotSM> eligiblePeer) {
-        return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS, eligiblePeer);
+        return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS, eligiblePeer, null);
     }
 
     /** Also accept party drops produced by a reactor, but not a player's offerings or hand-offs. */
     public static LootBeat collectPartyQuestLoot(Character bot, int[] itemIds) {
-        return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS_AND_REACTORS, null);
+        return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS_AND_REACTORS, null, null);
     }
 
     /** A live mechanism's offering is not a reactor drop, even if it is a single item. */
     public static LootBeat collectReactorLoot(Character bot, int[] itemIds) {
-        return collectRoomLoot(bot, itemIds, PartyDrops.REACTORS, null);
+        return collectRoomLoot(bot, itemIds, PartyDrops.REACTORS, null, null);
+    }
+
+    /** Claim a player's misplaced offering only if it can be carried to its trigger floor. */
+    public static LootBeat collectMisplacedOfferings(Character bot, Map<Integer, Point> triggerFloors, Character dropper) {
+        int[] itemIds = triggerFloors.keySet().stream().mapToInt(Integer::intValue).toArray();
+        int dropperId = dropper.getId();
+        return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS_AND_REACTORS, null,
+                (drop, from) -> drop.getItem() != null && drop.isPlayerDrop()
+                        && drop.getDropper() instanceof Character source && source.getId() == dropperId
+                        && GCMovement.canPathBetween(bot, from, triggerFloors.get(drop.getItemId())));
     }
 
     private static LootBeat collectRoomLoot(Character bot, int[] itemIds, PartyDrops partyDrops,
-                                            Predicate<BotSM> eligiblePeer) {
+                                            Predicate<BotSM> eligiblePeer, BiPredicate<MapItem, Point> canDeliver) {
         int botId = bot.getId();
         SeekState state = seekStates.computeIfAbsent(botId, ignored -> new SeekState());
         synchronized (state) {
@@ -1693,7 +1723,8 @@ public final class PqActions {
             List<MapObject> found = BotLogic.checkForItemsOnFloor(bot, position, roomReachPx(map), itemIds);
             if (bot.getMap() != map) return LootBeat.COLLECTING;
             MapItem claim = liveLootTarget(bot, position, state);
-            if (claim != null && found.contains(claim) && canCollectFloorDrop(bot, claim, partyDrops)) {
+            if (claim != null && found.contains(claim) && canCollectFloorDrop(bot, claim, partyDrops)
+                    && (canDeliver == null || canDeliver.test(claim, claim.getPosition()))) {
                 found = List.of(claim);
             } else {
                 stopPartyLoot(bot, state);
@@ -1701,6 +1732,7 @@ public final class PqActions {
             }
             if (found.isEmpty()) return LootBeat.NONE;
             Predicate<MapItem> admits = lootAdmission(bot, map, position, STEPPED_ON_REACH_SQ, partyDrops, eligiblePeer);
+            if (canDeliver != null) admits = admits.and(drop -> canDeliver.test(drop, drop.getPosition()));
             Point goal = claim != null ? GCMovement.moveTargetOf(bot) : null;
             if (goal != null && goal.equals(state.lastChaseGoal)) goal = null;
             long settledBefore = System.currentTimeMillis() - FLOOR_DROP_SETTLE_MS;
@@ -1716,13 +1748,14 @@ public final class PqActions {
                 double distanceSq = position.distanceSq(at);
                 boolean nearer = distanceSq <= bestSq;
                 if (!(nearer || (!keepWalk && at.equals(goal))) || !admits.test(drop)) continue;
-                if (nearer) {
+                // A pickup in reach may still be on a different, one-way platform.
+                if (nearer && (canDeliver == null || (GCMovement.isSettled(bot) && canDeliver.test(drop, position)))) {
                     hasNearbyDrop = true;
                     if (drop.getDropTime() <= settledBefore) {
                         nearest = drop;
                         bestSq = distanceSq;
                     }
-                } else {
+                } else if (at.equals(goal)) {
                     keepWalk = true;
                 }
             }
@@ -1740,11 +1773,12 @@ public final class PqActions {
                 return pickedUp > 0 ? LootBeat.PICKED_UP : LootBeat.COLLECTING;
             }
             if (keepWalk) return LootBeat.COLLECTING;
-            MapItem target = nearestPathableLoot(bot, position, found, STEPPED_ON_REACH_SQ, admits);
+            double walkReachSq = canDeliver == null ? STEPPED_ON_REACH_SQ : 0;
+            MapItem target = nearestPathableLoot(bot, position, found, walkReachSq, admits);
             if (bot.getMap() != map) return LootBeat.COLLECTING;
             if (target == null) return LootBeat.NONE;
             stopHunting(bot);
-            return walkForFloorDrop(bot, map, target, STEPPED_ON_REACH_SQ) ? LootBeat.COLLECTING : LootBeat.NONE;
+            return walkForFloorDrop(bot, map, target, walkReachSq) ? LootBeat.COLLECTING : LootBeat.NONE;
         }
     }
 

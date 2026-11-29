@@ -254,12 +254,8 @@ public final class OrbisPqData {
 
     /**
      * The six scar reactors, which live <em>in the tower</em> rather than in a room of their
-     * own: the map data names them scar1..scar6 at 2008000..2008005, and Eak only opens the
-     * next stage once every one of them has been hit ({@code isStatueComplete} checks
-     * {@code getState() >= 1} on each).
-     *
-     * <p>None of them has a reactor script - the whole mechanic is the state change - so
-     * hitting them through the engine's state walk is all that is required.
+     * own: the map data names them scar1..scar6 at 2008000..2008005. Each consumes its own
+     * statue piece, and Eak checks {@code getState() >= 1} on all six before opening the next stage.
      */
     public static final int SCAR_FIRST = 2008000;
     public static final int SCAR_LAST  = 2008005;
