@@ -74,9 +74,6 @@ public class OPQOrchestrator {
     private final OPQSharedContext context = new OPQSharedContext();
     private final List<OPQBot> registeredBots = new CopyOnWriteArrayList<>();
 
-    // Which bot throws the cloud stack onto the altar this run (-1 = not yet elected).
-    private int altarThrowerId = -1;
-
     // Stage 2: sorted box reactor index (oid -> sorted position 0-6, right-to-left).
     // Built lazily on first Stage 2 assignment. Cleared on reset.
     private final Map<Integer, Integer> boxSortedIndex = new HashMap<>();
@@ -315,7 +312,6 @@ public class OPQOrchestrator {
         context.setPqActive(true);
         context.setCurrentPhase(OPQPhase.RECRUITMENT);
         boxSortedIndex.clear();
-        altarThrowerId = -1;
     }
 
     public synchronized void mirrorPhase(OPQBot bot, OPQPhase phase) {
@@ -329,50 +325,12 @@ public class OPQOrchestrator {
     }
 
     /**
-     * Elect the one bot that should throw the cloud stack onto the altar.
-     *
-     * <p>Only one is needed: the altar consumes the first qualifying stack it sees (it sets
-     * {@code shouldCollect(false)} and moves its state past the WZ condition), and the
-     * engine's five-second-delayed {@code ActivateItemReactor} reads that stack by identity.
-     * If every bot threw, the map would collect a pile of identical stacks, all but one of
-     * which would sit there as litter, and each one is a candidate for another bot's loot
-     * sweep to pick back up before the delay elapses - which silently cancels the trigger.
-     *
-     * <p>Lowest eligible character id wins, retaining the winner while it is alive and
-     * present in this party's cloud map. Lobby recruits and other instances never vote.
-     */
-    public synchronized boolean isAltarThrower(OPQBot caller) {
-        Character chr = caller.getChr();
-        if (chr.getParty() == null || chr.getEventInstance() == null
-                || chr.getMapId() != OPQConstants.OPQ_STAGE_1) return false;
-        boolean winnerStillHere = false;
-        int lowest = Integer.MAX_VALUE;
-        for (OPQBot bot : registeredBots) {
-            if (!participates(bot) || bot.getChr().getMap() != chr.getMap()) continue;
-            int id = bot.getChr().getId();
-            lowest = Math.min(lowest, id);
-            if (id == altarThrowerId) {
-                winnerStillHere = true;
-            }
-        }
-        if (lowest == Integer.MAX_VALUE) {
-            return false;
-        }
-        if (!winnerStillHere) {
-            altarThrowerId = lowest;
-            opqLog("Altar thrower elected: bot id " + altarThrowerId);
-        }
-        return altarThrowerId == chr.getId();
-    }
-
-    /**
      * Hard stop — orchestrator idles, bots fall back to INACTIVE.
      */
     public synchronized void shutdownRun() {
         opqLog("Shutting down current run.");
         context.reset();
         boxSortedIndex.clear();
-        altarThrowerId = -1;
     }
 
     // =========================================================================

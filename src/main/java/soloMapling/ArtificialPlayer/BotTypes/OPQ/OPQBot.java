@@ -2,6 +2,8 @@ package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.maps.MapItem;
+import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
@@ -26,6 +28,7 @@ import soloMapling.Environment.PlatformPlacement;
 import soloMapling.server.BotTiming;
 
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -56,6 +59,7 @@ import static soloMapling.DebugUtilities.debugprint;
 public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private static final int[] CLOUD_LOOT = {OPQConstants.CLOUD_PIECE};
+    private static final long CLOUD_DROP_SETTLE_MS = 400; // Character.pickupItem's landing delay
 
     private final BotPotionSim potionSim = new BotPotionSim();
 
@@ -405,11 +409,11 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 handleStage1Return();
                 break;
             case STAGE_1_DROP_ITEMS:
-                handleStage1DropItems();
+                handleStage1DropItems(map);
                 break;
             case STAGE_1_WAIT:
             case STAGE_1_TRANSITION:
-                handleStage1Wait();
+                handleStage1Wait(map);
                 break;
             case MIDDLE_STAGE:
                 handleMiddleStage();
@@ -664,43 +668,60 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         requestTickWithin(0);
     }
 
-    private void handleStage1DropItems() {
-        // The altar needs ONE stack of exactly CLOUD_REQUIRED pieces: MapleMap#activateItemReactors
-        // compares the stack's quantity against the required 20, so twenty loose singles never
-        // fire it. The bot layer's throws are synthetic (see DropCommands), which is what makes
-        // this workable at all - the twenty pieces are spread across whoever broke which cloud,
-        // so a bot throwing only what it personally holds would deadlock any party of two or
-        // more. A bot reaches this state only once no cloud reactor is left standing, which is
-        // the party-level equivalent of "the 20 clouds have been gathered".
-        //
-        // Exactly one bot throws (orchestrator election): the altar consumes the first
-        // qualifying stack, and extra stacks would only litter the floor - each one a candidate
-        // for another bot's loot sweep to pick up inside the engine's five-second window, which
-        // cancels the trigger.
-        boolean thrower = orchestrator.isAltarThrower(this);
-        boolean throwing = thrower && altarStillArmed();
-        debugLogf("handleStage1DropItems: held=" + cloudPiecesCount()
-                + " thrower=" + thrower + " throwing=" + throwing
-                + " pos=" + getChr().getPosition());
-
-        if (throwing) {
-            Character bot = getChr();
-            MapleMap clouds = bot.getMap();
-            BotTiming.after(400, () -> {
-                if (bot.getMap() == clouds && PqActions.readEimInt(bot, "statusStg0", -1) != 1) {
-                    SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_clouds",
-                            OPQConstants.CLOUD_REQUIRED, BotMessages.get("opq.cloud_plural")));
-                    DropCommands.botThrowItemQty(bot, OPQConstants.CLOUD_PIECE,
-                            OPQConstants.CLOUD_REQUIRED, OPQConstants.STAGE_1_DROP_POS);
-                }
-            });
-            waitFor(800); // hold WAIT until the throw lands
-        }
-
+    private void handleStage1DropItems(MapleMap room) {
+        offerClouds(room, false);
         sharedContext.markTaskComplete(getChr().getId());
         startStageWaitTimer();
         transitionTo(OPQBotState.STAGE_1_WAIT,
                 "all cloud reactors broken, waiting for stage-1 clear");
+    }
+
+    /** True while the altar has a complete offering to consume. */
+    private boolean offerClouds(MapleMap room, boolean gather) {
+        Character bot = getChr();
+        Reactor altar = room.getReactorById(OPQConstants.STAGE_1_ALTAR_REACTOR_ID);
+        if (altar == null) return false;
+        int qty;
+        // The altar requires one stack of 20. Keep gathering and offering it together.
+        synchronized (altar) {
+            if (bot.getMap() != room || altar.getReactorType() != 100) return false;
+            int held = cloudPiecesCount();
+            if (!gather && held == 0) return false;
+            int required = OPQConstants.CLOUD_REQUIRED;
+            int available = held;
+            List<MapItem> piles = new ArrayList<>();
+            long settledBefore = System.currentTimeMillis() - CLOUD_DROP_SETTLE_MS;
+            for (var object : room.getMapObjectsInRect(altar.getArea(), List.of(MapObjectType.ITEM))) {
+                MapItem pile = (MapItem) object;
+                pile.lockItem();
+                try {
+                    var item = pile.getItem();
+                    if (pile.isPickedUp() || item == null || item.getItemId() != OPQConstants.CLOUD_PIECE) continue;
+                    if (item.getQuantity() == required) return true;
+                    if (gather && pile.isPlayerDrop() && !pile.isPermanentOwner()
+                            && pile.getDropTime() <= settledBefore && PqActions.withinPickupReach(bot, pile.getPosition())) {
+                        piles.add(pile);
+                        available += item.getQuantity();
+                    }
+                } finally {
+                    pile.unlockItem();
+                }
+            }
+            if (gather && available < required) return false;
+            for (MapItem pile : piles) {
+                if (held >= required) break;
+                if (bot.getMap() != room) return false;
+                DropCommands.botLootSingleDrop(bot, pile);
+                held = cloudPiecesCount();
+            }
+            // If a player picked up a pile in the meantime, put the partial stock back for them.
+            qty = Math.min(held, required);
+            if (qty == 0 || !DropCommands.botDropInventoryStack(bot, room,
+                    OPQConstants.CLOUD_PIECE, qty, OPQConstants.STAGE_1_DROP_POS, true)) return false;
+        }
+        SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_clouds",
+                qty, qty == 1 ? "" : BotMessages.get("opq.cloud_plural")));
+        return qty == OPQConstants.CLOUD_REQUIRED;
     }
 
     /**
@@ -713,28 +734,18 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         return getChr().getItemQuantity(OPQConstants.CLOUD_PIECE, false);
     }
 
-    /**
-     * Whether the altar will still react to a drop. Its type reads 100 only while its event
-     * state still names an item condition; once it has fired, the state walk moves past the
-     * declared WZ entries and the type reads -1. Same test MapleMap#activateItemReactors
-     * applies, so this asks the question the engine itself will ask.
-     */
-    private boolean altarStillArmed() {
-        for (Reactor r : getChr().getMap().getAllReactors()) {
-            if (r.getId() == OPQConstants.STAGE_1_ALTAR_REACTOR_ID) {
-                return r.getReactorType() == 100;
-            }
-        }
-        return false;
-    }
-
-    private void handleStage1Wait() {
-        if (getChr().getMap().getNPCById(OrbisPqData.EAK) != null) {
+    private void handleStage1Wait(MapleMap room) {
+        if (room.getNPCById(OrbisPqData.EAK) != null) {
             PqActions.waitNearStageNpc(getChr(), OrbisPqData.EAK);
             return;
         }
-        if (orchestrator.hasUnclaimedLiveCloudReactor(getChr().getMap(), getChr().getId())) {
+        if (orchestrator.hasUnclaimedLiveCloudReactor(room, getChr().getId())) {
             transitionTo(OPQBotState.STAGE_1_NAVIGATE, "a cloud reactor is available again");
+            return;
+        }
+        // The last reactor can finish its break before its drop appears on the map.
+        if (!offerClouds(room, true) && getChr().getMap() == room && collectClouds()) {
+            transitionTo(OPQBotState.STAGE_1_LOOT, "collecting a late cloud drop");
             return;
         }
         // An altar that never fires (the offering was looted, missed its box, etc.) may time out.

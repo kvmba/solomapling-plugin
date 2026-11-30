@@ -936,22 +936,7 @@ public final class PqActions {
      * to be checked against the trigger box.
      */
     public static boolean dropStack(Character bot, int itemId, int qty, Point at) {
-        MapleMap map = bot.getMap();
-        var item = BotLogic.generateCleanItemWithQty(itemId, qty);
-        boolean removed = BotClientBinding.withBoundPlayer(bot, () -> {
-            var inventory = bot.getInventory(ItemConstants.getInventoryType(itemId));
-            inventory.lockInventory();
-            try {
-                if (bot.getMap() != map || countItem(bot, itemId) < qty) return false;
-                InventoryManipulator.removeById(bot.getClient(),
-                        ItemConstants.getInventoryType(itemId), itemId, qty, true, false);
-                return true;
-            } finally {
-                inventory.unlockInventory();
-            }
-        });
-        if (removed) map.spawnItemDrop(bot, bot, item, at, true, false);
-        return removed;
+        return DropCommands.botDropInventoryStack(bot, bot.getMap(), itemId, qty, at, false);
     }
 
     public enum FeedResult { NO_ACTION, WORKING, STUCK }

@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.PartyQuest;
 
 import org.gms.client.Character;
+import org.gms.client.Client;
 import org.gms.client.Job;
 import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
@@ -972,6 +973,104 @@ class PqStageTransitionTest {
         when(reactor.getPosition()).thenReturn(new Point(x, 0));
         when(map.getReactorByOid(oid)).thenReturn(reactor);
         return reactor;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void orbisBotsDropTheirOwnCloudsBeforeOneCombinesTheOffering(boolean lateCloud) {
+        int cloud = OrbisPqData.CLOUD_PIECE;
+        short teammateQty = (short) (lateCloud ? 12 : 13);
+        Point at = OrbisPqData.ALTAR_DROP;
+        MapleMap room = room(OrbisPqData.STAGE_CLOUDS);
+        Reactor altar = mock(Reactor.class);
+        when(room.getReactorById(OrbisPqData.ALTAR_REACTOR)).thenReturn(altar);
+        when(altar.getReactorType()).thenReturn(100);
+        when(altar.getArea()).thenReturn(new Rectangle(at.x - 10, at.y - 10, 20, 20));
+        List<MapItem> floor = new ArrayList<>();
+        when(room.getMapObjectsInRect(eq(altar.getArea()), eq(List.of(MapObjectType.ITEM))))
+                .thenAnswer(call -> new ArrayList<>(floor));
+        when(room.getMapObjectsInRange(any(Point.class), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenAnswer(call -> new ArrayList<>(floor));
+        doAnswer(call -> {
+            Character dropper = call.getArgument(0);
+            MapItem pile = new MapItem(call.getArgument(2), at, dropper, dropper, dropper.getClient(), (byte) 2, true);
+            pile.setDropTime(System.currentTimeMillis() - 1_000);
+            floor.add(pile);
+            return null;
+        }).when(room).spawnItemDrop(any(Character.class), any(Character.class), any(Item.class), eq(at), eq(true), eq(true));
+
+        Character teammate = mock(Character.class);
+        when(teammate.getId()).thenReturn(BOT_ID + 1);
+        when(teammate.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        when(run.assignCloudReactor(any(OPQBot.class))).thenReturn(null);
+        PqActions.clearSeekState(BOT_ID);
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var chat = mockStatic(SocialCommands.class)) {
+            List<OPQBot> bots = new ArrayList<>();
+            for (Character holder : List.of(member, teammate)) {
+                place(holder, room);
+                when(holder.getParty()).thenReturn(party);
+                when(holder.getPosition()).thenReturn(at);
+                Client client = mock(Client.class);
+                when(holder.getClient()).thenReturn(client);
+                when(client.getPlayer()).thenReturn(holder);
+                Inventory inventory = new Inventory(holder, InventoryType.ETC, (byte) 24);
+                inventory.addItem(new Item(cloud, (short) 0, holder == member ? (short) 7 : teammateQty));
+                when(holder.getInventory(InventoryType.ETC)).thenReturn(inventory);
+                when(holder.getItemQuantity(cloud, false)).thenAnswer(call -> inventory.countById(cloud));
+                doAnswer(call -> {
+                    MapItem pile = call.getArgument(0);
+                    inventory.addItem(pile.getItem());
+                    pile.setPickedUp(true);
+                    floor.remove(pile);
+                    return null;
+                }).when(holder).pickupItem(any(MapItem.class));
+                OPQBot bot = new OPQBot(holder);
+                bot.setRunning(true);
+                bot.setStateForDebug(OPQBot.OPQBotState.STAGE_1_DROP_ITEMS);
+                bots.add(bot);
+            }
+
+            bots.get(0).updateState();
+            bots.get(0).updateState(); // The first pile alone is not enough to gather.
+            assertEquals(List.of((short) 7), floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
+            bots.get(1).updateState();
+            assertEquals(List.of((short) 7, teammateQty), floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
+            assertEquals(List.of(member, teammate), floor.stream().map(MapItem::getDropper).toList());
+            assertEquals(0, member.getItemQuantity(cloud, false));
+            assertEquals(0, teammate.getItemQuantity(cloud, false));
+
+            if (lateCloud) {
+                MapItem late = new MapItem(new Item(cloud, (short) 0, (short) 1),
+                        at, mock(Reactor.class), member, member.getClient(), (byte) 2, false);
+                late.setDropTime(System.currentTimeMillis() - 1_000);
+                floor.add(late);
+                OPQBot first = bots.getFirst();
+                first.updateState();
+                verify(member).pickupItem(late);
+                assertEquals(OPQBot.OPQBotState.STAGE_1_LOOT, first.getOPQBotState());
+                first.updateState();
+                assertEquals(OPQBot.OPQBotState.STAGE_1_NAVIGATE, first.getOPQBotState());
+                first.updateState();
+                assertEquals(OPQBot.OPQBotState.STAGE_1_DROP_ITEMS, first.getOPQBotState());
+                first.updateState();
+                assertEquals(List.of((short) 7, teammateQty, (short) 1),
+                        floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
+            }
+            bots.forEach(OPQBot::updateState);
+            verify(member, times(lateCloud ? 4 : 2)).pickupItem(any(MapItem.class));
+            verify(teammate, never()).pickupItem(any(MapItem.class));
+            assertEquals(1, floor.size());
+            assertEquals(OrbisPqData.CLOUD_COUNT, floor.getFirst().getItem().getQuantity());
+            assertEquals(0, member.getItemQuantity(cloud, false));
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
+            PqActions.clearSeekState(BOT_ID + 1);
+        }
     }
 
     @ParameterizedTest

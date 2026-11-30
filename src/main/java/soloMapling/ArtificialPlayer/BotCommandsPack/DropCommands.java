@@ -3,9 +3,12 @@ package soloMapling.ArtificialPlayer.BotCommandsPack;
 import org.gms.client.Character;
 import org.gms.client.inventory.Equip;
 import org.gms.client.inventory.Item;
+import org.gms.client.inventory.manipulator.InventoryManipulator;
+import org.gms.constants.inventory.ItemConstants;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
+import org.gms.server.maps.MapleMap;
 import org.gms.server.TimerManager;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
@@ -167,6 +170,26 @@ public class DropCommands {
         Item itemToDrop = BotLogic.generateCleanItemWithQty(itemId, qty);
         fakechar.getMap().spawnItemDrop(fakechar, fakechar, itemToDrop,
                 throwPos, true, false);
+    }
+
+    /** Drop exactly the requested quantity from inventory while still in the expected room. */
+    public static boolean botDropInventoryStack(Character bot, MapleMap room, int itemId, int qty,
+                                                Point at, boolean playerDrop) {
+        var type = ItemConstants.getInventoryType(itemId);
+        var item = BotLogic.generateCleanItemWithQty(itemId, qty);
+        boolean removed = BotClientBinding.withBoundPlayer(bot, () -> {
+            var inventory = bot.getInventory(type);
+            inventory.lockInventory();
+            try {
+                if (bot.getMap() != room || bot.getItemQuantity(itemId, false) < qty) return false;
+                InventoryManipulator.removeById(bot.getClient(), type, itemId, qty, true, false);
+                return true;
+            } finally {
+                inventory.unlockInventory();
+            }
+        });
+        if (removed) room.spawnItemDrop(bot, bot, item, at, true, playerDrop);
+        return removed;
     }
 
     public static void botThrowItemToOwner(Character dropper, int itemId, Point throwPos, Character owner) {
