@@ -1294,6 +1294,12 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
     }
 
+    @Override
+    protected void onPartyTimeout() {
+        returnToLobby();
+        bindRun();
+    }
+
     private void returnToLobby() {
         Character bot = getChr();
         PqActions.leaveEventInstance(bot);

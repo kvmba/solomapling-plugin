@@ -10,6 +10,7 @@ import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.MessageQueue;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyTimeout;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeCommands;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeHandler;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeInventory;
@@ -109,7 +110,11 @@ public abstract class BotSM implements EventSubscriber {
     // One shared tick body for every (re)schedule path - start / priority change / nudge.
     private final Runnable tickRunnable = () -> {
         try {
-            // Mount reconciliation runs ahead of every gate so a bot is astride iff its pose
+            if (running && state != BotState.TRADING && BotPartyTimeout.getInstance().leaveIfExpired(this)) {
+                onPartyTimeout();
+                return;
+            }
+            // Mount reconciliation runs ahead of movement gates so a bot is astride iff its pose
             // allows it: walking/standing → mount, anything else (skill, air, rope, swim,
             // chair, death) → dismount. Cheap no-op for the bots that own no mount.
             soloMapling.ArtificialPlayer.BotMountSystem.BotMount.tick(getChr());
@@ -860,6 +865,9 @@ public abstract class BotSM implements EventSubscriber {
 
     public List<MapObject> detectItems() {
         return null;
+    }
+
+    protected void onPartyTimeout() {
     }
 
     protected boolean checkIfNotRunningOrPaused() {

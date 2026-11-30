@@ -251,6 +251,12 @@ public class FollowerBot extends BotSM {
         }
     }
 
+    @Override
+    protected void onPartyTimeout() {
+        sayNode("PartyFarewell", null);
+        fallbackConvert();
+    }
+
     // A party-channel (or whisper/guild) line addressed to this follower. A follow keyword is claimed
     // as before; a plain social line ("你好" / "哈哈") is answered with words on the channel it arrived
     // on (respondSocial), so a leader on another map hears it on the party channel - a partied follower

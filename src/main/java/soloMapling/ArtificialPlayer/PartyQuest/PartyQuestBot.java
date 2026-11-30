@@ -1064,7 +1064,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         PqActions.stopHunting(bot);
         PqActions.clearReactorBeat(bot.getId());
         releaseRoomState(); // the run is over - give up the room's wait spots and claims
-        if (here.getId() == lobbyId && here.getEventInstance() == null) {
+        if (here != null && here.getId() == lobbyId && here.getEventInstance() == null) {
             PqActions.leaveEventInstance(bot);
             return;
         }
@@ -1084,6 +1084,11 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         // A null answer (a lobby whose WZ data names no spawn door) is fine: Character.changeMap
         // resolves a null portal to the map's portal 0.
         GCMovement.changeMap(bot, lobby, lobbyArrivalPortal(bot, lobby));
+    }
+
+    @Override
+    protected final void onPartyTimeout() {
+        returnToLobby("no online human party members");
     }
 
     /**

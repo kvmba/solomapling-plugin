@@ -25,6 +25,7 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.DirectChatBridge;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.PlayerChatBridge;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyInviteBridge;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyTimeout;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeInviteBridge;
 import soloMapling.ArtificialPlayer.BotTradeSystem.SoloMaplingTradeParticipantHook;
 import soloMapling.ArtificialPlayer.LlmSystem.SocialLlmService;
@@ -342,6 +343,7 @@ public final class SoloMaplingExtension implements ServerExtension {
             log.error("SoloMapling failed to init headless BotClient", t);
             return;
         }
+        BotPartyTimeout.getInstance().start();
         try {
             soloMapling.ArtificialPlayer.BotPetSystem.BotPetSystem.bootstrap();
         } catch (Throwable t) {
@@ -400,6 +402,7 @@ public final class SoloMaplingExtension implements ServerExtension {
     @Override
     public void onUnload() {
         log.info("SoloMapling plugin onUnload");
+        BotPartyTimeout.getInstance().stop();
         soloMapling.ArtificialPlayer.PartyQuest.PqLobbyRotation.stop();
         try {
             soloMapling.ArtificialPlayer.BotPetSystem.BotPetSystem.shutdown();

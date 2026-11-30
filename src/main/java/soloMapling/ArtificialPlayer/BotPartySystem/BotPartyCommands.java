@@ -54,7 +54,10 @@ public class BotPartyCommands {
             debugprint("botLeaveParty: no party, skipping.");
             return;
         }
+        botLeaveParty(fakechar, party);
+    }
 
+    static void botLeaveParty(Character fakechar, Party party) {
         PartyCharacter botPC = fakechar.getMPC();
         if (botPC == null) {
             botPC = new PartyCharacter(fakechar);
@@ -80,7 +83,9 @@ public class BotPartyCommands {
             debugprint("botLeaveParty: bot=" + fakechar.getName() + " left party " + partyId);
         }
 
-        fakechar.setParty(null);
+        if (fakechar.getParty() == party) {
+            fakechar.setParty(null);
+        }
     }
 
     public static boolean botAcceptPartyInvite(Character fakechar) {
