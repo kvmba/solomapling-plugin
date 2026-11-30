@@ -34,7 +34,7 @@ public final class HostGameplayEventBridge {
         runtime.events().subscribe(CharacterChatEvent.class, HostGameplayEventBridge::onChat);
         runtime.events().subscribe(CharacterDirectChatEvent.class, HostGameplayEventBridge::onDirectChat);
         runtime.events().subscribe(PartyQuestStageClearedEvent.class,
-                event -> PartyQuestBot.sayRearguardLine(event.instance(), event.map()));
+                event -> PartyQuestBot.sayStageClearLine(event.instance(), event.map()));
         runtime.events().subscribe(PartyQuestStageWrongEvent.class, PositionCombination::onWrong);
     }
 

@@ -328,6 +328,15 @@ public final class OrbisPqData {
     /** Where the tower's spawn point puts an arriving player, for returning from a room. */
     public static final Point TOWER_SPAWN = new Point(-168, -85);
 
+    /** Clearing these rooms lets each bot take its own portal to the tower. */
+    public static boolean canAdvanceOnClear(int mapId) {
+        return switch (mapId) {
+            case STAGE_CLOUDS, STAGE_WALKWAY, STAGE_STORAGE, STAGE_MUSIC,
+                    STAGE_SEALED, STAGE_LOUNGE, STAGE_UP -> true;
+            default -> false;
+        };
+    }
+
     /**
      * Whether a map id belongs to this quest's rooms. Used to recognise where a bot has
      * ended up: the tower and every room hanging off it, including the lounge's four

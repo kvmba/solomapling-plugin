@@ -738,7 +738,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
     }
 
     /** Speak once on the actual clear event, while the leader can still hear the room. */
-    public static void sayRearguardLine(EventInstanceManager instance, MapleMap map) {
+    public static void sayStageClearLine(EventInstanceManager instance, MapleMap map) {
         Character leader = instance.getLeader();
         if (leader == null || leader.getMap() != map) {
             return;
@@ -751,7 +751,12 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         // while a new run gets a fresh claim even when it reuses the same map id.
         if (speaker != null
                 && instance.setProperty("solomapling.rearguard." + mapId, "true", true) == null) {
-            SocialCommands.BotSpeak(speaker, BotMessages.get("pq.rearguard"));
+            String line = OrbisPqData.canAdvanceOnClear(mapId)
+                    ? PqStageChat.orbisAdvanceLine()
+                    : BotMessages.get("pq.rearguard");
+            if (line != null) {
+                SocialCommands.BotSpeak(speaker, line);
+            }
         }
     }
 

@@ -54,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.longThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -264,9 +265,35 @@ class PqRearguardTest {
         speech.verify(() -> SocialCommands.BotSpeak(chosen.character(), line));
     }
 
-    @Test
-    void orbisUsesTheSameClearEventAsTheOtherQuests() {
-        room = room(OrbisPqData.STAGE_SEALED);
+    @ParameterizedTest
+    @ValueSource(ints = {OrbisPqData.STAGE_CLOUDS, OrbisPqData.STAGE_WALKWAY, OrbisPqData.STAGE_STORAGE,
+            OrbisPqData.STAGE_MUSIC, OrbisPqData.STAGE_SEALED, OrbisPqData.STAGE_LOUNGE, OrbisPqData.STAGE_UP})
+    void orbisCelebratesWhenTheBotsCanTakeTheirOwnPortal(int mapId) {
+        Character character = addOrbisBot(mapId);
+        List<String> advanceLines = List.of(
+                BotMessages.get("pq.chat.OrbisPQ.advance.1"), BotMessages.get("pq.chat.OrbisPQ.advance.2"),
+                BotMessages.get("pq.chat.OrbisPQ.advance.3"), BotMessages.get("pq.chat.OrbisPQ.advance.4"));
+
+        clear();
+        clear();
+
+        speech.verify(() -> SocialCommands.BotSpeak(eq(character), argThat(advanceLines::contains)));
+        speech.verifyNoMoreInteractions();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP})
+    void orbisStillPromptsTheLeaderForLeaderDrivenTransitions(int mapId) {
+        Character character = addOrbisBot(mapId);
+
+        clear();
+
+        speech.verify(() -> SocialCommands.BotSpeak(character, line));
+        speech.verifyNoMoreInteractions();
+    }
+
+    private Character addOrbisBot(int mapId) {
+        room = room(mapId);
         when(leader.getMap()).thenReturn(room);
         Character character = character(50, 70, room);
         OPQBot bot = mock(OPQBot.class);
@@ -274,11 +301,7 @@ class PqRearguardTest {
         when(bot.getRunning()).thenReturn(true);
         when(bot.death()).thenReturn(mock(BotDeath.class));
         register(50, bot);
-
-        clear();
-        clear();
-        speech.verify(() -> SocialCommands.BotSpeak(character, line));
-        speech.verifyNoMoreInteractions();
+        return character;
     }
 
     @Test

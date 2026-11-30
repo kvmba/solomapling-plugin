@@ -28,6 +28,11 @@ carnival.challenge.team: "The opposing party"
 # Spoken once by the party's highest-level bot in the room when the stage clears,
 # before the leader leaves.
 pq.rearguard: "Lead the way, we'll bring up the rear."
+# Orbis stages where bots can take the next portal on their own after clear.
+pq.chat.OrbisPQ.advance.1: "Woo, we cleared it! Off to the next stage!"
+pq.chat.OrbisPQ.advance.2: "Nice, another one down! See you in the next room!"
+pq.chat.OrbisPQ.advance.3: "Ha, that was fun! I'm off to check out the next stage!"
+pq.chat.OrbisPQ.advance.4: "We make a great team! Let's keep it going in the next stage!"
 
 # ---------------------------------------------------------------------------
 # Option menus (labels shown in the hint balloon)

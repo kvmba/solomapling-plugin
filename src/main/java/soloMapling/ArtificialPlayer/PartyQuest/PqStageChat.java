@@ -132,6 +132,16 @@ public final class PqStageChat {
         if (questName != null) {
             collectPool(lines, "pq.chat.generic." + suffix);
         }
+        return pickLine(lines);
+    }
+
+    static String orbisAdvanceLine() {
+        List<String> lines = new ArrayList<>();
+        collectPool(lines, "pq.chat.OrbisPQ.advance");
+        return pickLine(lines);
+    }
+
+    private static String pickLine(List<String> lines) {
         if (lines.isEmpty()) {
             return null;
         }

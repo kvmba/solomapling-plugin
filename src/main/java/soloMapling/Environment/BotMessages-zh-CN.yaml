@@ -18,6 +18,11 @@ carnival.challenge.accepted: "[怪物嘉年华] {0} 队伍加入了挑战！战�
 
 # 阶段通关、队长离图前，由同图等级最高的 bot 说一次。
 pq.rearguard: "队长先走一步，我们随后就到。"
+# 天空之城中，bot 通关后可自行过门的阶段。
+pq.chat.OrbisPQ.advance.1: "好耶，过关啦！我去下一关咯！"
+pq.chat.OrbisPQ.advance.2: "漂亮！又拿下一关，下一关见！"
+pq.chat.OrbisPQ.advance.3: "哈哈，这关过得真痛快！我去下一关看看！"
+pq.chat.OrbisPQ.advance.4: "配合得太顺啦！带着这股劲儿去下一关！"
 
 # ---------------------------------------------------------------------------
 # Option menus (labels shown in the hint balloon)
