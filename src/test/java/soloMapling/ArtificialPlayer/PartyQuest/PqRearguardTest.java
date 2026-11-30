@@ -267,7 +267,7 @@ class PqRearguardTest {
 
     @ParameterizedTest
     @ValueSource(ints = {OrbisPqData.STAGE_CLOUDS, OrbisPqData.STAGE_WALKWAY, OrbisPqData.STAGE_STORAGE,
-            OrbisPqData.STAGE_MUSIC, OrbisPqData.STAGE_SEALED, OrbisPqData.STAGE_LOUNGE, OrbisPqData.STAGE_UP})
+            OrbisPqData.STAGE_LOUNGE})
     void orbisCelebratesWhenTheBotsCanTakeTheirOwnPortal(int mapId) {
         Character character = addOrbisBot(mapId);
         List<String> advanceLines = List.of(
@@ -282,8 +282,9 @@ class PqRearguardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP})
-    void orbisStillPromptsTheLeaderForLeaderDrivenTransitions(int mapId) {
+    @ValueSource(ints = {OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP, OrbisPqData.STAGE_MUSIC,
+            OrbisPqData.STAGE_SEALED, OrbisPqData.STAGE_UP})
+    void orbisDoesNotAnnounceImmediateDepartureWhenMoreWorkRemains(int mapId) {
         Character character = addOrbisBot(mapId);
 
         clear();

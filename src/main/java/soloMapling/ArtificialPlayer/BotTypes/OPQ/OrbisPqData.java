@@ -86,6 +86,8 @@ public final class OrbisPqData {
     public static final int STATUE_PIECE_5     = 4001052; // x40, statusStg5
     public static final int STATUE_PIECE_8     = 4001055; // x1 onto the statue base, statusStg8
     public static final int RECORD_LP_FIRST    = 4001056; // + weekday, statusStg3
+    static final int STATUE_FRAGMENT_FIRST    = 4001044; // the six finished pieces for scar1..6
+    static final int STATUE_FRAGMENT_LAST     = 4001049;
 
     // =========================================================================
     // Stage 0 - clouds
@@ -130,6 +132,7 @@ public final class OrbisPqData {
      */
     public static final Point MUSIC_DROP = new Point(-1706, -172);
     public static final int MUSIC_REACTOR = 2008006;
+    static final int MUSIC_STONE_REACTOR = 2002011; // "stone3" - the prize box
 
     /** The seven boxes, in data-id order; the record they drop is RECORD_LP_FIRST + offset. */
     public static final int MUSIC_BOX_FIRST = 2002004;
@@ -225,8 +228,8 @@ public final class OrbisPqData {
      * appear, and those mobs drop the very medal the pots take. The "trap" reactors
      * ({@code 2001016}) are item-triggered on {@code 4001074}, which the darker mob drops; feeding
      * one a {@code 4001074} kills the room and makes Papa Pixie ({@code 9300039}) appear. Papa
-     * drops the Root of Life ({@code 4001054}), and the spring ({@code 2002003}) takes that and is
-     * what actually sets {@code statusStg7} (and lets Minerva's final piece fall).
+     * drops the Root of Life ({@code 4001054}). The spring ({@code 2002003}) takes the root and
+     * grows; breaking the grown spring then sets {@code statusStg7} and drops the final piece.
      *
      * <p>Reaching that spring drop is the stage. Breaking the six scar reactors is a different,
      * earlier thing (it lives in the tower and is what makes Eak send the party here at all).
@@ -328,11 +331,10 @@ public final class OrbisPqData {
     /** Where the tower's spawn point puts an arriving player, for returning from a room. */
     public static final Point TOWER_SPAWN = new Point(-168, -85);
 
-    /** Clearing these rooms lets each bot take its own portal to the tower. */
+    /** Clearing these rooms lets each bot take its own portal without waiting for a prize. */
     public static boolean canAdvanceOnClear(int mapId) {
         return switch (mapId) {
-            case STAGE_CLOUDS, STAGE_WALKWAY, STAGE_STORAGE, STAGE_MUSIC,
-                    STAGE_SEALED, STAGE_LOUNGE, STAGE_UP -> true;
+            case STAGE_CLOUDS, STAGE_WALKWAY, STAGE_STORAGE, STAGE_LOUNGE -> true;
             default -> false;
         };
     }

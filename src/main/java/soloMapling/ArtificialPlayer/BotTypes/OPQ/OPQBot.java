@@ -136,7 +136,16 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             }
             return;
         }
+        OPQOrchestrator run = orchestrator;
+        if (opqBotState == OPQBotState.MIDDLE_STAGE && run != null
+                && run.ownsStatuePrizeBeat(this, room, instance) && PqActions.reactorBeatArmed(bot)) {
+            sweepAssignedReactor(bot);
+            return;
+        }
         switch (mapId) {
+            case OrbisPqData.TOWER_MAP -> {
+                if (room.getSpawnedMonstersOnMap() > 0) PqActions.seekAndAttack(bot);
+            }
             case OPQConstants.OPQ_STAGE_1 -> {
                 if (opqBotState == OPQBotState.STAGE_1_HIT_REACTOR && instance.getIntProperty("statusStg0") != 1) {
                     sweepAssignedReactor(bot);
@@ -175,7 +184,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     ? OrbisStages.WALKWAY_LOOT : null;
             case OrbisPqData.STAGE_STORAGE -> instance.getIntProperty("statusStg2") != 1
                     ? OrbisStages.STORAGE_LOOT : null;
-            case OrbisPqData.STAGE_PAPA -> instance.getIntProperty("statusStg7") == -1
+            case OrbisPqData.STAGE_PAPA -> instance.getIntProperty("statusStg7") == -1 && !OrbisStages.papaSpringPlanted(room)
                     ? OrbisStages.PAPA_LOOT : null;
             default -> OrbisPqData.LOUNGE_ROOMS.contains(room.getId()) && leavingLoungeRoom != room
                     && instance.getIntProperty("statusStg5") != 1 ? OrbisStages.LOUNGE_LOOT : null;
@@ -342,18 +351,14 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 workSettlement(map);
                 return;
             }
-        }
-
-        // Authoritative re-home: if the game teleported us to a map we weren't
-        // expecting, snap to the correct phase entry state.
-        OPQBotState mapDerived = detectPhaseFromMap();
-        if (mapDerived != null && mapDerived != opqBotState && !inSameStageFamily(mapDerived, opqBotState)) {
-            transitionTo(mapDerived,
-                    "map-derived rehome (mapId=" + getChr().getMapId() + ")");
+            if (map.getId() == OrbisPqData.TOWER_MAP) {
+                if (map.getSpawnedMonstersOnMap() > 0) return; // the combat sweep owns the tower until it is clear
+                PqActions.stopHunting(getChr());
+            }
         }
 
         // Eak can finish either collection room while this bot is still gathering or returning.
-        int mapId = getChr().getMapId();
+        int mapId = map.getId();
         if (mapId == OPQConstants.OPQ_STAGE_1 || mapId == OPQConstants.OPQ_STAGE_2) {
             int leaderMap = partyLeaderMapId();
             if (leaderMap == OPQConstants.OPQ_EXIT_LOBBY || leaderMap == OPQConstants.OPQ_LOBBY) {
@@ -372,6 +377,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             if (mapId == OPQConstants.OPQ_STAGE_2) {
                 int musicStatus = readEimInt("statusStg3", -1);
                 if (musicStatus >= 0) {
+                    if (musicStatus >= 1 && workPendingStatuePrize(map)) return;
                     stopRoomWork();
                     sharedContext.putBoxAssignment(getChr().getId(), null);
                     transitionTo(OPQBotState.STAGE_2_WAIT, "the music box has accepted its record");
@@ -383,6 +389,14 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     return;
                 }
             }
+        }
+
+        // Authoritative re-home: if the game teleported us to a map we weren't
+        // expecting, snap to the correct phase entry state.
+        OPQBotState mapDerived = detectPhaseFromMap();
+        if (mapDerived != null && mapDerived != opqBotState && !inSameStageFamily(mapDerived, opqBotState)) {
+            transitionTo(mapDerived,
+                    "map-derived rehome (mapId=" + getChr().getMapId() + ")");
         }
 
         switch (opqBotState) {
@@ -768,25 +782,22 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      * rest: the walkway, the storage room, the sealed room's platforms, the lounge and the
      * levers, plus the tower work (the six scar reactors and the statue base) in between.
      *
-     * <p>The instance's flags decide which stage is outstanding. Once Eak approves a room,
-     * the bot uses the tower to reach the next stage even if the leader is still at the NPC.
+     * <p>Once Eak approves a room and any prize is collected, the bot uses the tower to
+     * reach the next stage even if the leader is still at the NPC.
      */
     private void handleMiddleStage() {
         sharedContext_trySetPhase(OPQPhase.STAGE_2);
         Character bot = getChr();
-        if (bot.getMapId() == OrbisPqData.STAGE_PAPA) {
-            if (readEimInt("statusStg7", -1) == 1) {
-                stopRoomWork();
-                // Only the leader carrying the last piece can take this door and warp the team.
-                var door = bot.getMap().getPortal("in00");
-                if (door != null) PqActions.walkToPortal(bot, door);
-            } else {
-                OrbisStages.feedPapaReactors(bot);
-            }
+        MapleMap map = bot.getMap();
+        if (map.getId() == OrbisPqData.STAGE_PAPA) {
+            workPapaRoom(bot, map);
             return;
         }
 
         int stage = currentMiddleStage();
+        // Check prizes after reading the routing flags: a concurrent clear must not open
+        // this tick's exit until its prize has been collected.
+        if (workPendingStatuePrize(map)) return;
         if (stage < 0) {
             stopRoomWork();
             transitionTo(OPQBotState.EXIT_DETECT, "no middle stage outstanding");
@@ -837,6 +848,72 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         PqActions.armReactorBeat(bot, -1);
         PqActions.stopPartyLoot(bot);
         PqActions.stopHunting(bot);
+    }
+
+    private boolean workPendingStatuePrize(MapleMap map) {
+        var instance = map.getEventInstance();
+        if (instance == null) return false;
+        var prize = OrbisStages.pendingStatuePrize(instance);
+        if (prize == null) return false;
+        workStatuePrize(map, prize);
+        return true;
+    }
+
+    private void workStatuePrize(MapleMap map, OrbisStages.StatuePrize prize) {
+        Character bot = getChr();
+        if (bot.getMap() != map) return;
+        transitionTo(OPQBotState.MIDDLE_STAGE, "waiting for the statue prize from room " + prize.mapId);
+        if (!orchestrator.assignStatuePrize(this, prize)) {
+            stopRoomWork();
+            return;
+        }
+        if (map.getId() != prize.mapId) {
+            walkToRoom(OrbisStages.roomFor(prize.stage));
+            return;
+        }
+        upwardPassage.stopWalking(bot);
+        PqActions.stopHunting(bot);
+        if (PqActions.reactorBeatArmed(bot)) return;
+        var loot = PqActions.collectReactorLoot(bot, prize.loot);
+        if (loot != PqActions.LootBeat.NONE) {
+            requestTickWithin(loot == PqActions.LootBeat.PICKED_UP ? 0 : GrindTickRegistry.TICK_MS);
+            return;
+        }
+        Reactor reactor = map.getReactorById(prize.reactorId);
+        if (PqActions.isStrikeable(reactor)
+                && PqActions.approachReactor(bot, map, reactor.getObjectId(), true, true) == PqActions.Approach.STUCK
+                && bot.getMap() == map) {
+            PqActions.deferReactorApproach(bot, reactor.getObjectId());
+        }
+    }
+
+    private void workPapaRoom(Character bot, MapleMap room) {
+        var instance = room.getEventInstance();
+        if (instance == null) return;
+        var prize = OrbisStages.PAPA_PRIZE;
+        if (instance.getIntProperty("statusStg7") != 1) {
+            if (OrbisStages.papaSpringPlanted(room)) {
+                workStatuePrize(room, prize);
+            } else {
+                OrbisStages.feedPapaReactors(bot);
+            }
+            return;
+        }
+        int itemId = OrbisPqData.STATUE_PIECE_8;
+        boolean carrying = PqActions.countItem(bot, itemId) > 0;
+        if (!carrying && !prize.heldByTeam(instance)) {
+            workStatuePrize(room, prize);
+            return;
+        }
+
+        stopRoomWork();
+        var door = room.getPortal("in00");
+        if (door != null && PqActions.walkToPortal(bot, door) && carrying && bot.getMap() == room
+                && bot.getEventInstance() == instance && PqActions.countItem(bot, itemId) > 0) {
+            // The script only lets the leader bring the party through. A bot with the same
+            // piece can take the garden exit too, without leaving the players behind.
+            instance.warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+        }
     }
 
     /** Gather the lounge's pieces, then bring them back to Eak in the hall. */

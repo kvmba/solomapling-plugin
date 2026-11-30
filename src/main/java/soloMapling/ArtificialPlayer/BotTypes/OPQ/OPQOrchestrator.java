@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
 import org.gms.scripting.event.EventInstanceManager;
+import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext.OPQPhase;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.server.ExecutorServiceManager;
@@ -74,6 +75,9 @@ public class OPQOrchestrator {
     private final OPQSharedContext context = new OPQSharedContext();
     private final List<OPQBot> registeredBots = new CopyOnWriteArrayList<>();
 
+    private record PrizeAssignment(OrbisStages.StatuePrize prize, OPQBot collector) {}
+    private volatile PrizeAssignment prizeAssignment;
+
     // Stage 2: sorted box reactor index (oid -> sorted position 0-6, right-to-left).
     // Built lazily on first Stage 2 assignment. Cleared on reset.
     private final Map<Integer, Integer> boxSortedIndex = new HashMap<>();
@@ -108,6 +112,7 @@ public class OPQOrchestrator {
     private synchronized void unregisterBot(OPQBot bot) {
         if (bot == null) return;
         registeredBots.remove(bot);
+        if (prizeAssignment != null && prizeAssignment.collector() == bot) prizeAssignment = null;
         int id = bot.getChr().getId();
         context.putCloudAssignment(id, null);
         context.putBoxAssignment(id, null);
@@ -131,6 +136,44 @@ public class OPQOrchestrator {
             context.setPqActive(true);
             opqLog("Auto-activated run on first leader observation.");
         }
+    }
+
+    /** Keep one collector through the strike and pickup, preferring a bot already in the room. */
+    synchronized boolean assignStatuePrize(OPQBot bot, OrbisStages.StatuePrize prize) {
+        var assignment = prizeAssignment;
+        if (assignment != null && assignment.prize() == prize && canCollectPrize(assignment.collector(), prize)) {
+            return assignment.collector() == bot;
+        }
+        OPQBot collector = null;
+        for (OPQBot candidate : registeredBots) {
+            if (!canCollectPrize(candidate, prize)) continue;
+            if (collector == null) collector = candidate;
+            if (candidate.getChr().getMapId() == prize.mapId) {
+                collector = candidate;
+                break;
+            }
+        }
+        prizeAssignment = collector == null ? null : new PrizeAssignment(prize, collector);
+        return collector == bot;
+    }
+
+    private boolean canCollectPrize(OPQBot bot, OrbisStages.StatuePrize prize) {
+        Character chr = bot.getChr();
+        MapleMap map = chr.getMap();
+        if (map == null || map.getEventInstance() != key.instance() || !participates(bot)
+                || (prize == OrbisStages.PAPA_PRIZE && map.getId() != prize.mapId)
+                || bot.getState() == BotSM.BotState.PAUSE || bot.status().isFrozen()
+                || OrbisStages.carriesStatuePiece(chr)) {
+            return false;
+        }
+        Reactor reactor = map.getId() == prize.mapId ? map.getReactorById(prize.reactorId) : null;
+        return reactor == null || !PqActions.reactorApproachDeferred(chr, reactor.getObjectId());
+    }
+
+    boolean ownsStatuePrizeBeat(OPQBot bot, MapleMap room, EventInstanceManager instance) {
+        var assignment = prizeAssignment;
+        return assignment != null && assignment.collector() == bot && instance == key.instance()
+                && room.getId() == assignment.prize().mapId && !assignment.prize().collected(instance);
     }
 
     /**
@@ -309,6 +352,7 @@ public class OPQOrchestrator {
     public synchronized void resetForNewRun() {
         opqLog("Resetting for a new run.");
         context.reset();
+        prizeAssignment = null;
         context.setPqActive(true);
         context.setCurrentPhase(OPQPhase.RECRUITMENT);
         boxSortedIndex.clear();
@@ -330,6 +374,7 @@ public class OPQOrchestrator {
     public synchronized void shutdownRun() {
         opqLog("Shutting down current run.");
         context.reset();
+        prizeAssignment = null;
         boxSortedIndex.clear();
     }
 

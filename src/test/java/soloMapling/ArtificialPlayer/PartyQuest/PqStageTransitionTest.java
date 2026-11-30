@@ -26,6 +26,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
@@ -68,6 +69,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -331,7 +333,7 @@ class PqStageTransitionTest {
             place(chr, hall);
             when(chr.getParty()).thenReturn(party);
             when(chr.getEventInstance()).thenReturn(instance);
-            when(chr.getJob()).thenReturn(Job.CLERIC);
+            doReturn(Job.CLERIC).when(chr).getJob();
             when(chr.getPosition()).thenReturn(start);
         }
         OPQOrchestrator run = mock(OPQOrchestrator.class);
@@ -385,7 +387,7 @@ class PqStageTransitionTest {
         when(door(hall, "r4rp20", 999999999).getPosition()).thenReturn(secondRow);
         place(member, hall);
         when(member.getEventInstance()).thenReturn(instance);
-        when(member.getJob()).thenReturn(Job.CLERIC);
+        doReturn(Job.CLERIC).when(member).getJob();
         when(member.getPosition()).thenReturn(secondRow);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
@@ -531,6 +533,12 @@ class PqStageTransitionTest {
         when(member.getEventInstance()).thenReturn(instance);
         when(instance.getLeader()).thenReturn(leader);
         when(instance.getIntProperty(anyString())).thenReturn(1);
+        when(instance.getMapInstance(OrbisPqData.TOWER_MAP)).thenReturn(tower);
+        Reactor fittedScar = mock(Reactor.class);
+        when(fittedScar.getState()).thenReturn((byte) 1);
+        for (int fittedId : List.of(2008000, 2008001, 2008002)) {
+            when(tower.getReactorById(fittedId)).thenReturn(fittedScar);
+        }
         boolean finalPiece = reactorId == OrbisPqData.STATUE_BASE_REACTOR;
         when(instance.getIntProperty("statusStg7")).thenReturn(finalPiece ? 1 : -1);
         when(instance.getIntProperty("statusStg8")).thenReturn(-1);
@@ -592,6 +600,13 @@ class PqStageTransitionTest {
 
             drops.remove(offering);
             drops.add(misplaced);
+            movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
+            when(member.getItemQuantity(4001045, false)).thenReturn(1);
+            bot.updateState();
+            movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
+            verify(member, never()).pickupItem(misplaced);
+            when(member.getItemQuantity(4001045, false)).thenReturn(0);
+            movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
             bot.updateState();
             movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
@@ -1076,13 +1091,14 @@ class PqStageTransitionTest {
 
     @ParameterizedTest
     @CsvSource({"STAGE_2_NAVIGATE,1", "STAGE_2_WAIT,2"})
-    void orbisMusicWaitsForEakThenReturnsThroughTheTowerBeforeTheLeader(OPQBot.OPQBotState state, int clearFlag) {
+    void orbisMusicWaitsForEakAndAcceptsAPiecePickedUpByTheLeader(OPQBot.OPQBotState state, int clearFlag) {
         MapleMap music = room(OrbisPqData.STAGE_MUSIC);
         MapleMap tower = room(OrbisPqData.TOWER_MAP);
         place(member, music);
         place(leader, music);
         when(member.getPosition()).thenReturn(new Point(0, 0));
         when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getPlayers()).thenReturn(List.of(member, leader));
         Portal exit = door(music, "st00", 999999999);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
@@ -1104,9 +1120,171 @@ class PqStageTransitionTest {
             assertSame(music, member.getMap());
             actions.verify(() -> PqActions.waitNearStageNpc(member, OrbisPqData.EAK));
 
+            when(instance.getIntProperty("statusStg3")).thenReturn(clearFlag);
             actions.when(() -> PqActions.readEimInt(member, "statusStg3", -1)).thenReturn(clearFlag);
             bot.updateState();
+            assertSame(music, member.getMap());
+
+            actions.when(() -> PqActions.countItem(leader, 4001046)).thenReturn(1);
+            bot.updateState();
             assertSame(tower, member.getMap());
+        }
+    }
+
+    @Test
+    void orbisDoesNotLeaveWhenEakClearsTheRoomDuringStageSelection() {
+        MapleMap sealed = room(OrbisPqData.STAGE_SEALED);
+        Portal exit = door(sealed, "st00", OrbisPqData.TOWER_MAP);
+        place(member, sealed);
+        when(instance.getIntProperty("statusStg1")).thenReturn(1);
+        when(instance.getIntProperty("statusStg2")).thenReturn(1);
+        when(instance.getIntProperty("statusStg3")).thenReturn(2);
+        when(instance.getIntProperty("statusStg4")).thenReturn(0, 1);
+        when(instance.getPlayers()).thenReturn(List.of(member, leader));
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.readEimInt(eq(member), anyString(), eq(-1)))
+                    .thenAnswer(call -> instance.getIntProperty(call.getArgument(1)));
+            actions.when(() -> PqActions.countItem(leader, 4001046)).thenReturn(1);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.updateState();
+            actions.verify(() -> PqActions.walkThroughPortal(member, exit), never());
+        }
+    }
+
+    @Test
+    void orbisMusicFollowsAnExitingLeaderEvenWithAnUnclaimedPrize() {
+        MapleMap music = room(OrbisPqData.STAGE_MUSIC);
+        place(member, music);
+        place(leader, room(OrbisPqData.EXIT_LOBBY));
+        when(instance.getIntProperty("statusStg3")).thenReturn(2);
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var timing = mockStatic(BotHelpers.class);
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.partyLeader(member)).thenReturn(leader);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.updateState();
+            verify(run).followLeaderWarp(eq(member), any(Point.class));
+            assertEquals(OPQBot.OPQBotState.EXIT_LOBBY, bot.getOPQBotState());
+        }
+    }
+
+    @Test
+    void orbisClearsTheTowerBeforeEnteringTheFirstRoom() {
+        MapleMap tower = room(OrbisPqData.TOWER_MAP);
+        Portal walkway = door(tower, "in00", OrbisPqData.STAGE_WALKWAY);
+        place(member, tower);
+        when(tower.getSpawnedMonstersOnMap()).thenReturn(1);
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.updateState();
+            bot.grindTick();
+            actions.verify(() -> PqActions.walkThroughPortal(member, walkway), never());
+            actions.verify(() -> PqActions.seekAndAttack(member));
+
+            when(tower.getSpawnedMonstersOnMap()).thenReturn(0);
+            bot.updateState();
+            actions.verify(() -> PqActions.stopHunting(member));
+            actions.verify(() -> PqActions.walkThroughPortal(member, walkway));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"920010400,3,2,2002011,4001046", "920010500,4,1,2002012,4001047", "920010700,6,1,2002013,4001049"})
+    void orbisAssignsOneEmptyBotToBreakThePrizeAndWaitsForItsPickup(
+            int mapId, int stage, int clearFlag, int boxId, int piece) {
+        MapleMap rewardRoom = room(mapId);
+        MapleMap tower = room(OrbisPqData.TOWER_MAP);
+        Portal exit = door(rewardRoom, "st00", OrbisPqData.TOWER_MAP);
+        Reactor box = orbisReactor(rewardRoom, boxId, 42, 0);
+        when(rewardRoom.getReactorById(boxId)).thenReturn(box);
+        when(instance.getIntProperty("statusStg" + stage)).thenReturn(clearFlag);
+        Character teammate = mock(Character.class);
+        when(teammate.getId()).thenReturn(BOT_ID + 1);
+        when(teammate.getHp()).thenReturn(100);
+        when(teammate.getParty()).thenReturn(party);
+        when(teammate.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        when(instance.getPlayers()).thenReturn(List.of(member, teammate));
+        for (Character participant : List.of(member, teammate)) {
+            place(participant, rewardRoom);
+            when(participant.getEventInstance()).thenReturn(instance);
+            when(participant.getPosition()).thenReturn(new Point());
+            when(participant.getClient()).thenReturn(mock(Client.class));
+        }
+        // Both can take the first prize. In later rooms the first arrival already has a piece.
+        boolean firstCanCollect = stage == 3;
+        Character collector = firstCanCollect ? member : teammate;
+        Character waiter = firstCanCollect ? teammate : member;
+        when(member.getItemQuantity(4001044, false)).thenReturn(firstCanCollect ? 0 : 1);
+        try (var generation = mockStatic(BotGeneration.class);
+             var executors = mockStatic(ExecutorServiceManager.class);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            executors.when(ExecutorServiceManager::getScheduledExecutorService)
+                    .thenReturn(mock(ScheduledExecutorService.class));
+            movement.when(() -> GCMovement.hasGraph(any(Character.class))).thenReturn(true);
+            actions.when(() -> PqActions.countItem(any(Character.class), anyInt())).thenCallRealMethod();
+            actions.when(() -> PqActions.readEimInt(any(Character.class), anyString(), anyInt()))
+                    .thenAnswer(call -> instance.getIntProperty(call.getArgument(1)));
+            actions.when(() -> PqActions.isStrikeable(box)).thenReturn(true);
+            actions.when(() -> PqActions.collectReactorLoot(collector, new int[]{piece}))
+                    .thenReturn(PqActions.LootBeat.NONE);
+            actions.when(() -> PqActions.walkThroughPortal(any(Character.class), eq(exit))).thenAnswer(call -> {
+                place(call.getArgument(0), tower);
+                return null;
+            });
+            OPQBot first = new OPQBot(member);
+            OPQBot second = new OPQBot(teammate);
+            first.setRunning(true);
+            second.setRunning(true);
+            try {
+                first.updateState();
+                second.updateState();
+                actions.verify(() -> PqActions.approachReactor(collector, rewardRoom, 42, true, true));
+                actions.verify(() -> PqActions.approachReactor(eq(waiter), any(), anyInt(), anyBoolean(), anyBoolean()), never());
+                actions.verify(() -> PqActions.collectReactorLoot(eq(waiter), any(int[].class)), never());
+
+                actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(true);
+                first.grindTick();
+                second.grindTick();
+                actions.verify(() -> PqActions.workReactorOnBeat(collector));
+                actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(false);
+                actions.when(() -> PqActions.isStrikeable(box)).thenReturn(false);
+                first.updateState();
+                second.updateState();
+                actions.verify(() -> PqActions.walkThroughPortal(any(Character.class), eq(exit)), never());
+
+                actions.when(() -> PqActions.collectReactorLoot(collector, new int[]{piece})).thenAnswer(call -> {
+                    when(collector.getItemQuantity(piece, false)).thenReturn(1);
+                    return PqActions.LootBeat.PICKED_UP;
+                });
+                (firstCanCollect ? first : second).updateState();
+                assertSame(rewardRoom, collector.getMap());
+                first.updateState();
+                second.updateState();
+                assertSame(tower, member.getMap());
+                assertSame(tower, teammate.getMap());
+            } finally {
+                first.stopScheduledTask();
+                second.stopScheduledTask();
+            }
         }
     }
 
@@ -1303,34 +1481,75 @@ class PqStageTransitionTest {
         }
     }
 
-    @Test
-    void orbisWaitsAtPapasLeaderOnlyDoorAfterTheSpringOpens() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void orbisBreaksTheGrownSpringAndLetsTheFinalPieceCarrierReturn(boolean leaderCollects) {
         MapleMap papa = room(OrbisPqData.STAGE_PAPA);
         place(member, papa);
         place(leader, papa);
         Portal exit = door(papa, "in00", 999999999);
-        OPQOrchestrator run = mock(OPQOrchestrator.class);
-        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        Reactor spring = orbisReactor(papa, OrbisPqData.PAPA_SPRING_REACTOR, 71, 0);
+        when(papa.getAllReactors()).thenReturn(List.of(spring));
+        when(papa.getReactorById(spring.getId())).thenReturn(spring);
+        when(spring.getReactorType()).thenReturn(100);
+        when(instance.getIntProperty("statusStg7")).thenReturn(-1);
+        when(member.getClient()).thenReturn(mock(Client.class));
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getPlayers()).thenReturn(List.of(member, leader));
+        int finalPiece = OrbisPqData.STATUE_PIECE_8;
         try (var generation = mockStatic(BotGeneration.class);
-             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var executors = mockStatic(ExecutorServiceManager.class);
              var movement = mockStatic(GCMovement.class);
              var actions = mockStatic(PqActions.class)) {
-            for (int i = 1; i <= 6; i++) {
-                String key = "statusStg" + i;
-                actions.when(() -> PqActions.readEimInt(member, key, -1)).thenReturn(1);
-            }
-            actions.when(() -> PqActions.readEimInt(member, "statusStg7", -1)).thenReturn(-1);
-            actions.when(() -> PqActions.partyLeader(member)).thenReturn(leader);
+            executors.when(ExecutorServiceManager::getScheduledExecutorService)
+                    .thenReturn(mock(ScheduledExecutorService.class));
+            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+            actions.when(() -> PqActions.countItem(any(Character.class), anyInt())).thenCallRealMethod();
+            actions.when(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece}))
+                    .thenReturn(PqActions.LootBeat.NONE);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
-            bot.updateState();
-            actions.verify(() -> PqActions.walkToPortal(member, exit), never());
+            try {
+                bot.updateState();
+                actions.verify(() -> PqActions.feedReactor(member, 71, OrbisPqData.PAPA_SEED));
+                actions.verify(() -> PqActions.approachReactor(member, papa, 71, true, true), never());
 
-            actions.when(() -> PqActions.readEimInt(member, "statusStg7", -1)).thenReturn(1);
-            bot.updateState();
-            actions.verify(() -> PqActions.walkToPortal(member, exit));
-            actions.verify(() -> PqActions.walkThroughPortal(member, exit), never());
-            actions.verify(() -> PqActions.enterPortal(member, exit), never());
+                when(spring.getState()).thenReturn((byte) 1);
+                actions.when(() -> PqActions.isStrikeable(spring)).thenReturn(true);
+                bot.updateState();
+                actions.verify(() -> PqActions.approachReactor(member, papa, 71, true, true));
+                actions.when(() -> PqActions.reactorBeatArmed(member)).thenReturn(true);
+                bot.grindTick();
+                actions.verify(() -> PqActions.workReactorOnBeat(member));
+
+                when(instance.getIntProperty("statusStg7")).thenReturn(1);
+                actions.when(() -> PqActions.reactorBeatArmed(member)).thenReturn(false);
+                actions.when(() -> PqActions.isStrikeable(spring)).thenReturn(false);
+                bot.updateState();
+                actions.verify(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece}), times(2));
+                actions.verify(() -> PqActions.walkToPortal(member, exit), never());
+
+                if (leaderCollects) {
+                    when(leader.getItemQuantity(finalPiece, false)).thenReturn(1);
+                } else {
+                    actions.when(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece})).thenAnswer(call -> {
+                        when(member.getItemQuantity(finalPiece, false)).thenReturn(1);
+                        return PqActions.LootBeat.PICKED_UP;
+                    });
+                    bot.updateState();
+                }
+                bot.updateState();
+                actions.verify(() -> PqActions.walkToPortal(member, exit));
+                verify(instance, never()).warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+
+                actions.when(() -> PqActions.walkToPortal(member, exit)).thenReturn(true);
+                bot.updateState();
+                verify(instance, times(leaderCollects ? 0 : 1))
+                        .warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+                actions.verify(() -> PqActions.enterPortal(member, exit), never());
+            } finally {
+                bot.stopScheduledTask();
+            }
         }
     }
 

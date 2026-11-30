@@ -182,6 +182,13 @@ class PqParkDoorExecutionSimTest {
         }
     }
 
+    private static void orbisEarlierPrizesHeldByPlayer(EventInstanceManager instance, Character member) {
+        Character player = mock(Character.class);
+        when(player.getItemQuantity(4001046, false)).thenReturn(1);
+        when(player.getItemQuantity(4001047, false)).thenReturn(1);
+        when(instance.getPlayers()).thenReturn(List.of(member, player));
+    }
+
     private record Sim(BotMovementState st, AtomicReference<Point> pos, MapleMap map) {
         Point p() {
             return pos.get();
@@ -392,7 +399,7 @@ class PqParkDoorExecutionSimTest {
         doReturn(60).when(member).getLevel();
         doReturn(true).when(member).isLoggedInWorld();
         when(instance.getLeader()).thenReturn(member);
-        when(instance.getPlayers()).thenReturn(List.of(member));
+        orbisEarlierPrizesHeldByPlayer(instance, member);
 
         List<Integer> visited = new ArrayList<>();
         List<String> tried = new ArrayList<>();
@@ -545,6 +552,46 @@ class PqParkDoorExecutionSimTest {
         assertEquals(4, cloud.getState(), () -> name + ": " + GCMovement.movementStateReport(member));
     }
 
+    @ParameterizedTest
+    @CsvSource({"920010400,2002011,-112,-134", "920010500,2002012,-162,-808",
+            "920010700,2002013,-217,-1634", "920010800,2002003,-198,516"})
+    void orbisReachesAndBreaksTheActualPrizeReactor(int mapId, int reactorId, int startX, int startY) {
+        assumeTrue(wzAvailable(mapId), "GMS083 Map.wz and Reactor.wz needed");
+        MapleMap room = realRoom(mapId);
+        var data = mapData(mapId).getChildByPath("reactor").getChildren().stream()
+                .filter(entry -> DataTool.getIntConvert("id", entry, 0) == reactorId)
+                .findFirst().orElseThrow();
+        Point target = new Point(DataTool.getInt("x", data), DataTool.getInt("y", data));
+        Reactor prize = new Reactor(ReactorFactory.getReactor(reactorId), reactorId);
+        prize.setState((byte) 1); // revealed box or planted spring
+        prize.setPosition(target);
+        room.addMapObject(prize);
+
+        Sim sim = sim(room, GCMovement.groundPointBelow(room, startX, startY));
+        Character member = sim.st().bot;
+        int oid = prize.getObjectId();
+        assertEquals(PqActions.Approach.TRAVELLING, PqActions.approachReactor(member, room, oid, true, true));
+        try (var hits = mockStatic(CustomReactor.class)) {
+            hits.when(() -> CustomReactor.hitReactorWithScript(room, oid, member)).thenAnswer(call -> {
+                Point here = member.getPosition();
+                assertTrue(Math.abs(here.x - target.x) <= 90 && Math.abs(here.y - target.y) <= 70,
+                        () -> "Strike from " + here + " to " + target);
+                prize.setState(prize.getStats().getNextState(prize.getState(), (byte) 0));
+                return null;
+            });
+            int ticksPerBeat = (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS);
+            for (int beat = 0; beat < 200 && PqActions.reactorBeatArmed(member); beat++) {
+                PqActions.workReactorOnBeat(member);
+                tickN(sim, ticksPerBeat);
+            }
+        }
+        assertEquals(5, prize.getState(), () -> GCMovement.movementStateReport(member));
+        if (mapId == OrbisPqData.STAGE_PAPA) {
+            Point exit = GCMovement.portalApproachPoint(room, room.getPortal("in00"));
+            assertTrue(GCMovement.canPathBetween(member, sim.p(), exit), "The carrier must be able to reach the garden exit");
+        }
+    }
+
     @Test
     void orbisFitsEveryStatuePieceOnTheRealTowerFloor() {
         int id = OrbisPqData.TOWER_MAP;
@@ -622,6 +669,7 @@ class PqParkDoorExecutionSimTest {
             case "statusStg6" -> 0;
             default -> -1;
         });
+        orbisEarlierPrizesHeldByPlayer(instance, member);
         when(instance.getProperty("stage6_comb")).thenReturn("0" + stairs);
         when(instance.getProperty("stage6_c")).thenReturn(levers);
         Point start = GCMovement.portalApproachPoint(room, room.getPortal("st00"));

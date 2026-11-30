@@ -1,6 +1,8 @@
 package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
+import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.PartyQuest.PositionCombination;
@@ -105,6 +107,72 @@ public final class OrbisStages {
         return stage == 3 ? flag >= 1 : flag == 1;
     }
 
+    // Eak exposes these boxes on clear. Item IDs and the matching scars come from the
+    // reactor drop table and WZ; the scars are placed in a different order than the rooms.
+    private static final List<StatuePrize> STATUE_PRIZES = List.of(
+            new StatuePrize(3, OrbisPqData.STAGE_MUSIC, OrbisPqData.MUSIC_STONE_REACTOR, 4001046, 2008000),
+            new StatuePrize(4, OrbisPqData.STAGE_SEALED, OrbisPqData.SEALED_STONE_REACTOR, 4001047, 2008002),
+            new StatuePrize(6, OrbisPqData.STAGE_UP, OrbisPqData.LEVER_STONE_REACTOR, 4001049, 2008001));
+
+    // The spring has to be hit before it marks stage 7 clear, so its room drives this prize directly.
+    static final StatuePrize PAPA_PRIZE = new StatuePrize(7, OrbisPqData.STAGE_PAPA, OrbisPqData.PAPA_SPRING_REACTOR,
+            OrbisPqData.STATUE_PIECE_8, OrbisPqData.STATUE_BASE_REACTOR);
+
+    static final class StatuePrize {
+        final int stage;
+        final int mapId;
+        final int reactorId;
+        final int[] loot;
+        private final int scarId;
+        private final String clearFlag;
+        private final String collectedFlag;
+
+        private StatuePrize(int stage, int mapId, int reactorId, int itemId, int scarId) {
+            this.stage = stage;
+            this.mapId = mapId;
+            this.reactorId = reactorId;
+            this.loot = new int[]{itemId};
+            this.scarId = scarId;
+            this.clearFlag = "statusStg" + stage;
+            this.collectedFlag = "solomapling.opq.collected." + itemId;
+        }
+
+        boolean collected(EventInstanceManager instance) {
+            return instance.getProperty(collectedFlag) != null;
+        }
+
+        boolean heldByTeam(EventInstanceManager instance) {
+            return instance.getPlayers().stream().anyMatch(member -> PqActions.countItem(member, loot[0]) > 0);
+        }
+
+        private boolean pending(EventInstanceManager instance) {
+            if (!cleared(stage, instance.getIntProperty(clearFlag)) || collected(instance)) return false;
+            if (!heldByTeam(instance)) {
+                // A run may already have this piece in the statue when its bots join or restart.
+                var tower = instance.getMapInstance(OrbisPqData.TOWER_MAP);
+                Reactor scar = tower == null ? null : tower.getReactorById(scarId);
+                if (scar == null || scar.getState() < 1) return true;
+            }
+            // Keep the pickup confirmed once the carrier drops the piece on the statue trigger.
+            instance.setProperty(collectedFlag, "true");
+            return false;
+        }
+    }
+
+    static StatuePrize pendingStatuePrize(EventInstanceManager instance) {
+        for (var prize : STATUE_PRIZES) {
+            if (prize.pending(instance)) return prize;
+        }
+        return null;
+    }
+
+    static boolean carriesStatuePiece(Character bot) {
+        for (int id = OrbisPqData.STATUE_FRAGMENT_FIRST; id <= OrbisPqData.STATUE_FRAGMENT_LAST; id++) {
+            if (PqActions.countItem(bot, id) > 0) return true;
+        }
+        return PqActions.countItem(bot, OrbisPqData.STATUE_PIECE_8) > 0;
+    }
+
     // =========================================================================
     // Stage 1 - walkway: kill 9300045..9300047 for 30 of 4001050
     // =========================================================================
@@ -116,7 +184,7 @@ public final class OrbisStages {
     // =========================================================================
 
     static final int[] STORAGE_LOOT = {OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.STATUE_PIECE_1,
-            OrbisPqData.STATUE_PIECE_5, OrbisPqData.STATUE_PIECE_8, OrbisPqData.CLOUD_PIECE};
+            OrbisPqData.STATUE_PIECE_5, OrbisPqData.CLOUD_PIECE};
 
     // =========================================================================
     // Stage 4 - sealed room: stand in the three areas
@@ -184,8 +252,12 @@ public final class OrbisStages {
     // Stage 7 - assemble the statue in the tower, then settle Papa Pixie's room
     // =========================================================================
 
-    // Leave the spring's final statue piece for the leader: the room's exit checks their inventory.
     static final int[] PAPA_LOOT = {OrbisPqData.PAPA_MEDAL, OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED};
+
+    static boolean papaSpringPlanted(MapleMap room) {
+        Reactor spring = room.getReactorById(OrbisPqData.PAPA_SPRING_REACTOR);
+        return spring != null && spring.getState() > 0;
+    }
 
     /**
      * Feed Papa Pixie's item-triggered reactors; the combat sweep supplies their items.
@@ -261,7 +333,7 @@ public final class OrbisStages {
             } else if (PqActions.feedReactorStep(bot, reactor, itemId, origin)
                     == PqActions.FeedResult.WORKING) return;
         }
-        if (missing.isEmpty() || bot.getMap() != tower) return;
+        if (missing.isEmpty() || bot.getMap() != tower || carriesStatuePiece(bot)) return;
         var instance = tower.getEventInstance();
         Character leader = instance == null ? null : instance.getLeader();
         if (leader != null && PqActions.collectMisplacedOfferings(bot, missing, leader)
