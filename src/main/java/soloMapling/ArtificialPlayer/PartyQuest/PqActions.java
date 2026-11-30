@@ -31,6 +31,7 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.ExecutorServiceManager;
@@ -465,10 +466,14 @@ public final class PqActions {
     /** Striking box on the same platform: the approach box around its floor point. */
     private static final int APPROACH_X = 90;
     private static final int APPROACH_Y = 70;
+    private static final int CLOUD_WALK_MARGIN_PX = 12; // GCMovement.withinArrivalBox
+
+    private static boolean withinApproachBox(Point pos, Point target) {
+        return Math.abs(pos.x - target.x) <= APPROACH_X && Math.abs(pos.y - target.y) <= APPROACH_Y;
+    }
 
     private static boolean atApproachFloor(Character bot, Point pos, Point floor) {
-        if (Math.abs(pos.x - floor.x) > APPROACH_X || Math.abs(pos.y - floor.y) > APPROACH_Y
-                || !GCMovement.isSettled(bot)) return false;
+        if (!withinApproachBox(pos, floor) || !GCMovement.isSettled(bot)) return false;
         int currentRegion = GCMovement.peekRegionIdAt(bot.getMap(), pos.x, pos.y);
         if (currentRegion != GCMovement.UNBAKED_REGION) {
             return currentRegion >= 0
@@ -567,19 +572,27 @@ public final class PqActions {
         if (!isStrikeable(reactor)) return false;
         Point reactorPos = reactor.getPosition();
         Point here = bot.getPosition();
-        if (approachFloor != null && (Math.abs(here.x - reactorPos.x) > APPROACH_X
-                || Math.abs(here.y - reactorPos.y) > APPROACH_Y)) return false;
+        if (approachFloor != null && !withinApproachBox(here, reactorPos)) return false;
         return atApproachFloor(bot, here, approachFloor == null ? reactorPos : approachFloor)
                 && swingAtReactor(bot, map, reactorOid);
     }
 
     private static boolean swingAtReactor(Character bot, MapleMap map, int oid) {
+        if (bot.getMap() != map) return false;
+        Reactor reactor = map.getReactorByOid(oid);
+        if (!isStrikeable(reactor)) return false;
+        Point cloud = isOrbisCloud(map, reactor) ? reactor.getPosition() : null;
+        if (cloud != null && !withinApproachBox(bot.getPosition(), cloud)) return false;
         // The animation and the hit are separate operations. A warp during the swing
         // must not resolve this OID against the new room.
-        if (bot.getMap() != map || !BotAttack.basicSwing(bot) || bot.getMap() != map
-                || !isStrikeable(map.getReactorByOid(oid))) return false;
+        if (!BotAttack.basicSwing(bot) || bot.getMap() != map || !isStrikeable(map.getReactorByOid(oid))
+                || (cloud != null && !withinApproachBox(bot.getPosition(), cloud))) return false;
         CustomReactor.hitReactorWithScript(map, oid, bot);
         return true;
+    }
+
+    private static boolean isOrbisCloud(MapleMap map, Reactor reactor) {
+        return map.getId() == OPQConstants.OPQ_STAGE_1 && reactor.getId() == OPQConstants.STAGE_1_CLOUD_REACTOR_ID;
     }
 
     /**
@@ -726,8 +739,42 @@ public final class PqActions {
     // is walking to and strikes it the moment the approach reports IN_POSITION, at the
     // driver's swing cadence, so arrival converts into hits within one 250ms beat.
 
-    /** botId -> the box the combat sweep may strike once the approach lands (oid + map instance). */
-    private record BeatBox(int oid, MapleMap map, boolean descend) {
+    private record CloudApproach(Point floor, Rectangle launchArea) {}
+
+    /** botId -> the box the combat sweep is approaching (oid + map instance). */
+    private record BeatBox(int oid, MapleMap map, boolean descend, CloudApproach cloud) {
+    }
+
+    private static BeatBox planReactorApproach(Character bot, MapleMap map, int oid, boolean descend, Reactor reactor) {
+        if (reactor == null || !isOrbisCloud(map, reactor)) return new BeatBox(oid, map, descend, null);
+        Point target = reactor.getPosition();
+        // Some clouds overhang a ledge. The floor at exactly their X can be several stories down.
+        Rectangle launchArea = new Rectangle(target.x - APPROACH_X, target.y - APPROACH_Y,
+                2 * APPROACH_X + 1, 2 * APPROACH_Y + 1);
+        // A walk may finish near its goal. Keep the goal far enough inside the area to accept that arrival.
+        Rectangle floorSearch = new Rectangle(launchArea);
+        floorSearch.grow(-CLOUD_WALK_MARGIN_PX, -CLOUD_WALK_MARGIN_PX);
+        Point floor = GCMovement.nearestReachableGround(bot, floorSearch);
+        if (floor == null) {
+            // Widen only the launch area. The swing still has to reach the cloud during the hop.
+            int rise = GCMovement.jumpProfile(bot).risePx();
+            launchArea.height += rise;
+            floorSearch.height += rise;
+            floor = GCMovement.nearestReachableGround(bot, floorSearch);
+        }
+        return floor == null ? null : new BeatBox(oid, map, descend, new CloudApproach(floor, launchArea));
+    }
+
+    private static Approach approachPlannedReactor(Character bot, BeatBox box, Point target) {
+        CloudApproach cloud = box.cloud();
+        if (cloud == null) {
+            return box.descend() ? descendToFloorAerialTarget(bot, target) : approachUnder(bot, target);
+        }
+        if (!GCMovement.isSettled(bot) && !GCMovement.hasMoveTarget(bot) && !GCMovement.isClimbing(bot)) {
+            // Let the jump finish without a new walk pulling the bot back to the launch floor.
+            return withinApproachBox(bot.getPosition(), target) ? Approach.IN_POSITION : Approach.TRAVELLING;
+        }
+        return approachTo(bot, cloud.floor(), cloud.floor(), cloud.launchArea());
     }
 
     private static final Map<Integer, BeatBox> beatBoxByBot = new java.util.concurrent.ConcurrentHashMap<>();
@@ -746,11 +793,15 @@ public final class PqActions {
         }
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
-            if (oid >= 0) {
-                beatBoxByBot.put(bot.getId(), new BeatBox(oid, bot.getMap(), true));
-            } else {
-                beatBoxByBot.remove(bot.getId());
+            MapleMap map = bot.getMap();
+            if (oid >= 0 && map != null) {
+                BeatBox box = planReactorApproach(bot, map, oid, true, map.getReactorByOid(oid));
+                if (box != null) {
+                    beatBoxByBot.put(bot.getId(), box);
+                    return;
+                }
             }
+            beatBoxByBot.remove(bot.getId());
         }
     }
 
@@ -786,9 +837,9 @@ public final class PqActions {
             Reactor reactor = map.getReactorByOid(oid);
             if (!isStrikeable(reactor)) return Approach.STUCK;
             if (movementShielded(bot.getId())) return Approach.TRAVELLING;
-            if (onBeat) beatBoxByBot.put(bot.getId(), new BeatBox(oid, map, descend));
-            Approach result = descend ? descendToFloorAerialTarget(bot, reactor.getPosition())
-                    : approachUnder(bot, reactor.getPosition());
+            BeatBox box = planReactorApproach(bot, map, oid, descend, reactor);
+            if (onBeat && box != null) beatBoxByBot.put(bot.getId(), box);
+            Approach result = box == null ? Approach.STUCK : approachPlannedReactor(bot, box, reactor.getPosition());
             if (result == Approach.STUCK) {
                 clearReactorBeat(bot.getId());
                 control.approach = null; // macro consumed the failure; rotate/retry on its next visit
@@ -859,21 +910,24 @@ public final class PqActions {
             beatBoxByBot.remove(bot.getId()); // broken or no longer a hit-reactor
             return false;
         }
-        // Never strike from across the room: the same honest-shot rule approachUnder's
-        // callers follow. The approach also owns the walk (and re-issues it when the driver
-        // has given up), so the beat advances the descent/approach the macro tick started.
-        Approach outcome = box.descend() ? descendToFloorAerialTarget(bot, reactor.getPosition())
-                : approachUnder(bot, reactor.getPosition());
+        Point target = reactor.getPosition();
+        Approach outcome = approachPlannedReactor(bot, box, target);
         if (outcome == Approach.STUCK) {
             beatBoxByBot.remove(bot.getId()); // the stage's next tick rotates the target
             return false;
         }
         if (outcome == Approach.IN_POSITION) {
             long now = movementNowMs();
-            if (reactorSwingReady(bot, now) && !GCMovement.isAttacking(bot)) {
-                int dx = reactor.getPosition().x - bot.getPosition().x;
-                if (dx != 0) GCMovement.face(bot, dx < 0);
-                strikeReactorOnBeat(bot, box, now);
+            if (bot.getMap() == box.map() && reactorSwingReady(bot, now) && !GCMovement.isAttacking(bot)) {
+                Point here = bot.getPosition();
+                if (box.cloud() != null && !withinApproachBox(here, target)) {
+                    GCMovement.jumpInPlace(bot);
+                    GCMovement.wake(bot);
+                } else {
+                    int dx = target.x - here.x;
+                    if (dx != 0) GCMovement.face(bot, dx < 0);
+                    strikeReactorOnBeat(bot, box, now);
+                }
             }
             return false;
         }

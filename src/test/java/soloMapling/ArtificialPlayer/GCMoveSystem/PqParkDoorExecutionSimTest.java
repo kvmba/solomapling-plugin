@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
@@ -42,10 +43,12 @@ import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningStages;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQOrchestrator;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
+import soloMapling.ArtificialPlayer.PartyQuest.PqRecruitPoints;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTickService;
 
@@ -152,6 +155,7 @@ class PqParkDoorExecutionSimTest {
         var field = GCMovement.class.getDeclaredField("STATES");
         field.setAccessible(true);
         ((java.util.Map<?, ?>) field.get(null)).remove(BOT_ID);
+        PqActions.clearReactorBeat(BOT_ID);
         PqActions.clearSeekState(BOT_ID);
     }
 
@@ -485,6 +489,60 @@ class PqParkDoorExecutionSimTest {
             }
         }
         assertEquals(tower, member.getMap(), () -> GCMovement.movementStateReport(member));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "1,,false,true", "2,,false,true", "3,,false,true", "4,,false,true", "5,,false,true",
+            "6,,false,true", "7,,false,true", "8,,false,true", "9,,false,true", "10,,false,true",
+            "11,,false,true", "12,,false,true", "13,,false,true", "14,,true,true", "15,,false,true",
+            "16,,false,true", "17,,false,true", "18,,false,true", "19,,false,true", "20,,true,true",
+            // The driver can report arrival on cloud17's slope while the bot is just outside reach.
+            "17,292,false,true", "17,296,false,false"
+    })
+    void orbisCloudSwingsStayInReach(int number, Integer startX, boolean needsJump, boolean observed) {
+        int id = OrbisPqData.STAGE_CLOUDS;
+        assumeTrue(wzAvailable(id), "GMS083 WZ needed");
+        MapleMap room = BotNavigationMapLoader.loadMapGeometry(id);
+        String name = "cloud" + number;
+        var cloudData = mapData(id).getChildByPath("reactor").getChildren().stream()
+                .filter(entry -> name.equals(DataTool.getString("name", entry, "")))
+                .findFirst().orElseThrow();
+        Point cloudPosition = new Point(DataTool.getInt("x", cloudData), DataTool.getInt("y", cloudData));
+        var cloud = new Reactor(ReactorFactory.getReactor(OPQConstants.STAGE_1_CLOUD_REACTOR_ID),
+                OPQConstants.STAGE_1_CLOUD_REACTOR_ID);
+        cloud.setPosition(cloudPosition);
+        room.addMapObject(cloud);
+        int oid = cloud.getObjectId();
+
+        int x = startX == null ? cloudPosition.x : startX;
+        Point start = GCMovement.groundPointBelow(room, x, cloudPosition.y);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        Character member = sim.st().bot;
+        doReturn(PqRecruitPoints.ORBIS.minLevel()).when(member).getLevel();
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
+        BotNavigationGraphProvider.getGraph(room, sim.st().movementProfile);
+        BotPhysicsEngine.teleportTo(sim.st(), member, start);
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+        assertTrue(PqActions.approachReactor(member, room, oid, false, true) != PqActions.Approach.STUCK, name);
+
+        try (var hits = mockStatic(CustomReactor.class)) {
+            hits.when(() -> CustomReactor.hitReactorWithScript(room, oid, member)).thenAnswer(call -> {
+                Point here = member.getPosition();
+                assertTrue(Math.abs(here.x - cloudPosition.x) <= 90 && Math.abs(here.y - cloudPosition.y) <= 70,
+                        () -> name + " hit from " + here + " to " + cloudPosition);
+                if (needsJump) assertFalse(GCMovement.isSettled(member), "the cloud needs a jump");
+                cloud.setState((byte) (cloud.getState() + 1));
+                return null;
+            });
+
+            int ticksPerBeat = (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS);
+            for (int beat = 0; beat < 160 && PqActions.isStrikeable(cloud); beat++) {
+                PqActions.workReactorOnBeat(member);
+                tickN(sim, ticksPerBeat, observed);
+            }
+        }
+        assertEquals(4, cloud.getState(), () -> name + ": " + GCMovement.movementStateReport(member));
     }
 
     @Test

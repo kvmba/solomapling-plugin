@@ -683,7 +683,7 @@ class PqStageTransitionTest {
         Reactor reactor = new Reactor(stats, reactorId);
         int oid = 101;
         Point target = new Point(100, 125);
-        Point floor = new Point(100, 200);
+        Point floor = new Point(100, 180);
         reactor.setObjectId(oid);
         reactor.setState((byte) 2);
         reactor.setPosition(target);
@@ -704,6 +704,7 @@ class PqStageTransitionTest {
             movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
             movement.when(() -> GCMovement.groundPointBelow(map, target.x, target.y)).thenReturn(floor);
+            movement.when(() -> GCMovement.nearestReachableGround(eq(member), any())).thenReturn(floor);
             movement.when(() -> GCMovement.peekRegionIdAt(eq(map), anyInt(), anyInt())).thenReturn(1);
             movement.when(GCMovement::movementNowMs).thenAnswer(call -> now.get());
             swings.when(() -> BotAttack.basicSwing(member)).thenReturn(true);
