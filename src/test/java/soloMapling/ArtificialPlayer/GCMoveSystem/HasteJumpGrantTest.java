@@ -67,9 +67,6 @@ class HasteJumpGrantTest {
         setter.invoke(new ServerManager(), ctx);
         GameConfig.add(cfg("server", "update_interval", "100"));
         org.gms.net.server.Server.getInstance();
-        // Job's static initializer resolves its names through I18nUtil's MessageSource beans - touch
-        // it once here, after the context is installed, so the per-test bodies never race it.
-        org.gms.client.Job.BEGINNER.getId();
     }
 
     static GameConfigDO cfg(String t, String k, String v) {

@@ -1,5 +1,6 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
+import org.gms.client.Job;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -18,12 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Source-level guards for {@link BotBuffConfig}.
- *
- * <p>{@code BotBuffConfig}'s static initialiser touches {@code org.gms.client.Job}, whose class-init
- * needs a Spring context, so the registry cannot be initialised in a plain unit test. These checks
- * therefore read the source (the same approach {@code JobNameLocalizationTest} uses) and pin the two
- * failure modes that are invisible at compile time:</p>
+ * Guards the buff IDs and registrations in {@link BotBuffConfig}.
  *
  * <ol>
  *   <li><b>Duplicate job key.</b> {@code BUFFS_BY_JOB} is an {@code EnumMap}, so a second
@@ -65,12 +61,10 @@ class BotBuffConfigSourceTest {
     }
 
     @Test
-    void ironBodyIsTheWzSkillNotTheBrokenHostConstant() throws IOException {
-        String src = code(read(CONFIG));
-        // The 1st-job warrior line must use the hand-named id, never the host's 1000003 constant.
-        assertTrue(src.contains("IRON_BODY"), "the warrior 1st-job buff (圣甲术) must stay registered");
-        assertTrue(src.contains("private static final int IRON_BODY = 1001003;"),
-                "IRON_BODY must be the wz-valid 1001003, not the host constant 1000003");
+    void ironBodyIsTheWzSkillNotTheBrokenHostConstant() {
+        List<Integer> buffs = BotBuffConfig.buffsForJob(Job.WARRIOR);
+        assertTrue(buffs.contains(1001003), "the warrior 1st-job buff (圣甲术) must stay registered");
+        assertFalse(buffs.contains(1000003), "the host constant does not resolve in Skill.wz");
     }
 
     /**

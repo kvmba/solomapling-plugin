@@ -40,23 +40,6 @@ class BotMovementCapabilitiesTest {
         ServiceProperty props = mock(ServiceProperty.class);
         when(props.getLanguage()).thenReturn("zh-CN");
         when(ctx.getBean(ServiceProperty.class)).thenReturn(props);
-        // Job's static initializer resolves its names through I18nUtil's MessageSource; mocking the
-        // final Job class here requires it to initialize.
-        org.springframework.context.MessageSource messageSource =
-                mock(org.springframework.context.MessageSource.class);
-        when(messageSource.getMessage(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.any(Object[].class),
-                org.mockito.ArgumentMatchers.any(java.util.Locale.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
-        when(ctx.getBean(org.mockito.ArgumentMatchers.eq("messageSource"),
-                org.mockito.ArgumentMatchers.eq(org.springframework.context.MessageSource.class)))
-                .thenReturn(messageSource);
-        when(ctx.getBean(org.mockito.ArgumentMatchers.eq("logSource"),
-                org.mockito.ArgumentMatchers.eq(org.springframework.context.MessageSource.class)))
-                .thenReturn(messageSource);
-        when(ctx.getBean(org.mockito.ArgumentMatchers.eq("exceptionSource"),
-                org.mockito.ArgumentMatchers.eq(org.springframework.context.MessageSource.class)))
-                .thenReturn(messageSource);
         var setter = ServerManager.class.getDeclaredMethod("setApplicationContext", ApplicationContext.class);
         setter.setAccessible(true);
         setter.invoke(new ServerManager(), ctx);
@@ -75,9 +58,7 @@ class BotMovementCapabilitiesTest {
 
     private static Character bot(int jobId, int level) {
         Character bot = mock(Character.class);
-        Job job = mock(Job.class);
-        when(job.getId()).thenReturn(jobId);
-        when(bot.getJob()).thenReturn(job);
+        when(bot.getJob()).thenReturn(Job.getById(jobId));
         when(bot.getLevel()).thenReturn(level);
         return bot;
     }
