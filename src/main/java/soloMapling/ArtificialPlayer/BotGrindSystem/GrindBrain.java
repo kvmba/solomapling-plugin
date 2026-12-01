@@ -77,6 +77,7 @@ public final class GrindBrain {
     float fjCap = 1f;                        // level-tier flash-jump dash cap (FlashJumpTiers)
     long attackWalkLockUntil = 0L;           // hold walking until this time after a swing (bypassed by blink/dash)
     long lastKillMs = 0L;
+    private Point sealedRetreatGoal;
 
     // ── Travel-clear beat (途经清怪) ──
     // One stop-and-swing per map per episode: the first beat a live hostile sits inside the attack
@@ -140,11 +141,7 @@ public final class GrindBrain {
         // graph on first touch, and movement takes its own locks.
         styleSwapRequested = false; // a fresh episode resolves the (possibly forced) style anyway
         episodeMapId = (chr != null) ? chr.getMapId() : -1;
-        strategy = resolveStrategy(chr);
-        GrindStrategy s = strategy;
-        if (s != null) {
-            s.start(chr);
-        }
+        startStrategy(chr);
     }
 
     // One combat tick (already gated by the caller on running && phase == GRIND). Observed maps run the
@@ -169,11 +166,10 @@ public final class GrindBrain {
                 }
             }
             episodeMapId = chr.getMapId();
-            strategy = resolveStrategy(chr);
-            GrindStrategy fresh = strategy;
-            if (fresh != null) {
-                fresh.start(chr);
+            if (mapChanged) {
+                sealedRetreatGoal = null;
             }
+            startStrategy(chr);
             return;
         }
         if (!GCMovement.isMapObserved(chr.getMap())) {
@@ -189,11 +185,18 @@ public final class GrindBrain {
         // STUN / SEDUCE pins the bot: the grind brain must not steer it. This ticker (GrindTickRegistry,
         // 250ms) is separate from the movement driver, and the strategies move the body directly -
         // blink/teleport/dash/hop - so without this gate a stunned mage would keep blinking at mobs
-        // (the driver's freeze hold only covers driver-issued movement). SEAL is NOT gated here: a
-        // sealed bot may still walk, and BotAttackDriver already blocks its swings.
-        if (isFrozen(chr)) {
-            return;
+        // (the driver's freeze hold only covers driver-issued movement).
+        BotDebuffState status = BotDebuffState.of(chr);
+        if (status != null) {
+            if (status.isFrozen()) {
+                return;
+            }
+            if (status.isSealed()) {
+                retreatWhileSealed(chr);
+                return;
+            }
         }
+        stopSealedRetreat(chr);
         if (GCMovement.isClimbing(chr)) {
             climb.handleClimb(chr); // RECOVER inline
             return;
@@ -215,6 +218,32 @@ public final class GrindBrain {
         GrindStrategy s = strategy;
         if (s != null) {
             s.tick(chr);
+        }
+    }
+
+    private void retreatWhileSealed(Character chr) {
+        Point back = sealedRetreatGoal;
+        // Finish the current step even if a different monster comes closer while we walk.
+        if (back == null || !back.equals(GCMovement.moveTargetOf(chr))) {
+            back = CombatSpacing.sealedRetreatGoal(chr, chr.getPosition());
+            sealedRetreatGoal = back;
+            if (back == null) {
+                GCMovement.stop(chr);
+            } else {
+                GCMovement.move(chr, back.x, back.y);
+            }
+        }
+        engaged = false;
+        lastMoveTargetX = Integer.MIN_VALUE;
+        resetApproachProgress(chr);
+        markProgress();
+    }
+
+    private void stopSealedRetreat(Character chr) {
+        Point back = sealedRetreatGoal;
+        if (back != null) {
+            sealedRetreatGoal = null;
+            GCMovement.stopIfTarget(chr, back);
         }
     }
 
@@ -385,6 +414,7 @@ public final class GrindBrain {
             lastMoveTargetX = Integer.MIN_VALUE;
             lastSwingMapId = -1;
         }
+        stopSealedRetreat(chr);
     }
 
     // Watchdog recovery: drop the stale target and let the strategy re-anchor/reselect from the
@@ -440,10 +470,18 @@ public final class GrindBrain {
         return (s != null) ? s.style() : null;
     }
 
-    private GrindStrategy resolveStrategy(Character chr) {
+    private void startStrategy(Character chr) {
         MapGrindProfile p = (chr != null && chr.getMap() != null) ? SpotFinder.profile(chr.getMap()) : null;
         GrindStyle forced = forcedStyle;
-        return strategyFor(forced != null ? forced : GrindStylePolicy.natural(p, style));
+        GrindStrategy fresh = strategyFor(forced != null ? forced : GrindStylePolicy.natural(p, style));
+        strategy = fresh;
+        BotDebuffState status = BotDebuffState.of(chr);
+        if (status == null || !status.isSealed()) {
+            stopSealedRetreat(chr);
+            fresh.start(chr);
+        } else if (!status.isFrozen()) {
+            retreatWhileSealed(chr);
+        }
     }
 
     private GrindStrategy strategyFor(GrindStyle wanted) {
@@ -609,11 +647,5 @@ public final class GrindBrain {
 
     private static long now() {
         return System.currentTimeMillis();
-    }
-
-    /** STUN / SEDUCE: the bot is pinned, so the grind brain must not move or swing it this tick. */
-    private static boolean isFrozen(Character chr) {
-        BotDebuffState status = BotDebuffState.of(chr);
-        return status != null && status.isFrozen();
     }
 }

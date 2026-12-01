@@ -129,6 +129,11 @@ public final class BotDebuffState {
         return anyMatching(BotDebuffTable::freezes);
     }
 
+    /** SEAL prevents attacks while still allowing a walking retreat. */
+    public boolean isSealed() {
+        return has(Disease.SEAL);
+    }
+
     /** Frozen or sealed: the bot cannot swing. */
     public boolean blocksAttack() {
         return anyMatching(BotDebuffTable::blocksAttack);

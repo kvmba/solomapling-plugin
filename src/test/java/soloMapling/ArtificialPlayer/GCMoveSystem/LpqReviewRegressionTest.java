@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Disease;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
@@ -20,6 +21,7 @@ import org.gms.property.ServiceProperty;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.life.LifeFactory;
+import org.gms.server.life.MobSkill;
 import org.gms.server.life.MonsterInformationProvider;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
@@ -60,6 +62,8 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindStyle;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
@@ -1064,6 +1068,70 @@ class LpqReviewRegressionTest {
             statuses.when(() -> soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState.of(bot)).thenReturn(status);
             assertFalse(BotAttackDriver.canReach(bot, target));
             assertFalse(BotAttackDriver.botAttack(bot).hit());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "true, -500, false", "false, -500, false", "true, 0, false", "false, 0, false", "true, -500, true"
+    })
+    void sealReplacesAnActiveChaseWithASafeRetreat(boolean grinding, int leftEdge, boolean swapStyle)
+            throws Exception {
+        MapleMap map = map(922019970 + leftEdge);
+        floor(map, 1, leftEdge, 0, 600);
+        createBot(map, new Point(0, 0), Job.FIGHTER);
+        Monster mob = monster(9300170, 99133, new Point(300, 0));
+        inject(map, mob);
+        ObserverTracker.markObservedNow(map);
+
+        GrindBrain brain = new GrindBrain(null);
+        if (grinding) {
+            brain.forceStyle(GrindStyle.ROAM);
+            brain.start(bot);
+            BotContactDamage.registerRetaliation(bot.getId(), mob.getObjectId());
+        }
+        Runnable fight = grinding ? () -> brain.tick(bot) : () -> PqActions.seekAndAttack(bot);
+        var status = new BotDebuffState(null);
+        try (var statuses = mockStatic(BotDebuffState.class)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
+            fight.run();
+            assertEquals(new Point(300, 0), state.moveTarget);
+
+            when(mob.getPosition()).thenReturn(new Point(60, 0));
+            Monster other = monster(9300170, 99134, new Point(-80, 0));
+            if (leftEdge < 0) {
+                inject(map, other);
+            }
+            assertTrue(status.apply(Disease.SEAL, mock(MobSkill.class)));
+            if (swapStyle) {
+                brain.forceStyle(GrindStyle.PATROL);
+            }
+            fight.run();
+            if (leftEdge == 0) {
+                assertNull(state.moveTarget, "a cornered bot must abandon the chase");
+            } else {
+                Point retreat = state.moveTarget;
+                assertNotNull(retreat);
+                assertTrue(retreat.x < -80, "another monster does not block the retreat route");
+                assertEquals(0, retreat.y, "the retreat stays on the same floor");
+
+                bot.setPosition(new Point(-45, 0));
+                fight.run();
+                assertEquals(retreat, state.moveTarget, "a closer monster must not reverse the retreat");
+                when(other.isAlive()).thenReturn(false);
+                if (grinding) {
+                    brain.release(bot);
+                    assertNull(state.moveTarget, "leaving grind drops its retreat order");
+                    brain.start(bot);
+                }
+            }
+
+            status.clearAll();
+            when(mob.getPosition()).thenReturn(new Point(300, 0));
+            fight.run();
+            assertEquals(new Point(300, 0), state.moveTarget, "normal combat resumes after a cure");
+        } finally {
+            GCMovement.clearBotContactState(bot.getId());
         }
     }
 

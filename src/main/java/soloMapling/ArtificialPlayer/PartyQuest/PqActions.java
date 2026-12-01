@@ -28,6 +28,7 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.MovementStyle;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MovementStylePolicy;
 import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
@@ -1532,6 +1533,11 @@ public final class PqActions {
             deadline = 0L;
         }
 
+        boolean retreatInProgress(Character bot, Point pos) {
+            return retreatGoal != null && retreatGoal.equals(GCMovement.moveTargetOf(bot))
+                    && (Math.abs(pos.x - retreatGoal.x) > 8 || Math.abs(pos.y - retreatGoal.y) > 8);
+        }
+
         void clearGoal() {
             retreatGoal = null;
             spacing.reset();
@@ -2127,6 +2133,23 @@ public final class PqActions {
             return;
         }
 
+        BotDebuffState status = BotDebuffState.of(bot);
+        if (status != null && status.isSealed()) {
+            if (status.isFrozen() || state.retreatInProgress(bot, pos)) {
+                return;
+            }
+            state.clearGoal();
+            Point back = CombatSpacing.sealedRetreatGoal(bot, pos);
+            if (back == null) {
+                stopOwnChaseGoal(bot, state);
+            } else {
+                GCMovement.move(bot, back.x, back.y);
+                state.lastChaseGoal = back;
+                state.retreatGoal = back;
+            }
+            return;
+        }
+
         // 1. Swing at whatever is already in the attack driver's reach. One swing per beat:
         //    the driver's own cooldown (720-900ms for the melee/magic profiles) gates what
         //    lands, and the sweep's next beat is the wait the old burst used to sleep out.
@@ -2172,8 +2195,7 @@ public final class PqActions {
             state.clearProgress();
             // Finish a committed kite step; stopping it on the next cooldown beat cuts a 90px
             // retreat into a few pixels and leaves a chasing mob inside the comfort band.
-            if (state.retreatGoal != null && state.retreatGoal.equals(GCMovement.moveTargetOf(bot))
-                    && (Math.abs(pos.x - state.retreatGoal.x) > 8 || Math.abs(pos.y - state.retreatGoal.y) > 8)) {
+            if (state.retreatInProgress(bot, pos)) {
                 return;
             }
             Point back = standoffGoal(bot, pos, mp, state);
