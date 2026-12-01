@@ -185,16 +185,10 @@ class LpqStage8UpwardStairSwayTest {
 
     /** Production tick chain (nav resolve -> physics -> stuck watchdog -> arrival). */
     private static int[] climb(int sx, int sy, int gx, int gy) {
-        org.gms.client.Character botMock = mock(org.gms.client.Character.class, RETURNS_DEEP_STUBS);
-        BotMovementState st = new BotMovementState(botMock, null);
         Point pos = new Point(sx, sy);
-        when(st.bot.getMap()).thenReturn(map);
-        when(st.bot.getMapId()).thenReturn(MAP_ID);
-        when(st.bot.getHp()).thenReturn(50);
-        when(st.bot.getChair()).thenReturn(0);
-        when(st.bot.getPosition()).thenAnswer(inv -> new Point(pos));
-        doAnswer(inv -> { Point n = inv.getArgument(0); pos.move(n.x, n.y); return null; })
-                .when(st.bot).setPosition(any(Point.class));
+        CharacterDouble bot = new CharacterDouble(0, map, () -> new Point(pos),
+                point -> pos.move(point.x, point.y));
+        BotMovementState st = new BotMovementState(bot, null);
         st.movementProfile = BotMovementProfile.base();
         st.lastMap = map;
         st.physX = sx;

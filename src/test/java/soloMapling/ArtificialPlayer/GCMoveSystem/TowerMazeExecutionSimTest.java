@@ -15,7 +15,6 @@ import java.awt.Point;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
@@ -105,17 +104,8 @@ public class TowerMazeExecutionSimTest {
         BotNavigationGraphProvider.getGraph(map, profile);
 
         AtomicReference<Point> pos = new AtomicReference<>(new Point(spawnX, spawnY));
-        org.gms.client.Character bot = mock(org.gms.client.Character.class, RETURNS_DEEP_STUBS);
-        when(bot.getMap()).thenReturn(map);
-        when(bot.getMapId()).thenReturn(mapId);
-        when(bot.getId()).thenReturn(777);
-        when(bot.getHp()).thenReturn(5000);
-        when(bot.getChair()).thenReturn(0);
-        when(bot.getPosition()).thenAnswer(inv -> pos.get());
-        doAnswer(inv -> {
-            pos.set(new Point(inv.getArgument(0)));
-            return null;
-        }).when(bot).setPosition(any());
+        CharacterDouble bot = new CharacterDouble(777, map, pos::get,
+                point -> pos.set(new Point(point)));
 
         BotMovementState st = new BotMovementState(bot, null);
         st.movementProfile = profile;

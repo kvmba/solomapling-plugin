@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BotSpawnThrottleTest {
 
     @AfterEach
-    void restoreConfiguredLimit() {
+    void restoreThrottle() {
+        BotSpawnThrottle.useVirtualClockForTest(null);
         BotSpawnThrottle.setLimitForTest(null);
     }
 
@@ -72,20 +73,18 @@ class BotSpawnThrottleTest {
 
     @Test
     void eleventhAcquireWaitsForTheNextWindow() {
+        BotSpawnThrottle.useVirtualClockForTest(1_000_000L);
         BotSpawnThrottle.setLimitForTest(10);
         for (int i = 0; i < 10; i++) {
             BotSpawnThrottle.acquire();
         }
         assertEquals(0, BotSpawnThrottle.remaining());
 
-        long start = System.currentTimeMillis();
+        long start = BotSpawnThrottle.nowMsForTest();
         BotSpawnThrottle.acquire();
-        long elapsed = System.currentTimeMillis() - start;
 
-        // Must have blocked for roughly the rest of the window, and must not
-        // have waited two windows.
-        assertTrue(elapsed >= 500, "expected to block for the remainder of the window, took " + elapsed + "ms");
-        assertTrue(elapsed <= 1900, "waited too long: " + elapsed + "ms");
+        assertEquals(1_000L, BotSpawnThrottle.nowMsForTest() - start,
+                "the eleventh acquire must wait for exactly one window boundary");
         assertEquals(9, BotSpawnThrottle.remaining(), "a fresh window should follow the blocking acquire");
     }
 
@@ -95,6 +94,7 @@ class BotSpawnThrottleTest {
         final int limit = 20;
         final int threads = 8;
         final int perThread = 5; // 40 total = exactly 2 windows at 20/s
+        BotSpawnThrottle.useVirtualClockForTest(1_000_000L);
         BotSpawnThrottle.setLimitForTest(limit);
 
         CountDownLatch start = new CountDownLatch(1);
@@ -102,7 +102,7 @@ class BotSpawnThrottleTest {
         AtomicInteger completed = new AtomicInteger();
         List<Thread> workers = new ArrayList<>();
 
-        long t0 = System.nanoTime();
+        long startMs = BotSpawnThrottle.nowMsForTest();
         for (int t = 0; t < threads; t++) {
             Thread worker = new Thread(() -> {
                 try {
@@ -124,15 +124,9 @@ class BotSpawnThrottleTest {
 
         start.countDown();
         assertTrue(done.await(20, TimeUnit.SECONDS), "throttle deadlocked under concurrency");
-        long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
-
         assertEquals(threads * perThread, completed.get());
-        // 40 permits at 20/s needs at least one window boundary (~1s). Allow
-        // slack for scheduling, but catch a throttle that let everything through.
-        assertTrue(elapsedMs >= 800,
-                "40 bots at 20/s must span a window boundary, took " + elapsedMs + "ms");
-        assertTrue(elapsedMs <= 5000,
-                "40 bots at 20/s should finish well under 5s, took " + elapsedMs + "ms");
+        assertEquals(1_000L, BotSpawnThrottle.nowMsForTest() - startMs,
+                "40 bots at 20/s must span exactly one window boundary");
 
         for (Thread worker : workers) {
             worker.join(1000);

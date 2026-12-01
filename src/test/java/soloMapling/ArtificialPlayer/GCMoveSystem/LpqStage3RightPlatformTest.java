@@ -12,11 +12,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /** Real stage-3 geometry: the right extension (fh269) shares x=265 with the inner wall. */
 class LpqStage3RightPlatformTest {
@@ -32,18 +27,8 @@ class LpqStage3RightPlatformTest {
 
     private static BotMovementState entry(MapleMap map, Point start, BotMovementProfile profile) {
         AtomicReference<Point> pos = new AtomicReference<>(new Point(start));
-        org.gms.client.Character bot = mock(org.gms.client.Character.class, RETURNS_DEEP_STUBS);
-        when(bot.getMap()).thenReturn(map);
-        when(bot.getMapId()).thenReturn(map.getId());
-        when(bot.getId()).thenReturn(8300 + start.x);
-        when(bot.getHp()).thenReturn(5000);
-        when(bot.getChair()).thenReturn(0);
-        when(bot.getJob()).thenReturn(null);
-        when(bot.getPosition()).thenAnswer(inv -> pos.get());
-        doAnswer(inv -> {
-            pos.set(new Point(inv.getArgument(0)));
-            return null;
-        }).when(bot).setPosition(any());
+        CharacterDouble bot = new CharacterDouble(8300 + start.x, map, pos::get,
+                point -> pos.set(new Point(point)));
         BotMovementState st = new BotMovementState(bot, null);
         st.movementProfile = profile;
         st.lastProfileRefreshMs = Long.MAX_VALUE / 4;

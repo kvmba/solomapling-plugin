@@ -15,7 +15,6 @@ import java.awt.Point;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -101,17 +100,8 @@ public class LpqShelfChaseExecutionReproTest {
         BotNavigationGraphProvider.getGraph(map, profile);
 
         AtomicReference<Point> pos = new AtomicReference<>(new Point(0, 130));
-        org.gms.client.Character bot = mock(org.gms.client.Character.class, RETURNS_DEEP_STUBS);
-        when(bot.getMap()).thenReturn(map);
-        when(bot.getMapId()).thenReturn(922010100);
-        when(bot.getId()).thenReturn(778);
-        when(bot.getHp()).thenReturn(5000);
-        when(bot.getChair()).thenReturn(0);
-        when(bot.getPosition()).thenAnswer(inv -> pos.get());
-        org.mockito.Mockito.doAnswer(inv -> {
-            pos.set(new Point(inv.getArgument(0)));
-            return null;
-        }).when(bot).setPosition(any());
+        CharacterDouble bot = new CharacterDouble(778, map, pos::get,
+                point -> pos.set(new Point(point)));
 
         BotMovementState st = new BotMovementState(bot, null);
         st.movementProfile = profile;

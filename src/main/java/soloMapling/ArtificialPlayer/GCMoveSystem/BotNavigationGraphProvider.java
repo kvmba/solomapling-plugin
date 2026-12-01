@@ -847,10 +847,13 @@ final class BotNavigationGraphProvider {
             buildProfile.buildWalkEdgesNs = System.nanoTime() - phaseStartedAt;
 
             phaseStartedAt = System.nanoTime();
-            for (BotNavigationGraph.Region region : groundRegions) {
-                addDropEdges(region, map, regionsById, regionIdByFootholdId,
-                        anchorsByRegionId.getOrDefault(region.id, List.of()), outgoing, edgeKeys,
-                        jumpLandingCache, movementProfile);
+            // Every drop edge lands in a different ground region, so a single region needs no probes.
+            if (groundRegions.size() > 1) {
+                for (BotNavigationGraph.Region region : groundRegions) {
+                    addDropEdges(region, map, regionsById, regionIdByFootholdId,
+                            anchorsByRegionId.getOrDefault(region.id, List.of()), outgoing, edgeKeys,
+                            jumpLandingCache, movementProfile);
+                }
             }
             buildProfile.buildDropEdgesNs = System.nanoTime() - phaseStartedAt;
 
