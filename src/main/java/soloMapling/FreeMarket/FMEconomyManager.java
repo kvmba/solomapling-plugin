@@ -176,22 +176,17 @@ public class FMEconomyManager {
     private static final int VALUES_COUNT = HOURS_IN_A_DAY / UPDATE_INTERVAL_HOURS;
     private static final double MIN_INDEX = 0.85;
     private static final double MAX_INDEX = 1.15;
-    private static List<Double> marketIndices = null;
 
     private static final Random random = new Random();
+    private static final List<Double> MARKET_INDICES = generateMarketIndices();
 
-    // Method to generate or retrieve the market index list
     public static List<Double> getMarketIndices() {
-        // If the list hasn't been generated yet, generate it
-        if (marketIndices == null) {
-            generateMarketIndices();
-        }
-        return marketIndices;
+        return MARKET_INDICES;
     }
 
     // Generate the list of market indices with a sine wave + randomness pattern
-    private static void generateMarketIndices() {
-        marketIndices = new ArrayList<>();
+    private static List<Double> generateMarketIndices() {
+        List<Double> indices = new ArrayList<>(VALUES_COUNT);
         double amplitude = (MAX_INDEX - MIN_INDEX) / 2.0;
         double baseline = (MAX_INDEX + MIN_INDEX) / 2.0;
 
@@ -204,8 +199,9 @@ public class FMEconomyManager {
 
             // Calculate the final index value
             double index = baseline + amplitude * sineComponent + randomNoise;
-            marketIndices.add(clamp(index, MIN_INDEX, MAX_INDEX)); // Ensure it's within bounds
+            indices.add(clamp(index, MIN_INDEX, MAX_INDEX)); // Ensure it's within bounds
         }
+        return List.copyOf(indices);
     }
 
     // Clamp a value to the min and max range

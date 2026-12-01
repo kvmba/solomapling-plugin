@@ -20,7 +20,8 @@ public class HiredMerchantArtificial extends HiredMerchant {
         Mastery,
         Chair,
         ETC,
-        Stars
+        Stars,
+        QuestMaterials
     }
 
     private String tier = "";

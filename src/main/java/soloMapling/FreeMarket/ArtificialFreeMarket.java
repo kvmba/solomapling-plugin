@@ -6,6 +6,7 @@ import org.gms.client.Job;
 import org.gms.net.server.Server;
 import org.gms.server.maps.HiredMerchant;
 import org.gms.server.maps.PlayerShop;
+import soloMapling.Environment.BotMessages;
 import soloMapling.server.ExecutorServiceManager;
 import org.gms.util.PacketCreator;
 
@@ -33,6 +34,7 @@ import static soloMapling.FreeMarket.ArtificialShopGenerator.buyoutSomeItems;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.setOneMesoShop;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.generateShop;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.generateSecondaryShop;
+import static soloMapling.FreeMarket.ArtificialShopGenerator.stockQuestMaterials;
 
 import static soloMapling.FreeMarket.FMEconomyManager.getTierForRoom;
 import static soloMapling.FreeMarket.FMEconomyManager.isHotRoom;
@@ -175,6 +177,16 @@ public class ArtificialFreeMarket {
         HiredMerchantArtificial.shopTypes primaryShopType = hotRoom
                 ? selectHotRoomShopType()
                 : selectShopTypeWeightedProbability();
+        if (primaryShopType == QuestMaterials) {
+            if (stockQuestMaterials(newMerch)) {
+                // A dedicated materials shop keeps its premium prices and limited stock.
+                newMerch.setPrimary(QuestMaterials);
+                setMerchantDescription(newMerch, BotMessages.get("fm.quest_materials"));
+                appendRoomNumber(newMerch);
+                return;
+            }
+            primaryShopType = ETC;
+        }
         newMerch.setPrimary(primaryShopType);
 
         generatePrimaryShop(primaryShopType, newMerch);

@@ -3,6 +3,9 @@ package soloMapling.FreeMarket;
 import org.gms.client.Job;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.provider.Data;
+import org.gms.provider.DataProviderFactory;
+import org.gms.provider.wz.WZFiles;
 import org.gms.server.maps.PlayerShopItem;
 import soloMapling.server.MapleVersionManager;
 import soloMapling.itemPool.DesirableEquipList;
@@ -20,6 +23,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
 
+import static org.gms.provider.DataTool.getIntConvert;
 import static soloMapling.FreeMarket.EquipListGenerator.generateEquipList;
 import static soloMapling.FreeMarket.EquipListGenerator.generateEquipListIIPU;
 import static soloMapling.FreeMarket.FMEconomyManager.adjustFMPrices;
@@ -288,6 +292,87 @@ public class ArtificialShopGenerator {
         return itemList;
     }
 
+    private record QuestMaterial(int itemId, int stock, int unitPrice) {}
+
+    private static QuestMaterial priceQuestMaterial(int itemId, int stock, int monsterLevel, int dropsPerMillionKills) {
+        // Estimate the effort per piece at 1x drop rate. Higher-level mobs cost more per kill.
+        double killsPerItem = 1_000_000.0 / dropsPerMillionKills;
+        int mesosPerKill = 100 + 8 * monsterLevel;
+        int unitPrice = (int) Math.round(killsPerItem * mesosPerKill / 50) * 50;
+        return new QuestMaterial(itemId, stock, unitPrice);
+    }
+
+    // Reference farming sources from v83 Mob.wz and the drop table; no boss or quest-gated drops.
+    private static final List<QuestMaterial> QUEST_MATERIALS = List.of(
+            // Bulk turn-ins (100 or more in one stage).
+            priceQuestMaterial(4000002, 120, 10, 600_000), // Pig's Ribbon (Ribbon Pig)
+            priceQuestMaterial(4000007, 160, 27, 600_000), // Evil Eye Tail (Evil Eye)
+            priceQuestMaterial(4000015, 120, 22, 600_000), // Horny Mushroom Cap (Horny Mushroom)
+            priceQuestMaterial(4000022, 160, 55, 600_000), // Stone Golem Rubble (Stone Golem)
+            priceQuestMaterial(4000030, 200, 45, 60_000), // Dragon Skin (Copper Drake)
+            priceQuestMaterial(4000031, 400, 40, 600_000), // Cursed Doll (Zombie Lupin)
+            priceQuestMaterial(4000051, 250, 55, 600_000), // Hector Tail (Hector)
+            priceQuestMaterial(4000052, 250, 58, 600_000), // White Pang Tail (White Fang)
+            priceQuestMaterial(4000055, 200, 56, 600_000), // Dark Jr. Yeti Skin (Dark Jr. Yeti)
+            priceQuestMaterial(4000073, 200, 33, 600_000), // Solid Horn (Jr. Cellion/Lioner/Grupin)
+            priceQuestMaterial(4000088, 300, 35, 600_000), // Jr. Pepe's Fish (Jr. Pepe)
+            priceQuestMaterial(4000117, 300, 40, 600_000), // Space Food (Barnard Gray)
+            priceQuestMaterial(4000120, 350, 41, 600_000), // Mateon's Tentacle (Mateon)
+            priceQuestMaterial(4000127, 400, 30, 600_000), // Toy Drum (Drumming Bunny)
+            priceQuestMaterial(4000133, 250, 87, 600_000), // Dual Pirate's Propeller (Dual Ghost Pirate)
+            priceQuestMaterial(4000148, 250, 89, 600_000), // Binding Bridle (Master Death Teddy)
+            priceQuestMaterial(4000171, 200, 53, 600_000), // Tiger Skin (Hogul)
+            priceQuestMaterial(4000172, 250, 56, 600_000), // Three-Tailed Foxtail (Samiho)
+            priceQuestMaterial(4000264, 300, 95, 600_000), // Rexton Leather (Rexton)
+            priceQuestMaterial(4000266, 250, 100, 600_000), // Wooden Shoulder Pad (Green Cornian)
+            priceQuestMaterial(4000267, 250, 105, 600_000), // Skull Shoulder Pad (Dark Cornian)
+            priceQuestMaterial(4000365, 160, 58, 600_000), // Plug (Neo Huroid)
+            // Low drop yields, sold in small quantities.
+            priceQuestMaterial(4000446, 6, 91, 10_000), // Smiley Mask (Memory Monk)
+            priceQuestMaterial(4000451, 6, 106, 10_000), // Neutral Mask (Qualm Monk)
+            priceQuestMaterial(4000456, 6, 121, 10_000), // Frowny Mask (Oblivion Monk)
+            priceQuestMaterial(4001000, 2, 33, 5_000), // Arwen's Glass Shoes (Nospeed)
+            priceQuestMaterial(4001004, 2, 35, 5_000), // Blackbull's deed (Curse Eye)
+            priceQuestMaterial(4001005, 2, 58, 7_000), // Ancient Scroll (Dark Stone Golem)
+            priceQuestMaterial(4001006, 2, 1, 10_000) // Flaming Feather (global drop, including Snails)
+    );
+
+    private static final class StockableQuestMaterials {
+        private static final List<QuestMaterial> ITEMS = load();
+
+        private static List<QuestMaterial> load() {
+            // Read the ETC group once instead of mutating the host's item caches from shop workers.
+            Data etc = DataProviderFactory.getDataProvider(WZFiles.ITEM).getData("Etc/0400.img");
+            if (etc == null) {
+                return List.of();
+            }
+            List<QuestMaterial> items = new ArrayList<>();
+            for (QuestMaterial material : QUEST_MATERIALS) {
+                Data info = etc.getChildByPath("0" + material.itemId() + "/info");
+                if (info != null && getIntConvert("quest", info, 0) != 1
+                        && getIntConvert("pquest", info, 0) != 1
+                        && getIntConvert("tradeBlock", info, 0) != 1
+                        && getIntConvert("accountSharable", info, 0) != 1
+                        && getIntConvert("only", info, 0) != 1) {
+                    items.add(material);
+                }
+            }
+            return List.copyOf(items);
+        }
+    }
+
+    static boolean stockQuestMaterials(HiredMerchantArtificial merchant) {
+        List<QuestMaterial> materials = new ArrayList<>(StockableQuestMaterials.ITEMS);
+        Collections.shuffle(materials, random);
+        int stocked = 0;
+        for (QuestMaterial material : materials) {
+            if (addUseableToShop(merchant, material.itemId(), material.stock(), material.unitPrice()) && ++stocked == 8) {
+                break;
+            }
+        }
+        return stocked > 0;
+    }
+
     private static List<FMItem> generateMasteryBookList(String tier) {
         List<FMItem> itemList = new ArrayList<>() {
         };
@@ -337,28 +422,21 @@ public class ArtificialShopGenerator {
     }
 
     private static void addUseableToShop(HiredMerchantArtificial merchant, FMItem item) {
-        Item itemToSell = new Item(item.getItemId(), (short) 1, (short) 1);
-        short perBundle = (short) 1; // num per bundle
-        itemToSell.setQuantity(perBundle);
-        addItemToShop(merchant, itemToSell, item.getQty(), item.getPrice());
+        addUseableToShop(merchant, item.getItemId(), item.getQty(), item.getPrice());
     }
 
-    private static void addUseableToShop(HiredMerchantArtificial merchant, int itemId, int quantity, int price) {
-        Item itemToSell = new Item(itemId, (short) 1, (short) 1);
-        short perBundle = (short) 1; // num per bundle
-        itemToSell.setQuantity(perBundle);
-        addItemToShop(merchant, itemToSell, quantity, price);
+    private static boolean addUseableToShop(HiredMerchantArtificial merchant, int itemId, int quantity, int price) {
+        return addItemToShop(merchant, generateItem(itemId, 1, 1), quantity, price);
     }
 
-    private static void addItemToShop(HiredMerchantArtificial merchant, Item sellItem, int quantity, int price) {
+    private static boolean addItemToShop(HiredMerchantArtificial merchant, Item sellItem, int quantity, int price) {
         // Unnamed items are half-finished WZ data - never put them on a shelf.
         if (isUnsellableItem(sellItem.getItemId())) {
-            return;
+            return false;
         }
         short bundles = (short) adjustFMQuantity(merchant, quantity);
         int adjustedPrice = adjustFMPrices(merchant, price);
-        PlayerShopItem shopItem = new PlayerShopItem(sellItem, bundles, adjustedPrice);
-        merchant.addItem(shopItem);
+        return merchant.addItem(new PlayerShopItem(sellItem, bundles, adjustedPrice));
     }
 
     private static int quantitySelector(String type, String tier) {

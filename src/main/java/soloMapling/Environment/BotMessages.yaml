@@ -117,6 +117,8 @@ trade.wants_separator: ", "
 trade.wants_quantity: "{0}x {1}"
 trade.wants_nothing: "nothing specific"
 
+fm.quest_materials: "Quest Materials"
+
 # ---------------------------------------------------------------------------
 # Tutorial bot
 # ---------------------------------------------------------------------------
