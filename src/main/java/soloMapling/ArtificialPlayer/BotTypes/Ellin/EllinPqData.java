@@ -1,5 +1,8 @@
 package soloMapling.ArtificialPlayer.BotTypes.Ellin;
 
+import org.gms.constants.id.MobId;
+import org.gms.server.life.Monster;
+
 /**
  * Ellin PQ ("Ellin Forest") as its own portals define it.
  *
@@ -36,6 +39,20 @@ public final class EllinPqData {
 
     /** The frog room past the maze, whose guardians are caught rather than killed. */
     public static final int FROG_ROOM = 930000400;
+
+    static boolean canPurify(Monster monster) {
+        return isLivePoisonFlower(monster)
+                && monster.getHp() < monster.getMaxHp() / 10 * 4;
+    }
+
+    public static boolean canWeaken(Monster monster) {
+        return isLivePoisonFlower(monster)
+                && monster.getHp() >= monster.getMaxHp() / 10 * 4;
+    }
+
+    private static boolean isLivePoisonFlower(Monster monster) {
+        return monster.getId() == MobId.POISON_FLOWER && monster.isAlive();
+    }
 
     public static final int MIN_PLAYERS = 4;
     public static final int MAX_PLAYERS = 6;

@@ -30,9 +30,11 @@ import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
+import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.ExecutorServiceManager;
@@ -198,24 +200,25 @@ public final class PqActions {
      * reaching the wait deadline is NOT arrival.
      */
     public static boolean walkTo(Character bot, Point target) {
-        return walkTo(bot, target, false, null);
+        return walkTo(bot, target, null, null);
     }
 
-    private static boolean walkTo(Character bot, Point target, boolean portal, Runnable onAbandon) {
+    private static boolean walkTo(Character bot, Point target, Portal portal, Runnable onAbandon) {
         if (bot == null || target == null || bot.getMap() == null) {
             return false;
         }
         MapleMap map = bot.getMap();
+        boolean portalWalk = portal != null;
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         java.util.concurrent.CountDownLatch arrived;
         StageWalkShield shield;
         synchronized (control) {
             Point here = bot.getPosition();
-            if (withinWalkReach(here, target, portal)) {
-                if (portal) {
+            if (withinWalkReach(here, target, portalWalk)) {
+                if (portalWalk) {
                     stopOwnChaseGoal(bot, control);
                     clearReactorBeat(bot.getId());
-                    armStageWalkShield(bot, true);
+                    armStageWalkShield(bot, portal);
                 }
                 // Reaching this point must not cancel an unrelated, newer move.
                 GCMovement.stopIfTarget(bot, target);
@@ -226,7 +229,7 @@ public final class PqActions {
             shield = armStageWalkShield(bot, portal);
             GCMovement.move(bot, target.x, target.y, () -> {
                 // A door walk still owns the bot after landing, until the macro tick enters it.
-                if (!portal) stageWalkShieldUntilByBot.remove(bot.getId(), shield);
+                if (!portalWalk) stageWalkShieldUntilByBot.remove(bot.getId(), shield);
                 arrived.countDown();
                 nudgeStageTick(bot); // arrival is the event the FSM waits on - wake it (debounced)
             }, () -> {
@@ -267,8 +270,8 @@ public final class PqActions {
         // A live stage walk owns steering beyond the short blocking window. The driver's
         // actual no-progress abandonment, not the caller's wait deadline, ends that ownership.
         Point pos = bot.getPosition();
-        boolean atTarget = bot.getMap() == map && pos != null && withinWalkReach(pos, target, portal);
-        if ((!portal || !atTarget) && walkShieldReleases(arrivedFlag, GCMovement.isMoving(bot))) {
+        boolean atTarget = bot.getMap() == map && pos != null && withinWalkReach(pos, target, portalWalk);
+        if ((!portalWalk || !atTarget) && walkShieldReleases(arrivedFlag, GCMovement.isMoving(bot))) {
             stageWalkShieldUntilByBot.remove(bot.getId(), shield);
         }
         return atTarget;
@@ -347,28 +350,29 @@ public final class PqActions {
     // blocking window. Door walks also hold the landing until the script runs or the shield
     // expires; the combat beat skips only chase steering, not swings.
     private static final long STAGE_WALK_SHIELD_MS = 8_000;
-    private record StageWalkShield(Character bot, MapleMap map, long until, boolean portal) {}
+    private record StageWalkShield(Character bot, MapleMap map, long until, Portal portal) {}
     private static final Map<Integer, StageWalkShield> stageWalkShieldUntilByBot = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Whether the combat beat must leave this bot's movement alone right now. */
     public static boolean movementShielded(int botId) {
+        return liveStageWalk(botId) != null;
+    }
+
+    private static StageWalkShield liveStageWalk(int botId) {
         StageWalkShield shield = stageWalkShieldUntilByBot.get(botId);
-        if (shield == null) {
-            return false;
-        }
-        if (shield.bot().getMap() != shield.map()
-                || (movementNowMs() >= shield.until() && !GCMovement.hasMoveTarget(shield.bot()))) {
+        if (shield != null && (shield.bot().getMap() != shield.map()
+                || (movementNowMs() >= shield.until() && !GCMovement.hasMoveTarget(shield.bot())))) {
             stageWalkShieldUntilByBot.remove(botId, shield);
-            return false;
+            return null;
         }
-        return true;
+        return shield;
     }
 
     private static StageWalkShield armStageWalkShield(Character bot) {
-        return armStageWalkShield(bot, false);
+        return armStageWalkShield(bot, null);
     }
 
-    private static StageWalkShield armStageWalkShield(Character bot, boolean portal) {
+    private static StageWalkShield armStageWalkShield(Character bot, Portal portal) {
         StageWalkShield shield = new StageWalkShield(bot, bot.getMap(), movementNowMs() + STAGE_WALK_SHIELD_MS, portal);
         stageWalkShieldUntilByBot.put(bot.getId(), shield);
         return shield;
@@ -538,13 +542,30 @@ public final class PqActions {
     /** Report the driver's actual abandonment, not the expiry of the stage's blocking wait. */
     public static boolean walkToPortal(Character bot, Portal portal, Runnable onAbandon) {
         return portal.getPortalStatus()
-                && walkTo(bot, GCMovement.portalApproachPoint(bot.getMap(), portal), true, onAbandon);
+                && walkTo(bot, GCMovement.portalApproachPoint(bot.getMap(), portal), portal, onAbandon);
     }
 
     public static void walkThroughPortal(Character bot, Portal portal) {
         if (walkToPortal(bot, portal)) {
             enterPortal(bot, portal);
         }
+    }
+
+    /** Finish a stage-owned door walk before room work can mistake its shield for a pickup. */
+    public static boolean resumePortalWalk(Character bot) {
+        int botId = bot.getId();
+        StageWalkShield shield = liveStageWalk(botId);
+        if (shield == null || shield.bot() != bot || shield.portal() == null) return false;
+        Portal portal = shield.portal();
+        if (!portal.getPortalStatus()) {
+            stageWalkShieldUntilByBot.remove(botId, shield);
+            return false;
+        }
+        Point approach = GCMovement.portalApproachPoint(shield.map(), portal);
+        if (!approach.equals(GCMovement.moveTargetOf(bot)) || withinWalkReach(bot.getPosition(), approach, true)) {
+            walkThroughPortal(bot, portal);
+        }
+        return true;
     }
 
     // =========================================================================
@@ -1060,6 +1081,11 @@ public final class PqActions {
 
     /** Count the team's stock, including addressed piles already posted for the leader. */
     public static boolean needsHuntForLeader(Character bot, int itemId, int quota) {
+        return bot != null && needsHuntForLeader(bot, itemId, quota, bot.getMap());
+    }
+
+    /** Count addressed hand-offs at a shared post even when the collector is in another room. */
+    public static boolean needsHuntForLeader(Character bot, int itemId, int quota, MapleMap handoffRoom) {
         EventInstanceManager instance = instanceOf(bot);
         Character leader = instance == null ? null : instance.getLeader();
         if (leader == null) return false;
@@ -1068,8 +1094,9 @@ public final class PqActions {
             collected += countItem(member, itemId);
             if (collected >= quota) return false;
         }
-        double reach = roomReachPx(bot.getMap());
-        for (MapObject object : bot.getMap().getMapObjectsInRange(bot.getPosition(), reach * reach,
+        Point origin = bot.getMap() == handoffRoom ? bot.getPosition() : handoffRoom.getPortal(0).getPosition();
+        double reach = roomReachPx(handoffRoom);
+        for (MapObject object : handoffRoom.getMapObjectsInRange(origin, reach * reach,
                 List.of(org.gms.server.maps.MapObjectType.ITEM))) {
             MapItem drop = (MapItem) object;
             drop.lockItem();
@@ -2695,7 +2722,10 @@ public final class PqActions {
     public static boolean huntFilterAdmits(Character bot, Monster m) {
         var stats = m.getStats();
         if (stats != null && stats.isFriendly()) return false;
-        if (AriantPqData.isArena(bot.getMapId()) && !AriantPqData.canWeaken(m)) return false;
+        int mapId = bot.getMapId();
+        if (AriantPqData.isArena(mapId) && !AriantPqData.canWeaken(m)) return false;
+        if (mapId == EllinPqData.FROG_ROOM && !EllinPqData.canWeaken(m)) return false;
+        if (PyramidPqData.isForbidden(m.getId()) && PyramidPqData.isPyramidMap(mapId)) return false;
         // Fast path for every content type that never installs a filter: `isEmpty` on a concurrent
         // map is a cheap size read, while the `get` below would hash a bot id on each of the
         // sweep's 250ms beats for every monster in the room.
@@ -3207,8 +3237,8 @@ public final class PqActions {
         int botId = bot.getId();
         SeekState control = seekStates.computeIfAbsent(botId, ignored -> new SeekState());
         synchronized (control) {
-            StageWalkShield shield = stageWalkShieldUntilByBot.get(botId);
-            if (shield != null && shield.portal() && movementShielded(botId)) return;
+            StageWalkShield shield = liveStageWalk(botId);
+            if (shield != null && shield.portal() != null) return;
             armStageWalkShield(bot);
             if (!atPuzzlePosition(bot.getPosition(), spot, area) || GCMovement.hasMoveTarget(bot)) {
                 BotSM fsm = CharacterStorage.getBotById(botId);
@@ -3225,7 +3255,7 @@ public final class PqActions {
     public static void releasePuzzleHold(Character bot) {
         int id = bot.getId();
         var shield = stageWalkShieldUntilByBot.get(id);
-        if (shield != null && shield.bot() == bot && shield.map() == bot.getMap() && !shield.portal()) {
+        if (shield != null && shield.bot() == bot && shield.map() == bot.getMap() && shield.portal() == null) {
             stageWalkShieldUntilByBot.remove(id, shield);
         }
     }
@@ -3569,7 +3599,7 @@ public final class PqActions {
         try {
             GCMovement.enterPortal(bot, portal);
         } finally {
-            if (shield != null && shield.portal()) stageWalkShieldUntilByBot.remove(id, shield);
+            if (shield != null && shield.portal() != null) stageWalkShieldUntilByBot.remove(id, shield);
         }
     }
 }

@@ -9,23 +9,25 @@ import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 /**
  * Plays Horntail PQ ("Cave of Trial") with a real player leading.
  *
- * <p>Five rooms, one key each, and the same loop in all of them: kill until this room's key
- * drops, take it, move on. Which key that is comes from the room number, and which monster
- * carries it comes from the drop table, so the bot knows what it is waiting for instead of
- * killing everything and hoping.
- *
- * <p>It does not gather the keys into the party's hands beyond its own: Aura checks the
- * inventory of whoever talks to him and wants all five at once, so the leader turns them in.
- * The bot's share of that is whatever it happens to have picked up, which is why it still
- * collects them rather than leaving them on the floor.
+ * <p>Feed each cave's crystal to its seal, then deliver the crystals sent back to Aura.
+ * The leader opens the return portal with a red key and chooses the final branch.
  */
 public class HorntailPQBot extends PartyQuestBot {
 
-    private static final int[] SIDE_KEYS = {4001092, 4001093};
+    private static final int RED_KEY = 4001092;
+    private static final int BLUE_KEY = 4001093;
+    private static final int DARK_KEY_BOX = 2402006;
+    private static final int[] RED_LOOT = {RED_KEY};
+    private static final int[] SIDE_KEYS = {RED_KEY, BLUE_KEY};
+    private static final int[] ENTRANCE_KEYS = new int[HorntailPqData.KEY_COUNT];
     private static final int[][] CAVE_KEY_LOOT = new int[HorntailPqData.KEY_COUNT][1];
 
     static {
-        for (int i = 0; i < CAVE_KEY_LOOT.length; i++) CAVE_KEY_LOOT[i][0] = HorntailPqData.keyForRoom(i);
+        for (int i = 0; i < CAVE_KEY_LOOT.length; i++) {
+            int key = HorntailPqData.keyForRoom(i);
+            ENTRANCE_KEYS[i] = key;
+            CAVE_KEY_LOOT[i][0] = key;
+        }
     }
 
     public HorntailPQBot(Character character) {
@@ -56,8 +58,10 @@ public class HorntailPQBot extends PartyQuestBot {
     protected Portal forwardPortal(int leaderMapId) {
         var map = getChr().getMap();
         int here = map.getId();
-        if (here == HorntailPqData.LAST_ROOM ? leaderMapId == HorntailPqData.ENTRY_MAP
-                : here < HorntailPqData.LAST_ROOM && leaderMapId > here && leaderMapId <= HorntailPqData.LAST_ROOM) {
+        if (here < HorntailPqData.LAST_ROOM && leaderMapId > here && leaderMapId <= HorntailPqData.LAST_ROOM
+                || here > HorntailPqData.ENTRY_MAP && here <= HorntailPqData.LAST_ROOM
+                        && leaderMapId == HorntailPqData.ENTRY_MAP
+                        && PqActions.readEimString(getChr(), "5stageclear") != null) {
             return map.getPortal("in00");
         }
         return null;
@@ -72,7 +76,7 @@ public class HorntailPQBot extends PartyQuestBot {
     protected String questChatPool(Beat beat) {
         int room = getChr().getMapId();
         if (beat == Beat.START && room != HorntailPqData.ENTRY_MAP) return null;
-        if (beat == Beat.WORKING && (!HorntailPqData.isKeyRoom(room) || !hasLiveQuestMonster())) return null;
+        if (beat == Beat.WORKING && (room > HorntailPqData.LAST_ROOM || !hasLiveQuestMonster())) return null;
         return questName;
     }
 
@@ -83,65 +87,84 @@ public class HorntailPQBot extends PartyQuestBot {
         if (mapId == HorntailPqData.LIGHT_ROOM || mapId == HorntailPqData.DARK_ROOM) {
             return needsSideKeys();
         }
-        return true; // the early keys also feed reactors that open the next cave
+        return mapId != HorntailPqData.LAST_ROOM || PqActions.needsHuntForLeader(getChr(), RED_KEY, 1);
     }
 
     private boolean needsSideKeys() {
-        return PqActions.needsHuntForLeader(getChr(), SIDE_KEYS[0], 1)
-                || PqActions.needsHuntForLeader(getChr(), SIDE_KEYS[1], 6);
+        return PqActions.needsHuntForLeader(getChr(), RED_KEY, 1)
+                || PqActions.needsHuntForLeader(getChr(), BLUE_KEY, 6);
     }
 
     @Override
     protected int[] steppedOnLootIds() {
-        Character bot = getChr();
-        int room = bot.getMapId();
-        if (room == HorntailPqData.LIGHT_ROOM || room == HorntailPqData.DARK_ROOM) {
-            return SIDE_KEYS;
-        }
-        int index = HorntailPqData.roomIndexOf(room);
-        return index >= 0 && PqActions.countItem(bot, CAVE_KEY_LOOT[index][0]) == 0
-                ? CAVE_KEY_LOOT[index] : super.steppedOnLootIds();
+        int room = getChr().getMapId();
+        return switch (room) {
+            case HorntailPqData.ENTRY_MAP -> ENTRANCE_KEYS;
+            case HorntailPqData.LAST_ROOM -> RED_LOOT;
+            case HorntailPqData.LIGHT_ROOM, HorntailPqData.DARK_ROOM -> SIDE_KEYS;
+            default -> {
+                int index = HorntailPqData.roomIndexOf(room);
+                yield index >= 0 ? CAVE_KEY_LOOT[index] : super.steppedOnLootIds();
+            }
+        };
     }
 
     @Override
     protected boolean workStage() {
-        if (getChr().getMapId() == HorntailPqData.REWARD_MAP) {
-            settleRewardRoom(HorntailPqData.REWARD_NPC);
-            return false;
+        Character bot = getChr();
+        switch (bot.getMapId()) {
+            case HorntailPqData.ENTRY_MAP -> workEntrance(bot);
+            case HorntailPqData.LAST_ROOM -> workRedKey(bot);
+            case HorntailPqData.LIGHT_ROOM, HorntailPqData.DARK_ROOM -> workSideKeys(bot);
+            case HorntailPqData.REWARD_MAP -> settleRewardRoom(HorntailPqData.REWARD_NPC);
+            case HorntailPqData.FORK_ROOM -> PqActions.waitNearStageNpc(bot, HorntailPqData.REWARD_NPC);
+            default -> workSeal(bot);
         }
-        int index = HorntailPqData.roomIndexOf(getChr().getMapId());
-        if (index < 0) {
-            int mapId = getChr().getMapId();
-            if (mapId == HorntailPqData.LIGHT_ROOM || mapId == HorntailPqData.DARK_ROOM) {
-                if (needsSideKeys()) {
-                    PqActions.seekAndAttack(getChr(), false, SIDE_KEYS);
-                    PqActions.loot(getChr(), getChr().getPosition(), 1_200, SIDE_KEYS);
-                } else {
-                    for (int key : SIDE_KEYS) {
-                        PqActions.deliverAndWait(getChr(), key, HorntailPqData.AURA);
-                    }
-                }
-                return false;
-            }
-            // Past the key rooms: the light/dark choice and the boss are the leader's to make
-            // and the attack path's to fight. Keep hitting whatever is here.
-            PqActions.seekAndAttack(getChr());
-            return false;
-        }
-
-        int key = HorntailPqData.keyForRoom(index);
-        if (PqActions.countItem(getChr(), key) > 0) {
-            // These keys feed the cave reactors rather than Aura's final turn-in.
-            PqActions.handItemsToLeader(getChr(), key);
-            return false; // the cave's reactor still has to open the next door
-        }
-
-        // The sweep loots while fighting. Look for keys that landed outside its chase radius.
-        PqActions.approachRoomLoot(getChr(), CAVE_KEY_LOOT[index]);
-        // A key the leader missed on the floor despawns with the room's other drops; take it
-        // back and offer it again next tick.
-        PqActions.recoverUngatheredHandoffs(getChr(), key);
-        PqActions.handItemsToLeader(getChr(), key);
         return false;
+    }
+
+    private static void workEntrance(Character bot) {
+        // The seals send key drops back here. Keep the first key with its holder until the
+        // leader returns: the entrance portal won't let whoever holds that key into the caves.
+        if (PqActions.collectPartyQuestLoot(bot, ENTRANCE_KEYS) != PqActions.LootBeat.NONE) return;
+        int first = PqActions.readEimString(bot, "5stageclear") == null ? 1 : 0;
+        for (int i = first; i < ENTRANCE_KEYS.length; i++) {
+            PqActions.recoverUngatheredHandoffs(bot, ENTRANCE_KEYS[i]);
+            PqActions.handItemsToLeader(bot, ENTRANCE_KEYS[i]);
+        }
+    }
+
+    private static void workSeal(Character bot) {
+        int index = HorntailPqData.roomIndexOf(bot.getMapId());
+        if (index <= 0 || PqActions.readEimString(bot, index + "stageclear") != null) return;
+        var seal = bot.getMap().getReactorByName("passKey" + index);
+        if (seal == null || !PqActions.feedReactor(bot, seal.getObjectId(), HorntailPqData.keyForRoom(index))) {
+            PqActions.approachRoomLoot(bot, CAVE_KEY_LOOT[index]);
+        }
+    }
+
+    private static void workRedKey(Character bot) {
+        if (PqActions.countItem(bot, RED_KEY) > 0) {
+            PqActions.handItemsToLeader(bot, RED_KEY);
+        } else {
+            PqActions.approachRoomLoot(bot, RED_LOOT);
+            PqActions.recoverUngatheredHandoffs(bot, RED_KEY);
+        }
+    }
+
+    private void workSideKeys(Character bot) {
+        if (!needsSideKeys()) {
+            PqActions.armReactorBeat(bot, -1);
+            for (int key : SIDE_KEYS) {
+                PqActions.deliverAndWait(bot, key, HorntailPqData.AURA);
+            }
+        } else if (bot.getMapId() == HorntailPqData.DARK_ROOM) {
+            PqActions.armReactorBeat(bot, -1);
+            if (PqActions.collectPartyQuestLoot(bot, SIDE_KEYS) == PqActions.LootBeat.NONE) {
+                PqActions.workActiveReactors(bot, DARK_KEY_BOX);
+            }
+        } else {
+            PqActions.approachRoomLoot(bot, SIDE_KEYS);
+        }
     }
 }

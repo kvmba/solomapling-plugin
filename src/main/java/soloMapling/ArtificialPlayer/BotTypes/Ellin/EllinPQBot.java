@@ -4,7 +4,6 @@ import org.gms.client.Character;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.constants.id.ItemId;
-import org.gms.constants.id.MobId;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.Portal;
 import org.gms.util.PacketCreator;
@@ -33,6 +32,7 @@ public class EllinPQBot extends PartyQuestBot {
     private static final int RAW_POISON = 4001161;
     private static final int DILUTED_POISON = 4001162;
     private static final int MAGIC_STONE = 4001163;
+    private static final int MARBLES_REQUIRED = 20;
     private static final int[] POISON_LOOT = {RAW_POISON, DILUTED_POISON};
     private static final int[] STONE_LOOT = {MAGIC_STONE};
 
@@ -104,10 +104,10 @@ public class EllinPQBot extends PartyQuestBot {
             case FOREST_MAP -> workForest(bot);
             case EllinPqData.MAZE_MAP -> workMaze(bot);
             case EllinPqData.FROG_ROOM -> {
-                if (PqStageChat.isRoomSpeaker(this)) {
-                    workFrogRoom(bot);
-                } else {
+                if (!PqActions.needsHuntForLeader(bot, ItemId.EPQ_MONSTER_MARBLE, MARBLES_REQUIRED)) {
                     PqActions.deliverAndWait(bot, ItemId.EPQ_MONSTER_MARBLE, MAZE_NPC);
+                } else if (PqStageChat.isRoomSpeaker(this)) {
+                    workFrogRoom(bot);
                 }
             }
             case STONE_MAP -> workStoneRoom(bot);
@@ -196,25 +196,19 @@ public class EllinPQBot extends PartyQuestBot {
         var instance = bot.getEventInstance();
         if (instance == null) return;
         int marble = ItemId.EPQ_MONSTER_MARBLE;
-        if (!PqActions.needsHuntForLeader(bot, marble, 20)) {
-            PqActions.deliverAndWait(bot, marble, MAZE_NPC);
-            return;
-        }
+        var room = bot.getMap();
         var position = bot.getPosition();
         Monster target = null;
         double nearest = Double.POSITIVE_INFINITY;
-        for (Monster monster : bot.getMap().getAllMonsters()) {
-            if (!canPurify(monster)) continue;
+        for (Monster monster : room.getAllMonsters()) {
+            if (!EllinPqData.canPurify(monster)) continue;
             double distance = position.distanceSq(monster.getPosition());
             if (distance < nearest) {
                 target = monster;
                 nearest = distance;
             }
         }
-        if (target == null) {
-            PqActions.deliverAndWait(bot, marble, MAZE_NPC);
-            return;
-        }
+        if (target == null) return; // the combat sweep is still weakening the wave
         int purifier = ItemId.EPQ_PURIFICATION_MARBLE;
         if (PqActions.countItem(bot, purifier) == 0) {
             // The first visit explains the job, the next prompt issues ten purifiers.
@@ -225,30 +219,24 @@ public class EllinPQBot extends PartyQuestBot {
             }
             return;
         }
-        if (PqActions.walkTo(bot, target.getPosition()) && canPurify(target)
-                && target.getMap() == bot.getMap()
-                && bot.canHold(marble, 1)
-                && InventoryManipulator.addById(bot.getClient(), marble, (short) 1)) {
+        if (!PqActions.walkTo(bot, target.getPosition())) return;
+        target.lockMonster();
+        try {
+            if (bot.getMap() != room || room.getMonsterByOid(target.getObjectId()) != target
+                    || !EllinPqData.canPurify(target)
+                    || !InventoryManipulator.addById(bot.getClient(), marble, (short) 1)) return;
             InventoryManipulator.removeById(bot.getClient(), InventoryType.USE, purifier, 1, true, true);
-            bot.getMap().broadcastMessage(PacketCreator.catchMonster(target.getObjectId(), purifier, (byte) 1));
-            bot.getMap().killMonster(target, null, false);
+            room.broadcastMessage(PacketCreator.catchMonster(target.getObjectId(), purifier, (byte) 1));
+            room.killMonster(target, null, false);
+        } finally {
+            target.unlockMonster();
         }
     }
 
-    private static boolean canPurify(Monster monster) {
-        return monster.getId() == MobId.POISON_FLOWER && monster.isAlive()
-                && monster.getHp() < monster.getMaxHp() / 10 * 4;
-    }
-
-    /**
-     * The combat beat must not fight here either: the frog room's guards die to ordinary
-     * swings and have to be purified with the NPC's item instead, so a bot that "helps" by
-     * swinging on the sweep would kill what the party came to catch.
-     */
     @Override
     protected boolean fightsOnSweep() {
         return switch (getChr().getMapId()) {
-            case EllinPqData.FROG_ROOM, 930000700, EllinPqData.LAST_ROOM -> false;
+            case 930000700, EllinPqData.LAST_ROOM -> false;
             case FOREST_MAP -> PqActions.findReactorOid(getChr(), EllinPqData.SPINE_REACTOR) >= 0;
             case STONE_MAP -> PqActions.needsHuntForLeader(getChr(), MAGIC_STONE, 1);
             default -> true;

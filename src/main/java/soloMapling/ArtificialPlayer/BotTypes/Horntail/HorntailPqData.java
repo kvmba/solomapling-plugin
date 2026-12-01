@@ -30,6 +30,7 @@ public final class HorntailPqData {
     public static final int RECRUIT_MAP = 240050000;
     public static final int ENTRY_MAP   = 240050100;
     public static final int LAST_ROOM   = 240050105;
+    public static final int FORK_ROOM   = 240050200;
 
     /** The light and dark sides the last room can lead to. */
     public static final int LIGHT_ROOM = 240050300;

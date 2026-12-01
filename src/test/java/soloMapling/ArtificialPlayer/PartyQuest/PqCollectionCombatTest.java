@@ -6,6 +6,7 @@ import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
+import org.gms.constants.id.MobId;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
@@ -124,6 +125,35 @@ class PqCollectionCombatTest {
         when(monster.getPosition()).thenReturn(new Point(x, 0));
         when(monster.isAlive()).thenReturn(true);
         return monster;
+    }
+
+    @Test
+    void ellinWeakensAHealthyFlowerWithoutKillingOrHittingItOnceCatchable() {
+        when(map.getId()).thenReturn(930000400);
+        Monster flower = scorpion(15, 1_200);
+        when(flower.getId()).thenReturn(MobId.POISON_FLOWER);
+        assertTrue(PqActions.huntFilterAdmits(member, flower));
+        assertFalse(BotAttackEffects.applyExternalHit(member, flower, 2_000));
+
+        when(flower.getHp()).thenReturn(479);
+        assertFalse(PqActions.huntFilterAdmits(member, flower));
+        assertFalse(BotAttackEffects.applyExternalHit(member, flower, 2_000));
+        verify(flower).damage(member, 2_000, true);
+        verify(flower, never()).damage(any(), anyInt(), eq(false));
+    }
+
+    @Test
+    void pyramidIgnoresTheForbiddenMonsterWithoutBlockingOtherTargets() {
+        when(map.getId()).thenReturn(926020100);
+        Monster yeti = mock(Monster.class);
+        when(yeti.getId()).thenReturn(9700019);
+        when(yeti.isAlive()).thenReturn(true);
+        Monster ordinary = mock(Monster.class);
+        when(ordinary.getId()).thenReturn(9700004);
+        assertFalse(PqActions.huntFilterAdmits(member, yeti));
+        assertTrue(PqActions.huntFilterAdmits(member, ordinary));
+        assertFalse(BotAttackEffects.applyExternalHit(member, yeti, 2_000));
+        verify(yeti, never()).damage(any(), anyInt(), anyBoolean());
     }
 
     @Test

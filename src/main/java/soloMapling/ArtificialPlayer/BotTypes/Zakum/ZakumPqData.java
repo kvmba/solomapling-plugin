@@ -39,6 +39,30 @@ public final class ZakumPqData {
     /** The final chest in 280011005 consumes a stack of seven mine keys. */
     public static final int ORE_CHEST = 2112014;
     public static final int MINE_KEY = 4001016;
+    static final int KEYS_REQUIRED = 7;
+    static final int INNER_HUB = 280011000;
+    static final int ORE_ROOM = 280011005;
+    static final int[] KEY_CRATES = {2112004, 2112011};
+
+    // The routes start at the entrance; the inner mine has a one-way return to it.
+    static final int[] ORE_ROUTE = {280010070, 280010071, INNER_HUB, ORE_ROOM};
+    static final int[][] KEY_ROUTES = {
+            {280010110}, {280010140}, {280010040, 280010041}, {280010090, 280010091},
+            {280010070, 280010071, INNER_HUB, 280011002},
+            {280010070, 280010071, INNER_HUB, 280011003}, ORE_ROUTE
+    };
+
+    static int nextMineRoom(int here, int[] route) {
+        if (route != null) {
+            if (here == ENTRY_MAP) return route[0];
+            for (int i = 0; i < route.length - 1; i++) {
+                if (here == route[i]) return route[i + 1];
+            }
+        }
+        if (here > INNER_HUB) return INNER_HUB;
+        if (here < INNER_HUB && here % 10 == 1) return here - 1;
+        return ENTRY_MAP;
+    }
 
     /**
      * The ore the turn-in wants, and the piece Aura forges for each member after it.

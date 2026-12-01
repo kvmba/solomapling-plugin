@@ -13,6 +13,7 @@ import org.gms.server.life.NPC;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.Reactor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -323,24 +324,17 @@ class PqDeliveryFlowTest {
     }
 
     @Test
-    void horntailProgressKeysKeepTheirReactorHandoffInsteadOfWaitingForAnAbsentNpc() {
+    void horntailProgressKeysFeedTheSealInsteadOfBeingGivenToTheLeader() {
         when(map.getId()).thenReturn(240050101);
-        when(member.getItemQuantity(4001088, false)).thenReturn(1);
+        Reactor seal = mock(Reactor.class);
+        when(seal.getObjectId()).thenReturn(42);
+        when(map.getReactorByName("passKey1")).thenReturn(seal);
         try (var generation = mockStatic(BotGeneration.class);
-             var movement = mockStatic(GCMovement.class);
-             var actions = mockStatic(PqActions.class, call ->
-                     "handItemsToLeader".equals(call.getMethod().getName()) ? 0 : call.callRealMethod());
-             var attacks = mockStatic(BotAttackDriver.class)) {
-            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
-            PartyQuestBot bot = bot("horntail");
-            bot.setRunning(true);
-
-            bot.workStage();
-            bot.grindTick();
-
-            actions.verify(() -> PqActions.handItemsToLeader(member, 4001088));
-            actions.verify(() -> PqActions.deliverAndWait(any(), anyInt(), anyInt()), never());
-            attacks.verify(() -> BotAttackDriver.botAttack(member));
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.feedReactor(member, 42, 4001088)).thenReturn(true);
+            bot("horntail").workStage();
+            actions.verify(() -> PqActions.feedReactor(member, 42, 4001088));
+            actions.verify(() -> PqActions.handItemsToLeader(member, 4001088), never());
         }
     }
 

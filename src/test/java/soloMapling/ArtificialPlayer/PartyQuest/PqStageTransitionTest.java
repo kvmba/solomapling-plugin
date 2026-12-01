@@ -17,6 +17,7 @@ import org.gms.server.maps.Portal;
 import org.gms.server.maps.Reactor;
 import org.gms.server.maps.ReactorStats;
 import org.gms.server.partyquest.AriantColiseum;
+import org.gms.server.partyquest.MonsterCarnival;
 import org.gms.util.Pair;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +35,12 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.BossRush.BossRushPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPQBot;
@@ -661,7 +665,7 @@ class PqStageTransitionTest {
 
     @ParameterizedTest
     @CsvSource({"ellin,930000500,4001163", "magatia,926110100,4001132",
-            "horntail,240050100,4001087", "zakum,280011005," + ZakumPqData.FIRE_ORE})
+            "horntail,240050101,4001088", "horntail,240050105,4001092", "zakum,280011005," + ZakumPqData.FIRE_ORE})
     void collectionQuestsSweepTheirStageItemsWithoutWaitingForTheStageTick(String type, int mapId, int itemId) {
         place(member, room(mapId));
         try (var generation = mockStatic(BotGeneration.class);
@@ -1342,6 +1346,9 @@ class PqStageTransitionTest {
         Portal exit = door(here, name, 999999999);
         try (var generation = mockStatic(BotGeneration.class); var actions = mockStatic(PqActions.class);
              var movement = mockStatic(GCMovement.class)) {
+            if ("horntail".equals(type)) {
+                actions.when(() -> PqActions.readEimString(member, "5stageclear")).thenReturn("1");
+            }
             actions.when(() -> PqActions.walkToPortal(member, exit)).thenReturn(true);
             actions.when(() -> PqActions.enterPortal(member, exit)).thenAnswer(call -> {
                 place(member, leader.getMap());
@@ -1349,6 +1356,197 @@ class PqStageTransitionTest {
             });
             bot(type).tickPartyQuest();
             assertSame(leader.getMap(), member.getMap());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2})
+    void amoriaFollowsTheGateAmosActuallyLinked(int gate) {
+        MapleMap entrance = room(670010200);
+        MapleMap next = room(670010300 + gate);
+        place(member, entrance);
+        place(leader, next);
+        when(member.getPosition()).thenReturn(new Point(-4, -220));
+        Portal exit = door(entrance, "go0" + gate, entrance.getId());
+        when(exit.getScriptName()).thenReturn("apq0" + gate);
+        try (var generation = mockStatic(BotGeneration.class); var actions = mockStatic(PqActions.class);
+             var movement = mockStatic(GCMovement.class)) {
+            actions.when(() -> PqActions.readEimString(member, "1stageclear")).thenReturn("true");
+            actions.when(() -> PqActions.walkToPortal(member, exit)).thenReturn(true);
+            actions.when(() -> PqActions.enterPortal(member, exit)).thenAnswer(call -> {
+                place(member, next);
+                return null;
+            });
+            bot("amoria").tickPartyQuest();
+            assertSame(next, member.getMap());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110200,jnr3_out,4001134,2612002", "926100200,rnj3_out,4001135,2612001"})
+    void magatiaFetchesAnOpenSideRoomsDocumentAndReturnsWithoutTheLeader(
+            int mapId, String prefix, int document, int boxId) {
+        int side = document == 4001134 ? 0 : 1;
+        MapleMap main = room(mapId);
+        MapleMap sideRoom = room(mapId + side + 1);
+        Portal in = door(main, "in0" + side, 999999999);
+        Portal out = door(sideRoom, "out00", 999999999);
+        Reactor gate = mock(Reactor.class);
+        when(gate.getState()).thenReturn((byte) 1);
+        when(main.getReactorByName(prefix + (side + 1))).thenReturn(gate);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getPlayers()).thenReturn(List.of(leader, member));
+        place(member, main);
+        place(leader, main);
+        try (var generation = mockStatic(BotGeneration.class); var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.needsHuntForLeader(member, document, 1)).thenReturn(true);
+            actions.when(() -> PqActions.walkThroughPortal(member, in)).thenAnswer(call -> {
+                place(member, sideRoom);
+                return null;
+            });
+            actions.when(() -> PqActions.collectReactorLoot(member, new int[]{document}))
+                    .thenReturn(PqActions.LootBeat.NONE);
+            actions.when(() -> PqActions.workActiveReactors(member, boxId)).thenReturn(true);
+            PartyQuestBot bot = bot("magatia");
+
+            bot.workStage();
+            assertSame(sideRoom, member.getMap());
+            bot.workStage();
+            actions.verify(() -> PqActions.workActiveReactors(member, boxId));
+            actions.verify(() -> PqActions.walkThroughPortal(member, out), never());
+
+            actions.when(() -> PqActions.needsHuntForLeader(member, document, 1)).thenReturn(false);
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, out));
+        }
+    }
+
+    @Test
+    void zakumSearchesAKeyRoomAndCarriesMinedOreBackThroughTheInnerJunction() {
+        MapleMap entrance = room(ZakumPqData.ENTRY_MAP);
+        MapleMap keyRoom = room(280010110);
+        MapleMap innerMine = room(280011000);
+        MapleMap chestRoom = room(280011005);
+        Portal branch = door(entrance, "in11", keyRoom.getId());
+        Portal out = door(chestRoom, "out00", innerMine.getId());
+        Portal st00 = door(innerMine, "st00", entrance.getId());
+        place(member, entrance);
+        when(member.getId()).thenReturn(21);
+        when(instance.getMapInstance(chestRoom.getId())).thenReturn(chestRoom);
+        try (var generation = mockStatic(BotGeneration.class); var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.needsHuntForLeader(member, ZakumPqData.FIRE_ORE, 1)).thenReturn(true);
+            actions.when(() -> PqActions.needsHuntForLeader(member, ZakumPqData.MINE_KEY, 7, chestRoom))
+                    .thenReturn(true);
+            actions.when(() -> PqActions.collectPartyQuestLoot(eq(member), any(int[].class)))
+                    .thenReturn(PqActions.LootBeat.NONE);
+            actions.when(() -> PqActions.workActiveReactors(member, 2112004, 2112011)).thenReturn(true);
+            PartyQuestBot bot = bot("zakum");
+
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, branch));
+            place(member, keyRoom);
+            bot.workStage();
+            actions.verify(() -> PqActions.workActiveReactors(member, 2112004, 2112011));
+
+            actions.when(() -> PqActions.needsHuntForLeader(member, ZakumPqData.FIRE_ORE, 1)).thenReturn(false);
+            place(member, chestRoom);
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, out));
+            place(member, innerMine);
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, st00));
+            place(member, entrance);
+            bot.workStage();
+            actions.verify(() -> PqActions.deliverAndWait(member, ZakumPqData.FIRE_ORE, 2032002));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"amoria,670010100", "dojang,925020001"})
+    void anIneligibleLobbyBotDeclinesTheInvite(String type, int lobbyId) {
+        MapleMap lobby = room(lobbyId);
+        when(lobby.getEventInstance()).thenReturn(null);
+        when(member.getParty()).thenReturn(null);
+        when(member.getLevel()).thenReturn(30);
+        when(leader.getLevel()).thenReturn(90);
+        var captain = partyEntry(leader);
+        when(captain.getLevel()).thenReturn(90);
+        when(party.getMembers()).thenReturn(List.of(captain));
+        place(member, lobby);
+        var queue = mock(BotPartyQueue.class);
+        var invite = new BotPartyQueue.PartyInviteEntry(leader, 7);
+        when(queue.getPartyInvite(member)).thenReturn(invite);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var queues = mockStatic(BotPartyQueue.class); var commands = mockStatic(BotPartyCommands.class)) {
+            queues.when(BotPartyQueue::getInstance).thenReturn(queue);
+            PartyQuestBot bot = bot(type);
+            bot.tickPartyQuest();
+            commands.verify(() -> BotPartyCommands.botRejectPartyInvite(member, invite));
+            commands.verify(() -> BotPartyCommands.botAcceptPartyInvite(member, invite), never());
+
+            when(member.isMarried()).thenReturn(true);
+            when(leader.isMarried()).thenReturn(true);
+            when(captain.getLevel()).thenReturn(60);
+            bot.tickPartyQuest();
+            commands.verify(() -> BotPartyCommands.botAcceptPartyInvite(member, invite));
+        }
+    }
+
+    @Test
+    void carnivalLeavesArenaArrivalAndTeamSpawnToTheHostEvenOnceRegistered() {
+        MapleMap lobby = room(980000100);
+        MapleMap arena = room(980000101);
+        place(member, lobby);
+        place(leader, arena);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var warps = mockStatic(WarpCommands.class)) {
+            PartyQuestBot bot = new CarnivalPQBot(member);
+            assertFalse(bot.followLeaderByWarp());
+
+            var match = mock(MonsterCarnival.class);
+            when(member.getMonsterCarnival()).thenReturn(match);
+            when(match.getEventMap()).thenReturn(arena);
+            assertFalse(bot.followLeaderByWarp());
+            assertSame(lobby, member.getMap());
+            warps.verifyNoInteractions();
+            movement.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void carnivalDoesNotWarpToItsOwnPublicRoomWhenTheLeaderHasTheSameMapId() {
+        MapleMap lobby = room(980000100);
+        place(member, lobby);
+        place(leader, room(lobby.getId()));
+        try (var generation = mockStatic(BotGeneration.class); var warps = mockStatic(WarpCommands.class)) {
+            PartyQuestBot bot = new CarnivalPQBot(member);
+            assertFalse(bot.followLeaderByWarp());
+            warps.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void papulatusKeepsHelpingTheOtherPlayerWhenTheLeaderLeavesFirst() {
+        MapleMap bossRoom = room(220080001);
+        MapleMap lobby = room(220080000);
+        Character teammate = mock(Character.class);
+        when(teammate.getId()).thenReturn(124);
+        place(member, bossRoom);
+        place(leader, bossRoom);
+        place(teammate, bossRoom);
+        var team = List.of(partyEntry(leader), partyEntry(teammate));
+        when(party.getMembers()).thenReturn(team);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var warps = mockStatic(WarpCommands.class)) {
+            PartyQuestBot bot = bot("papulatus");
+            bot.workStage();
+            place(leader, lobby);
+            bot.workStage();
+            warps.verifyNoInteractions();
+
+            place(teammate, lobby);
+            bot.workStage();
+            warps.verify(() -> WarpCommands.mapForBot(member, 220080000));
         }
     }
 

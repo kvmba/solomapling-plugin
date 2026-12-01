@@ -78,6 +78,25 @@ class BotPartyQueueTest {
     }
 
     @Test
+    void aDecisionAboutTheOldInviteDoesNotAnswerTheReplacement() {
+        BotPartyQueue queue = BotPartyQueue.getInstance();
+        Character bot = bot("Replacement");
+        Character inviter = bot("Captain");
+        queue.addPartyInvite(bot, inviter, 100);
+        var checked = queue.getPartyInvite(bot);
+        queue.addPartyInvite(bot, inviter, 200);
+        var replacement = queue.getPartyInvite(bot);
+
+        try {
+            assertFalse(BotPartyCommands.botAcceptPartyInvite(bot, checked));
+            assertFalse(BotPartyCommands.botRejectPartyInvite(bot, checked));
+            assertSame(replacement, queue.getPartyInvite(bot));
+        } finally {
+            queue.removePartyInvite(bot);
+        }
+    }
+
+    @Test
     void entryOlderThanTheHostsInviteWindowIsDropped() {
         // The host's InviteCoordinator drops an unanswered invite after ~3 minutes. The queue used
         // to keep its entry forever, so a bot answering a stale partyId got NOT_FOUND - the player

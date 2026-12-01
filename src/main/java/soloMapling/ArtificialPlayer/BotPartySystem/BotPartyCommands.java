@@ -92,11 +92,20 @@ public class BotPartyCommands {
         return botAcceptPartyInvite(fakechar, -1);
     }
 
+    public static boolean botAcceptPartyInvite(Character fakechar, int expectedInviterId) {
+        return botAcceptPartyInvite(fakechar, expectedInviterId, null);
+    }
+
+    public static boolean botAcceptPartyInvite(Character fakechar, BotPartyQueue.PartyInviteEntry expected) {
+        return botAcceptPartyInvite(fakechar, -1, expected);
+    }
+
     /**
      * Validate and consume under the queue lock, but do not hold it while the host
      * takes map locks or sends packets.
      */
-    public static boolean botAcceptPartyInvite(Character fakechar, int expectedInviterId) {
+    private static boolean botAcceptPartyInvite(Character fakechar, int expectedInviterId,
+                                                BotPartyQueue.PartyInviteEntry expected) {
         BotPartyQueue queue = BotPartyQueue.getInstance();
         int botId = fakechar.getId();
         Character inviter;
@@ -112,6 +121,7 @@ public class BotPartyCommands {
                 debugprint("botAcceptPartyInvite: no pending invite for " + fakechar.getName());
                 return false;
             }
+            if (expected != null && entry != expected) return false;
             inviter = entry.getInviter();
             if (expectedInviterId > 0
                     && (inviter == null || inviter.getId() != expectedInviterId)) {
@@ -158,6 +168,10 @@ public class BotPartyCommands {
     }
 
     public static boolean botRejectPartyInvite(Character fakechar) {
+        return botRejectPartyInvite(fakechar, null);
+    }
+
+    public static boolean botRejectPartyInvite(Character fakechar, BotPartyQueue.PartyInviteEntry expected) {
         BotPartyQueue queue = BotPartyQueue.getInstance();
         BotPartyQueue.PartyInviteEntry entry;
         InviteResult res;
@@ -167,6 +181,7 @@ public class BotPartyCommands {
                 debugprint("botRejectPartyInvite: no pending invite, no-op.");
                 return false;
             }
+            if (expected != null && entry != expected) return false;
 
             res = InviteCoordinator.answerInvite(InviteType.PARTY, fakechar.getId(), entry.getPartyId(), false);
             queue.removePartyInvite(fakechar);

@@ -320,18 +320,13 @@ public final class CarnivalPqData {
     /**
      * The NPC a finished match's reward room offers as the way out, or -1 when the room has none.
      *
-     * <p>CPQ1 ships 2042002 in all twelve rooms. CPQ2 puts 2042007 in field 0's pair only: its
-     * other fields' rooms are empty maps, so a bot there has nothing to walk up to and leaves for
-     * the hall after reading the result.
+     * <p>CPQ2's other fields inherit the first field's NPC through their WZ map links.
      */
     public static int rewardNpcId(int mapId) {
         if (!isRewardRoomId(mapId)) {
             return -1;
         }
-        if (!isSecondEdition(mapId)) {
-            return 2042002;
-        }
-        return mapId == 980031300 || mapId == 980031400 ? 2042007 : -1;
+        return isSecondEdition(mapId) ? 2042007 : 2042002;
     }
 
     /** Whether a map id is one of the post-match rooms of either edition. */

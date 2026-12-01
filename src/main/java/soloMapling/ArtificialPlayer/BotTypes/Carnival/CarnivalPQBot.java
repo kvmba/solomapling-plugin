@@ -165,16 +165,15 @@ public class CarnivalPQBot extends PartyQuestBot {
     }
 
     /**
-     * Follow a player's party into its field and its match.
+     * Follow a player's party between public carnival rooms.
      *
      * <p>The carnival is entered by a warp, not by a portal: nothing on the hall's map leads to a
      * field, and the field is entered by a script. A recruited bot standing in the hall therefore
      * has no walk of its own to take, and would otherwise wait there while its party fights - the
      * exact reason the previous cut forbade recruiting them at all.
      *
-     * <p>Warping is only used when the party is somewhere this quest actually happens (the hall,
-     * a field lobby, an arena, or a reward room). A leader who wanders off into town is not
-     * followed: that is a player leaving the carnival, not a run moving on.
+     * <p>The host places each arena participant at their own team's spawn. This follow warp
+     * covers halls, field lobbies and reward rooms only.
      *
      * <p>One warp per leader move, rate-limited: the field's own three-minute exit timer can pull
      * a party back to the hall, and without a floor between warps the bot would chase the leader
@@ -187,18 +186,20 @@ public class CarnivalPQBot extends PartyQuestBot {
         if (leader == null || leader == bot || bot.getParty() == null) {
             return false;
         }
-        int target = leader.getMapId();
-        if (bot.getMapId() == target) {
+        MapleMap destination = leader.getMap();
+        if (destination == null) {
             return false;
         }
-        if (!CarnivalPqData.isCarnivalMap(target)) {
-            return false; // the leader has left the carnival - this bot stays with its lobby
+        int target = destination.getId();
+        if (bot.getMapId() == target || !(CarnivalPqData.isHall(target)
+                || CarnivalPqData.fieldOfLobby(target) >= 0 || CarnivalPqData.isRewardRoomId(target))) {
+            return false;
         }
         long now = System.currentTimeMillis();
         if (now < nextWarpFollowAtMs) {
             return false; // just followed: let the leader settle before chasing again
         }
-        var map = soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.mapForBot(bot, target);
+        MapleMap map = soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.mapForBot(bot, target);
         if (map == null) {
             return false;
         }
@@ -206,7 +207,7 @@ public class CarnivalPQBot extends PartyQuestBot {
         GCMovement.changeMap(bot, map, CarnivalPqData.doorAt(CarnivalPqData.spawnDoors(map.getPortals()),
                 bot.getId()));
         nextWarpFollowAtMs = now + WARP_FOLLOW_GAP_MS;
-        return bot.getMapId() == target;
+        return bot.getMap() == map;
     }
 
     /**
@@ -372,8 +373,7 @@ public class CarnivalPQBot extends PartyQuestBot {
      * <p>The reward room's NPC is the normal way out, but talking to NPCs is not something this
      * bot does: {@code 2042002.js} hands out {@code gainExp} on the way through, which is a
      * player's reward. What the bot reproduces is the observable part - the walk to the NPC, the
-     * pause a person spends reading the result, and then the hop back to the hall. On the two
-     * CPQ2 fields whose rooms ship no NPC it simply waits out the pause where it landed.
+     * pause a person spends reading the result, and then the hop back to the hall.
      *
      * <p>The walk has its own deadline, separate from the reading pause. {@code walkTo} answers
      * false for a target it cannot path to (a missing foothold, a stripped WZ); sharing one
@@ -385,24 +385,21 @@ public class CarnivalPQBot extends PartyQuestBot {
      * {@link #rewardPost}.
      */
     private void workRewardRoom() {
-        MapleMap map = getChr().getMap();
         long now = System.currentTimeMillis();
-        int npcId = CarnivalPqData.rewardNpcId(getChr().getMapId());
-        var npc = (map == null || npcId <= 0) ? null : map.getNPCById(npcId);
-        Point post = rewardPost(getChr(), (npc == null) ? null : npc.getPosition());
-        if (post != null && !PqActions.withinPickupReach(getChr(), post)) {
-            if (rewardWalkSinceMs == 0L) {
-                rewardWalkSinceMs = now;
-            }
-            if (now - rewardWalkSinceMs < REWARD_ROOM_WALK_TIMEOUT_MS) {
-                PqActions.walkTo(getChr(), post);
-                return;
-            }
-            // Unreachable (or wedged): give up on the NPC and read the result where it stands.
-        }
-        rewardWalkSinceMs = 0L;
-
         if (rewardRoomSinceMs == 0L) {
+            Character bot = getChr();
+            var npc = bot.getMap().getNPCById(CarnivalPqData.rewardNpcId(bot.getMapId()));
+            Point post = rewardPost(bot, npc == null ? null : npc.getPosition());
+            if (post != null && !PqActions.withinPickupReach(bot, post)) {
+                if (rewardWalkSinceMs == 0L) {
+                    rewardWalkSinceMs = now;
+                }
+                if (now - rewardWalkSinceMs < REWARD_ROOM_WALK_TIMEOUT_MS) {
+                    PqActions.walkTo(bot, post);
+                    return;
+                }
+            }
+            rewardWalkSinceMs = 0L;
             rewardRoomSinceMs = now;
             return;
         }

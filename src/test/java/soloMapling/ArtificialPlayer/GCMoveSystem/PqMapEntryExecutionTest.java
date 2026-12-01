@@ -167,7 +167,7 @@ class PqMapEntryExecutionTest {
     void followingTheLeaderIntoTheLobbyUsesTheSameAirborneArrival() throws Exception {
         Avatar avatar = avatar(CharacterStance.WALK_LEFT_STANCE, true);
         Character leader = mock(Character.class);
-        when(leader.getMapId()).thenReturn(LOBBY_ID);
+        when(leader.getMap()).thenReturn(lobby);
         PartyCharacter leaderEntry = mock(PartyCharacter.class);
         when(leaderEntry.getPlayer()).thenReturn(leader);
         Party party = mock(Party.class);

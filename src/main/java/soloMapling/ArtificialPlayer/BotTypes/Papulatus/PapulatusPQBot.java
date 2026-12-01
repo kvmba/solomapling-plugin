@@ -5,8 +5,6 @@ import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
-import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
-
 /**
  * Fights Papulatus with a real player leading.
  *
@@ -20,9 +18,8 @@ import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
  *   <li>The item stays the player's. The bot cannot summon (and must not conjure the piece),
  *       so a room with no monster is a room where the party has not dropped it yet - the bot
  *       stands ready rather than inventing work.</li>
- *   <li>The bot leaves when the leader leaves, and only then. The room has no exit portal -
- *       the party leaves by talking to the tombstone NPC - so the leader's presence is the one
- *       thing that says whether the run is still on.</li>
+ *   <li>The bot stays until the last player leaves. The room has no exit portal;
+ *       players leave individually through the tombstone NPC.</li>
  * </ul>
  */
 public class PapulatusPQBot extends PartyQuestBot {
@@ -32,9 +29,7 @@ public class PapulatusPQBot extends PartyQuestBot {
      *
      * <p>Its only job is to keep the party's own arrival from reading as a departure. The event
      * script registers and warps the party member by member, so on the tick this bot lands the
-     * leader may still be a step behind it - and leaving on that tick would walk out of a run
-     * that had only just started. From the next tick on the answer is literal: he is in the room
-     * or he is not.
+     * first human may still be a step behind it.
      */
     private boolean seenInsideRoom;
 
@@ -87,10 +82,11 @@ public class PapulatusPQBot extends PartyQuestBot {
             settleRewardRoom(2041025);
             return false;
         }
-        if (leaderIsGone()) {
-            returnToLobby("the leader left the run");
+        if (seenInsideRoom && !hasPlayerInRun()) {
+            returnToLobby("the players left the run");
             return false;
         }
+        seenInsideRoom = true;
         if (!getChr().getMap().getMonsters().isEmpty()) {
             // Fight what is here. The attack driver picks its own target, so the sphere, the
             // clock and the body are all just "something standing in the room" to it - and so
@@ -106,29 +102,6 @@ public class PapulatusPQBot extends PartyQuestBot {
     @Override
     protected boolean fightsOnSweep() {
         return !isRunCleared();
-    }
-
-    /**
-     * Whether the leader has left the run.
-     *
-     * <p>Read literally: the bot follows the leader, so a leader who is not in the room means the
-     * run is over for this bot too - no grace period and no waiting for the quest's timer. Two
-     * leaders count as gone even when a party record still exists, because neither is a real
-     * player to follow: nobody at all (he disconnected), or another bot (the last real player
-     * handed the party over).
-     *
-     * <p>The one exception is the party's own arrival - see {@link #seenInsideRoom}.
-     */
-    private boolean leaderIsGone() {
-        if (!seenInsideRoom) {
-            seenInsideRoom = true;
-            return false; // first tick in the room: the rest of the party may still be landing
-        }
-        Character leader = partyLeader();
-        if (leader == null || isBot(leader)) {
-            return true;
-        }
-        return leader.getMapId() != PapulatusPqData.BOSS_ROOM;
     }
 
     /** Whether the run's boss is down - the quest's own clear flag. */

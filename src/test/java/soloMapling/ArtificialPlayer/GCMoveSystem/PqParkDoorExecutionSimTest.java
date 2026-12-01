@@ -47,6 +47,8 @@ import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQOrchestrator;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.ArtificialPlayer.PartyQuest.PqRecruitPoints;
 import soloMapling.MapVFX.CustomReactor;
@@ -814,6 +816,92 @@ class PqParkDoorExecutionSimTest {
             }
             assertTrue(sim.p().y < 900, () -> GCMovement.movementStateReport(bot));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2})
+    void amoriaWalksTheLinkedGateFromTheRealEntrance(int gate) {
+        int id = AmoriaPqData.ENTRY_MAP;
+        String script = "apq0" + gate;
+        assumeTrue(wzAvailable(id) && hostPortalScript(script), "GMS083 WZ and scripts needed");
+        MapleMap entrance = realRoom(id);
+        MapleMap next = realRoom(670010300 + gate);
+        String gateName = "go0" + gate;
+        entrance.getPortal(gateName).setScriptName(script);
+        var visits = new ArrayList<PortalVisit>();
+        Sim sim = scriptSim(entrance, next, visits);
+        Character bot = sim.st().bot;
+        Character leader = mock(Character.class);
+        when(leader.getMap()).thenReturn(next);
+        var captain = mock(org.gms.net.server.world.PartyCharacter.class);
+        when(captain.getPlayer()).thenReturn(leader);
+        when(bot.getParty().getLeader()).thenReturn(captain);
+        when(bot.getEventInstance().getProperty("1stageclear")).thenReturn("true");
+
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var member = new AmoriaPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 150 && bot.getMap() == entrance; beat++) {
+                member.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertEquals(next, bot.getMap(), () -> visits + " " + GCMovement.movementStateReport(bot));
+        assertEquals(gateName, visits.getFirst().from());
+    }
+
+    @Test
+    void zakumEntersTheKeyRoomOnArrivalWithoutWaitingForTheLootShieldToExpire() {
+        assumeTrue(wzAvailable(ZakumPqData.ENTRY_MAP), "GMS083 WZ needed");
+        MapleMap entrance = realRoom(ZakumPqData.ENTRY_MAP);
+        MapleMap branch = realRoom(280010070);
+        MapleMap chest = realRoom(280011005);
+        Sim sim = scriptSim(entrance, branch, new ArrayList<>());
+        Character bot = sim.st().bot;
+        when(bot.getEventInstance().getMapInstance(chest.getId())).thenReturn(chest);
+        BotPhysicsEngine.teleportTo(sim.st(), bot, new Point(940, -402));
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+        Point approach = GCMovement.portalApproachPoint(entrance, entrance.getPortal("in07"));
+
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var member = new ZakumPQBot(bot);
+            member.setRunning(true);
+            member.updateState();
+            for (int beat = 0; beat < 100 && GCMovement.hasMoveTarget(bot); beat++) {
+                tickN(sim, 1);
+            }
+            assertTrue(GCMovement.withinArrivalBox(sim.p(), approach));
+            assertTrue(PqActions.movementShielded(bot.getId()));
+
+            member.updateState();
+        }
+        assertEquals(branch, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+    }
+
+    @Test
+    void zakumWalksTheOreBackToAuraThroughBothRealMineDoors() {
+        assumeTrue(wzAvailable(280011005), "GMS083 WZ needed");
+        MapleMap chest = realRoom(280011005);
+        MapleMap junction = realRoom(280011000);
+        MapleMap entrance = realRoom(ZakumPqData.ENTRY_MAP);
+        Sim sim = scriptSim(chest, junction, new ArrayList<>());
+        var bot = (ScriptCharacter) sim.st().bot;
+        var instance = bot.getEventInstance();
+        entrance.setEventInstance(instance);
+        when(instance.getMapInstance(entrance.getId())).thenReturn(entrance);
+        bot.carriedQuestItems = Set.of(ZakumPqData.FIRE_ORE);
+        BotPhysicsEngine.teleportTo(sim.st(), bot, new Point(380, 440));
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var member = new ZakumPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 300 && bot.getMap() != entrance; beat++) {
+                member.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertEquals(entrance, bot.getMap(), () -> GCMovement.movementStateReport(bot));
     }
 
     @Test

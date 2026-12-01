@@ -71,40 +71,14 @@ public class PyramidPQBot extends PartyQuestBot {
     protected boolean workStage() {
         if (isResultRoom(getChr().getMapId())) {
             settleRewardRoom(2103013);
-            return false;
-        }
-        // Attack only if there is something here that is safe to attack. The attack driver
-        // picks its own target from what is in reach, so the room is checked first rather
-        // than trusting it to avoid the marked monsters.
-        if (hasOnlyKillableMonsters()) {
+        } else {
             PqActions.seekAndAttack(getChr());
         }
         return false;
     }
 
-    /**
-     * Whether everything in reach is safe to attack.
-     *
-     * <p>Conservative on purpose: if the forbidden Pharaoh Jr. Yeti is anywhere in the room, the
-     * bot stops swinging rather than gambling that the target it picks will be a safe one. A miss
-     * costs the party more than a paused bot does, and the quest's own warning is explicit.
-     */
-    private boolean hasOnlyKillableMonsters() {
-        var mobs = getChr().getMap().getAllMonsters();
-        if (mobs.isEmpty()) {
-            return false;
-        }
-        for (var mob : mobs) {
-            if (PyramidPqData.isForbidden(mob.getId())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** The combat sweep reads the same conservative gate as the stage work. */
     @Override
     protected boolean fightsOnSweep() {
-        return !isResultRoom(getChr().getMapId()) && hasOnlyKillableMonsters();
+        return !isResultRoom(getChr().getMapId());
     }
 }

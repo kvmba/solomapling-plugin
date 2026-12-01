@@ -31,6 +31,8 @@ import org.gms.server.maps.MapleMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.companion.CompanionRoster;
 import soloMapling.server.BotTiming;
@@ -346,12 +348,18 @@ public final class BotAttackEffects {
     private static StrikeResult applyDamageAndLoot(Character bot, MapleMap map, Monster target, int damage, int hitDamage,
                                                    short hitDelay, int skillId) {
         boolean backspin = skillId == Brawler.BACK_SPIN_BLOW;
-        if (AriantPqData.isArena(map.getId())) {
+        int mapId = map.getId();
+        if (PyramidPqData.isForbidden(target.getId()) && PyramidPqData.isPyramidMap(mapId)) {
+            return StrikeResult.REJECTED;
+        }
+        boolean purification = mapId == EllinPqData.FROG_ROOM;
+        if (purification || AriantPqData.isArena(mapId)) {
             // Another hit can make it catchable during this swing's flight. Recheck under the
             // host's damage lock and keep at least 1 HP even when the rolled damage is lethal.
             target.lockMonster();
             try {
-                if (!AriantPqData.canWeaken(target) || (backspin && !isLiveTarget(map, target))) {
+                boolean canWeaken = purification ? EllinPqData.canWeaken(target) : AriantPqData.canWeaken(target);
+                if (!canWeaken || (backspin && !isLiveTarget(map, target))) {
                     return StrikeResult.REJECTED;
                 }
                 target.damage(bot, damage, true);

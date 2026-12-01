@@ -67,6 +67,11 @@ public class AmoriaPQBot extends PartyQuestBot {
     }
 
     @Override
+    protected boolean canRecruitWith(Character player) {
+        return getChr().isMarried() && (player == null || player.isMarried());
+    }
+
+    @Override
     protected String questChatPool(Beat beat) {
         Character bot = getChr();
         int mapId = bot.getMapId();
@@ -172,14 +177,32 @@ public class AmoriaPQBot extends PartyQuestBot {
     }
 
     @Override
+    protected boolean isFollowingLeader() {
+        Character bot = getChr();
+        return bot.getMapId() != AmoriaPqData.ENTRY_MAP || bot.getPosition().y < MONSTER_ROOM_TOP;
+    }
+
+    @Override
     protected Portal forwardPortal(int leaderMapId) {
-        if (getChr().getMapId() != MARRIED_BONUS_MAP || leaderMapId != AmoriaPqData.CLEAR_MAP) {
+        Character bot = getChr();
+        var map = bot.getMap();
+        if (map.getId() == AmoriaPqData.ENTRY_MAP && leaderMapId >= 670010300 && leaderMapId <= AmoriaPqData.CLEAR_MAP
+                && PqActions.readEimString(bot, "1stageclear") != null) {
+            // Amos attaches the selected script without changing the portal's same-map WZ target.
+            for (int gate = 0; gate < 3; gate++) {
+                Portal portal = map.getPortal("go0" + gate);
+                if (portal != null && portal.getPortalStatus() && ("apq0" + gate).equals(portal.getScriptName())) {
+                    return portal;
+                }
+            }
+        }
+        if (map.getId() != MARRIED_BONUS_MAP || leaderMapId != AmoriaPqData.CLEAR_MAP) {
             return super.forwardPortal(leaderMapId);
         }
-        return getChr().getMap().getPortals().stream()
+        return map.getPortals().stream()
                 .filter(portal -> "stageBogo".equals(portal.getScriptName()))
                 .min(java.util.Comparator.comparingDouble(portal ->
-                        portal.getPosition().distanceSq(getChr().getPosition())))
+                        portal.getPosition().distanceSq(bot.getPosition())))
                 .orElse(null);
     }
 

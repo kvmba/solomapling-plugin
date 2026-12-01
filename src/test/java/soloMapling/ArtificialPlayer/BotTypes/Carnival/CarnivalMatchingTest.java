@@ -264,14 +264,15 @@ class CarnivalMatchingTest {
     }
 
     @Test
-    void theRewardNpcIsOnlyWhereOneActuallyStands() {
-        // Both hall-side rooms of CPQ1 carry 2042002; CPQ2 only ships it in field 0's pair. A bot
-        // told to walk to an NPC that is not on the map would stand in the room forever.
+    void rewardRoomsUseTheNpcFromTheirOwnOrLinkedLayout() {
         assertEquals(2042002, CarnivalPqData.rewardNpcId(CarnivalPqData.lobbyForField(0) + 3));
         assertEquals(2042002, CarnivalPqData.rewardNpcId(CarnivalPqData.lobbyForField(5) + 4));
-        assertEquals(2042007, CarnivalPqData.rewardNpcId(CarnivalPqData.lobbyForField2(0) + 300));
-        assertEquals(-1, CarnivalPqData.rewardNpcId(CarnivalPqData.lobbyForField2(2) + 300),
-                "CPQ2 field 2's reward room ships no NPC");
+        // The other CPQ2 fields link to the first field's result maps, including their NPCs.
+        for (int field = 0; field < CarnivalPqData.FIELD_COUNT_CPQ2; field++) {
+            int lobby = CarnivalPqData.lobbyForField2(field);
+            assertEquals(2042007, CarnivalPqData.rewardNpcId(lobby + 300));
+            assertEquals(2042007, CarnivalPqData.rewardNpcId(lobby + 400));
+        }
         assertEquals(-1, CarnivalPqData.rewardNpcId(100000000), "a town is not a reward room");
     }
 

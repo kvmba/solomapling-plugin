@@ -26,7 +26,8 @@ import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
  */
 public class MagatiaPQBot extends PartyQuestBot {
 
-    private static final int[] DOCUMENTS = {4001134, 4001135};
+    private static final int[][] DOCUMENT_LOOT = {{4001134}, {4001135}};
+    private static final int[] DOCUMENT_BOXES = {2612002, 2612001};
     private static final int[] BEAKER_LOOT = {4001132};
     // The host runs the completion hook on the hit from state 6 to 7.
     private static final int LAST_BEAKER_FILL_STATE = 6;
@@ -73,7 +74,7 @@ public class MagatiaPQBot extends PartyQuestBot {
     @Override
     protected boolean isFollowingLeader() {
         int room = getChr().getMapId() % 10_000;
-        return room < 301 || room > 304; // every lane must advance through its own ten rungs
+        return room != 201 && room != 202 && (room < 301 || room > 304);
     }
 
     @Override
@@ -89,12 +90,7 @@ public class MagatiaPQBot extends PartyQuestBot {
         // following the leader's slot would try a door that's already taken.
         String door = switch (room) {
             case 0, 1, 100, 400 -> leaderRoom > room ? "pt00" : null;
-            case 200 -> switch (leaderRoom) {
-                case 201 -> "in00";
-                case 202 -> "in01";
-                default -> leaderRoom >= 203 ? "pt00" : null;
-            };
-            case 201, 202 -> leaderRoom == 200 || leaderRoom >= 203 ? "out00" : null;
+            case 200 -> leaderRoom >= 203 ? "pt00" : null;
             case 203 -> leaderRoom >= 300 ? "out00" : null;
             default -> null;
         };
@@ -156,15 +152,18 @@ public class MagatiaPQBot extends PartyQuestBot {
     }
 
     private boolean documentsReady() {
-        return !PqActions.needsHuntForLeader(getChr(), DOCUMENTS[0], 1)
-                && !PqActions.needsHuntForLeader(getChr(), DOCUMENTS[1], 1);
+        return !needsDocument(getChr(), 0) && !needsDocument(getChr(), 1);
+    }
+
+    private static boolean needsDocument(Character bot, int side) {
+        return PqActions.needsHuntForLeader(bot, DOCUMENT_LOOT[side][0], 1);
     }
 
     private boolean carryingDocumentsForLeader() {
         Character bot = getChr();
         int letter = bot.getMapId() == MagatiaPqData.DOCUMENT_ROOM_A
                 ? MagatiaPqData.ROMEO_LETTER : MagatiaPqData.JULIET_LETTER;
-        return PqActions.countItem(bot, DOCUMENTS[0]) > 0 || PqActions.countItem(bot, DOCUMENTS[1]) > 0
+        return PqActions.countItem(bot, DOCUMENT_LOOT[0][0]) > 0 || PqActions.countItem(bot, DOCUMENT_LOOT[1][0]) > 0
                 || (PqActions.readEimInt(bot, MagatiaPqData.LETTER_DELIVERED, 0) == 0
                         && PqActions.countItem(bot, letter) > 0);
     }
@@ -172,8 +171,8 @@ public class MagatiaPQBot extends PartyQuestBot {
     private void deliverDocuments() {
         Character bot = getChr();
         int npc = bot.getMapId() == MagatiaPqData.DOCUMENT_ROOM_A ? 2112005 : 2112006;
-        for (int document : DOCUMENTS) {
-            PqActions.deliverAndWait(bot, document, npc);
+        for (int[] document : DOCUMENT_LOOT) {
+            PqActions.deliverAndWait(bot, document[0], npc);
         }
         if (PqActions.readEimInt(bot, MagatiaPqData.LETTER_DELIVERED, 0) == 0) {
             int letter = bot.getMapId() == MagatiaPqData.DOCUMENT_ROOM_A
@@ -226,6 +225,14 @@ public class MagatiaPQBot extends PartyQuestBot {
                 PqActions.waitNearStageNpc(bot, townNpc());
                 return false;
             }
+            case 200 -> {
+                workDocumentRoom(bot);
+                return false;
+            }
+            case 201, 202 -> {
+                workDocumentSideRoom(bot, room - 201);
+                return false;
+            }
             case 300 -> {
                 takeFreeLane(bot);
                 return false;
@@ -237,21 +244,16 @@ public class MagatiaPQBot extends PartyQuestBot {
             default -> { }
         }
         if (collectionRoomCleared()) {
-            if (bot.getMapId() == MagatiaPqData.DOCUMENT_ROOM_A
-                    || bot.getMapId() == MagatiaPqData.DOCUMENT_ROOM_Z) {
-                deliverDocuments();
-            } else {
-                PqActions.stopHunting(bot);
-                PqActions.waitNearStageNpc(bot,
-                        bot.getMapId() == MagatiaPqData.BEAKER_ROOM_A ? 2112003 : 2112004);
-            }
+            PqActions.stopHunting(bot);
+            PqActions.waitNearStageNpc(bot,
+                    bot.getMapId() == MagatiaPqData.BEAKER_ROOM_A ? 2112003 : 2112004);
             return false;
         }
 
         if (room == 100) {
             fillBeakers(bot);
         } else {
-            fightAndBreak();
+            fightAndLoot(bot);
         }
         return false;
     }
@@ -287,33 +289,46 @@ public class MagatiaPQBot extends PartyQuestBot {
         }
     }
 
-    /** Keep the quest items and open the actual item-triggered doors, not their scenery. */
-    private void fightAndBreak() {
-        Character bot = getChr();
-        int room = bot.getMapId() % 10_000;
-        if (room == 200 && carryingDocumentsForLeader()) {
+    private void workDocumentRoom(Character bot) {
+        if (carryingDocumentsForLeader() || collectionRoomCleared()) {
             deliverDocuments();
             return;
         }
         var map = getChr().getMap();
-        if (room == 200) {
-            for (String name : new String[]{"jnr3_out1", "jnr3_out2", "rnj3_out1", "rnj3_out2"}) {
-                var door = map.getReactorByName(name);
-                if (door != null && PqActions.feedReactor(bot, door.getObjectId(), DOOR_LOOT[0])) return;
-            }
-        } else if (room == 201 || room == 202) {
-            for (var box : map.getAllReactors()) {
-                if (box.isActive() && box.getReactorType() < 100
-                        && PqActions.approachReactor(bot, box.getObjectId(), false, true) != PqActions.Approach.STUCK) {
+        var instance = bot.getEventInstance();
+        String gatePrefix = map.getId() == MagatiaPqData.DOCUMENT_ROOM_A ? "jnr3_out" : "rnj3_out";
+        if (instance != null) {
+            var team = instance.getPlayers();
+            for (int side = 0; side < DOCUMENT_LOOT.length; side++) {
+                if (!needsDocument(bot, side)) continue;
+                int destination = map.getId() + side + 1;
+                if (team.stream().anyMatch(member -> member.getMapId() == destination && member.isAlive())) continue;
+                var gate = map.getReactorByName(gatePrefix + (side + 1));
+                if (gate == null) continue;
+                if (gate.getState() == 1) {
+                    PqActions.walkThroughPortal(bot, map.getPortal("in0" + side));
                     return;
                 }
+                if (PqActions.feedReactor(bot, gate.getObjectId(), DOOR_LOOT[0])) return;
             }
         }
-        if (!map.getMonsters().isEmpty()) {
-            PqActions.seekAndAttack(getChr());
+        fightAndLoot(bot);
+    }
+
+    private static void workDocumentSideRoom(Character bot, int side) {
+        if (PqActions.resumePortalWalk(bot)) return;
+        PqActions.armReactorBeat(bot, -1);
+        if (PqActions.readEimInt(bot, "statusStg4", 0) != 1 && needsDocument(bot, side)) {
+            if (PqActions.collectReactorLoot(bot, DOCUMENT_LOOT[side]) != PqActions.LootBeat.NONE
+                    || PqActions.workActiveReactors(bot, DOCUMENT_BOXES[side])) return;
         }
-        // The loot sweep must NAME the quest items: an empty filter matches nothing, and the
-        // sweep is what fills the bot's inventory for the hand-off below.
-        PqActions.loot(getChr(), getChr().getPosition(), 2_000, MagatiaPqData.QUEST_ITEMS);
+        PqActions.walkThroughPortal(bot, bot.getMap().getPortal("out00"));
+    }
+
+    private static void fightAndLoot(Character bot) {
+        if (!bot.getMap().getMonsters().isEmpty()) {
+            PqActions.seekAndAttack(bot);
+        }
+        PqActions.loot(bot, bot.getPosition(), 2_000, MagatiaPqData.QUEST_ITEMS);
     }
 }

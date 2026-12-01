@@ -2,10 +2,13 @@ package soloMapling.ArtificialPlayer.BotTypes.Dojo;
 
 import org.gms.client.Character;
 import org.gms.constants.id.MapId;
+import org.gms.net.server.world.PartyCharacter;
 import org.gms.server.maps.Portal;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
+
+import java.util.List;
 
 /**
  * Coaches a party up the Mu Lung Dojo.
@@ -66,6 +69,15 @@ public class DojoPQBot extends PartyQuestBot {
     @Override
     protected int lobbyMapId() {
         return DojoPqData.DOJO_HALL;
+    }
+
+    @Override
+    protected boolean canRecruitWith(Character player) {
+        if (player == null) return true;
+        var party = player.getParty();
+        var levels = party == null ? List.of(player.getLevel())
+                : party.getMembers().stream().map(PartyCharacter::getLevel).toList();
+        return !DojoPqData.wouldBlockParty(getChr().getLevel(), levels);
     }
 
     @Override

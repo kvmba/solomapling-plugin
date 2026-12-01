@@ -13,7 +13,6 @@ import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
-import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
 import soloMapling.ArtificialPlayer.BotSM;
@@ -410,13 +409,13 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
 
         // A pending invitation is answered even outside the quest - that is when they arrive.
         if (bot.getParty() == null) {
-            if (acceptsPartyInvites(bot)) {
-                BotPartyLogic.checkPartyQueue(bot);
-            } else if (BotPartyQueue.getInstance().hasPendingInvite(bot)) {
-                // Answer and clear rather than ignore: an unanswered invite would be re-read on
-                // every tick, and the inviter would never learn it was refused. Gated on there
-                // being one, so a bot that declines by policy pays nothing on an idle tick.
-                BotPartyCommands.botRejectPartyInvite(bot);
+            var invite = BotPartyQueue.getInstance().getPartyInvite(bot);
+            if (invite != null) {
+                if (acceptsPartyInvites(bot) && canRecruitWith(invite.getInviter())) {
+                    BotPartyCommands.botAcceptPartyInvite(bot, invite);
+                } else {
+                    BotPartyCommands.botRejectPartyInvite(bot, invite);
+                }
             }
         }
 
@@ -573,7 +572,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         // already in reads as noise.
         if (now >= nextRecruitShoutAtMs) {
             nextRecruitShoutAtMs = now + RECRUIT_SHOUT_INTERVAL_MS + jitter(RECRUIT_SHOUT_JITTER_MS);
-            if (!inRunGroup(bot) && lobbyHasListener(bot)) {
+            if (!inRunGroup(bot) && lobbyHasListener(bot) && canRecruitWith(null)) {
                 sayRecruitLine(bot);
             }
         }
@@ -816,7 +815,8 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
     @Override
     public boolean offerRecruit(Character player, String content) {
         Character bot = getChr();
-        if (bot == null || !getRunning() || bot.getParty() != null || !awaitingRecruit()) {
+        if (bot == null || !getRunning() || bot.getParty() != null || !awaitingRecruit()
+                || !canRecruitWith(player)) {
             return false; // already committed, or inside a run - the shout is not for us
         }
         BotRecruitManager.RecruitAnswer answer = BotRecruitManager.rollPartyAsk(
@@ -939,6 +939,11 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
      * for its whole lifetime.
      */
     protected boolean acceptsPartyInvites(Character bot) {
+        return true;
+    }
+
+    /** Quest entry rules for a prospective teammate; null checks this bot's own eligibility. */
+    protected boolean canRecruitWith(Character player) {
         return true;
     }
 
