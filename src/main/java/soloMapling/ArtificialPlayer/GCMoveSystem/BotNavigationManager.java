@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -409,6 +411,11 @@ final class BotNavigationManager {
                 entry.lastNavDecision = "graph-fallback-profile";
             }
             entry.graphWarmupFallback = false;
+            if (entry.navRejectedEdges != null
+                    && (entry.navGraph != graph || !entry.navRejectedGoal.equals(entry.moveTarget))) {
+                entry.navRejectedEdges = null;
+                entry.navRejectedGoal = null;
+            }
             if (entry.navGraph != graph) {
                 // Served graph swapped (exact-profile build finished, or a different closest
                 // fallback won): committed edges were calibrated against the old instance —
@@ -446,7 +453,7 @@ final class BotNavigationManager {
                 }
                 if (edgeReused) {
                     BotNavigationGraph.Edge refreshedGroundEdge = refreshCommittedGroundEdge(
-                            graph, entry, bot, startRegionId, targetRegionId, pathTargetPos, edge, runAiTick);
+                            graph, entry, startRegionId, targetRegionId, pathTargetPos, edge, runAiTick);
                     if (refreshedGroundEdge != edge) {
                         edge = refreshedGroundEdge;
                         edgeReused = edge != null;
@@ -458,7 +465,13 @@ final class BotNavigationManager {
                 // self-loop edges (fromRegionId == toRegionId) and A* picks them when the
                 // walk-to-entry + walk-from-exit cost beats the direct walk. findPath returns
                 // an empty path when direct walk wins, falling through to direct steering.
-                edge = findNextEdge(graph, bot, startRegionId, targetRegionId, pathTargetPos);
+                edge = findNextEdge(graph, entry, startRegionId, targetRegionId, pathTargetPos);
+                if (edge == null && startRegionId != targetRegionId && entry.navRejectedEdges != null) {
+                    // A later landing may leave no route that avoids the earlier failure.
+                    entry.navRejectedEdges = null;
+                    entry.navRejectedGoal = null;
+                    edge = findNextEdge(graph, entry, startRegionId, targetRegionId, pathTargetPos);
+                }
                 if (edge != null) {
                     entry.navEdge = edge;
                     entry.navTargetRegionId = targetRegionId;
@@ -600,7 +613,7 @@ final class BotNavigationManager {
             return edge;
         }
 
-        BotNavigationGraph.Edge bestEdge = findNextEdge(graph, bot, startRegionId, targetRegionId, targetPos);
+        BotNavigationGraph.Edge bestEdge = findNextEdge(graph, entry, startRegionId, targetRegionId, targetPos);
         if (sameEdge(edge, bestEdge) || bestEdge == null) {
             return edge;
         }
@@ -614,7 +627,6 @@ final class BotNavigationManager {
 
     private static BotNavigationGraph.Edge refreshCommittedGroundEdge(BotNavigationGraph graph,
                                                                       BotMovementState entry,
-                                                                      Character bot,
                                                                       int startRegionId,
                                                                       int targetRegionId,
                                                                       Point targetPos,
@@ -634,7 +646,7 @@ final class BotNavigationManager {
         // Replan for a changed destination, not for our own approach movement. Otherwise
         // opposite exits through DIFFERENT regions can alternately win every few pixels
         // (LPQ box9: left to the box floor vs. right through the shelf below).
-        BotNavigationGraph.Edge bestEdge = findNextEdge(graph, bot, startRegionId, targetRegionId, targetPos);
+        BotNavigationGraph.Edge bestEdge = findNextEdge(graph, entry, startRegionId, targetRegionId, targetPos);
         if (bestEdge == null || sameEdge(edge, bestEdge)) {
             return edge;
         }
@@ -1421,13 +1433,50 @@ final class BotNavigationManager {
                 && Math.abs(outcome.landing().point().y - edge.endPoint.y) <= yTolerance;
     }
 
+    /** Try another route before taking a wrong walk-off or rescue-hopping off a jump window. */
+    static boolean rerouteFailedGroundEdge(BotMovementState entry, Foothold footing,
+                                           BotPhysicsEngine.JumpLanding landing) {
+        var edge = entry.navEdge;
+        var graph = entry.navGraph;
+        Point goal = entry.navPathTargetPos;
+        if (entry.moveTarget == null || edge == null || graph == null || goal == null || footing == null
+                || (edge.type != BotNavigationGraph.EdgeType.JUMP
+                    && (edge.type != BotNavigationGraph.EdgeType.DROP || edge.launchStepX == 0))
+                || graph.regionIdByFootholdId.getOrDefault(footing.getId(), -1) != edge.fromRegionId
+                || landingRegionId(graph, landing) == edge.toRegionId) {
+            return false;
+        }
+        if (entry.navRejectedEdges == null) {
+            entry.navRejectedEdges = new HashSet<>();
+            entry.navRejectedGoal = entry.moveTarget;
+        }
+        entry.navRejectedEdges.add(edge);
+        int goalRegion = entry.navTargetRegionId;
+        var alternate = findNextEdge(graph, entry, edge.fromRegionId, goalRegion, goal);
+        if (alternate == null) {
+            entry.navRejectedEdges.remove(edge);
+            if (entry.navRejectedEdges.isEmpty()) {
+                entry.navRejectedEdges = null;
+                entry.navRejectedGoal = null;
+            }
+            return false;
+        }
+        clearNavigation(entry);
+        entry.navEdge = alternate;
+        entry.navTargetRegionId = goalRegion;
+        entry.navPathTargetPos = goal;
+        entry.stuckMs = 0;
+        entry.stuckCheckX = Integer.MIN_VALUE;
+        return true;
+    }
+
     private static BotNavigationGraph.Edge findNextEdge(BotNavigationGraph graph,
-                                                        Character bot,
+                                                        BotMovementState entry,
                                                         int startRegionId,
                                                         int targetRegionId,
                                                         Point targetPos) {
         List<BotNavigationGraph.Edge> path =
-                findPath(graph, bot, startRegionId, targetRegionId, targetPos);
+                findPath(graph, entry.bot, startRegionId, targetRegionId, targetPos, entry.navRejectedEdges);
         if (path == null || path.isEmpty()) {
             return null;
         }
@@ -1439,11 +1488,17 @@ final class BotNavigationManager {
                                                   int startRegionId,
                                                   int targetRegionId,
                                                   Point targetPos) {
+        return findPath(graph, bot, startRegionId, targetRegionId, targetPos, null);
+    }
+
+    private static List<BotNavigationGraph.Edge> findPath(BotNavigationGraph graph, Character bot,
+                                                          int startRegionId, int targetRegionId, Point targetPos,
+                                                          Set<BotNavigationGraph.Edge> rejectedEdges) {
         // The bot knows its own move set; a class-neutral graph does not. Route it around blinks
         // it cannot cast instead of planning them and having the executor refuse each one.
         return runSearch(graph, bot.getMap(), bot.getPosition(), startRegionId, targetRegionId,
                 targetPos, null, useAdmissibleHeuristic, true, routeSeed(bot),
-                BotMovementCapabilities.of(bot)).path();
+                BotMovementCapabilities.of(bot), rejectedEdges).path();
     }
 
     static List<BotNavigationGraph.Edge> findPath(BotNavigationGraph graph,
@@ -1561,6 +1616,15 @@ final class BotNavigationManager {
                                            int startRegionId, int targetRegionId, Point targetPos,
                                            String pathfindCaller, boolean zeroHeuristic, boolean instrument,
                                            long routeSeed, BotMovementCapabilities capabilities) {
+        return runSearch(graph, map, startPos, startRegionId, targetRegionId, targetPos, pathfindCaller,
+                zeroHeuristic, instrument, routeSeed, capabilities, null);
+    }
+
+    private static SearchOutcome runSearch(BotNavigationGraph graph, MapleMap map, Point startPos,
+                                           int startRegionId, int targetRegionId, Point targetPos,
+                                           String pathfindCaller, boolean zeroHeuristic, boolean instrument,
+                                           long routeSeed, BotMovementCapabilities capabilities,
+                                           Set<BotNavigationGraph.Edge> rejectedEdges) {
         long startedAt = System.nanoTime();
         PathfindProfile profile = null;
         // routeSeed != 0 (per-bot) diversifies routes so 100 bots don't stack on one optimal
@@ -1625,6 +1689,7 @@ final class BotNavigationManager {
                 for (int i = 0, n = outgoing.size(); i < n; i++) {
                     BotNavigationGraph.Edge edge = outgoing.get(i);
                     edgeChecks++;
+                    if (rejectedEdges != null && rejectedEdges.contains(edge)) continue;
                     boolean isPortal = edge.type == BotNavigationGraph.EdgeType.PORTAL;
                     SearchState nextState = region.arrivals[i];
                     if (nextState == SearchRegion.BLOCKED) continue;

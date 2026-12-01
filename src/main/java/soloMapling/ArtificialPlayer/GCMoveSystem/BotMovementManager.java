@@ -196,6 +196,8 @@ class BotMovementManager {
         // walked through everything in between - LPQ's stage-5 guards one-shot a thief out of its
         // hide that way, from a ledge the bot never left.
         entry.lastMobTouchCheckPos = null;
+        entry.navRejectedEdges = null;
+        entry.navRejectedGoal = null;
         clearNavigationState(entry);
         entry.movementBroadcastValid = false;
     }
@@ -1315,6 +1317,13 @@ class BotMovementManager {
         Character bot = entry.bot;
         MapleMap map = bot.getMap();
         Point from = bot.getPosition();
+        Foothold standing = BotPhysicsEngine.standingFoothold(entry, from);
+        if (entry.navEdge != null && entry.navEdge.type == BotNavigationGraph.EdgeType.JUMP
+                && "jump-pos".equals(entry.lastEdgeBlockReason)
+                && BotNavigationManager.rerouteFailedGroundEdge(entry, standing, null)) {
+            return;
+        }
+
         BotMovementProfile profile = entry.movementProfile;
         int walkStep = BotPhysicsEngine.walkStep(map, profile);
         BotMovementCapabilities capabilities = BotMovementCapabilities.of(bot);
@@ -1328,7 +1337,6 @@ class BotMovementManager {
 
         int dir;
         if (safeLeft && safeRight) {
-            Foothold standing = BotPhysicsEngine.standingFoothold(entry, from);
             boolean preferExit = standing != null && entry.moveTarget != null && entry.moveTargetPrecise;
             boolean leftExits = preferExit && left.foothold() != standing;
             boolean rightExits = preferExit && right.foothold() != standing;

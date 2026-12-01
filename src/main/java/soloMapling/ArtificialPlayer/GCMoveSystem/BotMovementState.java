@@ -6,6 +6,7 @@ import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Rope;
 
 import java.awt.Point;
+import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
@@ -247,6 +248,9 @@ class BotMovementState {
     Point navPathTargetPos = null;
     BotNavigationGraph navGraph = null;
     BotNavigationGraph.Edge navEdge = null;
+    // Route-local exclusions from live launch failures, retained across edge replans.
+    Set<BotNavigationGraph.Edge> navRejectedEdges;
+    Point navRejectedGoal;
     BotNavigationGraph.Edge navJumpLaunchEdge = null;
     BotNavigationManager.DirectJumpApproach navDirectJumpApproach;
     int navJumpLaunchX = Integer.MIN_VALUE;

@@ -593,18 +593,21 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CLERIC,75,sp,", "FIGHTER,51,in02,4001046", "FIGHTER,70,in05,4001046"})
-    void orbisFitsCarriedStatuePiecesOnTheRealTowerFloor(Job job, int level, String arrival, Integer onlyItem) {
+    @CsvSource({"CLERIC,75,100,sp,", "FIGHTER,51,100,in02,4001046", "FIGHTER,70,100,in05,4001046",
+            "FIGHTER,51,105,in02,4001046", "FIGHTER,70,110,in01,4001046"})
+    void orbisFitsCarriedStatuePiecesOnTheRealTowerFloor(Job job, int level, int speed, String arrival, Integer onlyItem) {
         int id = OrbisPqData.TOWER_MAP;
         assumeTrue(wzAvailable(id), "Map.wz and Reactor.wz needed");
-        MapleMap tower = spy(realRoom(id));
-        tower.generateMapDropRangeCache();
+        MapleMap geometry = realRoom(id);
+        geometry.generateMapDropRangeCache();
+        MapleMap tower = spy(geometry);
         Sim sim = scriptSim(tower, tower, new ArrayList<>());
         Character member = sim.st().bot;
         doReturn(job).when(member).getJob();
         doReturn(level).when(member).getLevel();
+        doReturn(speed).when(member).getTotalMoveSpeedStat();
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
-        BotNavigationGraphProvider.rebuildGraph(tower, sim.st().movementProfile);
+        BotNavigationGraphProvider.getGraph(geometry, sim.st().movementProfile);
         Point start = GCMovement.portalApproachPoint(tower, tower.getPortal(arrival));
         BotPhysicsEngine.teleportTo(sim.st(), member, start);
         BotMovementManager.resetEntryStateAfterTeleport(sim.st());
@@ -657,6 +660,32 @@ class PqParkDoorExecutionSimTest {
             }
         }
         assertTrue(remaining.isEmpty(), () -> remaining.keySet() + " " + GCMovement.movementStateReport(member));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"110,115", "115,120"})
+    void orbisTakesTheUpperShelfDownJumpWhenTheLiveWalkOffMisses(int speed, int jump) {
+        int id = OrbisPqData.TOWER_MAP;
+        assumeTrue(wzAvailable(id), "GMS083 WZ needed");
+        Sim sim = sim(id, new Point(-62, -1234));
+        var state = sim.st();
+        state.movementProfile = new BotMovementProfile(speed, jump);
+        var graph = BotNavigationGraphProvider.getGraph(sim.map(), state.movementProfile);
+        Point scar = new Point(-164, -1040);
+        int destination = graph.findRegionId(sim.map(), scar);
+        GCMovement.move(state.bot, scar.x, scar.y);
+
+        boolean downJumpedToScar = false;
+        for (int tick = 0; tick < 400 && state.moveTarget != null; tick++) {
+            tickN(sim, 1);
+            var edge = state.navEdge;
+            if (state.downJumpPending && edge != null && edge.toRegionId == destination) {
+                downJumpedToScar = true;
+                assertEquals(-1267, sim.p().y, "the descent starts on the upper-left shelf");
+            }
+        }
+        assertTrue(downJumpedToScar, () -> GCMovement.movementStateReport(state.bot));
+        assertTrue(GCMovement.withinArrivalBox(sim.p(), scar), () -> GCMovement.movementStateReport(state.bot));
     }
 
     @ParameterizedTest

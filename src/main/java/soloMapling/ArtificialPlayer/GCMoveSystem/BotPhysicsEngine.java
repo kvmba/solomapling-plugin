@@ -1301,7 +1301,8 @@ final class BotPhysicsEngine {
         if (step.lostGround()) {
             // Validate the exact arc we will fly, not a one-pixel-per-tick probe in its direction.
             JumpLanding landing = simulateFallLanding(map, step.point(), step.stepX());
-            if (landing == null || !DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile,
+            if (BotNavigationManager.rerouteFailedGroundEdge(entry, foothold, landing)
+                    || landing == null || !DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile,
                     BotMovementCapabilities.of(bot))) {
                 idleOnGround(entry, bot);
                 return new GroundMotion(0, false);
