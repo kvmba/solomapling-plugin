@@ -592,16 +592,22 @@ class PqParkDoorExecutionSimTest {
         }
     }
 
-    @Test
-    void orbisFitsEveryStatuePieceOnTheRealTowerFloor() {
+    @ParameterizedTest
+    @CsvSource({"CLERIC,75,sp,", "FIGHTER,51,in02,4001046", "FIGHTER,70,in05,4001046"})
+    void orbisFitsCarriedStatuePiecesOnTheRealTowerFloor(Job job, int level, String arrival, Integer onlyItem) {
         int id = OrbisPqData.TOWER_MAP;
         assumeTrue(wzAvailable(id), "Map.wz and Reactor.wz needed");
         MapleMap tower = spy(realRoom(id));
         tower.generateMapDropRangeCache();
         Sim sim = scriptSim(tower, tower, new ArrayList<>());
         Character member = sim.st().bot;
-        doReturn(Job.CLERIC).when(member).getJob();
+        doReturn(job).when(member).getJob();
+        doReturn(level).when(member).getLevel();
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
+        BotNavigationGraphProvider.rebuildGraph(tower, sim.st().movementProfile);
+        Point start = GCMovement.portalApproachPoint(tower, tower.getPortal(arrival));
+        BotPhysicsEngine.teleportTo(sim.st(), member, start);
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
         var remaining = new HashMap<Integer, Reactor>();
         for (var entry : mapData(id).getChildByPath("reactor")) {
             int reactorId = DataTool.getIntConvert("id", entry, 0);
@@ -609,13 +615,18 @@ class PqParkDoorExecutionSimTest {
                     && (reactorId < OrbisPqData.SCAR_FIRST || reactorId > OrbisPqData.SCAR_LAST)) continue;
             Reactor reactor = new Reactor(ReactorFactory.getReactor(reactorId), reactorId);
             reactor.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            int itemId = reactor.getReactItem(reactor.getEventState()).getLeft();
+            if (onlyItem == null || itemId == onlyItem) {
+                remaining.put(itemId, reactor);
+            } else if (reactorId != OrbisPqData.STATUE_BASE_REACTOR) {
+                reactor.setState((byte) 1);
+            }
             tower.addMapObject(reactor);
-            remaining.put(reactor.getReactItem(reactor.getEventState()).getLeft(), reactor);
         }
-        assertEquals(7, remaining.size());
+        assertEquals(onlyItem == null ? 7 : 1, remaining.size());
         var instance = tower.getEventInstance();
         when(instance.getIntProperty(any())).thenAnswer(call -> switch (call.<String>getArgument(0)) {
-            case "statusStg7" -> remaining.size() == 1 ? 1 : -1;
+            case "statusStg7" -> remaining.size() == 1 && remaining.containsKey(OrbisPqData.STATUE_PIECE_8) ? 1 : -1;
             case "statusStg8" -> -1;
             default -> 1;
         });

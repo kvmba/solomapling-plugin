@@ -60,7 +60,8 @@ final class BotNavigationGraphProvider {
     // 80: walk-offs replay the live contact and pixel snap, and require the runway to start in its own region.
     // 82: bake rope/ladder grabs along each flight segment, using the same sweep as the driver.
     // 83: reject portal entries on floors beyond the host's portal-use range.
-    private static final int GRAPH_VERSION = 83;
+    // 84: retain physical descents onto platforms whose only other entrance is a class-skill blink.
+    private static final int GRAPH_VERSION = 84;
     // 74: a walk-off (DROP) edge whose live walk returns null is no longer fallback-baked when the walk stalled ON SOLID GROUND instead of at a real ledge - BotPhysicsEngine.classifyWalkOffStall walks the direction to its furthest walkable pixel and asks the executor own wall predicate there (a stall pixel itself is momentum-dependent and can sit outside the wall band). Two shapes, one failure: 药店 220000002 f1 pins against the map VR side bound, 玩具塔 1层 221020000 floors pin against the end of the authored footholds (x=+-265, well inside VR +-400). Both baked an unexecutable drop, so the bot walked to the edge, stalled, the rescue hop landed it back and the route re-chose the same edge forever. Verified across 20 maps / 78 stalled ends: 0 executable edges removed, 0 unreachable ground pairs added, remaining false-keeps 3 (211000000 overlapping-foothold layer ambiguity, conservative). Edge sets change, so caches must rebuild.  73: the nav graph is CLASS-NEUTRAL again - TELEPORT edges are baked for every profile and filtered per body at query time, so one map is ONE cache file (72 parked a per-class file next to it: `-tp0`/`-tp1`, which doubled the cold-start bakes). Key and filename therefore lose the blink dimension, and old files must not be reused. 72: TELEPORT edges - a 2nd-job+ mage's graph now carries the 快速移动 blinks it can really perform (upward steps only: down is DROP, sideways is WALK), keyed on the profile's blink flag so a warrior's graph never contains them. Baked edge sets change, so caches must rebuild. 71: insetJumpLaunchWindow keeps an INTERIOR thin window's whole validated span instead of collapsing it to the centre pixel (only an edge-pressed window still collapses) - a one-pixel takeoff is stepped straight over by a full-speed bot, which then paces in front of the point (LPQ stage 8's dense stairs: fh210->fh251 has a 4px valid span and the bot swayed at x=41..43 until the rescue hop). Edge.launchMinX/Max are serialized, so the window change must invalidate caches. 70: directional walk-off (DROP) edges are gated on the LIVE walk-off simulation, not on a ballistic fall fired from the authored ledge pixel - where the ledge gap is inside one walk step (LPQ stage 8 crates, 922010800: 8px gap vs a 6px step) the bot walks across instead of falling, so the baked descent was unexecutable and its route ping-ponged between two rows (the crate-stair sway). A dropped edge also re-validates the landing against the ledge it leaves. Landing/walk-off sets change, so caches must rebuild. 69: resolveAirCollision breaks a LAND/WALL progress TIE toward the LAND when that floor spans the wall's clamp pixel (the bot's own side) - a fall crossing a floor row at the wall's exact column used to clamp onto the wall face at (or past) the row's height and then fall through the row (LPQ stage 3's wall column x=-265 over the y=242 pit); a tie landing beyond the wall face still stops at the wall. Landing predictions change, so caches must rebuild. 68: JUMP edges carry the PRE-INSET validated launch span; the executor's ±walkStep launch phase is clamped to it (collapsed windows' phase band used to re-reach pixels the builder rejected — arcs landed two floors down, the LPQ stage-1 shelf chase fell and looped: "追怪但不跳上平台打"); 67: one-way-island repair - shelves with no inbound edge (the LPQ stage-1 tower's -2288/-1924 mob rows: >DOWN_JUMP_MAX_DROP_PX from above, jump-gap unsimulable, no rope) get an escapable-landing-gated straight-drop edge from the row above, so mobs on them stay pathable and the chase never degrades to pacing the floor above; 66: flight bound clamped to the standable foothold AABB (was max(VR, tree bounds)) - arcs that crossed the platform edge into a map's full-height no-foothold VR margin (Eos Tower 920010100's x=220..359 band) free-fell forever; the tightened boundary invalidates baked arcs that reached past the standable extent (old v65 caches parked in dead v65/); 65: dead-region arc prune - DROP/JUMP arcs landing in regions the bot can never leave are cut to a fixpoint (the escape-hatch deep drop must not land the bot in a one-way pit: LPQ stage 3's y-242 pit under a forbidFallDown stage row); 64: escape-hatch deep-drop edge (a region with no capped descent edge gets one full-descent straight drop to its deepest landing, dead ends like the 玩具塔 floor-1 R5 vanish); 51: kinetic slippery model + snowshoes; 52: brake-to-stop landings; 53: glide-unless-edge stop policy (slipperyStopDir); 56: uncap straight-drop launch windows (full droppable span, no +/-20 fragmentation); 57: remove the (empirically wrong) 300px down-jump drop cap - down-jumps fall until landing; 58: rope-grab reach counts descent below the ledge (mid-rope jump-grabs from adjacent platforms); 59: fall-sim caps to map height not 1500ms - long single-fall descents (tall shafts: Ellinia tree, Perion) now generate DROP/JUMP/ROPE edges; 60: re-cap drops for organic descent - walk-offs capped at MAX_DROP_PX, down-jumps at the tighter DOWN_JUMP_MAX_DROP_PX, and down-jumps carry DOWN_JUMP_COST_PENALTY_MS so the pathfinder prefers ropes/walk-offs over plummeting an entire vertical map; 61: widened rope top-exit probe (BotPhysicsEngine.findTopExitLanding) - accept a step-off foothold slightly above/below the rope top and a few px off-axis, so uneven/slanted ladder heads mint a clean CLIMB step-off edge instead of only ballistic top jump-offs; 62: cache filename now encodes snowShoes (the 4th key dimension) - old three-dimension filenames are unreadable by design, and the bump parks them in a dead v61/ directory that can be deleted wholesale; 63: inset every JUMP launch window by one walk step before stamping it on the edge - an edge-pressed window let the executor's +/-walkStep launch phase overfly a small platform and the bot fall to the bottom
 
     // Drop caps for organic descent (re-added; v57 had removed the old single cap). A bot must
@@ -888,11 +889,11 @@ final class BotNavigationGraphProvider {
             }
             // One-way-island repair runs here, after EVERY edge phase: an island whose only exit
             // is a rope counts as escapable, so the escape gate must read the completed outbound
-            // picture. Only islands with NO inbound edge at all are repaired, and the repair
+            // picture. Only islands without an ordinary inbound edge are repaired, and the repair
             // validates each launch against the island in isolation, so no ordering between
             // islands is required. (y grows DOWNWARD in MapleStory: island.maxY > island.minY,
             // and a repair edge's landing.y is always > its launch.y.)
-            for (BotNavigationGraph.Region island : islandsWithoutInboundEdge(regions, outgoing)) {
+            for (BotNavigationGraph.Region island : islandsWithoutOrdinaryInboundEdge(regions, outgoing)) {
                 addOneWayIslandDropEdges(island, map, regionIdByFootholdId, groundRegions,
                         outgoing, edgeKeys, movementProfile);
             }
@@ -1283,12 +1284,11 @@ final class BotNavigationGraphProvider {
         }
     }
     /**
-     * The ground regions with NO inbound edge from any other region: the one-way islands the
-     * repair pass exists for. Normal maps return an empty set here, so the pass costs one
-     * O(E) inbound-count sweep and zero simulations.
+     * Ground regions with no ordinary entrance. A blink baked into the shared graph is only
+     * usable by mages; it must not hide a legal down-jump from other jobs (Orbis PQ's scar1).
      */
-    private static List<BotNavigationGraph.Region> islandsWithoutInboundEdge(List<BotNavigationGraph.Region> regions,
-                                                                             Map<Integer, List<BotNavigationGraph.Edge>> outgoing) {
+    private static List<BotNavigationGraph.Region> islandsWithoutOrdinaryInboundEdge(
+            List<BotNavigationGraph.Region> regions, Map<Integer, List<BotNavigationGraph.Edge>> outgoing) {
         List<BotNavigationGraph.Region> islands = new ArrayList<>();
         if (outgoing.isEmpty()) {
             return islands;
@@ -1296,7 +1296,7 @@ final class BotNavigationGraphProvider {
         java.util.Set<Integer> withInbound = new java.util.HashSet<>();
         for (List<BotNavigationGraph.Edge> edges : outgoing.values()) {
             for (BotNavigationGraph.Edge edge : edges) {
-                if (edge.toRegionId != edge.fromRegionId) {
+                if (edge.toRegionId != edge.fromRegionId && edge.type != BotNavigationGraph.EdgeType.TELEPORT) {
                     withInbound.add(edge.toRegionId);
                 }
             }
@@ -1349,14 +1349,15 @@ final class BotNavigationGraphProvider {
                                         Set<String> edgeKeys,
                                         BotMovementProfile movementProfile) {
         // Longest contiguous run of launch columns whose straight drop lands on the island.
-        // One left-to-right sweep: a run is a maximal span of columns that (a) stand on `from`
-        // and (b) drop onto the island. O(columns) simulations, each column checked once.
+        // A straight drop keeps its X, so only the two regions' overlapping columns can land.
+        int left = Math.max(from.minX, island.minX);
+        int right = Math.min(from.maxX, island.maxX);
         int bestLo = 0;
         int bestHi = -1;
         Point bestLanding = null;
         int runLo = Integer.MIN_VALUE;
-        for (int x = from.minX; x <= from.maxX + 1; x++) {
-            boolean good = x <= from.maxX
+        for (int x = left; x <= right + 1; x++) {
+            boolean good = x <= right
                     && columnStandsOn(from, x)
                     && dropLandsOnRegion(from, map, regionIdByFootholdId, x, island.id);
             if (good) {
