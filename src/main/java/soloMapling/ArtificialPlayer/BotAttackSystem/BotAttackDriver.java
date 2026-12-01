@@ -10,6 +10,7 @@ import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Pirate;
 import org.gms.constants.skills.Warrior;
+import org.gms.net.server.world.Party;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterStats;
@@ -135,7 +136,7 @@ public final class BotAttackDriver {
         return attack(bot, false, Choice.AUTO);
     }
 
-    /** Try self-recovery before falling back to a potion, even outside combat. */
+    /** Try Heal for the bot or a nearby party member, even outside combat. */
     public static boolean tryPriorityHeal(Character bot) {
         return attack(bot, false, Choice.HEAL).hit();
     }
@@ -318,7 +319,7 @@ public final class BotAttackDriver {
         if (map == null) {
             return AttackResult.miss("bot or map is null");
         }
-        if (choice == Choice.HEAL && !needsPriorityHeal(bot)) {
+        if (choice == Choice.HEAL && !canUseHeal(bot)) {
             return AttackResult.miss("no need for Heal");
         }
         if (GCMovement.isClimbing(bot)) {
@@ -341,13 +342,10 @@ public final class BotAttackDriver {
             return AttackResult.miss("attack animation");
         }
 
-        if (choice == Choice.HEAL || (choice == Choice.AUTO && needsPriorityHeal(bot))) {
-            StatEffect heal = BotDamageModel.effectFor(Cleric.HEAL, bot.getLevel());
-            if (heal != null && heal.getHp() > 0 && map.getMapObject(botId) == bot) {
-                choice = Choice.HEAL;
-            } else if (choice == Choice.HEAL) {
-                return AttackResult.miss("Heal unavailable");
-            }
+        if ((choice == Choice.HEAL || (choice == Choice.AUTO && canUseHeal(bot))) && needsPriorityHeal(bot, map)) {
+            choice = Choice.HEAL;
+        } else if (choice == Choice.HEAL) {
+            return AttackResult.miss("no need for Heal");
         }
 
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
@@ -622,13 +620,30 @@ public final class BotAttackDriver {
                 ? baseLines * 2 : baseLines;
     }
 
-    private static boolean needsPriorityHeal(Character bot) {
+    private static boolean canUseHeal(Character bot) {
         Job job = bot.getJob();
-        if (job == null || !job.isA(Job.CLERIC) || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Cleric.HEAL)) {
-            return false;
+        return job != null && job.isA(Job.CLERIC) && bot.getHp() > 0
+                && bot.getLevel() >= BotSkillLevelGate.minLevelForSkill(Cleric.HEAL);
+    }
+
+    private static boolean needsPriorityHeal(Character bot, MapleMap map) {
+        boolean casterNeedsHeal = hasLowHp(bot);
+        Party party = bot.getParty();
+        if (!casterNeedsHeal && party == null) return false;
+
+        StatEffect heal = BotDamageModel.effectFor(Cleric.HEAL, bot.getLevel());
+        if (heal == null || heal.getHp() <= 0 || map.getMapObject(bot.getId()) != bot) return false;
+        if (casterNeedsHeal) return true;
+
+        for (Character target : BotBuffEffects.healTargets(bot, map, heal, party)) {
+            if (hasLowHp(target)) return true;
         }
-        int hp = bot.getHp();
-        return hp > 0 && 4L * hp < 3L * bot.getCurrentMaxHp();
+        return false;
+    }
+
+    private static boolean hasLowHp(Character character) {
+        int hp = character.getHp();
+        return hp > 0 && 4L * hp < 3L * character.getCurrentMaxHp();
     }
 
     // A cleric-line bot (Cleric/Priest/Bishop) whose nearest target is undead: cast Heal-as-damage instead

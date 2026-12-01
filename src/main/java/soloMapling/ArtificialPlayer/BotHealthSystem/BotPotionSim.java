@@ -65,10 +65,7 @@ public final class BotPotionSim {
         }
         ensureMaxHp(bot);
         int maxHp = bot.getCurrentMaxHp();
-        if (maxHp <= 0 || bot.getHp() >= maxHp) {
-            return; // already full - nothing to do
-        }
-        if (BotAttackDriver.tryPriorityHeal(bot)) {
+        if (maxHp <= 0 || BotAttackDriver.tryPriorityHeal(bot) || bot.getHp() >= maxHp) {
             return;
         }
         long now = System.currentTimeMillis();

@@ -58,6 +58,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -400,6 +401,42 @@ class RangedShotArcTest {
             verify(bot).addHP(3_000);
             verify(bot, never()).updateHp(anyInt());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, 60, 600, true",
+            "true, 60, 600, true",
+            "true, 400, 600, false",
+            "true, 60, 1000, false"
+    })
+    void fullHealthBotCastsHealForAHurtTeammateInRange(
+            boolean recoveryTick, int teammateX, int teammateHp, boolean expected) throws Exception {
+        createHealBot(1_000);
+        Party party = new Party(42, new PartyCharacter());
+        when(bot.getParty()).thenReturn(party);
+        Character teammate = healTarget(party, 123, new Point(teammateX, 0), true);
+        when(teammate.getHp()).thenReturn(teammateHp);
+        when(teammate.getCurrentMaxHp()).thenReturn(1_000);
+
+        Skill heal = healSkill();
+        try (MockedStatic<SkillFactory> skills = mockStatic(SkillFactory.class);
+             MockedStatic<GCMovement> movement = mockStatic(GCMovement.class);
+             MockedStatic<BotHelpers> bots = mockStatic(BotHelpers.class)) {
+            skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(true);
+            bots.when(() -> BotHelpers.isBot(bot)).thenReturn(true);
+
+            if (recoveryTick) {
+                new BotPotionSim().tick(bot);
+            } else {
+                assertEquals(expected, BotAttackDriver.botAttack(bot).hit());
+            }
+            movement.verify(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt()), times(expected ? 1 : 0));
+        }
+
+        verify(teammate, times(expected ? 1 : 0)).addHP(anyInt());
+        verify(bot, never()).updateHp(anyInt());
     }
 
     /**

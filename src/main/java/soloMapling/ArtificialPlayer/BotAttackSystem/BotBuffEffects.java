@@ -461,7 +461,7 @@ public final class BotBuffEffects {
         }
     }
 
-    private static List<Character> healTargets(Character bot, MapleMap map, StatEffect heal, Party party) {
+    static List<Character> healTargets(Character bot, MapleMap map, StatEffect heal, Party party) {
         if (party == null) return List.of();
         Rectangle range = heal.getAttackBox(bot.getPosition(), bot.isFacingLeft());
         if (range == null) return List.of();
