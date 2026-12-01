@@ -534,7 +534,8 @@ class PqStageTransitionTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2008003,4001044,-145,-830,-865,-789", "2006001,4001055,-48,-916,-964,-897"})
+    @CsvSource({"2008003,4001044,-145,-830,-865,-789", "2008005,4001045,-134,-937,-985,-897",
+            "2006001,4001055,-48,-916,-964,-897"})
     void orbisRecoversAndFitsTheLeadersMisplacedStatuePiece(
             int reactorId, int itemId, int x, int reactorY, int triggerY, int landingY) {
         MapleMap tower = room(OrbisPqData.TOWER_MAP);
@@ -553,6 +554,7 @@ class PqStageTransitionTest {
         when(instance.getIntProperty("statusStg7")).thenReturn(finalPiece ? 1 : -1);
         when(instance.getIntProperty("statusStg8")).thenReturn(-1);
         Reactor reactor = orbisReactor(tower, reactorId, 101, x);
+        when(tower.getReactorById(reactorId)).thenReturn(reactor);
         Point center = new Point(x, reactorY);
         Point landing = new Point(x, landingY);
         Point wrongSpot = new Point(x + 200, triggerY - 30);
@@ -573,6 +575,7 @@ class PqStageTransitionTest {
         MapItem misplaced = new MapItem(piece.copy(), wrongSpot, leader, leader, null, (byte) 2, true);
         var drops = new ArrayList<>(List.of(offering, otherDrop));
         var itemTypes = List.of(MapObjectType.ITEM);
+        when(tower.getItems()).thenAnswer(call -> new ArrayList<>(drops));
         when(tower.getMapObjectsInRange(any(), anyDouble(), eq(itemTypes)))
                 .thenAnswer(call -> new ArrayList<>(drops));
         when(tower.getMapObjectsInRect(trigger, itemTypes))
@@ -611,11 +614,11 @@ class PqStageTransitionTest {
             drops.remove(offering);
             drops.add(misplaced);
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
-            when(member.getItemQuantity(4001045, false)).thenReturn(1);
+            when(member.getItemQuantity(4001048, false)).thenReturn(1);
             bot.updateState();
             movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
             verify(member, never()).pickupItem(misplaced);
-            when(member.getItemQuantity(4001045, false)).thenReturn(0);
+            when(member.getItemQuantity(4001048, false)).thenReturn(0);
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
             bot.updateState();
             movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());

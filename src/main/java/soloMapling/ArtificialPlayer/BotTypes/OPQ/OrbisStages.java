@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
@@ -152,7 +153,13 @@ public final class OrbisStages {
                 // A run may already have this piece in the statue when its bots join or restart.
                 var tower = instance.getMapInstance(OrbisPqData.TOWER_MAP);
                 Reactor scar = tower == null ? null : tower.getReactorById(scarId);
-                if (scar == null || scar.getState() < 1) return true;
+                if (scar == null || scar.getState() < 1) {
+                    if (reactorId >= 0 || tower == null) return true;
+                    // The storage prize may already be on the tower floor. Let statue work
+                    // recover it instead of sending a collector back to the empty storage room.
+                    if (tower.getItems().stream().noneMatch(object -> object instanceof MapItem drop
+                            && !drop.isPickedUp() && drop.getItem() != null && drop.getItemId() == loot[0])) return true;
+                }
             }
             // Keep the pickup confirmed once the carrier drops the piece on the statue trigger.
             instance.setProperty(collectedFlag, "true");
