@@ -166,7 +166,7 @@ public class OPQOrchestrator {
                 || OrbisStages.carriesStatuePiece(chr)) {
             return false;
         }
-        Reactor reactor = map.getId() == prize.mapId ? map.getReactorById(prize.reactorId) : null;
+        Reactor reactor = map.getId() == prize.mapId && prize.reactorId >= 0 ? map.getReactorById(prize.reactorId) : null;
         return reactor == null || !PqActions.reactorApproachDeferred(chr, reactor.getObjectId());
     }
 

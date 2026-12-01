@@ -39,7 +39,7 @@ public final class OrbisPqData {
     public static final int STAGE_CLOUDS      = 920010000; // statusStg0 - 20 clouds onto the altar
     public static final int TOWER_MAP         = 920010100; // the hub every room is reached from
     public static final int STAGE_WALKWAY     = 920010200; // statusStg1 - 30 Statue Pieces
-    public static final int STAGE_STORAGE     = 920010300; // statusStg2 - clear the room, then Eak
+    public static final int STAGE_STORAGE     = 920010300; // statusStg2 - defeat successive Cellions
     public static final int STAGE_MUSIC       = 920010400; // statusStg3 - today's record
     public static final int STAGE_SEALED      = 920010500; // statusStg4 - three platforms
     public static final int STAGE_LOUNGE      = 920010600; // statusStg5 - 40 Statue Pieces
@@ -82,7 +82,7 @@ public final class OrbisPqData {
 
     public static final int CLOUD_PIECE        = 4001063; // x20 onto the altar (statusStg0)
     public static final int STATUE_PIECE_1     = 4001050; // x30, statusStg1
-    public static final int STATUE_PIECE_2     = 4001045; // Eak hands it over, statusStg2
+    public static final int STATUE_PIECE_2     = 4001045; // final storage reactor, statusStg2
     public static final int STATUE_PIECE_5     = 4001052; // x40, statusStg5
     public static final int STATUE_PIECE_8     = 4001055; // x1 onto the statue base, statusStg8
     public static final int RECORD_LP_FIRST    = 4001056; // + weekday, statusStg3
@@ -245,7 +245,7 @@ public final class OrbisPqData {
     public static final int PAPA_MEDAL = 4001053;
     /** The "trap" reactors that end the room and reveal Papa, on {@code 4001074}. */
     public static final int PAPA_TRAP = 2001016;
-    /** The item the darker mob drops and a trap takes. */
+    /** The transparent item used by Papa's traps and the storage room reactors. */
     public static final int PAPA_TRAP_ITEM = 4001074;
     /**
      * Every monster this room can hold, as one id range: Papa Pixie ({@code 9300039}) and the two

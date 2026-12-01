@@ -50,7 +50,8 @@ class BotPetLootTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"910010000,4001101", "922010900,4001023", "922010900,4001022", "922010700,4001156"})
+    @CsvSource({"910010000,4001101", "922010900,4001023", "922010900,4001022", "922010700,4001156",
+            "920010300,4001074"})
     void playerTurnInsAndAltarPassesAreNotPickedUpByBotsOrByTheirPets(int mapId, int itemId) {
         Character bot = mock(Character.class);
         MapleMap map = mock(MapleMap.class);

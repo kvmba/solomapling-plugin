@@ -17,7 +17,7 @@ import java.util.List;
  * What a bot does in each Orbis stage room, in the order the tower hands the rooms out.
  *
  * <p>The tower is the hub, so the shape is always the same: walk to the room's portal in the
- * tower, do the room's work, walk back out, and let Eak clear the stage. The work itself is
+ * tower, do the room's work, and walk back out once the stage is clear. The work itself is
  * the only part that differs, and it is listed here stage by stage rather than scattered
  * through the state machine.
  *
@@ -101,15 +101,16 @@ public final class OrbisStages {
         return -1;
     }
 
-    /** Whether a stage's flag has reached the value Eak leaves it at when the stage is cleared. */
+    /** Whether a stage's flag has reached the value written when the stage clears. */
     private static boolean cleared(int stage, int flag) {
         // Stage 3 is the one stage whose cleared value is not 1 (the music box sets 0, Eak sets 2).
         return stage == 3 ? flag >= 1 : flag == 1;
     }
 
-    // Eak exposes these boxes on clear. Item IDs and the matching scars come from the
-    // reactor drop table and WZ; the scars are placed in a different order than the rooms.
+    // Storage drops its prize on clear; the other rooms expose a box to break. The scars
+    // are placed in a different order than the rooms.
     private static final List<StatuePrize> STATUE_PRIZES = List.of(
+            new StatuePrize(2, OrbisPqData.STAGE_STORAGE, -1, OrbisPqData.STATUE_PIECE_2, 2008005),
             new StatuePrize(3, OrbisPqData.STAGE_MUSIC, OrbisPqData.MUSIC_STONE_REACTOR, 4001046, 2008000),
             new StatuePrize(4, OrbisPqData.STAGE_SEALED, OrbisPqData.SEALED_STONE_REACTOR, 4001047, 2008002),
             new StatuePrize(6, OrbisPqData.STAGE_UP, OrbisPqData.LEVER_STONE_REACTOR, 4001049, 2008001));
@@ -121,7 +122,7 @@ public final class OrbisStages {
     static final class StatuePrize {
         final int stage;
         final int mapId;
-        final int reactorId;
+        final int reactorId; // -1 when the room drops its prize without a swing
         final int[] loot;
         private final int scarId;
         private final String clearFlag;
@@ -178,13 +179,6 @@ public final class OrbisStages {
     // =========================================================================
 
     static final int[] WALKWAY_LOOT = {OrbisPqData.STATUE_PIECE_1};
-
-    // =========================================================================
-    // Stage 2 - storage: the room must be empty before Eak hands over the piece
-    // =========================================================================
-
-    static final int[] STORAGE_LOOT = {OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.STATUE_PIECE_1,
-            OrbisPqData.STATUE_PIECE_5, OrbisPqData.CLOUD_PIECE};
 
     // =========================================================================
     // Stage 4 - sealed room: stand in the three areas

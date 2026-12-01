@@ -146,6 +146,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             case OrbisPqData.TOWER_MAP -> {
                 if (room.getSpawnedMonstersOnMap() > 0) PqActions.seekAndAttack(bot);
             }
+            case OrbisPqData.STAGE_STORAGE -> {
+                if (instance.getIntProperty("statusStg2") != 1) PqActions.seekAndAttack(bot);
+            }
             case OPQConstants.OPQ_STAGE_1 -> {
                 if (opqBotState == OPQBotState.STAGE_1_HIT_REACTOR && instance.getIntProperty("statusStg0") != 1) {
                     sweepAssignedReactor(bot);
@@ -182,8 +185,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         return switch (room.getId()) {
             case OrbisPqData.STAGE_WALKWAY -> instance.getIntProperty("statusStg1") != 1
                     ? OrbisStages.WALKWAY_LOOT : null;
-            case OrbisPqData.STAGE_STORAGE -> instance.getIntProperty("statusStg2") != 1
-                    ? OrbisStages.STORAGE_LOOT : null;
             case OrbisPqData.STAGE_PAPA -> instance.getIntProperty("statusStg7") == -1 && !OrbisStages.papaSpringPlanted(room)
                     ? OrbisStages.PAPA_LOOT : null;
             default -> OrbisPqData.LOUNGE_ROOMS.contains(room.getId()) && leavingLoungeRoom != room
@@ -879,6 +880,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             requestTickWithin(loot == PqActions.LootBeat.PICKED_UP ? 0 : GrindTickRegistry.TICK_MS);
             return;
         }
+        if (prize.reactorId < 0) return;
         Reactor reactor = map.getReactorById(prize.reactorId);
         if (PqActions.isStrikeable(reactor)
                 && PqActions.approachReactor(bot, map, reactor.getObjectId(), true, true) == PqActions.Approach.STUCK
@@ -1072,12 +1074,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                         && PqActions.collectPartyQuestLoot(bot, OrbisStages.WALKWAY_LOOT) == PqActions.LootBeat.NONE)) {
                     PqActions.stopPartyLoot(bot);
                     PqActions.deliverAndWait(bot, OrbisPqData.STATUE_PIECE_1, OrbisPqData.EAK);
-                }
-            }
-            case 2 -> {
-                if (bot.getMap().countMonsters() == 0 && bot.getMap().countItems() == 0) {
-                    PqActions.stopHunting(bot);
-                    PqActions.waitNearStageNpc(bot, OrbisPqData.EAK);
                 }
             }
             case 3 -> {

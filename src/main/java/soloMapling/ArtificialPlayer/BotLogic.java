@@ -17,6 +17,7 @@ import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.Environment.BotMessages;
 
@@ -83,6 +84,7 @@ public class BotLogic {
         return id == HenesysPqData.RICE_CAKE || id == LudiPqData.ALISHAR_TROPHY
                 || id == LudiPqData.STAGE7_BOX_TRIGGER
                 || id == LudiPqData.PASS && bot.getMapId() == LudiPqData.STAGE_9
+                || id == OrbisPqData.PAPA_TRAP_ITEM && bot.getMapId() == OrbisPqData.STAGE_STORAGE
                 || id == PiratePqData.DOOR_KEY && bot.getMapId() == PiratePqData.STAGE_4
                         && drop.getDropper() instanceof Character;
     }

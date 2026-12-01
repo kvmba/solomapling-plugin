@@ -187,6 +187,7 @@ class PqParkDoorExecutionSimTest {
 
     private static void orbisEarlierPrizesHeldByPlayer(EventInstanceManager instance, Character member) {
         Character player = mock(Character.class);
+        when(player.getItemQuantity(OrbisPqData.STATUE_PIECE_2, false)).thenReturn(1);
         when(player.getItemQuantity(4001046, false)).thenReturn(1);
         when(player.getItemQuantity(4001047, false)).thenReturn(1);
         when(instance.getPlayers()).thenReturn(List.of(member, player));

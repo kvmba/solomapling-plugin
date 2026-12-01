@@ -462,7 +462,7 @@ class PqStageTransitionTest {
     }
 
     @Test
-    void orbisWalkwayDeliversItsFragmentsThenGoesToStorageBeforeTheLeader() {
+    void orbisWalkwayDeliversItsFragmentsThenFightsInStorageBeforeTheLeader() {
         MapleMap walkway = room(OrbisPqData.STAGE_WALKWAY);
         MapleMap tower = room(OrbisPqData.TOWER_MAP);
         MapleMap storage = room(OrbisPqData.STAGE_STORAGE);
@@ -497,6 +497,12 @@ class PqStageTransitionTest {
             bot.updateState();
             assertSame(storage, member.getMap());
             assertSame(walkway, leader.getMap());
+
+            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+            bot.updateState(); // An empty beat between storage waves is not a turn-in.
+            actions.verify(() -> PqActions.waitNearStageNpc(member, OrbisPqData.EAK), never());
+            bot.grindTick();
+            actions.verify(() -> PqActions.seekAndAttack(member));
         }
     }
 
@@ -540,7 +546,7 @@ class PqStageTransitionTest {
         when(instance.getMapInstance(OrbisPqData.TOWER_MAP)).thenReturn(tower);
         Reactor fittedScar = mock(Reactor.class);
         when(fittedScar.getState()).thenReturn((byte) 1);
-        for (int fittedId : List.of(2008000, 2008001, 2008002)) {
+        for (int fittedId : List.of(2008000, 2008001, 2008002, 2008005)) {
             when(tower.getReactorById(fittedId)).thenReturn(fittedScar);
         }
         boolean finalPiece = reactorId == OrbisPqData.STATUE_BASE_REACTOR;
@@ -1211,14 +1217,15 @@ class PqStageTransitionTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"920010400,3,2,2002011,4001046", "920010500,4,1,2002012,4001047", "920010700,6,1,2002013,4001049"})
-    void orbisAssignsOneEmptyBotToBreakThePrizeAndWaitsForItsPickup(
+    @CsvSource({"920010300,2,1,-1,4001045", "920010400,3,2,2002011,4001046",
+            "920010500,4,1,2002012,4001047", "920010700,6,1,2002013,4001049"})
+    void orbisAssignsOneEmptyBotToCollectThePrizeAndWaitsForItsPickup(
             int mapId, int stage, int clearFlag, int boxId, int piece) {
         MapleMap rewardRoom = room(mapId);
         MapleMap tower = room(OrbisPqData.TOWER_MAP);
         Portal exit = door(rewardRoom, "st00", OrbisPqData.TOWER_MAP);
-        Reactor box = orbisReactor(rewardRoom, boxId, 42, 0);
-        when(rewardRoom.getReactorById(boxId)).thenReturn(box);
+        Reactor box = boxId < 0 ? null : orbisReactor(rewardRoom, boxId, 42, 0);
+        if (box != null) when(rewardRoom.getReactorById(boxId)).thenReturn(box);
         when(instance.getIntProperty("statusStg" + stage)).thenReturn(clearFlag);
         Character teammate = mock(Character.class);
         when(teammate.getId()).thenReturn(BOT_ID + 1);
@@ -1232,7 +1239,7 @@ class PqStageTransitionTest {
             when(participant.getPosition()).thenReturn(new Point());
             when(participant.getClient()).thenReturn(mock(Client.class));
         }
-        // Both can take the first prize. In later rooms the first arrival already has a piece.
+        // When the first arrival already has a piece, the second bot collects the prize.
         boolean firstCanCollect = stage == 3;
         Character collector = firstCanCollect ? member : teammate;
         Character waiter = firstCanCollect ? teammate : member;
@@ -1247,7 +1254,7 @@ class PqStageTransitionTest {
             actions.when(() -> PqActions.countItem(any(Character.class), anyInt())).thenCallRealMethod();
             actions.when(() -> PqActions.readEimInt(any(Character.class), anyString(), anyInt()))
                     .thenAnswer(call -> instance.getIntProperty(call.getArgument(1)));
-            actions.when(() -> PqActions.isStrikeable(box)).thenReturn(true);
+            if (box != null) actions.when(() -> PqActions.isStrikeable(box)).thenReturn(true);
             actions.when(() -> PqActions.collectReactorLoot(collector, new int[]{piece}))
                     .thenReturn(PqActions.LootBeat.NONE);
             actions.when(() -> PqActions.walkThroughPortal(any(Character.class), eq(exit))).thenAnswer(call -> {
@@ -1261,16 +1268,21 @@ class PqStageTransitionTest {
             try {
                 first.updateState();
                 second.updateState();
-                actions.verify(() -> PqActions.approachReactor(collector, rewardRoom, 42, true, true));
                 actions.verify(() -> PqActions.approachReactor(eq(waiter), any(), anyInt(), anyBoolean(), anyBoolean()), never());
+                actions.verify(() -> PqActions.collectReactorLoot(collector, new int[]{piece}));
                 actions.verify(() -> PqActions.collectReactorLoot(eq(waiter), any(int[].class)), never());
 
-                actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(true);
-                first.grindTick();
-                second.grindTick();
-                actions.verify(() -> PqActions.workReactorOnBeat(collector));
-                actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(false);
-                actions.when(() -> PqActions.isStrikeable(box)).thenReturn(false);
+                if (box != null) {
+                    actions.verify(() -> PqActions.approachReactor(collector, rewardRoom, 42, true, true));
+                    actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(true);
+                    first.grindTick();
+                    second.grindTick();
+                    actions.verify(() -> PqActions.workReactorOnBeat(collector));
+                    actions.when(() -> PqActions.reactorBeatArmed(collector)).thenReturn(false);
+                    actions.when(() -> PqActions.isStrikeable(box)).thenReturn(false);
+                } else {
+                    actions.verify(() -> PqActions.approachReactor(eq(collector), any(), anyInt(), anyBoolean(), anyBoolean()), never());
+                }
                 first.updateState();
                 second.updateState();
                 actions.verify(() -> PqActions.walkThroughPortal(any(Character.class), eq(exit)), never());
