@@ -14,15 +14,18 @@ import java.util.concurrent.ThreadLocalRandom;
 // terminal and standing there — the gate is applied when targets are chosen, not at the ticket
 // counter, so nothing has to untangle a bot that already arrived somewhere it shouldn't be.
 //
-// The windows double as the migration map: window[0] is the continent's town (where a bot sets up
-// home) and window[2] is the bar for treating it as a destination, so "where could this bot go next"
-// is answered from the same table that decides where it may grind — no second list to drift.
+// Each region defines its map range, level gate, and migration destination.
 public final class TrainingRegions {
 
     private TrainingRegions() {}
 
-    // Each row is {minInclusive, maxExclusive, minLevel}.
-    private static final int[][] ALLOWED = {
+    private record Region(int minInclusive, int maxExclusive, int minLevel, int anchorMapId) {
+        private Region(int minInclusive, int maxExclusive, int minLevel) {
+            this(minInclusive, maxExclusive, minLevel, minInclusive);
+        }
+    }
+
+    private static final Region[] ALLOWED = {
             // Beginner island: Mushroom Town, Snail Garden, Rainbow Village, Southperry
             // and their hunting grounds. The island's map ids are not a single
             // run: the walk from the spawn (10000) to Southperry (2000000) climbs
@@ -30,40 +33,41 @@ public final class TrainingRegions {
             // left the far half of the island — the half a companion must cross
             // to reach Sanks' boat — outside the maps a bot may train in.
             // 2010001 clears the island's last map (2000001, the armour store).
-            {0, 2010001, 1},
-            {110000000, 110040001, 30}, // Gold Beach (黄金海滩): reached by boat from Lith, Orbis or
-                                        // Ludibrium. Gated at 30 — its lowest mob is 37.
-            {120000000, 120010001, 1},  // Nautilus (诺特勒斯号码头): the pirate town, walked to from
-                                        // Henesys' east woods. All town, no hunting grounds.
-            {100000000, 110000000, 1},  // Victoria Island + Sleepywood (Henesys/Ellinia/Perion/Kerning/Lith + fields/dungeons)
-            {200000000, 201000000, 30}, // Orbis (town, tower, cloud park, sky fields)
-            {211000000, 212000000, 30}, // El Nath (town + dungeon: Ice Valley, Wolf Territory, Sharp Cliff, Dead Mine)
-            {220000000, 223000000, 30}, // Ludibrium continent: Ludibrium + Eos Tower + Deep Ludi, plus Omega Sector / Korean Folk Town (original v83)
-            {250000000, 251000000, 30}, // Mu Lung — reachable via Hak (2090005) from Orbis Sky
-            {251000000, 252000000, 40}, // Herb Town (百草堂) — its own gate: lowest mob is 47
-            {700000000, 783000000, 1},  // Shanghai: Bund, Plaza, and the mainland maps behind them (up to 782000002)
-            {230000000, 231000000, 30}, // Aquarium — plain portals in from Orbis Tower / the storybook well
-            {240000000, 241000000, 70}, // Leafre — reachable via the Cabin from Orbis
-            {260000000, 262000000, 30}, // Ariant — reachable via the Genie from Orbis
-            {300000000, 301000000, 30}, // Arta camp (阿尔泰营地) — behind the Helios elevator's time gate
-                                        // Not Rien (里恩, 140000000): that one stays out, see docs.
-            {600000000, 601000000, 1},  // New Leaf City — reachable by subway from Kerning
-            {540000000, 542000000, 1},  // Singapore (CBD) — reachable by plane from Kerning
-            {702000000, 703000000, 1},  // Songshan Town (嵩山镇, Mount Song / Shaolin): reached
-                                        // through the travel agency's "东方神州" list.
-            {800000000, 802000000, 30}, // Japan: Mushroom Shrine (古代神社) + Showa Village (昭和村).
-                                        // Reached through the Maple Travel Agency (9000020), which
-                                        // stands in every major town. No hunting grounds here — a
-                                        // sightseeing continent, so it takes townsfolk, not grinders.
-            {550000000, 552000000, 30}, // Malaysia: Trend Zone (吉隆大都市) + Kampung (甘榜村), via the
-                                        // same agency from Boat Quay Town (541000000).
-            {270000000, 271000000, 90}, // Time Temple — only as a dragon, via the Halfling in Leafre
+            new Region(0, 2010001, 1),
+            new Region(110000000, 110040001, 30), // Gold Beach (黄金海滩): reached by boat from Lith, Orbis or
+                                                 // Ludibrium. Gated at 30 — its lowest mob is 37.
+            new Region(120000000, 120010001, 1),  // Nautilus (诺特勒斯号码头): the pirate town, walked to from
+                                                 // Henesys' east woods. All town, no hunting grounds.
+            new Region(100000000, 110000000, 1),  // Victoria Island + Sleepywood (Henesys/Ellinia/Perion/Kerning/Lith + fields/dungeons)
+            new Region(200000000, 201000000, 30), // Orbis (town, tower, cloud park, sky fields)
+            new Region(211000000, 212000000, 30), // El Nath (town + dungeon: Ice Valley, Wolf Territory, Sharp Cliff, Dead Mine)
+            new Region(220000000, 223000000, 30), // Ludibrium continent: Ludibrium + Eos Tower + Deep Ludi, plus Omega Sector / Korean Folk Town (original v83)
+            new Region(250000000, 251000000, 30), // Mu Lung — reachable via Hak (2090005) from Orbis Sky
+            new Region(251000000, 252000000, 40), // Herb Town (百草堂) — its own gate: lowest mob is 47
+            // Shanghai: the range starts at Red Palace, but the travel agency lands at the Bund.
+            new Region(700000000, 783000000, 1, 701000000),
+            new Region(230000000, 231000000, 30), // Aquarium — plain portals in from Orbis Tower / the storybook well
+            new Region(240000000, 241000000, 70), // Leafre — reachable via the Cabin from Orbis
+            new Region(260000000, 262000000, 30), // Ariant — reachable via the Genie from Orbis
+            new Region(300000000, 301000000, 30), // Arta camp (阿尔泰营地) — behind the Helios elevator's time gate
+                                                 // Not Rien (里恩, 140000000): that one stays out, see docs.
+            new Region(600000000, 601000000, 1),  // New Leaf City — reachable by subway from Kerning
+            new Region(540000000, 542000000, 1),  // Singapore (CBD) — reachable by plane from Kerning
+            new Region(702000000, 703000000, 1),  // Songshan Town (嵩山镇, Mount Song / Shaolin): reached
+                                                 // through the travel agency's "东方神州" list.
+            new Region(800000000, 802000000, 30), // Japan: Mushroom Shrine (古代神社) + Showa Village (昭和村).
+                                                 // Reached through the Maple Travel Agency (9000020), which
+                                                 // stands in every major town. No hunting grounds here — a
+                                                 // sightseeing continent, so it takes townsfolk, not grinders.
+            new Region(550000000, 552000000, 30), // Malaysia: Trend Zone (吉隆大都市) + Kampung (甘榜村), via the
+                                                 // same agency from Boat Quay Town (541000000).
+            new Region(270000000, 271000000, 90), // Time Temple — only as a dragon, via the Halfling in Leafre
     };
 
     // Level a bot must have reached before it may treat mapId as a destination.
     public static boolean isAllowed(int mapId, int level) {
-        int[] region = regionOf(mapId);
-        return region != null && level >= region[2];
+        Region region = regionOf(mapId);
+        return region != null && level >= region.minLevel();
     }
 
     /*
@@ -126,7 +130,7 @@ public final class TrainingRegions {
      * Returns 0 when nothing else is open to it — too low for anywhere new, or already everywhere.
      */
     public static int returnTarget(int homeMapId, int level) {
-        return pickOther(homeMapId, level, 0);
+        return pickOther(regionOf(homeMapId), level, 0);
     }
 
     /**
@@ -147,14 +151,14 @@ public final class TrainingRegions {
         if (homeMapId < VICTORIA_ISLAND_START) {
             return level >= BEGINNER_MIGRATE_LEVEL ? VICTORIA_ISLAND_START : 0;
         }
-        int bar = barOf(homeMapId);
+        Region home = regionOf(homeMapId);
         // Off the map (a region-less id): nothing to compare against, so nothing to outgrow.
-        if (bar < 0) {
+        if (home == null) {
             return 0;
         }
         return level >= FREE_MOVE_LEVEL
-                ? pickOther(homeMapId, level, 0)                      // anywhere it qualifies for
-                : pickOther(homeMapId, level, bar);                   // strictly a harder continent
+                ? pickOther(home, level, 0)                // anywhere it qualifies for
+                : pickOther(home, level, home.minLevel()); // strictly a harder continent
     }
 
     /**
@@ -163,20 +167,17 @@ public final class TrainingRegions {
      * @param above when non-zero, only continents with a bar strictly HIGHER than this qualify
      *              (the "climb" case); 0 accepts any bar (the "anywhere" case).
      */
-    private static int pickOther(int homeMapId, int level, int above) {
-        int home = anchorOf(homeMapId);
+    private static int pickOther(Region home, int level, int above) {
         int chosen = 0;
         int seen = 0;
-        for (int[] window : ALLOWED) {
-            int anchor = window[0];
-            // The island is a way out, never a way back in, so it is not a destination.
-            // Nor is an anchor an earlier window already swallows — its maps belong to that
-            // continent (702000000 sits inside Shanghai's 700000000-783000000), so naming it
-            // would send a bot "to another continent" that is the one it is standing in.
-            if (anchor == 0 || anchor == home || anchorOf(anchor) != anchor) {
+        for (Region region : ALLOWED) {
+            int anchor = region.anchorMapId();
+            // The beginner island is exit-only. An anchor in an earlier region belongs to that
+            // region (for example, Songshan is part of Shanghai).
+            if (anchor == 0 || region == home || regionOf(anchor) != region) {
                 continue;
             }
-            if (level < window[2] || window[2] <= above) {
+            if (level < region.minLevel() || region.minLevel() <= above) {
                 continue;
             }
             // Reservoir pick: one pass, no list, uniform over everything that qualified.
@@ -187,22 +188,10 @@ public final class TrainingRegions {
         return chosen;
     }
 
-    /** The town a bot standing anywhere in this continent calls home. -1 when mapId is in no region. */
-    private static int anchorOf(int mapId) {
-        int[] region = regionOf(mapId);
-        return region == null ? -1 : region[0];
-    }
-
-    /** The bar of the continent mapId is in, or -1 when it is in no region. */
-    private static int barOf(int mapId) {
-        int[] region = regionOf(mapId);
-        return region == null ? -1 : region[2];
-    }
-
-    private static int[] regionOf(int mapId) {
-        for (int[] window : ALLOWED) {
-            if (mapId >= window[0] && mapId < window[1]) {
-                return window;
+    private static Region regionOf(int mapId) {
+        for (Region region : ALLOWED) {
+            if (mapId >= region.minInclusive() && mapId < region.maxExclusive()) {
+                return region;
             }
         }
         return null;

@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -17,8 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TrainingRegionsMigrationTest {
 
-    // One town per continent in ALLOWED, paired with the bar that continent carries.
-    // Anchors are window[0]; the island (0) is excluded — it is a way out, never a way back.
+    private static final int SHANGHAI_BUND = 701_000_000;
+
+    // One migration destination per continent, paired with its level floor. The island is exit-only.
     private static final int[][] CONTINENTS = {
             {100_000_000, 1},   // Victoria Island
             {200_000_000, 30},  // Orbis
@@ -34,18 +36,14 @@ class TrainingRegionsMigrationTest {
             {540_000_000, 1},   // Singapore
             {550_000_000, 30},  // Malaysia
             {600_000_000, 1},   // New Leaf City
-            {700_000_000, 1},   // Shanghai
+            {SHANGHAI_BUND, 1},
             {800_000_000, 30},  // Japan
             {110_000_000, 30},  // Gold Beach
             {120_000_000, 1},   // Nautilus
     };
 
-    /**
-     * Anchors a wider window already swallows. 702000000 (Songshan) sits inside Shanghai's
-     * 700000000-783000000, so it is not a continent of its own — naming it would send a bot
-     * "to another continent" that is the one it is already standing in.
-     */
-    private static final int[] SWALLOWED_ANCHORS = {702_000_000};
+    // Red Palace is the region's lower bound; Songshan also belongs to the same region.
+    private static final int[] SHANGHAI_SUB_MAPS = {700_000_000, 702_000_000};
 
     /** A sub-town, not a continent anchor: the case the old ladder dropped on the floor. */
     private static final int SLEEPYWOOD = 105_040_300;
@@ -111,15 +109,13 @@ class TrainingRegionsMigrationTest {
 
     @Test
     void aBotTooLowForAnywhereElseStaysPut() {
-        // Level 20 clears Victoria (1) and nothing else, so there is nowhere to climb to.
+        // Level 20 clears Victoria (1) and the other level-1 regions, so there is nowhere to climb.
         assertEquals(0, TrainingRegions.migrationTarget(100_000_000, 20));
-        // ...but it may still visit, and only somewhere it qualifies for.
+        Set<Integer> visits = new HashSet<>();
         for (int i = 0; i < 200; i++) {
-            int dest = TrainingRegions.returnTarget(100_000_000, 20);
-            if (dest > 0) {
-                assertTrue(TrainingRegions.isAllowed(dest, 20), "visit to " + dest + " at lv 20");
-            }
+            visits.add(TrainingRegions.returnTarget(100_000_000, 20));
         }
+        assertEquals(Set.of(120_000_000, SHANGHAI_BUND, 600_000_000, 540_000_000), visits);
     }
 
     @Test
@@ -146,14 +142,15 @@ class TrainingRegionsMigrationTest {
                 assertTrue(TrainingRegions.returnTarget(from, 200) != from);
             }
         }
-        // A map inside a swallowed window is part of the continent that swallows it, so standing
-        // there must never offer that same anchor as somewhere else to go.
-        for (int swallowed : SWALLOWED_ANCHORS) {
-            assertTrue(TrainingRegions.isAllowed(swallowed, 1),
-                    "test table assumes " + swallowed + " is in Shanghai's window");
+        for (int map : SHANGHAI_SUB_MAPS) {
+            assertTrue(TrainingRegions.isAllowed(map, 1));
             for (int i = 0; i < 300; i++) {
-                assertTrue(TrainingRegions.migrationTarget(swallowed, 200) != swallowed);
-                assertTrue(TrainingRegions.returnTarget(swallowed, 200) != swallowed);
+                int migration = TrainingRegions.migrationTarget(map, 200);
+                int visit = TrainingRegions.returnTarget(map, 200);
+                assertNotEquals(map, migration);
+                assertNotEquals(map, visit);
+                assertNotEquals(SHANGHAI_BUND, migration);
+                assertNotEquals(SHANGHAI_BUND, visit);
             }
         }
     }
