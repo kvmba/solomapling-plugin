@@ -62,4 +62,14 @@ final class BotSkillLevelGate {
         }
         return level >= MAGICIAN_FIRST_JOB ? 1 : 0;
     }
+
+    static int maxLevelForTier(int tier) {
+        return switch (tier) {
+            case 0 -> FIRST_JOB - 1;
+            case 1 -> SECOND_JOB - 1;
+            case 2 -> THIRD_JOB - 1;
+            case 3 -> FOURTH_JOB - 1;
+            default -> Integer.MAX_VALUE;
+        };
+    }
 }

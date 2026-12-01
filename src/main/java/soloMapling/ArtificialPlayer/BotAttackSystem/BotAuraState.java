@@ -108,8 +108,14 @@ public final class BotAuraState {
     /** botId -> epoch-ms at which the 疾驰 aura must be re-shown (the WZ duration, minus a margin). */
     private static final Map<Integer, Long> DASH_RESHOW_AT = new ConcurrentHashMap<>();
 
-    /** botId -> the MORPH skill id currently shown (a transformation, or the 伪装 hide morph). */
-    private static final Map<Integer, Integer> MORPH_SKILL = new ConcurrentHashMap<>();
+    private record Morph(int skillId, long expiresAt) {
+        boolean expired(long now) {
+            return expiresAt != 0 && now >= expiresAt;
+        }
+    }
+
+    // Store the visible form and its expiry together. A recast and a movement tick can race.
+    private static final Map<Integer, Morph> MORPHS = new ConcurrentHashMap<>();
     /** botIds whose 隐身术 aura is intended to be up (a cancel is only sent on the drop edge). */
     private static final Set<Integer> DARK_SIGHT_UP = ConcurrentHashMap.newKeySet();
     // Hides owned by the guard-crossing policy, so leaving its map retires only our own aura.
@@ -140,16 +146,10 @@ public final class BotAuraState {
      * sends for these - so an entry, once shown, is what every observer present keeps rendering.
      */
     private static final Map<Integer, Set<Integer>> SHOWN_AURAS = new ConcurrentHashMap<>();
+    private static final Map<Integer, Long> SHADOW_PARTNER_UNTIL = new ConcurrentHashMap<>();
 
     /** Expiry fallback for an attack-enabler aura whose WZ duration is missing (the WZ minimum is ~30s). */
     private static final long ENABLER_FALLBACK_MS = 80_000L;
-
-    /**
-     * botId -> epoch-ms at which the bot's attack-enabler aura (变身 morph / 海盗船) expires. These
-     * are the auras whose presence GATES attacks (Shockwave / Demolition / the Battleship guns) and
-     * whose pose excludes the 骑宠 mount and 疾驰; see {@link #isMorphed}.
-     */
-    private static final Map<Integer, Long> ATTACK_ENABLER_UNTIL = new ConcurrentHashMap<>();
 
     private BotAuraState() {}
 
@@ -288,22 +288,14 @@ public final class BotAuraState {
     }
 
     /**
-     * The attack-enabler aura that gates {@code attackSkillId}, or 0 if it is aura-free. The WZ
-     * skill texts name these outright: Shockwave (碎石乱击) "Requires Transformation or Super
-     * Transformation"; Demolition (金手指) / Snatch "Can only be used during Super Transformation";
-     * the ship guns (急速射 5221007 / 重量炮击 5221008) "Can only be used aboard Battleship";
-     * Dragon Strike's (潜龙出渊) dragon-rise pose only exists on the transformed body. Barrage
-     * (光速拳, the single slot) is deliberately NOT gated: its desc carries no transform clause,
-     * the normal body 00002000 ships the {@code fist} keyframe so the swing renders untransformed,
-     * and Super Transformation's 120 s duration / 430 s cooldown would otherwise leave a 4th-job
-     * brawler without a single usable attack for ~72% of the time. One place, so a driver fallback
-     * and any show always agree on which aura a skill belongs to.
+     * The aura required by {@code attackSkillId}, or 0. The ordinary body has both the
+     * {@code fist} and {@code dragonstrike} actions, and their skills require no transformation.
      */
     public static int enablerFor(int attackSkillId) {
         return switch (attackSkillId) {
             case Marauder.SHOCKWAVE -> Marauder.TRANSFORMATION;
             case ThunderBreaker.SHOCK_WAVE -> ThunderBreaker.TRANSFORMATION;
-            case Buccaneer.DEMOLITION, Buccaneer.DRAGON_STRIKE -> Buccaneer.SUPER_TRANSFORMATION;
+            case Buccaneer.DEMOLITION -> Buccaneer.SUPER_TRANSFORMATION;
             case Corsair.BATTLESHIP_CANNON, Corsair.BATTLESHIP_TORPEDO -> Corsair.BATTLE_SHIP;
             default -> 0;
         };
@@ -318,8 +310,8 @@ public final class BotAuraState {
         if (bot == null) {
             return false;
         }
-        Long until = ATTACK_ENABLER_UNTIL.get(bot.getId());
-        return until != null && System.currentTimeMillis() < until;
+        Morph morph = MORPHS.get(bot.getId());
+        return morph != null && morph.expiresAt() > System.currentTimeMillis();
     }
 
     /**
@@ -331,9 +323,8 @@ public final class BotAuraState {
         if (bot == null || enablerSkillId == 0) {
             return false;
         }
-        Long until = ATTACK_ENABLER_UNTIL.get(bot.getId());
-        return until != null && System.currentTimeMillis() < until
-                && MORPH_SKILL.get(bot.getId()) == enablerSkillId;
+        Morph morph = MORPHS.get(bot.getId());
+        return morph != null && morph.skillId() == enablerSkillId && morph.expiresAt() > System.currentTimeMillis();
     }
 
     /**
@@ -357,22 +348,24 @@ public final class BotAuraState {
             // exact cancel frame) and when it expires. A later enabler overwrites the earlier one -
             // the swap below broadcasts that cancellation - exactly how the client's single MORPH
             // stat slot behaves (a disguise it supersedes leaves the slot with it).
-            MORPH_SKILL.put(id, skillId);
             // The level-scaled durationOf: for the 海盗船 the WZ time is a ~24-day mount-style
             // ride - the clamp is what makes the ship an attack-enabler aura a bot actually
             // cycles, instead of a one-cast-per-bot-session pose.
             int durationMs = BotBuffEffects.durationOf(skillId, bot);
             long life = durationMs > 0 ? (long) (durationMs * 0.9) : ENABLER_FALLBACK_MS;
-            ATTACK_ENABLER_UNTIL.put(id, System.currentTimeMillis() + life);
+            MORPHS.put(id, new Morph(skillId, System.currentTimeMillis() + life));
         } else if (isDisguise(skillId)) {
             // The disguise rides ONLY the MORPH slot - never the SHOWN_AURAS ledger. The slot is
             // the disguise's single live holder (its cancel, mount teardown and the
             // isAuraLiveGiven replay rule all read it), and adding the id here as well would put
             // it twice into visibleAurasFor's list (slot + ledger) - a doubled MORPH frame to
             // every arriving observer.
-            MORPH_SKILL.put(id, skillId);
+            MORPHS.put(id, new Morph(skillId, 0));
         } else if (isDarkSight(skillId)) {
             DARK_SIGHT_UP.add(id);
+        } else if (skillId == Hermit.SHADOW_PARTNER) {
+            int duration = BotBuffEffects.durationOf(skillId, bot);
+            if (duration > 0) SHADOW_PARTNER_UNTIL.put(id, System.currentTimeMillis() + duration);
         } else if (skillId == Crusader.COMBO) {
             // The combo ring is BotComboOrb's exclusive wire format (the live count draws the
             // ring, not the WZ statup) - the aura this skill shows IS the ring, so it must never
@@ -412,9 +405,18 @@ public final class BotAuraState {
             return;
         }
         int id = bot.getId();
+        long now = System.currentTimeMillis();
+        Long shadowUntil = SHADOW_PARTNER_UNTIL.get(id);
+        if (shadowUntil != null && now >= shadowUntil) {
+            SHADOW_PARTNER_UNTIL.computeIfPresent(id, (ignored, until) -> {
+                if (now < until) return until;
+                cancel(bot, List.of(BuffStat.SHADOWPARTNER));
+                return null;
+            });
+        }
         int dashSkill = dashSkillFor(bot); // cached (0 = no dash)
-        boolean hasHide = MORPH_SKILL.containsKey(id) || DARK_SIGHT_UP.contains(id);
-        if (dashSkill == 0 && !hasHide) {
+        Morph morph = MORPHS.get(id);
+        if (dashSkill == 0 && morph == null && !DARK_SIGHT_UP.contains(id)) {
             return; // no state-bound aura for this bot (the overwhelming majority)
         }
         boolean observed = GCMovement.isMapObserved(bot.getMap());
@@ -425,19 +427,12 @@ public final class BotAuraState {
         // representation is the MORPH statup, so its cancel is the MORPH-cancel frame; the 海盗船
         // was shown with the MONSTER_RIDING mount frame (showMonsterRiding), so its expiry needs
         // that bit cleared too or every observer keeps rendering the ship forever.
-        Long enablerUntil = ATTACK_ENABLER_UNTIL.remove(id);
-        if (enablerUntil != null) {
-            if (System.currentTimeMillis() < enablerUntil) {
-                ATTACK_ENABLER_UNTIL.put(id, enablerUntil); // still up - put it back for the next tick
-            } else {
-                Integer shown = MORPH_SKILL.get(id);
-                MORPH_SKILL.remove(id);
-                if (shown != null && shown == Corsair.BATTLE_SHIP) {
-                    cancel(bot, RIDING_STATS);
-                } else if (shown != null) {
-                    cancel(bot, MORPH_STATS);
-                }
-            }
+        if (morph != null && morph.expired(now)) {
+            MORPHS.computeIfPresent(id, (ignored, shown) -> {
+                if (!shown.expired(now)) return shown;
+                cancel(bot, shown.skillId() == Corsair.BATTLE_SHIP ? RIDING_STATS : MORPH_STATS);
+                return null;
+            });
         }
 
         // 疾驰: the aura is the visible side of the BotDashBurst buff — it shows whenever the
@@ -469,10 +464,7 @@ public final class BotAuraState {
         // but it expires by its own clock above and the mount system never mounts a morphed bot
         // (BotMount.tick), so no teardown is needed here.
         if (mounted) {
-            if (isDisguised(id)) {
-                MORPH_SKILL.remove(id);
-                cancel(bot, MORPH_STATS);
-            }
+            cancelDisguise(bot);
             if (DARK_SIGHT_UP.remove(id)) {
                 cancel(bot, DARK_SIGHT_STATS);
             }
@@ -490,10 +482,7 @@ public final class BotAuraState {
             return;
         }
         int id = bot.getId();
-        if (isDisguised(id)) {
-            MORPH_SKILL.remove(id);
-            cancel(bot, MORPH_STATS);
-        }
+        cancelDisguise(bot);
         if (DARK_SIGHT_UP.remove(id)) {
             cancel(bot, DARK_SIGHT_STATS);
         }
@@ -566,8 +555,18 @@ public final class BotAuraState {
     }
 
     private static boolean isDisguised(int botId) {
-        Integer shown = MORPH_SKILL.get(botId);
-        return shown != null && shown == Brawler.OAK_BARREL;
+        Morph shown = MORPHS.get(botId);
+        return shown != null && isDisguise(shown.skillId());
+    }
+
+    private static void cancelDisguise(Character bot) {
+        int id = bot.getId();
+        if (!isDisguised(id)) return;
+        MORPHS.computeIfPresent(id, (ignored, shown) -> {
+            if (!isDisguise(shown.skillId())) return shown;
+            cancel(bot, MORPH_STATS);
+            return null;
+        });
     }
 
     /**
@@ -583,10 +582,12 @@ public final class BotAuraState {
             return false;
         }
         int id = bot.getId();
-        Integer morphShown = MORPH_SKILL.get(id);
-        Long until = ATTACK_ENABLER_UNTIL.get(id);
-        boolean enablerClockLive = until != null && System.currentTimeMillis() < until;
-        return isAuraLiveGiven(skillId, morphShown, enablerClockLive,
+        if (skillId == Hermit.SHADOW_PARTNER) {
+            return System.currentTimeMillis() < SHADOW_PARTNER_UNTIL.getOrDefault(id, 0L);
+        }
+        Morph shown = MORPHS.get(id);
+        return isAuraLiveGiven(skillId, shown == null ? null : shown.skillId(),
+                shown != null && shown.expiresAt() > System.currentTimeMillis(),
                 DARK_SIGHT_UP.contains(id), DASH_UP.contains(id), DASH_SKILL.getOrDefault(id, 0));
     }
 
@@ -613,6 +614,15 @@ public final class BotAuraState {
             return dashUp && dashSkill == skillId;
         }
         return true;
+    }
+
+    static boolean hasWeaponCharge(Character bot) {
+        Set<Integer> auras = SHOWN_AURAS.get(bot.getId());
+        if (auras == null) return false;
+        for (int skillId : auras) {
+            if (isWkCharge(skillId)) return true;
+        }
+        return false;
     }
 
     private static void cancel(Character bot, List<BuffStat> statups) {
@@ -642,13 +652,16 @@ public final class BotAuraState {
             return result;
         }
         int id = bot.getId();
-        Integer morph = MORPH_SKILL.get(id);
+        Morph morph = MORPHS.get(id);
         if (morph != null) {
-            result.add(morph); // 变身 / 海盗船 / 伪装 - liveness checked at send time
+            result.add(morph.skillId()); // 变身 / 海盗船 / 伪装 - liveness checked at send time
         }
         Set<Integer> plain = SHOWN_AURAS.get(id);
         if (plain != null && !plain.isEmpty()) {
             result.addAll(plain);
+        }
+        if (isAuraLive(bot, Hermit.SHADOW_PARTNER)) {
+            result.add(Hermit.SHADOW_PARTNER);
         }
         // The combo orb ring: its wire value is the live count, not the WZ statup, so the id rides
         // the list only as a marker - the replay's send branch for it goes through BotComboOrb
@@ -673,11 +686,11 @@ public final class BotAuraState {
         DASH_SKILL.remove(botId);
         DASH_UP.remove(botId);
         DASH_RESHOW_AT.remove(botId);
-        MORPH_SKILL.remove(botId);
+        MORPHS.remove(botId);
         DARK_SIGHT_UP.remove(botId);
         GUARD_HIDES.remove(botId);
         SHOWN_AURAS.remove(botId);
-        ATTACK_ENABLER_UNTIL.remove(botId);
+        SHADOW_PARTNER_UNTIL.remove(botId);
         BotDashBurst.clearBot(botId);
     }
 }

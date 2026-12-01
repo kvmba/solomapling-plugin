@@ -23,10 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackConfig;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackData;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
@@ -138,7 +136,7 @@ class HenesysPlantingTest {
         when(bunny.getId()).thenReturn(MobId.MOON_BUNNY);
         Monster enemy = mob(202, 30, false);
         Monster other = mob(203, 40, false);
-        doReturn(Job.BEGINNER).when(first).getJob();
+        doReturn(Job.WARRIOR).when(first).getJob();
         when(first.getLevel()).thenReturn(30);
         when(first.getObjectId()).thenReturn(200);
         doReturn(mock(World.class)).when(first).getWorldServer();
@@ -147,14 +145,12 @@ class HenesysPlantingTest {
         when(map.getMapObjectsInRange(any(), anyDouble(), eq(List.of(MapObjectType.MONSTER))))
                 .thenAnswer(call -> map.getAllMonsters());
         try (var movement = movement(); var equipment = mockStatic(BotAttack.class);
-             var config = mockStatic(BotAttackConfig.class); var timing = mockStatic(BotTiming.class);
+             var timing = mockStatic(BotTiming.class);
              var animation = mockStatic(BotAttackData.class, call ->
                      call.getMethod().getName().equals("animationDurationMs") ? 400 : call.callRealMethod())) {
             HenesysPQBot bot = startBot(movement, FLOWERS_TO_BLOOM);
             movement.when(() -> GCMovement.isEnabled(first)).thenReturn(true);
             movement.when(() -> GCMovement.broadcastActiveAttack(eq(first), any(), anyInt())).thenReturn(true);
-            config.when(() -> BotAttackConfig.resolve(Job.BEGINNER, null, 30)).thenReturn(
-                    new BotAttackConfig.JobAttacks(BotAttackProfile.basicSwing(), BotAttackProfile.meleeAoe(0, 1), null));
             timing.when(() -> BotTiming.after(anyLong(), any())).thenAnswer(call -> {
                 call.<Runnable>getArgument(1).run();
                 return null;

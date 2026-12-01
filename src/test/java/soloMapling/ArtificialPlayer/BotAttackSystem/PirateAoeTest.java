@@ -6,6 +6,7 @@ import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
 import org.gms.constants.skills.Brawler;
+import org.gms.constants.skills.Gunslinger;
 import org.gms.constants.skills.Pirate;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
@@ -24,6 +25,7 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,7 +72,8 @@ class PirateAoeTest {
     void somersaultKickIsUnavailableBeforeFirstJobOrWithAGun() {
         assertNull(BotAttackConfig.resolve(Job.PIRATE, WeaponType.KNUCKLE, 9).aoe());
         assertNull(BotAttackConfig.resolve(Job.PIRATE, WeaponType.GUN, 20).aoe());
-        assertNull(BotAttackConfig.resolve(Job.GUNSLINGER, WeaponType.GUN, 40).aoe());
+        assertEquals(Gunslinger.INVISIBLE_SHOT,
+                BotAttackConfig.resolve(Job.GUNSLINGER, WeaponType.GUN, 40).aoe().skillId);
     }
 
     private static void assertAoe(Job job, int level, int skillId, Rectangle leftBox, boolean facingLeft,

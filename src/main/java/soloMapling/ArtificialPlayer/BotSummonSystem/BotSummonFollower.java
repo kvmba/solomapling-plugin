@@ -848,7 +848,7 @@ public final class BotSummonFollower {
                         effect.isPoison(), SUMMON_DEBUFF_MS);
             }
             // Apply the damage through the shared bot kill/EXP/loot path (its own loot, no vanilla drops).
-            BotAttackEffects.applyExternalHit(bot, target, hits.get(i).damage());
+            BotAttackEffects.applySummonHit(bot, target, hits.get(i).damage());
         }
     }
 

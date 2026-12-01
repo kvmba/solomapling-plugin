@@ -61,7 +61,8 @@ class BotBuffConfigSourceTest {
     }
 
     @Test
-    void ironBodyIsTheWzSkillNotTheBrokenHostConstant() {
+    void ironBodyIsTheWzSkillNotTheBrokenHostConstant() throws Exception {
+        RangedShotArcTest.bootHost();
         List<Integer> buffs = BotBuffConfig.buffsForJob(Job.WARRIOR);
         assertTrue(buffs.contains(1001003), "the warrior 1st-job buff (圣甲术) must stay registered");
         assertFalse(buffs.contains(1000003), "the host constant does not resolve in Skill.wz");

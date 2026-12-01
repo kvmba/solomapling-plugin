@@ -132,7 +132,7 @@ public final class BotComboOrb {
         if (!wantsCombo(bot)) {
             return true; // non-combo jobs (and a combo job below its tier) always answer true
         }
-        return System.currentTimeMillis() >= nextFinisherByBot.getOrDefault(bot.getId(), 0L);
+        return orbsFor(bot) > MIN_ORBS && System.currentTimeMillis() >= nextFinisherByBot.getOrDefault(bot.getId(), 0L);
     }
 
     /** Release a despawned bot's combo bookkeeping (mirrors the other per-bot clearBot hooks). */

@@ -1,6 +1,10 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
-import org.gms.client.Job;
+import org.gms.client.Character;
+import org.gms.client.SkillFactory;
+import org.gms.client.inventory.WeaponType;
+import org.gms.client.status.MonsterStatus;
+import org.gms.server.StatEffect;
 
 /*
  * Original fixed-damage attack profile; the attack-plan concept is inspired by GreenCatMS. Credit: NutNNut for the idea.
@@ -12,18 +16,27 @@ import org.gms.client.Job;
  */
 public final class BotAttackProfile {
 
-    public enum Route { CLOSE, RANGED, MAGIC }
+    public enum Route {
+        CLOSE(MonsterStatus.WEAPON_IMMUNITY),
+        RANGED(MonsterStatus.WEAPON_IMMUNITY),
+        MAGIC(MonsterStatus.MAGIC_IMMUNITY);
+
+        final MonsterStatus immunity;
+
+        Route(MonsterStatus immunity) {
+            this.immunity = immunity;
+        }
+    }
 
     public final Route route;
-    public final int numAttacked;   // mobs hit (1 = single-target, >1 = AoE)
-    public final int numDamage;     // damage lines per mob
+    public final int numAttacked;   // fallback target count if the skill has no data
+    public final int numDamage;     // fallback number of lines if the skill has no data
     public final int reachX;
     public final int reachY;
     public final int cooldownMs;
     public final short hitDelayMs;
     public final int speed;
     public final int skillId;       // 0 = no-skill basic swing
-    public final int skillLevel;
     public final int altSkillId;    // weapon-alternate skill (axe/pole-arm); 0 = none
 
     private BotAttackProfile(Route route, int numAttacked, int numDamage, int reachX, int reachY,
@@ -38,14 +51,11 @@ public final class BotAttackProfile {
         this.hitDelayMs = hitDelayMs;
         this.speed = speed;
         this.skillId = skillId;
-        this.skillLevel = skillId == 0 ? 0 : SKILL_LEVEL;
         this.altSkillId = altSkillId;
     }
 
-    // Level only identifies the skill to the viewer's client; the line/mob count is sent
-    // in the packet. 20 is a valid level for every 1st-4th job attack skill.
-    private static final int SKILL_LEVEL = 20;
-    private static final int AOE_MOBS = 6;          // mobs an AoE swing hits
+    private static final int AOE_MOBS = 6;
+    static final int MAX_PACKET_HITS = 15; // each count occupies four bits
     private static final int MELEE_SPEED = 4;
 
     // ----- per-route factories (route defaults live here, not in the registry) -----
@@ -69,10 +79,7 @@ public final class BotAttackProfile {
         return new BotAttackProfile(Route.CLOSE, AOE_MOBS, lines, 130, 80, 780, (short) 320, MELEE_SPEED, skill, altSkill);
     }
 
-    // A multi-target primary swing with a caller-set mob cap - a single-target skill that players
-    // main for mobbing (Spear/Pole-Arm Crusher). Faster cooldown than the AoE factories since it's the
-    // bread-and-butter attack, not an occasional pack-clear. Reach is a fallback only; melee reads the
-    // skill's real WZ box when it has one.
+    // Spear/Pole-Arm Crusher is the main attack, with the ordinary melee cadence.
     public static BotAttackProfile meleeMultiVar(int skill, int altSkill, int mobs, int lines) {
         return new BotAttackProfile(Route.CLOSE, mobs, lines, 130, 80, 720, (short) 300, MELEE_SPEED, skill, altSkill);
     }
@@ -102,30 +109,36 @@ public final class BotAttackProfile {
     }
 
     /* This profile's skill for the given weapon - the alternate form when one is set and the weapon calls for it. */
-    public int skillFor(org.gms.client.inventory.WeaponType weapon) {
+    public int skillFor(WeaponType weapon) {
         return (altSkillId != 0 && BotAttackData.usesAltWarriorVariant(weapon)) ? altSkillId : skillId;
     }
 
-    /*
-     * Roll one per-line damage for a bot of this job and level. The band comes from the bot's job
-     * tier (beginner..4th job) with a gentle level ramp, scaled by the skill's own WZ damage
-     * percentage - all owned by BotDamageModel, the one place damage is tuned.
-     *
-     * <p>Takes the weapon so the percentage reads off the SAME skill the packet renders: a warrior's
-     * sword and axe forms (Sword Panic / Axe Panic) are separate WZ rows.
-     */
-    public int rollDamage(int level, Job job, org.gms.client.inventory.WeaponType weapon) {
-        int tier = (job != null) ? job.getJobTier() : 0;
-        return BotDamageModel.rollLine(tier, level,
-                BotDamageModel.skillPercent(skillFor(weapon), level));
+    public int rollDamage(Character bot, WeaponType weapon) {
+        int id = skillFor(weapon);
+        return BotDamageModel.attackRange(bot, weapon, route, id, BotDamageModel.effectFor(id, bot.getLevel())).roll();
     }
 
-    /*
-     * How many lines this swing draws, after the skill's own WZ attack count at the level the bot
-     * holds it. The profile authors the ceiling; the actual row count comes from WZ, so a level-40
-     * Bandit swings a partly-leveled Savage Blow instead of a maxed one.
-     */
-    public int linesFor(int level, org.gms.client.inventory.WeaponType weapon) {
-        return BotDamageModel.linesFor(skillFor(weapon), level, numDamage);
+    public int linesFor(int level, WeaponType weapon) {
+        return linesFor(BotDamageModel.effectFor(skillFor(weapon), level));
+    }
+
+    public int skillLevelFor(int level, WeaponType weapon) {
+        int id = skillFor(weapon);
+        return id == 0 ? 0 : Math.max(1, BotDamageModel.skillLevelFor(SkillFactory.getSkill(id), level));
+    }
+
+    int linesFor(StatEffect effect) {
+        if (effect == null) return numDamage;
+        int lines = Math.max(effect.getAttackCount(), effect.getBulletCount());
+        return lines > 0 ? Math.min(lines, MAX_PACKET_HITS) : numDamage;
+    }
+
+    int mobsFor(StatEffect effect) {
+        return effect != null && effect.getMobCount() > 0
+                ? Math.min(effect.getMobCount(), MAX_PACKET_HITS) : numAttacked;
+    }
+
+    int swingPower(int skillId, StatEffect effect) {
+        return BotDamageModel.skillPower(skillId, effect, route == Route.MAGIC) * linesFor(effect);
     }
 }

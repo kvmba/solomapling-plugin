@@ -11,6 +11,7 @@ import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
+import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Marauder;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.net.packet.Packet;
@@ -90,13 +91,12 @@ public final class BotBuffEffects {
 
         // The persistent aura needs the buff's stat list (cheap memoized lookup,
         // no applyTo). Skip silently if the skill has no stat ups.
-        StatEffect effect = skill.getEffect(skill.getMaxLevel());
+        StatEffect effect = skillId == Hermit.SHADOW_PARTNER ? BotDamageModel.effectFor(skill, bot.getLevel())
+                : skill.getEffect(skill.getMaxLevel());
         if (effect == null) return 0;
 
-        broadcastAura(bot, skillId, effect);
-        // A 疾驰 / 伪装 aura is state-bound: the movement tick retires it once the bot stops walking or
-        // attacks. Let it know the aura is now up (no-op for every other buff).
         BotAuraState.onAuraShown(bot, skillId);
+        broadcastAura(bot, skillId, effect);
 
         return effect.getDuration();
     }
@@ -366,6 +366,10 @@ public final class BotBuffEffects {
      * share the clock), so the aura is capped and scaled by the bot's level.</p>
      */
     public static int durationOf(int skillId, Character bot) {
+        if (skillId == Hermit.SHADOW_PARTNER && bot != null) {
+            StatEffect effect = BotDamageModel.effectFor(skillId, bot.getLevel());
+            return effect != null ? effect.getDuration() : 0;
+        }
         int durationMs = durationOf(skillId);
         if (durationMs > 0 && skillId == Corsair.BATTLE_SHIP) {
             return shipDurationSecondsFor(bot != null ? bot.getLevel() : 0) * 1000;

@@ -9,6 +9,7 @@ import org.gms.constants.skills.Fighter;
 import org.gms.constants.skills.Hunter;
 import org.gms.constants.skills.Page;
 import org.gms.constants.skills.Spearman;
+import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -16,7 +17,6 @@ import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 /*
  * Original. The 终极攻击 family (Final Attack: 终极剑/斧/棍/枪/矛/弓/弩) for warrior and bowman bots -
@@ -27,8 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * id; the server only re-renders it (AbstractDealDamageHandler) and its per-attack damage override
  * never applies to it (DawnWarrior.FINAL_ATTACK is the known host exception). A bot has no client to
  * roll anything, so the passive never fires on its own - this class rolls the chance server-side
- * and renders the same thing: a second swing under the final-attack skill id, one line
- * per swing, no skill damage override (the host applies none to triggered final attacks either).
+ * and renders the same thing: a second swing under the final-attack skill id.
  *
  * The follow-up re-strikes a target still in reach from the main swing, with one line off the same
  * damage band and no extra crit roll.
@@ -41,12 +40,6 @@ public final class BotFinalAttack {
     private static final long TRIGGER_COOLDOWN_MS = 1_000L;
     private static final short FOLLOW_UP_HIT_DELAY_MS = 300;
     private static final Map<Integer, Long> nextTriggerByBot = new ConcurrentHashMap<>();
-
-    /** The WZ prop at max level, x/100 as the host's StatEffect.loadFromData reads it:
-     *  终极剑/斧/棍/矛 (1100002/1100003/1200003/1300003) and 终极弓/弩 (3100001/3200001)
-     *  all carry prop 60 at their top level. */
-    private static final double PROP_MAX = 0.60;
-    private static final double PROP_BOW_MAX = 0.60;
 
     private BotFinalAttack() {
     }
@@ -69,9 +62,11 @@ public final class BotFinalAttack {
             return;
         }
         Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null || skill.getMaxLevel() == 0) {
+        int skillLevel = BotDamageModel.skillLevelFor(skill, bot.getLevel());
+        if (skillLevel == 0) {
             return;
         }
+        StatEffect effect = skill.getEffect(skillLevel);
 
         // Projectiles can resolve individual targets concurrently. Claim the roll only once.
         int botId = bot.getId();
@@ -82,16 +77,12 @@ public final class BotFinalAttack {
                 : now < next || !nextTriggerByBot.replace(botId, next, until)) {
             return;
         }
-        double prop = (skillId == Hunter.FINAL_ATTACK || skillId == Crossbowman.FINAL_ATTACK) ? PROP_BOW_MAX : PROP_MAX;
-        if (ThreadLocalRandom.current().nextDouble() >= prop) {
+        if (!effect.makeChanceResult()) {
             return;
         }
 
-        int skillLevel = resolveSkillLevel(bot, skill);
-        // The final-attack passive row carries no attack percentage; the follow-up blow is a
-        // plain swing (its frequency, not its size, is what the passive buys).
         int damage = BotDamageModel.rollLine(bot.getJob().getJobTier(), bot.getLevel(),
-                BotDamageModel.PLAIN_SWING_PERCENT);
+                effect.getDamage());
 
         // The follow-up uses the close-range packet even for bowmen; it carries no ammo projectile.
         BotAttackEffects.meleeStrike(bot, Map.of(target, List.of(damage)), skillId, skillLevel,
@@ -160,9 +151,4 @@ public final class BotFinalAttack {
         return jobId / 100 == 1 && (jobId % 100) / 10 == 1;
     }
 
-    /** Max level - bots do not learn passives, so the follow-up renders at the skill's ceiling. */
-    private static int resolveSkillLevel(Character bot, Skill skill) {
-        int learned = bot.getSkillLevel(skill);
-        return learned > 0 ? learned : skill.getMaxLevel();
-    }
 }

@@ -14,9 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackConfig;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
@@ -264,14 +262,9 @@ class CarnivalWaveReactionTest {
         var reaction = reaction(map);
         AtomicLong clock = new AtomicLong(10_000L);
         PqActions.setHuntFilter(character, candidate -> reaction.admits(candidate, clock.get()));
-        BotAttackProfile profile = BotAttackProfile.melee(0, 1);
-
         try (var movement = mockStatic(GCMovement.class);
-             var equipment = mockStatic(BotAttack.class);
-             var config = mockStatic(BotAttackConfig.class)) {
+             var equipment = mockStatic(BotAttack.class)) {
             equipment.when(() -> BotAttack.resolveEquippedWeaponType(character)).thenReturn(WeaponType.CLAW);
-            config.when(() -> BotAttackConfig.resolve(Job.BEGINNER, WeaponType.CLAW, 40))
-                    .thenReturn(new BotAttackConfig.JobAttacks(profile, null, null));
 
             assertFalse(BotAttackDriver.canReach(character, enemy));
             assertFalse(BotAttackDriver.botAttack(character).hit());

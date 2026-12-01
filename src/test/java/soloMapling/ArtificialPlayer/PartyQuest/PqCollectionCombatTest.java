@@ -21,10 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackConfig;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
@@ -103,10 +101,7 @@ class PqCollectionCombatTest {
         Monster healthy = scorpion(60, 1_200);
         when(map.getMapObjectsInRange(eq(position), anyDouble(), eq(List.of(MapObjectType.MONSTER))))
                 .thenReturn(List.of(catchable, healthy));
-        try (var movement = movementWithGraph(); var equipment = mockStatic(BotAttack.class);
-             var profiles = mockStatic(BotAttackConfig.class)) {
-            profiles.when(() -> BotAttackConfig.resolve(Job.BEGINNER, null, 29))
-                    .thenReturn(new BotAttackConfig.JobAttacks(BotAttackProfile.basicSwing(), null, null));
+        try (var movement = movementWithGraph(); var equipment = mockStatic(BotAttack.class)) {
             assertFalse(BotAttackDriver.canReach(member, catchable));
             assertTrue(BotAttackDriver.canReach(member, healthy));
         }

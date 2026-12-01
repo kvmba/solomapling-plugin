@@ -298,12 +298,12 @@ public final class BotAttackData {
     // exactly this in AbstractDealDamageHandler.parseDamage and decodes it back before applying HP -
     // we mirror both sides so bot crits look identical and HP still subtracts the real amount.
     public static int encodeCritLine(int rawDamage) {
-        return -Integer.MAX_VALUE + rawDamage - 1;
+        return rawDamage | Integer.MIN_VALUE;
     }
 
     /* Real magnitude of a packet damage line: crit lines arrive negative-encoded, normal lines pass through. */
     public static int decodeDamageLine(int line) {
-        return line < 0 ? line + Integer.MAX_VALUE : line;
+        return line & Integer.MAX_VALUE;
     }
 
     /** A basic close-range swing, not the shooting default of a ranged weapon. */

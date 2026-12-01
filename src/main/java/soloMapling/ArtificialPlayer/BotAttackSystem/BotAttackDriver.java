@@ -7,11 +7,21 @@ import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
 import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Cleric;
+import org.gms.constants.skills.Corsair;
+import org.gms.constants.skills.Gunslinger;
 import org.gms.constants.skills.Hermit;
+import org.gms.constants.skills.Marauder;
+import org.gms.constants.skills.Marksman;
+import org.gms.constants.skills.Outlaw;
+import org.gms.constants.skills.Paladin;
 import org.gms.constants.skills.Pirate;
-import org.gms.constants.skills.Warrior;
+import org.gms.constants.skills.Rogue;
+import org.gms.constants.skills.Shadower;
+import org.gms.constants.skills.WhiteKnight;
 import org.gms.net.server.world.Party;
 import org.gms.server.StatEffect;
+import org.gms.server.life.Element;
+import org.gms.server.life.ElementalEffectiveness;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterStats;
 import org.gms.server.maps.MapObject;
@@ -46,14 +56,9 @@ public final class BotAttackDriver {
     // botId -> absolute epoch-ms before which this bot may not swing again.
     private static final Map<Integer, Long> nextAttackByBot = new ConcurrentHashMap<>();
 
-    // Full-map ultimates (Dragon Roar / Genesis / Blizzard / Meteor Shower) clear the entire map in
-    // one cast, so a grinding bot shouldn't fire one every swing. On top of the normal per-swing
-    // cooldown they carry this much longer, separate cooldown; while it's cooling, AUTO keeps mobbing
-    // with the class's sustained AoE (Crusher / Shining Ray / Ice Strike / Explosion) instead of
-    // dropping to single-target. ~25s lets a bot use its ultimate roughly twice a minute.
-    // botId -> absolute epoch-ms before which this bot's full-map ultimate is unavailable.
+    // Throttle ultimates with no WZ cooldown so they remain occasional attacks.
     private static final long FULL_MAP_ULTIMATE_COOLDOWN_MS = 25_000;
-    private static final Map<Integer, Long> nextUltimateByBot = new ConcurrentHashMap<>();
+    private static final Map<Integer, Map<Integer, Long>> nextSkillByBot = new ConcurrentHashMap<>();
 
     // Candidate pre-filter radius (px); the per-profile reach box is the hard gate.
     private static final int SEEK_RANGE = 700;
@@ -94,20 +99,31 @@ public final class BotAttackDriver {
     // Cleric Heal (2301002) restores HP and damages nearby undead in the same cast.
     private static final BotAttackProfile HEAL_PROFILE = BotAttackProfile.magicAoe(Cleric.HEAL, 1);
 
-    /*
-     * A slot whose attack skill requires the bot's attack-enabler aura (变身 gates Shockwave /
-     * 碎石乱击, 超级变身 gates 毁灭炮(金手指) / 潜龙出渊, the 海盗船 gates the ship guns; single
-     * source: BotAuraState.enablerFor) resolves to null while that exact aura is down - an
-     * untransformed bot simply does not have the skill right now. Null means "this slot is
-     * unavailable this attempt"; the AUTO fallbacks and the forced-choice existence checks above
-     * turn that into the aura-free attack or an honest miss report.
-     */
-    private static BotAttackProfile gateProfile(Character bot, BotAttackProfile profile, WeaponType weapon) {
-        if (profile == null || !BotAuraState.isAttackEnablerSkill(profile.skillFor(weapon))) {
-            return profile;
+    private static boolean canCast(Character bot, int skillId) {
+        if (skillId == Marauder.ENERGY_BLAST) {
+            return BotEnergyCharge.isCharged(bot.getEnergyBar());
         }
-        int enabler = BotAuraState.enablerSkillFor(bot, profile.skillFor(weapon));
-        return (enabler != 0 && BotAuraState.isMorphedAs(bot, enabler)) ? profile : null;
+        if (skillId == Shadower.ASSASSINATE) {
+            return BotAuraState.isAuraLive(bot, Rogue.DARK_SIGHT);
+        }
+        if (skillId == WhiteKnight.CHARGE_BLOW) {
+            return BotAuraState.hasWeaponCharge(bot);
+        }
+        if (skillId == Marksman.SNIPE) {
+            StatEffect effect = BotDamageModel.effectFor(skillId, bot.getLevel());
+            return effect != null && effect.getCooldown() > 0;
+        }
+        int enabler = BotAuraState.enablerFor(skillId);
+        return enabler == 0 || BotAuraState.isMorphedAs(bot, enabler);
+    }
+
+    private static BotAttackConfig.JobAttacks availableAttacks(Character bot, WeaponType weapon, long now) {
+        Map<Integer, Long> timers = nextSkillByBot.getOrDefault(bot.getId(), Map.of());
+        return BotAttackConfig.resolveAvailable(bot.getJob(), weapon, bot.getLevel(), profile -> {
+            int skillId = profile.skillFor(weapon);
+            return now >= timers.getOrDefault(skillId, 0L) && canCast(bot, skillId)
+                    && (!BotComboOrb.isFinisher(skillId) || BotComboOrb.finisherReady(bot));
+        });
     }
 
     private BotAttackDriver() {}
@@ -159,7 +175,7 @@ public final class BotAttackDriver {
     /* Release a despawned bot's cooldown timers so the maps don't grow unbounded. */
     public static void clearBot(int botId) {
         nextAttackByBot.remove(botId);
-        nextUltimateByBot.remove(botId);
+        nextSkillByBot.remove(botId);
         BotMesoBomb.clearBot(botId); // release the Pickpocket bag register + detonation cooldown
         BotShadowMeso.clearBot(botId); // release the Shadow Meso throw cooldown
         BotGroundMists.clearBot(botId); // release the Poison Mist recast timer
@@ -253,10 +269,9 @@ public final class BotAttackDriver {
         BotDebuffState status = BotDebuffState.of(bot);
         if (status != null && status.blocksAttack()) return false;
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks attacks = BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel());
+        BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, System.currentTimeMillis());
         AttackSelection selection = selectAttack(bot, weapon,
-                gateProfile(bot, attacks.single(), weapon), gateProfile(bot, attacks.aoe(), weapon),
-                gateProfile(bot, attacks.ultimate(), weapon), Choice.AUTO, System.currentTimeMillis());
+                attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO);
         return selection != null && selection.targets().contains(mob);
     }
 
@@ -279,8 +294,9 @@ public final class BotAttackDriver {
      * a boss's body widens only this box, never the arc.
      */
     public static Rectangle firingPositions(Character bot, Monster mob) {
+        if (bot == null) return null;
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackProfile profile = gateProfile(bot, primaryProfile(bot), weapon);
+        BotAttackProfile profile = primaryProfile(bot, weapon);
         if (profile == null || profile.route != BotAttackProfile.Route.RANGED) return null;
         Point target = mob.getPosition();
         int reachY = profile.reachY + bossYPad(mob);
@@ -292,11 +308,11 @@ public final class BotAttackDriver {
     }
 
     private static BotAttackProfile primaryProfile(Character bot) {
-        if (bot == null) {
-            return null;
-        }
-        WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks atks = BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel());
+        return bot == null ? null : primaryProfile(bot, BotAttack.resolveEquippedWeaponType(bot));
+    }
+
+    private static BotAttackProfile primaryProfile(Character bot, WeaponType weapon) {
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis());
         if (atks.single() != null) {
             return atks.single();
         }
@@ -310,7 +326,7 @@ public final class BotAttackDriver {
             return false;
         }
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks atks = BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel());
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis());
         return atks.aoe() != null || atks.ultimate() != null;
     }
 
@@ -349,35 +365,24 @@ public final class BotAttackDriver {
         }
 
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks atks = BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel());
-        // Every slot is gated up front, BEFORE the forced-slot existence checks: a skill that
-        // requires the 变身 morph / 海盗船 resolves to null while that exact aura is down (a real
-        // client refuses it untransformed, and a plain 变身 does not license a 超级变身 skill), so
-        // AUTO, `!bot attack` and `!bot attackaoe` all read one consistent picture of "which
-        // attacks does this bot have RIGHT NOW". The forced-choice checks below turn a null slot
-        // into an honest miss report instead of an illegal cast.
-        BotAttackProfile single = gateProfile(bot, atks.single(), weapon);
-        BotAttackProfile aoe = gateProfile(bot, atks.aoe(), weapon);
-        BotAttackProfile ultimate = gateProfile(bot, atks.ultimate(), weapon); // throttled full-map nuke, or null
-
-        // Forced slots must exist; AUTO needs at least one configured attack.
-        if (choice == Choice.SINGLE && single == null) {
-            return AttackResult.miss(bot.getJob() + " has no single-target attack"
-                    + (atks.single() != null ? " (requires its 变身/海盗船 aura)" : ""));
-        }
-        if (choice == Choice.AOE && aoe == null) {
-            return AttackResult.miss(bot.getJob() + " has no AoE attack"
-                    + (atks.aoe() != null ? " (requires its 变身/海盗船 aura)" : ""));
-        }
-        if (choice == Choice.ULTIMATE && ultimate == null) {
-            return AttackResult.miss(bot.getJob() + " has no ultimate attack"
-                    + (atks.ultimate() != null ? " (requires its 变身/海盗船 aura)" : ""));
-        }
-        if (choice != Choice.HEAL && single == null && aoe == null && ultimate == null) {
-            return AttackResult.miss("no attack for job " + bot.getJob() + " / weapon " + weapon);
+        BotAttackConfig.JobAttacks atks = force
+                ? BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel()) : availableAttacks(bot, weapon, now);
+        if (force) {
+            BotAttackProfile requested = switch (choice) {
+                case SINGLE -> atks.single();
+                case AOE -> atks.aoe();
+                case ULTIMATE -> atks.ultimate();
+                default -> throw new IllegalArgumentException("Unknown forced attack: " + choice);
+            };
+            if (requested == null) {
+                return AttackResult.miss(bot.getJob() + " has no " + choice + " attack");
+            }
+            if (!canCast(bot, requested.skillFor(weapon))) {
+                return AttackResult.miss(choice + " skill requires its combat state");
+            }
         }
 
-        AttackSelection selection = selectAttack(bot, weapon, single, aoe, ultimate, choice, now);
+        AttackSelection selection = selectAttack(bot, weapon, atks.single(), atks.aoe(), atks.ultimate(), choice);
         if (selection == null) {
             return AttackResult.miss("no targetable mobs within " + SEEK_RANGE + "px (none, or all on a separate ledge)");
         }
@@ -423,41 +428,59 @@ public final class BotAttackDriver {
 
         int facingMask = facingLeft ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         int skillId = profile.skillFor(weapon); // sword/axe & spear/pole-arm forms resolve here
+        Skill skill = skillId > 0 ? SkillFactory.getSkill(skillId) : null;
+        int level = bot.getLevel();
+        int skillLevel = BotDamageModel.skillLevelFor(skill, level);
+        StatEffect effect = skillLevel > 0 ? skill.getEffect(skillLevel) : null;
+        if (skillLevel == 0 && skillId > 0) skillLevel = 1;
         int bodyActionId = BotAttackData.actionFor(skillId, weapon); // skill's own keyframe if it overrides, else weapon's
+        BotDamageModel.DamageRange damageRange = BotDamageModel.attackRange(bot, weapon, profile.route, skillId, effect);
+        int baseLines = profile.linesFor(effect);
+        int shadowPercent = shadowPercent(bot, profile, skillId);
 
-        // Roll the profile's lines independently per mob; sum a total for the GM report.
-        // Shadow Partner mirrors each throw, so the client draws double the stars - match the packet.
-        // The line COUNT is the skill's own WZ attack count at the level this bot holds it, so a
-        // level-40 Bandit draws a partly-leveled Savage Blow and not the authored ceiling.
-        // Per line we roll against the class's WZ crit passive: a crit bumps the damage and is
-        // encoded NEGATIVE in the packet (BotAttackData.encodeCritLine) so the viewer renders a yellow
-        // crit and the mob recoils harder. We sum the real magnitude for the report; BotAttackEffects
-        // decodes the lines back before applying HP.
-        int linesPerMob = shadowDoubled(bot, profile.linesFor(bot.getLevel(), weapon));
+        int mirrorLines = shadowPercent > 0 ? Math.min(baseLines, BotAttackProfile.MAX_PACKET_HITS - baseLines) : 0;
+        int linesPerMob = baseLines + mirrorLines;
         // WEAKEN halves-ish the bot's output; DARKNESS makes the whole swing whiff (every line 0, so
         // the viewer renders a MISS). Both are null-safe no-ops when the bot has no debuffs.
         double outFactor = status != null ? status.outFactor() : 1.0;
         boolean whiff = status != null && status.whiffs();
         Map<Monster, List<Integer>> hits = new LinkedHashMap<>();
         int reported = 0;
+        Element element = skill == null ? Element.NEUTRAL : skill.getElement();
         for (Monster mob : targets) {
             List<Integer> lines = new ArrayList<>(linesPerMob);
-            for (int i = 0; i < linesPerMob; i++) {
+            boolean immune = mob.isBuffed(profile.route.immunity);
+            double elementFactor = elementFactor(mob, element);
+            if (!whiff && !immune && skillId == Paladin.HEAVENS_HAMMER && !mob.isBoss()) {
+                int damage = Math.max(0, mob.getHp() - 1);
+                lines.add(damage);
+                reported += damage;
+                hits.put(mob, lines);
+                continue;
+            }
+            for (int i = 0; i < baseLines; i++) {
                 if (whiff) {
                     lines.add(0); // MISS row - no damage applied downstream
                     continue;
                 }
-                int dmg = profile.rollDamage(bot.getLevel(), bot.getJob(), weapon);
-                if (outFactor < 1.0) {
-                    dmg = (int) Math.max(1, Math.round(dmg * outFactor));
-                }
-                if (BotAttackConfig.rollsCrit(bot.getJob(), bot.getLevel())) {
-                    dmg = (int) Math.round(dmg * BotAttackConfig.CRIT_MULTIPLIER);
+                int dmg = immune ? 1 : Math.max(1, (int) Math.round(damageRange.roll() * outFactor * elementFactor));
+                if (!immune && elementFactor > 0
+                        && (skillId == Marksman.SNIPE || BotAttackConfig.rollsCrit(bot.getJob(), level))) {
+                    if (skillId != Marksman.SNIPE) {
+                        dmg = (int) Math.round(dmg * BotAttackConfig.CRIT_MULTIPLIER);
+                    }
                     lines.add(BotAttackData.encodeCritLine(dmg)); // negative -> client shows a crit
                 } else {
                     lines.add(dmg);
                 }
                 reported += dmg;
+            }
+            for (int i = 0; i < mirrorLines; i++) {
+                int line = lines.get(i);
+                int mirrored = line == 0 ? 0
+                        : Math.max(1, BotAttackData.decodeDamageLine(line) * shadowPercent / 100);
+                lines.add(line < 0 ? BotAttackData.encodeCritLine(mirrored) : mirrored);
+                reported += mirrored;
             }
             hits.put(mob, lines);
         }
@@ -465,10 +488,12 @@ public final class BotAttackDriver {
         // A follow-up may only roll against targets whose main hit has already arrived.
         int jobId = bot.getJob().getId();
         int jobFamily = jobId / 100;
-        int followUpSkill = !whiff && weapon != null && (jobFamily == 1 || jobFamily == 3)
+        int followUpSkill = !whiff && weapon != null && skillId > 0 && BotSkillLevelGate.minLevelForSkill(skillId) <= 30
+                && bot.getJob().getJobTier() >= 2 && (jobFamily == 1 || jobFamily == 3)
                 ? BotFinalAttack.skillIdFor(jobId, weapon) : 0;
-        Consumer<Map<Monster, List<Integer>>> onLanded = followUpSkill == 0 ? null
-                : landed -> tryFinalAttack(bot, profile, weapon, followUpSkill, bodyActionId, facingMask, landed.keySet());
+        Consumer<Map<Monster, List<Integer>>> onLanded =
+                followUpSkill == 0 || level < BotSkillLevelGate.minLevelForSkill(followUpSkill) ? null
+                        : landed -> tryFinalAttack(bot, profile, weapon, followUpSkill, bodyActionId, facingMask, landed.keySet());
         // The recovery and combat ticks can both choose a cast. Claim the shared cooldown before broadcasting.
         long cooldownUntil = System.currentTimeMillis() + profile.cooldownMs;
         if (!force) {
@@ -478,12 +503,12 @@ public final class BotAttackDriver {
             if (!claimed) return AttackResult.miss("on cooldown");
         }
         BotAttackEffects.StrikeResult result = switch (profile.route) {
-            case CLOSE  -> BotAttackEffects.meleeStrike(bot, hits, skillId, profile.skillLevel,
+            case CLOSE  -> BotAttackEffects.meleeStrike(bot, hits, skillId, skillLevel,
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs, onLanded);
-            case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skillId, profile.skillLevel,
+            case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skillId, skillLevel,
                     BotAttackData.projectileFor(weapon, bot), bodyActionId, facingMask,
                     BotAttackData.speedFor(weapon, profile.speed), profile.hitDelayMs, onLanded);
-            case MAGIC  -> BotAttackEffects.magicStrike(bot, hits, skillId, profile.skillLevel,
+            case MAGIC  -> BotAttackEffects.magicStrike(bot, hits, skillId, skillLevel,
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs);
         };
         if (result == BotAttackEffects.StrikeResult.REJECTED) {
@@ -491,24 +516,26 @@ public final class BotAttackDriver {
             return AttackResult.miss("attack rejected by movement state");
         }
 
-        // The Fire/Ice Demon rider: the host's damage handler rolls the attack effect's own
-        // monster statuses per hit mob after a landed swing (AbstractDealDamageHandler's
-        // getMonsterStati branch - chance roll, then applyStatus with the effect's duration).
-        // Poison + Freeze ride the POISON/ICE_DEMON effect exactly as they do for a player;
-        // bosses are refused by applyStatus's own gate.
-        if (!whiff) {
-            BotDemonRider.apply(bot, skillId, hits);
-        }
-
         if (force) nextAttackByBot.put(botId, cooldownUntil);
-        if (selection.ultimate()) { // firing the throttled full-map nuke starts its long cooldown
-            nextUltimateByBot.put(botId, now + FULL_MAP_ULTIMATE_COOLDOWN_MS);
+        long skillCooldown = effect != null ? effect.getCooldown() * 1_000L : 0;
+        if (skillCooldown == 0 && selection.ultimate()) skillCooldown = FULL_MAP_ULTIMATE_COOLDOWN_MS;
+        if (skillCooldown > 0) {
+            nextSkillByBot.computeIfAbsent(botId, ignored -> new ConcurrentHashMap<>())
+                    .put(skillId, now + skillCooldown);
         }
         String label = targets.isEmpty() ? "Heal" : targets.size() > 1
                 ? targets.size() + " mobs (nearest '" + targets.get(0).getName() + "')"
                 : targets.get(0).getName();
         return result == BotAttackEffects.StrikeResult.PENDING ? AttackResult.pending(label, reported)
                 : AttackResult.hit(label, reported, result == BotAttackEffects.StrikeResult.KILLED);
+    }
+
+    private static double elementFactor(Monster target, Element element) {
+        if (element == null || element == Element.NEUTRAL) return 1.0;
+        ElementalEffectiveness effectiveness = target.getElementalEffectiveness(element);
+        if (effectiveness == ElementalEffectiveness.IMMUNE) return 0.0;
+        if (effectiveness == ElementalEffectiveness.STRONG) return 0.5;
+        return effectiveness == ElementalEffectiveness.WEAK ? 1.5 : 1.0;
     }
 
     private static void tryFinalAttack(Character bot, BotAttackProfile profile, WeaponType weapon, int skillId,
@@ -518,7 +545,7 @@ public final class BotAttackDriver {
 
         // This attack has not been broadcast yet. The target may have left reach during the main hit.
         Point position = bot.getPosition();
-        Rectangle box = reachBox(position, profile, weapon, facingMask == BotAttackData.FACING_LEFT_MASK);
+        Rectangle box = reachBox(position, profile, weapon, bot.getLevel(), facingMask == BotAttackData.FACING_LEFT_MASK);
         for (Monster mob : landed) {
             if (inReach(bot, position, box, profile, mob) && map.getMapObject(mob.getObjectId()) == mob
                     && PqActions.huntFilterAdmits(bot, mob)) {
@@ -535,7 +562,7 @@ public final class BotAttackDriver {
     // swing, not a firing position; aura gates, facing, AUTO profile and target cap are identical.
     private static AttackSelection selectAttack(Character bot, WeaponType weapon,
                                                  BotAttackProfile single, BotAttackProfile aoe,
-                                                 BotAttackProfile ultimate, Choice choice, long now) {
+                                                 BotAttackProfile ultimate, Choice choice) {
         BotAttackProfile primary = switch (choice) {
             case SINGLE -> single;
             case AOE -> aoe;
@@ -555,21 +582,20 @@ public final class BotAttackDriver {
         if (choice == Choice.HEAL) {
             boolean facingLeft = bot.isFacingLeft();
             List<Monster> undead = undeadOnly(mobsInReach(bot, botPos, candidates, primary, weapon, facingLeft));
-            return new AttackSelection(primary, cap(undead, primary.numAttacked), facingLeft, false);
+            return new AttackSelection(primary, cap(undead, maxTargets(bot, primary, weapon)), facingLeft, false);
         }
         Monster nearest = nearestMob(bot, botPos, candidates, primary, weapon);
         if (nearest == null) return null;
         boolean targetOnLeft = nearest.getPosition().x < botPos.x;
-        boolean facingLeft = targetOnLeft;
         BotAttackProfile profile = primary;
-        List<Monster> targets = null;
         if (choice == Choice.AUTO) {
             if (isClericVsUndead(bot, nearest)) {
                 profile = HEAL_PROFILE;
             } else {
-                boolean ultReady = ultimate != null && now >= nextUltimateByBot.getOrDefault(bot.getId(), 0L);
-                BotAttackProfile pack = ultReady ? ultimate : aoe;
-                if (pack != null) {
+                for (BotAttackProfile pack : new BotAttackProfile[]{ultimate, aoe}) {
+                    if (pack == null) continue;
+                    int limit = maxTargets(bot, pack, weapon);
+                    if (limit < 2) continue;
                     int packSkill = pack.skillFor(weapon);
                     boolean packFacingLeft = targetOnLeft != attacksBehind(packSkill);
                     List<Monster> packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
@@ -578,25 +604,36 @@ public final class BotAttackDriver {
                         packFacingLeft = !packFacingLeft;
                         packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
                     }
-                    if (packTargets.size() >= 2) {
-                        profile = pack;
-                        facingLeft = packFacingLeft;
-                        targets = packTargets;
+                    if (packTargets.size() >= 2 && (pack == ultimate
+                            || worthwhilePack(bot, botPos, nearest, primary, pack, weapon,
+                                    Math.min(packTargets.size(), limit), targetOnLeft))) {
+                        return new AttackSelection(pack, cap(packTargets, limit), packFacingLeft, pack == ultimate);
                     }
                 }
             }
-            if (!BotComboOrb.finisherReady(bot) && BotComboOrb.isFinisher(profile.skillFor(weapon))) {
-                profile = profile.numAttacked > 1 ? BotAttackProfile.meleeAoe(Warrior.SLASH_BLAST, 1)
-                        : BotAttackProfile.melee(Warrior.POWER_STRIKE, 1);
-                targets = null; // the replacement skill can have a different WZ box
-            }
         }
-        if (targets == null) {
-            facingLeft = targetOnLeft != attacksBehind(profile.skillFor(weapon));
-            targets = mobsInReach(bot, botPos, candidates, profile, weapon, facingLeft);
-        }
+        boolean facingLeft = targetOnLeft != attacksBehind(profile.skillFor(weapon));
+        List<Monster> targets = mobsInReach(bot, botPos, candidates, profile, weapon, facingLeft);
         if (profile == HEAL_PROFILE) targets = undeadOnly(targets);
-        return new AttackSelection(profile, cap(targets, profile.numAttacked), facingLeft, profile == ultimate);
+        return new AttackSelection(profile, cap(targets, maxTargets(bot, profile, weapon)), facingLeft, profile == ultimate);
+    }
+
+    private static int maxTargets(Character bot, BotAttackProfile profile, WeaponType weapon) {
+        return profile.mobsFor(BotDamageModel.effectFor(profile.skillFor(weapon), bot.getLevel()));
+    }
+
+    private static boolean worthwhilePack(Character bot, Point position, Monster nearest, BotAttackProfile single,
+                                          BotAttackProfile pack, WeaponType weapon, int targets, boolean targetOnLeft) {
+        int level = bot.getLevel();
+        int singleSkill = single.skillFor(weapon), packSkill = pack.skillFor(weapon);
+        StatEffect singleEffect = BotDamageModel.effectFor(singleSkill, level);
+        StatEffect packEffect = BotDamageModel.effectFor(packSkill, level);
+        if (single == pack || singleEffect == null || packEffect == null) return true;
+
+        boolean facing = targetOnLeft != attacksBehind(singleSkill);
+        if (!inReach(bot, position, reachBox(position, single, weapon, level, facing), single, nearest)) return true;
+
+        return pack.swingPower(packSkill, packEffect) * targets >= single.swingPower(singleSkill, singleEffect);
     }
 
     private static boolean isPirateMeleeAoe(int skillId) {
@@ -607,17 +644,15 @@ public final class BotAttackDriver {
         return skillId == Brawler.BACK_SPIN_BLOW;
     }
 
-    /*
-     * Double the damage lines while Shadow Partner is up, so the packet's line count matches the
-     * mirrored shadow the client draws (Lucky Seven 2->4, Avenger 1->2, Triple Throw 3->6). Gated
-     * on the buff being configured for the job (bot self-buffs are only shown, never registered,
-     * so getBuffedValue is always null here). Only the claw line carries Shadow Partner.
-     */
-    private static int shadowDoubled(Character bot, int baseLines) {
-        // 影子伙伴 is a 3rd-job skill (level 70+): a bot carrying the Hermit job below that has not
-        // unlocked it, so it must not get the doubled line count (which also inflates the damage).
-        return BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()).contains(Hermit.SHADOW_PARTNER)
-                ? baseLines * 2 : baseLines;
+    private static int shadowPercent(Character bot, BotAttackProfile profile, int skillId) {
+        if (profile.route != BotAttackProfile.Route.RANGED || !bot.getJob().isA(Job.HERMIT)
+                || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Hermit.SHADOW_PARTNER)
+                || !BotAuraState.isAuraLive(bot, Hermit.SHADOW_PARTNER)) {
+            return 0;
+        }
+        StatEffect shadow = BotDamageModel.effectFor(Hermit.SHADOW_PARTNER, bot.getLevel());
+        if (shadow == null) return 0;
+        return skillId == 0 ? shadow.getX() : shadow.getY();
     }
 
     private static boolean canUseHeal(Character bot) {
@@ -668,7 +703,7 @@ public final class BotAttackDriver {
     private static List<Monster> mobsInReach(Character bot, Point botPos, List<MapObject> candidates,
                                              BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
         List<Monster> found = new ArrayList<>();
-        Rectangle box = reachBox(botPos, profile, weapon, facingLeft);
+        Rectangle box = reachBox(botPos, profile, weapon, bot.getLevel(), facingLeft);
         for (MapObject mo : candidates) {
             Monster m = (Monster) mo;
             if (PqActions.huntFilterAdmits(bot, m) && inReach(bot, botPos, box, profile, m)) {
@@ -724,17 +759,19 @@ public final class BotAttackDriver {
      * character - mage AoE, Dragon Roar, Heaven's Hammer) keep both sides.
      */
     private static Rectangle reachBox(Character bot, BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
-        return reachBox(bot.getPosition(), profile, weapon, facingLeft);
+        return reachBox(bot.getPosition(), profile, weapon, bot.getLevel(), facingLeft);
     }
 
-    private static Rectangle reachBox(Point p, BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
+    private static Rectangle reachBox(Point p, BotAttackProfile profile, WeaponType weapon, int level, boolean facingLeft) {
         int skillId = profile.skillFor(weapon);
         boolean rearAttack = attacksBehind(skillId);
-        Rectangle wz = wzBox(skillId, profile.skillLevel, p, facingLeft);
-        if (wz != null && isPirateMeleeAoe(skillId)) {
-            // Keep Backspin's rear box and include the WZ edges: both skills end at foothold y=0,
-            // which Rectangle.contains would otherwise exclude for mobs standing level with the bot.
-            return new Rectangle(wz.x, wz.y, wz.width + 1, wz.height + 1);
+        StatEffect effect = BotDamageModel.effectFor(skillId, level);
+        Rectangle wz = effect == null ? null : effect.getAttackBox(p, facingLeft);
+        if (wz != null) {
+            // WZ includes both endpoints; Rectangle excludes its right/bottom edges. In
+            // particular, Brandish, Crusher and other attacks end exactly at foothold y=0.
+            wz = new Rectangle(wz.x, wz.y, wz.width + 1, wz.height + 1);
+            if (isPirateMeleeAoe(skillId)) return wz;
         }
 
         Rectangle box = (wz != null)
@@ -747,9 +784,12 @@ public final class BotAttackDriver {
                 && profile.route != BotAttackProfile.Route.RANGED
                 && isCentred(box, p.x);
 
-        // Projectiles (ranged/magic): swap the animation-sized WZ box for the profile's true reach so the
-        // attack lands at its real distance. Keep the surround shape for centred magic AoE, forward lane otherwise.
-        if (profile.route == BotAttackProfile.Route.RANGED || profile.route == BotAttackProfile.Route.MAGIC) {
+        // Ordinary projectiles may extend beyond their animation box. The gun's short cone
+        // attacks and torpedo use their actual WZ hit area.
+        boolean projectile = profile.route != BotAttackProfile.Route.CLOSE
+                && skillId != Gunslinger.INVISIBLE_SHOT && skillId != Outlaw.ICE_SPLITTER
+                && skillId != Corsair.BATTLESHIP_TORPEDO;
+        if (projectile) {
             box = new Rectangle(p.x - profile.reachX, p.y - profile.reachY,
                     profile.reachX * 2, profile.reachY * 2);
         }
@@ -758,19 +798,6 @@ public final class BotAttackDriver {
             box = clipForward(box, p.x, facingLeft != rearAttack);
         }
         return box;
-    }
-
-    /* The skill's WZ attack rectangle anchored at the bot and flipped for facing, or null. */
-    private static Rectangle wzBox(int skillId, int skillLevel, Point from, boolean facingLeft) {
-        if (skillId == 0) {
-            return null;
-        }
-        Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) {
-            return null;
-        }
-        StatEffect eff = skill.getEffect(Math.max(1, skillLevel));
-        return (eff != null) ? eff.getAttackBox(from, facingLeft) : null;
     }
 
     /* True when the box extends comparably to both sides of the bot (a surround attack). */
@@ -816,8 +843,8 @@ public final class BotAttackDriver {
         double bestSq = Double.MAX_VALUE;
         double bestReachSq = Double.MAX_VALUE;
         boolean rearAttack = attacksBehind(profile.skillFor(weapon));
-        Rectangle leftBox = reachBox(botPos, profile, weapon, true);
-        Rectangle rightBox = reachBox(botPos, profile, weapon, false);
+        Rectangle leftBox = reachBox(botPos, profile, weapon, bot.getLevel(), true);
+        Rectangle rightBox = reachBox(botPos, profile, weapon, bot.getLevel(), false);
         for (MapObject mo : candidates) {
             Monster m = (Monster) mo;
             Point mobPos = m.getPosition();

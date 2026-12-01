@@ -5,7 +5,6 @@ import org.gms.client.inventory.WeaponType;
 import org.gms.constants.skills.Archer;
 import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Bishop;
-import org.gms.constants.skills.Bowmaster;
 import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.ChiefBandit;
@@ -17,6 +16,7 @@ import org.gms.constants.skills.DragonKnight;
 import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.FPMage;
 import org.gms.constants.skills.FPWizard;
+import org.gms.constants.skills.Gunslinger;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Hero;
 import org.gms.constants.skills.Hunter;
@@ -37,9 +37,11 @@ import org.gms.constants.skills.Shadower;
 import org.gms.constants.skills.Sniper;
 import org.gms.constants.skills.Warrior;
 import org.gms.constants.skills.WhiteKnight;
+import org.gms.server.StatEffect;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile.magic;
 import static soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile.magicAoe;
@@ -62,8 +64,7 @@ import static soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile.rang
  * spear/pole-arm forms); the weapon-driven choices are the 1st-job rogue (claw vs dagger) and
  * the 1st-job pirate (knuckle vs gun).
  * Beginners (job 0) have no entry and fall through to a plain skill-0 weapon swing
- * (resolve's final fallback), rendering the weapon's own melee/ranged default. Damage is
- * fixed per line, no stat math.
+ * (resolve's final fallback), rendering the weapon's own default.
  */
 public final class BotAttackConfig {
 
@@ -85,26 +86,16 @@ public final class BotAttackConfig {
     private static final BotAttackProfile PIRATE_KNUCKLE_AOE = meleeAoe(Pirate.SOMERSAULT_KICK, 1);
     private static final BotAttackProfile PIRATE_GUN = ranged(Pirate.DOUBLE_SHOT, 2);
 
-    // Dragon/Dark Knight's main attack (spear or pole-arm form), used as both single and mob swing.
+    private static final BotAttackProfile MAGIC_BOLT = magic(Magician.ENERGY_BOLT, 1);
     private static final BotAttackProfile CRUSHER = meleeMultiVar(DragonKnight.SPEAR_CRUSHER, DragonKnight.POLE_ARM_CRUSHER, 3, 3);
 
     static {
         // ===== Warrior (melee) - 3rd/4th sword|axe and spear|pole-arm forms via *Var =====
         put(Job.WARRIOR,      melee(Warrior.POWER_STRIKE, 1),                              meleeAoe(Warrior.SLASH_BLAST, 1));
         put(Job.CRUSADER,     meleeVar(Crusader.SWORD_PANIC, Crusader.AXE_PANIC, 1),       meleeAoeVar(Crusader.SWORD_COMA, Crusader.AXE_COMA, 1));
-        put(Job.WHITEKNIGHT,  melee(WhiteKnight.CHARGE_BLOW, 1),                           null); // inherits Slash Blast
-        // Crusher is a single-target skill in v83, but players main it for mobbing, so the bot uses it as
-        // its primary AoE (3 mobs, 3 lines) in both the single and aoe slots; Dragon Roar is the throttled
-        // full-map ultimate. Bots are synthetic/visual, so the multi-target mob cap is a free choice here.
+        put(Job.WHITEKNIGHT,  null,                                                       meleeAoe(WhiteKnight.CHARGE_BLOW, 1));
         put(Job.DRAGONKNIGHT, CRUSHER, CRUSHER, meleeAoe(DragonKnight.DRAGON_ROAR, 1));
         put(Job.HERO,         melee(Hero.BRANDISH, 2),                                     null); // inherits Coma
-        // 圣域 is the paladin's throttled ultimate, not a sustained AoE: its WZ row carries
-        // mobCount 15 and a max-level cooltime of 20s - the same full-map-nuke family as the Dragon
-        // Roar / Genesis / Blizzard / Meteor Shower slots, which the driver holds to a separate long
-        // cooldown. Registered ONLY in the ultimate slot; the aoe slot stays null, so the pack
-        // attack falls back through the lineage to the Warrior-line Slash Blast (the paladin's own
-        // 120/121 ancestors register no AoE). In the aoe slot it would re-fire every swing cadence
-        // while its true cooldown runs.
         put(Job.PALADIN,      melee(Paladin.BLAST, 1),                                     null, meleeAoe(Paladin.HEAVENS_HAMMER, 1));
         // Dark Knight: no new attack - inherits Crusher (single + mob) + Dragon Roar ultimate from Dragon Knight.
 
@@ -123,11 +114,8 @@ public final class BotAttackConfig {
         // cast on purpose: neither skill has a Skill.wz action node, and the client's action
         // enum for those poses cannot be safely derived from the WZ order (the verified anchors
         // drift +4/+6/+7 between weapon classes), so both ride the same default Big Bang rides.
-        // The aoe slot is the Fire/Ice Demon (火凤球/冰凤球) - the sustained 2-3 mob strike the
-        // class mobs with (WZ mobCount 2, 3 at high levels), whose hit rider applies
-        // POISON+FREEZE (BotDemonRider, the host's own getMonsterStati branch).
-        put(Job.FP_ARCHMAGE,  magic(FPArchMage.PARALYZE, 1),  magicAoe(FPArchMage.FIRE_DEMON, 1), magicAoe(FPArchMage.METEOR_SHOWER, 1)); // inherits Explosion
-        put(Job.IL_ARCHMAGE,  magic(ILArchMage.CHAIN_LIGHTNING, 1), magicAoe(ILArchMage.ICE_DEMON, 1), magicAoe(ILArchMage.BLIZZARD, 1)); // inherits Ice Strike
+        put(Job.FP_ARCHMAGE,  magic(FPArchMage.PARALYZE, 1),  magicAoe(FPArchMage.FIRE_DEMON, 1), magicAoe(FPArchMage.METEOR_SHOWER, 1));
+        put(Job.IL_ARCHMAGE,  magic(ILArchMage.CHAIN_LIGHTNING, 1), magicAoe(ILArchMage.ICE_DEMON, 1), magicAoe(ILArchMage.BLIZZARD, 1));
         put(Job.BISHOP,       magic(Bishop.ANGEL_RAY, 1),     null, magicAoe(Bishop.GENESIS, 1));           // inherits Shining Ray
 
         // ===== Bowman (ranged) - weapon picks the projectile (bow->arrow, crossbow->bolt) =====
@@ -136,8 +124,8 @@ public final class BotAttackConfig {
         put(Job.CROSSBOWMAN,  null,                           rangedAoe(Crossbowman.IRON_ARROW, 1));
         put(Job.RANGER,       ranged(Ranger.STRAFE, 4),       rangedAoe(Ranger.ARROW_RAIN, 1));
         put(Job.SNIPER,       ranged(Sniper.STRAFE, 4),       rangedAoe(Sniper.ARROW_ERUPTION, 1));
-        put(Job.BOWMASTER,    ranged(Bowmaster.HURRICANE, 1), null); // inherits Arrow Rain
-        put(Job.MARKSMAN,     ranged(Marksman.SNIPE, 1),      rangedAoe(Marksman.PIERCING_ARROW, 1)); // single inherits Arrow Eruption; Piercing Arrow is the 4th-job mobbing shot (WZ mobCount 4)
+        // Bowmasters keep Strafe until the bot can sustain Hurricane's key-down attack.
+        put(Job.MARKSMAN,     ranged(Marksman.SNIPE, 1),      rangedAoe(Marksman.PIERCING_ARROW, 1));
 
         // ===== Thief - claw (stars/ranged) vs dagger (melee); 1st-job rogue seeded in resolve =====
         put(Job.HERMIT,       null,                           rangedAoe(Hermit.AVENGER, 1));        // claw: inherits Lucky Seven
@@ -147,23 +135,12 @@ public final class BotAttackConfig {
         put(Job.SHADOWER,     melee(Shadower.ASSASSINATE, 3), meleeAoe(Shadower.BOOMERANG_STEP, 2));
 
         // ===== Pirate - brawler (knuckle, melee) vs gunslinger (gun, ranged) =====
-        // The two lines diverge at 2nd job and never meet again, so both are registered in full.
-        // Weapon only refines the render (knuckle = melee swing, gun = ranged shot with bullets).
-        // 1st job (Pirate 500) is weapon-driven like the 1st-job rogue; see PIRATE_KNUCKLE below.
-        // Brawler line - knuckle melee
         put(Job.BRAWLER,      melee(Brawler.DOUBLE_UPPERCUT, 2), meleeAoe(Brawler.BACK_SPIN_BLOW, 1, 3));
         put(Job.MARAUDER,     melee(Marauder.ENERGY_BLAST, 1),   meleeAoe(Marauder.SHOCKWAVE, 1));
-        put(Job.BUCCANEER,    melee(Buccaneer.BARRAGE, 6),       meleeAoe(Buccaneer.DEMOLITION, 6));
-        // Gunslinger line - gun ranged. A gunner only shows a flying bullet when the skill's Skill.wz
-        // entry carries a "ball" node. The line's own single-target attacks - Invisible Shot (5201001,
-        // the literal "invisible" shot) and Rapid Fire (5221004) - ship none, so firing them showed the
-        // pose and damage but no projectile. Every slot here uses a ball-bearing ACTIVE attack instead:
-        // Double Shot / Burst Fire / Battleship Cannon / Battleship Torpedo. Passive & summon skills
-        // (Gun Booster, Wings, Octopus, Gaviota, Battleship, Maple Warrior, Elemental Boost, Wrath of
-        // the Octopi) are never valid: they have no attack and no ball.
-        put(Job.GUNSLINGER,   ranged(Pirate.DOUBLE_SHOT, 2),           null); // Double Shot (ball) inherits as the single
-        put(Job.OUTLAW,       null,                                    rangedAoe(Outlaw.BURST_FIRE, 3)); // inherits Double Shot single
-        put(Job.CORSAIR,      ranged(Corsair.BATTLESHIP_CANNON, 1),    rangedAoe(Corsair.BATTLESHIP_TORPEDO, 3)); // Cannon / Torpedo (ball)
+        put(Job.BUCCANEER,    melee(Buccaneer.BARRAGE, 6),       meleeAoe(Buccaneer.DRAGON_STRIKE, 1));
+        put(Job.GUNSLINGER,   PIRATE_GUN,                       rangedAoe(Gunslinger.INVISIBLE_SHOT, 1));
+        put(Job.OUTLAW,       ranged(Outlaw.BURST_FIRE, 3),     rangedAoe(Outlaw.ICE_SPLITTER, 1));
+        put(Job.CORSAIR,      ranged(Corsair.BATTLESHIP_CANNON, 4), rangedAoe(Corsair.BATTLESHIP_TORPEDO, 1));
     }
 
     private BotAttackConfig() {}
@@ -207,39 +184,39 @@ public final class BotAttackConfig {
         BY_JOB.put(job, new JobAttacks(single, aoe, ultimate));
     }
 
-    /**
-     * Whether {@code level} has unlocked every skill this entry can render. Checked per skill (not
-     * per entry) because several entries deliberately hold a later tier's attack (Hero's Brandish
-     * under HERO, Bowmaster's Hurricane, Buccaneer's Barrage); keying the floor on the entry id
-     * would let a level-70 Hero keep a 4th-job attack.
-     */
-    private static boolean admitsAttacks(int level, JobAttacks atks) {
-        for (BotAttackProfile p : new BotAttackProfile[]{atks.single(), atks.aoe(), atks.ultimate()}) {
-            if (p != null && level < BotSkillLevelGate.minLevelForSkill(p.skillId)) {
-                return false;
-            }
-        }
-        return true;
+    private static boolean unlocked(BotAttackProfile profile, WeaponType weapon, int level) {
+        if (profile == null) return false;
+        int skillId = profile.skillFor(weapon);
+        int floor = BotSkillLevelGate.minLevelForSkill(skillId);
+        // The first point goes into Energy Bolt, which is Magic Claw's prerequisite.
+        return level >= (skillId == Magician.MAGIC_CLAW ? floor + 1 : floor);
     }
 
-    /*
-     * The bot's effective {single, aoe, ultimate} attacks: the most advanced of each across its
-     * lineage (highest job id wins, which is also the highest tier within a branch). Because the
-     * three roles resolve independently, a class can carry a mid-tier mob spell inherited from an
-     * earlier job (Bishop's Shining Ray, the arch-mages' Ice Strike / Explosion) alongside the
-     * ultimate it introduces itself. 1st-job rogues get their basic seeded from the weapon. Any
-     * field may be null.
-     *
-     * <p>Every slot is gated by the bot's LEVEL: a skill whose own job tier the level has not
-     * unlocked counts as absent, so the lineage falls back to the best attack the level really has
-     * (a level-40 Chief Bandit keeps Savage Blow, not Band of Thieves).</p>
-     */
     public static JobAttacks resolve(Job job, WeaponType weapon, int level) {
+        return resolve(job, weapon, level, profile -> true, false);
+    }
+
+    static JobAttacks resolveAvailable(Job job, WeaponType weapon, int level, Predicate<BotAttackProfile> available) {
+        return resolve(job, weapon, level, available, true);
+    }
+
+    private static JobAttacks resolve(Job job, WeaponType weapon, int level, Predicate<BotAttackProfile> available,
+                                      boolean compareStrength) {
         if (job == null) {
             return new JobAttacks(null, null, null);
         }
 
         BotAttackProfile single = null, aoe = null, ultimate = null;
+        if (level >= BotSkillLevelGate.minLevelForJob(job.getJobNiche() * 100)) {
+            if (job.isA(Job.THIEF)) {
+                single = weapon == WeaponType.CLAW ? ROGUE_CLAW : ROGUE_DAGGER;
+            } else if (job.isA(Job.PIRATE)) {
+                single = weapon == WeaponType.GUN ? PIRATE_GUN : PIRATE_KNUCKLE;
+                aoe = weapon == WeaponType.KNUCKLE ? PIRATE_KNUCKLE_AOE : null;
+            } else if (job.isA(Job.MAGICIAN)) {
+                single = MAGIC_BOLT;
+            }
+        }
         int bestSingleId = -1, bestAoeId = -1, bestUltId = -1;
         for (Map.Entry<Job, JobAttacks> entry : BY_JOB.entrySet()) {
             Job j = entry.getKey();
@@ -247,36 +224,19 @@ public final class BotAttackConfig {
                 continue;
             }
             JobAttacks a = entry.getValue();
-            // The level gate is per SKILL, not per entry - see admitsAttacks.
-            if (!admitsAttacks(level, a)) {
-                continue;
-            }
-            if (a.single() != null && j.getId() > bestSingleId) {
+            if (j.getId() > bestSingleId && unlocked(a.single(), weapon, level) && available.test(a.single())
+                    && (!compareStrength || keepsSingleDamage(a.single(), single, weapon, level))) {
                 single = a.single();
                 bestSingleId = j.getId();
             }
-            if (a.aoe() != null && j.getId() > bestAoeId) {
+            if (j.getId() > bestAoeId && unlocked(a.aoe(), weapon, level) && available.test(a.aoe())
+                    && (!compareStrength || a.aoe().mobsFor(BotDamageModel.effectFor(a.aoe().skillFor(weapon), level)) > 1)) {
                 aoe = a.aoe();
                 bestAoeId = j.getId();
             }
-            if (a.ultimate() != null && j.getId() > bestUltId) {
+            if (j.getId() > bestUltId && unlocked(a.ultimate(), weapon, level) && available.test(a.ultimate())) {
                 ultimate = a.ultimate();
                 bestUltId = j.getId();
-            }
-        }
-
-        // 1st-job rogues aren't in the table: their weapon decides the basic attack. Advanced
-        // thief jobs are weapon-committed and registered, so this only fills the unadvanced gap.
-        if (single == null && job.isA(Job.THIEF)) {
-            single = (weapon == WeaponType.CLAW) ? ROGUE_CLAW : ROGUE_DAGGER;
-        }
-
-        // 1st-job pirates fork the same way (knuckle = melee, gun = ranged); see PIRATE_KNUCKLE.
-        if (single == null && job.isA(Job.PIRATE)) {
-            single = (weapon == WeaponType.GUN) ? PIRATE_GUN : PIRATE_KNUCKLE;
-            if (aoe == null && weapon == WeaponType.KNUCKLE
-                    && level >= BotSkillLevelGate.minLevelForSkill(Pirate.SOMERSAULT_KICK)) {
-                aoe = PIRATE_KNUCKLE_AOE;
             }
         }
 
@@ -287,5 +247,20 @@ public final class BotAttackConfig {
             single = BotAttackProfile.basicSwing();
         }
         return new JobAttacks(single, aoe, ultimate);
+    }
+
+    private static boolean keepsSingleDamage(BotAttackProfile candidate, BotAttackProfile previous,
+                                             WeaponType weapon, int level) {
+        if (previous == null || previous == candidate || candidate.route != previous.route) return true;
+        int skill = candidate.skillFor(weapon);
+        if (skill == Marksman.SNIPE || skill == Shadower.ASSASSINATE || BotComboOrb.isFinisher(skill)
+                || BotAuraState.isAttackEnablerSkill(skill)) return true;
+        int previousSkill = previous.skillFor(weapon);
+        StatEffect effect = BotDamageModel.effectFor(skill, level);
+        StatEffect previousEffect = BotDamageModel.effectFor(previousSkill, level);
+        if (effect == null || previousEffect == null) return true;
+
+        return candidate.swingPower(skill, effect) * previous.cooldownMs
+                >= previous.swingPower(previousSkill, previousEffect) * candidate.cooldownMs;
     }
 }

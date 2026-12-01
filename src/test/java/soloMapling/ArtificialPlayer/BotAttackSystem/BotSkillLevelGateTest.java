@@ -100,23 +100,26 @@ class BotSkillLevelGateTest {
     @Test
     void aPinnedThirdJobAtLobbyLevelHitsInTheSecondJobBand() {
         assertEquals(2, BotSkillLevelGate.tierForLevel(38), "level 38 is a 2nd-job level");
-        // Raw tier 3 (the job the bot actually holds) must still be capped to the 2nd-job band:
-        // 171..443 with the level ramp (1 + 38/250), then halved, is 98..255 per line.
-        for (int i = 0; i < 200; i++) {
-            int line = BotDamageModel.rollLine(3, 38, BotDamageModel.PLAIN_SWING_PERCENT);
-            assertTrue(line >= 98 && line <= 255,
-                    "a level-38 3rd-job swing must roll in the 2nd-job band, got " + line);
-        }
+        assertEquals(BotDamageModel.physicalRange(2, 38, 100), BotDamageModel.physicalRange(3, 38, 100));
     }
 
     /** A genuine 4th-job bot (level 130) keeps its own band - the cap must not flatten everyone. */
     @Test
     void aRealFourthJobberKeepsItsOwnBand() {
-        // 1098..2549 with the level ramp (1 + 130/250), then halved, is 834..1937 per line.
-        for (int i = 0; i < 200; i++) {
-            int line = BotDamageModel.rollLine(4, 130, BotDamageModel.PLAIN_SWING_PERCENT);
-            assertTrue(line >= 834 && line <= 1937,
-                    "level-130 4th-job swing stays in the 4th-job band, got " + line);
+        var fourth = BotDamageModel.physicalRange(4, 130, 100);
+        var third = BotDamageModel.physicalRange(3, 130, 100);
+        assertTrue(fourth.min() > third.min());
+        assertEquals(BotDamageModel.physicalRange(3, 119, 100), third);
+    }
+
+    @Test
+    void anUnchangedAttackGrowsSmoothlyAcrossAdvancement() {
+        for (int tier = 2; tier <= 4; tier++) {
+            int previousLevel = BotSkillLevelGate.maxLevelForTier(tier - 1);
+            var before = BotDamageModel.physicalRange(tier - 1, previousLevel, 100);
+            var after = BotDamageModel.physicalRange(tier, previousLevel + 1, 100);
+            assertTrue(after.max() > before.max());
+            assertTrue(after.max() < before.max() * 1.05);
         }
     }
 

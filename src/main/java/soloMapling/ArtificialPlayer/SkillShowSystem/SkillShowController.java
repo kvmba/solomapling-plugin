@@ -134,19 +134,20 @@ public final class SkillShowController {
         int bodyActionId = BotAttackData.actionFor(skill, weapon);
         List<Integer> damage = new ArrayList<>(lines);
         for (int i = 0; i < lines; i++) {
-            int dmg = profile.rollDamage(bot.getLevel(), bot.getJob(), weapon);
+            int dmg = profile.rollDamage(bot, weapon);
             damage.add(BotAttackConfig.rollsCrit(bot.getJob(), bot.getLevel())
                     ? BotAttackData.encodeCritLine(dmg) : dmg);
         }
         Map<Monster, List<Integer>> hits = new LinkedHashMap<>();
         hits.put(staged, damage);
+        int skillLevel = profile.skillLevelFor(bot.getLevel(), weapon);
         switch (profile.route) {
-            case CLOSE -> BotAttackEffects.meleeStrike(bot, hits, skill, profile.skillLevel,
+            case CLOSE -> BotAttackEffects.meleeStrike(bot, hits, skill, skillLevel,
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs);
-            case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skill, profile.skillLevel,
+            case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skill, skillLevel,
                     BotAttackData.projectileFor(weapon, bot), bodyActionId, facingMask,
                     BotAttackData.speedFor(weapon, profile.speed), profile.hitDelayMs);
-            case MAGIC -> BotAttackEffects.magicStrike(bot, hits, skill, profile.skillLevel,
+            case MAGIC -> BotAttackEffects.magicStrike(bot, hits, skill, skillLevel,
                     bodyActionId, facingMask, profile.speed, profile.hitDelayMs);
         }
     }

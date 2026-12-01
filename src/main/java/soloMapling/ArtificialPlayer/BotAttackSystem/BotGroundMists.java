@@ -70,11 +70,8 @@ public final class BotGroundMists {
         if (skill == null) {
             return null;
         }
-        // Level derives from the bot's SP budget (BotShadowMeso's rule): learnable the day 3rd job
-        // opens (70), then 3 SP per level. Ambient bots never register skills server-side, so
-        // reading getSkillLevel here (the companion's own proof-of-purchase) would lock every
-        // ambient F/P mage out of its signature cloud - the derivation lets the whole job show it.
-        int level = Math.max(1, Math.min(skill.getMaxLevel(), Math.max(1, (bot.getLevel() - 70) * 3)));
+        int level = BotDamageModel.skillLevelFor(skill, bot.getLevel());
+        if (level == 0) return null;
         long now = System.currentTimeMillis();
         Long next = NEXT_MIST_BY_BOT.get(bot.getId());
         if (next != null && now < next) {
@@ -99,13 +96,13 @@ public final class BotGroundMists {
             return null; // nothing to poison - let the regular swing handle targeting
         }
 
-        // The cast's cosmetic damage, one line per mob - the host's mist cast is a magic
-        // attack first (the cloud is the aftermath); bot damage reads like every other swing.
+        // The host's mist cast is a magic strike first; the cloud supplies the later poison ticks.
+        BotDamageModel.DamageRange damage = BotDamageModel.attackRange(bot, null,
+                BotAttackProfile.Route.MAGIC, FPMage.POISON_MIST, effect);
         Map<Integer, List<Integer>> mobDamage = new LinkedHashMap<>();
         int total = 0;
         for (Monster mob : targets) {
-            int dmg = BotDamageModel.rollLine(bot.getJob().getJobTier(), bot.getLevel(),
-                    BotDamageModel.skillPercent(FPMage.POISON_MIST, bot.getLevel()));
+            int dmg = BotAttackEffects.limitDamage(mob, damage.roll(), BotAttackProfile.Route.MAGIC);
             mobDamage.put(mob.getObjectId(), List.of(dmg));
             total += dmg;
         }
@@ -131,7 +128,8 @@ public final class BotGroundMists {
         // Land the cast's damage through the ordinary external-hit path (kill / EXP / loot).
         boolean killed = false;
         for (Monster mob : targets) {
-            if (BotAttackEffects.applyExternalHit(bot, mob, mobDamage.get(mob.getObjectId()).get(0))) {
+            if (BotAttackEffects.applyExternalHit(bot, mob, mobDamage.get(mob.getObjectId()).get(0),
+                    BotAttackProfile.Route.MAGIC)) {
                 killed = true;
             }
         }

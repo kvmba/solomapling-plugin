@@ -203,7 +203,7 @@ class BotAuraStateTest {
         assertEquals(Marauder.TRANSFORMATION, BotAuraState.enablerFor(Marauder.SHOCKWAVE));
         assertEquals(ThunderBreaker.TRANSFORMATION, BotAuraState.enablerFor(ThunderBreaker.SHOCK_WAVE));
         assertEquals(Buccaneer.SUPER_TRANSFORMATION, BotAuraState.enablerFor(Buccaneer.DEMOLITION));
-        assertEquals(Buccaneer.SUPER_TRANSFORMATION, BotAuraState.enablerFor(Buccaneer.DRAGON_STRIKE));
+        assertEquals(0, BotAuraState.enablerFor(Buccaneer.DRAGON_STRIKE));
         assertEquals(Corsair.BATTLE_SHIP, BotAuraState.enablerFor(Corsair.BATTLESHIP_CANNON));
         assertEquals(Corsair.BATTLE_SHIP, BotAuraState.enablerFor(Corsair.BATTLESHIP_TORPEDO));
         // Aura-free attacks map to nothing.

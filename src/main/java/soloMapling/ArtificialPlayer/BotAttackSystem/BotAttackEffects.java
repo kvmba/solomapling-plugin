@@ -14,9 +14,9 @@ import org.gms.constants.skills.Bishop;
 import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.FPWizard;
-import org.gms.constants.skills.Hunter;
 import org.gms.constants.skills.Magician;
 import org.gms.constants.skills.Marauder;
+import org.gms.constants.skills.Paladin;
 import org.gms.constants.skills.Ranger;
 import org.gms.constants.skills.Sniper;
 import org.gms.net.packet.Packet;
@@ -112,7 +112,8 @@ public final class BotAttackEffects {
         }
         Packet packet = PacketCreator.closeRangeAttack(bot, skillId, skillLevel, facingMask,
                 numAttackedAndDamage(hits), toTargets(hits), speed, bodyActionId, 0);
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, ImpactTiming.FIXED, onLanded);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, ImpactTiming.FIXED,
+                MonsterStatus.WEAPON_IMMUNITY, onLanded);
     }
 
     /* Ranged version (bow/crossbow/gun/claw): like melee, plus the flying projectile. */
@@ -136,7 +137,8 @@ public final class BotAttackEffects {
             default -> ItemConstants.isArrow(projectile) || ItemConstants.isThrowingStar(projectile)
                     ? ImpactTiming.PROJECTILE : ImpactTiming.IMMEDIATE;
         };
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing, onLanded);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing,
+                MonsterStatus.WEAPON_IMMUNITY, onLanded);
     }
 
     /*
@@ -158,7 +160,8 @@ public final class BotAttackEffects {
                     ImpactTiming.PROJECTILE;
             default -> ImpactTiming.IMMEDIATE;
         };
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing, null);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing,
+                MonsterStatus.MAGIC_IMMUNITY, null);
     }
 
     private static boolean notReady(Character bot, Map<Monster, List<Integer>> hits, boolean allowEmpty) {
@@ -183,6 +186,7 @@ public final class BotAttackEffects {
 
     private static StrikeResult broadcastAndApply(Character bot, Packet packet, Map<Monster, List<Integer>> hits,
                                                  int skillId, short hitDelay, int bodyActionId, ImpactTiming timing,
+                                                 MonsterStatus immunity,
                                                  Consumer<Map<Monster, List<Integer>>> onLanded) {
         MapleMap map = bot.getMap();
         if (!GCMovement.broadcastActiveAttack(bot, packet, BotAttackData.animationDurationMs(bodyActionId))) {
@@ -194,10 +198,10 @@ public final class BotAttackEffects {
         }
         if (timing == ImpactTiming.IMMEDIATE) {
             // Unchanged routes still apply HP now and request the host's delayed hit pose.
-            return applyHits(bot, map, hits, skillId, hitDelay, onLanded);
+            return applyHits(bot, map, hits, skillId, hitDelay, immunity, onLanded);
         }
         if (timing == ImpactTiming.FIXED) {
-            BotTiming.after(hitDelay, () -> landDelayed(bot, map, hits, skillId, onLanded));
+            BotTiming.after(hitDelay, () -> landDelayed(bot, map, hits, skillId, immunity, onLanded));
         } else {
             int originX = bot.getPosition().x;
             boolean singleTarget = hits.size() == 1;
@@ -205,13 +209,14 @@ public final class BotAttackEffects {
                 int distance = Math.abs(mob.getPosition().x - originX);
                 int flightMs = Math.ceilDiv(distance * 1_000, PROJECTILE_SPEED_PX_PER_SECOND);
                 Map<Monster, List<Integer>> target = singleTarget ? hits : Map.of(mob, lines);
-                BotTiming.after(hitDelay + flightMs, () -> landDelayed(bot, map, target, skillId, onLanded));
+                BotTiming.after(hitDelay + flightMs, () -> landDelayed(bot, map, target, skillId, immunity, onLanded));
             });
         }
         return StrikeResult.PENDING;
     }
 
     private static void landDelayed(Character bot, MapleMap map, Map<Monster, List<Integer>> hits, int skillId,
+                                    MonsterStatus immunity,
                                     Consumer<Map<Monster, List<Integer>>> onLanded) {
         // A defeated bot stays on the field, and a despawn can leave getMap() pointing at it.
         if (!bot.isAlive() || bot.getMap() != map || map.getMapObject(bot.getObjectId()) != bot) {
@@ -226,7 +231,7 @@ public final class BotAttackEffects {
             }
         }
         if (!liveHits.isEmpty()) {
-            applyHits(bot, map, liveHits, skillId, (short) 0, onLanded);
+            applyHits(bot, map, liveHits, skillId, (short) 0, immunity, onLanded);
         }
     }
 
@@ -235,8 +240,10 @@ public final class BotAttackEffects {
     }
 
     private static StrikeResult applyHits(Character bot, MapleMap map, Map<Monster, List<Integer>> hits, int skillId,
-                                          short hitDelay, Consumer<Map<Monster, List<Integer>>> onLanded) {
+                                          short hitDelay, MonsterStatus immunity,
+                                          Consumer<Map<Monster, List<Integer>>> onLanded) {
         boolean anyKilled = false;
+        Map<Monster, List<Integer>> landedHits = hits;
         Point backspinOrigin = skillId == Brawler.BACK_SPIN_BLOW ? bot.getPosition() : null;
         Point backspinDestination = null;
         double farthestDistanceSq = 0;
@@ -244,14 +251,30 @@ public final class BotAttackEffects {
             Monster mob = hit.getKey();
             int total = 0;
             int hitDamage = 0;
-            for (int line : hit.getValue()) {
-                int damage = BotAttackData.decodeDamageLine(line); // crit lines arrive negative-encoded
+            boolean immune = mob.isBuffed(immunity);
+            List<Integer> lines = hit.getValue();
+            List<Integer> appliedLines = lines;
+            for (int i = 0; i < lines.size(); i++) {
+                int damage = BotAttackData.decodeDamageLine(lines.get(i)); // crit lines arrive negative-encoded
+                if (immune && damage > 1) {
+                    if (appliedLines == lines) appliedLines = new ArrayList<>(lines);
+                    damage = 1;
+                    appliedLines.set(i, damage);
+                }
                 total += damage;
                 hitDamage = Math.max(hitDamage, damage);
             }
             // Capture the contact point before damage can kill or displace this target.
             Point contact = backspinOrigin != null && hitDamage > 0 && mob.isAlive() ? mob.getPosition() : null;
             StrikeResult result = applyDamageAndLoot(bot, map, mob, total, hitDamage, hitDelay, skillId);
+            // A shield or a quest gate may change after the packet has gone out. Procs read
+            // what landed; keep the original hit map when nothing changed.
+            boolean landed = hitDamage > 0 && result != StrikeResult.REJECTED;
+            if (!landed || appliedLines != lines) {
+                if (landedHits == hits) landedHits = new LinkedHashMap<>(hits);
+                if (landed) landedHits.put(mob, appliedLines);
+                else landedHits.remove(mob);
+            }
             if (result == StrikeResult.KILLED) {
                 anyKilled = true;
             }
@@ -266,15 +289,15 @@ public final class BotAttackEffects {
         if (backspinDestination != null) GCMovement.displaceOnHit(bot, map, backspinDestination);
         // A landed swing charges a brawler's energy bar (the host adds 102 per mob hit in its own
         // handler). No-op for every other job, so the ordinary bot pays one job check per strike.
-        BotEnergyCharge.onAttackLanded(bot, hits.size());
+        BotEnergyCharge.onAttackLanded(bot, landedHits.size());
         // Same idiom for the warrior's 斗气连击 orbs: each landed swing gains one orb until the WZ
         // cap (a finisher instead consumes the ring), so a comboed bot's orb ring grows and lapses
         // like a real player's. No-op for every job without the combo buff.
-        BotComboOrb.onAttackLanded(bot, skillId);
-        // The 独行客 pair: with Pickpocket rolled, scatter the meso bags the host's own damage
-        // handler would drop for these lines (BotMesoBomb also owns their later detonation).
-        BotMesoBomb.onAttackLanded(bot, skillId, hits);
-        if (onLanded != null) onLanded.accept(hits);
+        if (!landedHits.isEmpty()) {
+            BotComboOrb.onAttackLanded(bot, skillId);
+            BotMesoBomb.onAttackLanded(bot, skillId, landedHits);
+            if (onLanded != null) onLanded.accept(landedHits);
+        }
         return anyKilled ? StrikeResult.KILLED : StrikeResult.HIT;
     }
 
@@ -299,6 +322,7 @@ public final class BotAttackEffects {
             return false;
         }
         // Level 0 (the skill somehow gone) still yields a well-formed packet: no skill is written.
+        damage = limitDamage(mob, damage, BotAttackProfile.Route.CLOSE);
         int skillLevel = bot.getSkillLevel(Marauder.ENERGY_CHARGE);
         int skill = skillLevel > 0 ? Marauder.ENERGY_CHARGE : 0;
         // Energy Blast has its own keyframe ("eburster", the pirate line's punch), so the weapon
@@ -315,16 +339,26 @@ public final class BotAttackEffects {
         return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0, skill) == StrikeResult.KILLED;
     }
 
-    /*
-     * Public entry for a non-driver bot attack (a summon's periodic strike): apply this damage on
-     * {@code target} through the same kill/EXP/loot path every other bot hit uses. The summon's own
-     * SUMMON_ATTACK packet is broadcast by its caller; this only lands the damage.
-     */
+    /** The caller of a special attack has already sent its own packet. */
     public static boolean applyExternalHit(Character bot, Monster target, int damage) {
+        return applyExternalHit(bot, target, damage, BotAttackProfile.Route.CLOSE);
+    }
+
+    /** Match the host's summon handler, which sends summon strikes directly to the damage path. */
+    public static boolean applySummonHit(Character bot, Monster target, int damage) {
+        return applyExternalHit(bot, target, damage, null);
+    }
+
+    public static boolean applyExternalHit(Character bot, Monster target, int damage, BotAttackProfile.Route route) {
         if (bot == null || bot.getMap() == null || target == null || !target.isAlive() || damage <= 0) {
             return false;
         }
-        return applyDamageAndLoot(bot, bot.getMap(), target, damage, damage, (short) 0, 0) == StrikeResult.KILLED;
+        int applied = route == null ? damage : limitDamage(target, damage, route);
+        return applyDamageAndLoot(bot, bot.getMap(), target, applied, applied, (short) 0, 0) == StrikeResult.KILLED;
+    }
+
+    static int limitDamage(Monster target, int damage, BotAttackProfile.Route route) {
+        return damage > 0 && target.isBuffed(route.immunity) ? 1 : damage;
     }
 
     private static void applySurvivingHitEffects(Character bot, Monster target, int hitDamage,
@@ -333,14 +367,14 @@ public final class BotAttackEffects {
             return;
         }
         target.showHitReaction(bot, hitDamage, hitDelay);
-        if (skillId != Hunter.ARROW_BOMB || !target.isAlive()) {
+        if (skillId <= 0 || !target.isAlive()) {
             return;
         }
         Skill skill = SkillFactory.getSkill(skillId);
         StatEffect effect = BotDamageModel.effectFor(skill, bot.getLevel());
-        if (effect != null && effect.makeChanceResult()) {
+        if (effect != null && !effect.getMonsterStati().isEmpty() && effect.makeChanceResult()) {
             target.applyStatus(bot, new MonsterStatusEffect(effect.getMonsterStati(), skill, null, false),
-                    false, effect.getDuration());
+                    effect.isPoison(), effect.getDuration());
         }
     }
 
@@ -353,14 +387,20 @@ public final class BotAttackEffects {
             return StrikeResult.REJECTED;
         }
         boolean purification = mapId == EllinPqData.FROG_ROOM;
-        if (purification || AriantPqData.isArena(mapId)) {
-            // Another hit can make it catchable during this swing's flight. Recheck under the
-            // host's damage lock and keep at least 1 HP even when the rolled damage is lethal.
+        boolean captureRoom = purification || AriantPqData.isArena(mapId);
+        boolean hammer = skillId == Paladin.HEAVENS_HAMMER && !target.isBoss();
+        if (captureRoom || hammer) {
+            // Another hit can lower HP during flight. Recheck under the damage lock and leave at
+            // least 1 HP, even when the rolled damage is lethal.
             target.lockMonster();
             try {
-                boolean canWeaken = purification ? EllinPqData.canWeaken(target) : AriantPqData.canWeaken(target);
+                boolean canWeaken = !captureRoom
+                        || (purification ? EllinPqData.canWeaken(target) : AriantPqData.canWeaken(target));
                 if (!canWeaken || (backspin && !isLiveTarget(map, target))) {
                     return StrikeResult.REJECTED;
+                }
+                if (hammer && damage > 0 && !target.isBuffed(MonsterStatus.WEAPON_IMMUNITY)) {
+                    damage = Math.max(0, target.getHp() - 1);
                 }
                 target.damage(bot, damage, true);
             } finally {

@@ -47,7 +47,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackData;
-import soloMapling.ArtificialPlayer.BotAttackSystem.BotDemonRider;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackProfile.Route;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
@@ -440,7 +439,7 @@ class LpqReviewRegressionTest {
     @CsvSource({"30, true", "-80, false", "240, false"})
     void followUpWaitsForTheMainSwingAndRechecksReach(int impactX, boolean inReach) throws Exception {
         MapleMap map = attackMap();
-        createBot(map, new Point(0, 0), Job.WARRIOR);
+        createBot(map, new Point(0, 0), Job.FIGHTER);
         state.alertResetScheduled = true;
         Monster mob = monster(9300005, 99177, new Point(30, 0));
         inject(map, bot);
@@ -740,7 +739,6 @@ class LpqReviewRegressionTest {
         inject(map, mob);
         Packet packet = mock(Packet.class);
         try (var packets = mockStatic(org.gms.util.PacketCreator.class);
-             var demon = mockStatic(BotDemonRider.class);
              var followup = mockStatic(BotFinalAttack.class);
              var mount = mockStatic(soloMapling.ArtificialPlayer.BotMountSystem.BotMount.class);
              var auras = mockStatic(BotAuraState.class)) {
@@ -758,7 +756,6 @@ class LpqReviewRegressionTest {
             assertFalse(result.hit());
             assertEquals(0, result.damage());
             assertEquals(0L, BotAttackDriver.nextAttackEpochMs(BOT_ID));
-            demon.verifyNoInteractions();
             followup.verifyNoInteractions();
             mount.verify(() -> soloMapling.ArtificialPlayer.BotMountSystem.BotMount.cancelForAction(bot), never());
             auras.verify(() -> BotAuraState.cancelHidesForAction(bot), never());
@@ -1913,12 +1910,12 @@ class LpqReviewRegressionTest {
         for (int i = 0; i < 12; i++) floor(map, 2 + i, 200 + i * 10, -50, 205 + i * 10);
         createBot(map, new Point(0, 0), Job.HUNTER);
         Monster target = monster(9300170, 99128, new Point(500, -100));
-        try (var config = mockStatic(soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackConfig.class, CALLS_REAL_METHODS);
+        try (var equipment = mockStatic(BotAttack.class, CALLS_REAL_METHODS);
              var profiles = mockStatic(BotMovementProfile.class, CALLS_REAL_METHODS)) {
             Method search = PqActions.class.getDeclaredMethod("findFiringPosition", Character.class, Monster.class);
             search.setAccessible(true);
             assertNotNull(search.invoke(null, bot, target));
-            config.verify(() -> soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackConfig.resolve(any(), any(), anyInt()), times(1));
+            equipment.verify(() -> BotAttack.resolveEquippedWeaponType(bot), times(1));
             profiles.verify(() -> BotMovementProfile.fromCharacter(bot), times(1));
         }
     }

@@ -1,156 +1,124 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
+import org.gms.client.Character;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
+import org.gms.client.inventory.WeaponType;
+import org.gms.constants.skills.Cleric;
+import org.gms.constants.skills.Hunter;
+import org.gms.constants.skills.Marksman;
 import org.gms.server.StatEffect;
+import soloMapling.companion.CompanionRoster;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-/*
- * Original. The single place that decides how hard a bot hits. Damage is combat feel, not balance
- * (bots are decoration), so every number here is meant to be eyeballed in-game and tuned freely.
- *
- * <p>The model is calibrated against v83's own damage formula, evaluated for a player of the bot's
- * level with plausible gear (5 AP per level into the main stat, a level-appropriate weapon):
- *
- * <pre>  MAX   = ((MAIN*4 + SECOND) * ATK / 100) * (skill damage% / 100)
- *   swing = (MAX * mastery + MAX) / 2 * lines        mastery 0.10 .. 0.60 by skill level  </pre>
- *
- * <p>{@link #TIER_BAND} is that formula's value for a 100%-damage single-line swing minus the level
- * ramp, i.e. the bot's raw attack power at its advancement. The skill's own WZ percentage is applied
- * on top, so Power Strike (260%) and Thunderbolt (60%) keep their relative strength. The final
- * roll is halved so bots support rather than outdamage players.
- *
- * <p>Two things this replaces, both measured against the formula above:
- * <ul>
- *   <li>The bands used to run 3.3x too hot by the 4th job (tier 2 was 1.40x, tier 4 2.55x), so a
- *       maxed bot out-damaged the players it was meant to look like at every advancement.</li>
- *   <li>A "single/double-line skills hit 2.0-2.5x harder" multiplier made up for the ignored skill
- *       percentages. It keyed off the LINE COUNT rather than the skill, so a 60% Thunderbolt took
- *       the same per-line hit as a 260% Power Strike and Gunslinger's Double Shot came out ~12x a
- *       real player's. The WZ percentage is the real axis; the multiplier is gone.</li>
- * </ul>
- *
- * <p>The tier is capped by the LEVEL ({@link BotSkillLevelGate#tierForLevel}): a bot's job is rolled
- * from its spawn-time band and can outlive a level override (the LPQ lobby pinned level-78 jobs to
- * 38), and a level-38 "Chief Bandit" must hit like a 2nd job, not a 3rd. The cap lives HERE rather
- * than at each strike site so every bot hit - swings, summons, mists, final attacks - agrees.
- */
 public final class BotDamageModel {
 
     private BotDamageModel() {}
 
-    // Raw attack power by job tier (index 0..4 = beginner / 1st / 2nd / 3rd / 4th): the value of a
-    // 100%-damage single-line swing, before the level ramp. Each row is the v83 formula's output at
-    // that advancement's mid-level (20 / 40 / 85 / 140) with the level ramp divided back out, and the
-    // spread is the original band's ratio kept intact. {min, max}, both inclusive.
-    private static final int[][] TIER_BAND = {
-            {   20,    40 },  // 0 beginner - plain weapon swing
-            {   76,   174 },  // 1 first job   (lv 20)
-            {  171,   443 },  // 2 second job  (lv 40)
-            {  497,  1271 },  // 3 third job   (lv 85)
-            { 1098,  2549 },  // 4 fourth job  (lv 140)
+    // Ambient bots have equipment requirements as stats, rather than a player's AP build.
+    // Keep the old physical calibration at its sample levels; interpolate between them so
+    // advancing unlocks skills instead of doubling the damage of an unchanged attack.
+    private static final int[][] PHYSICAL_BANDS = {
+            {  1,   20,   40 },
+            {  9,   21,   42 },
+            { 20,   82,  188 },
+            { 40,  198,  514 },
+            { 85,  666, 1703 },
+            {140, 1713, 3976 },
+            {200, 1976, 4588 }
     };
 
-    // Gentle within-tier / cross-level ramp: adds level/LEVEL_RAMP_DIVISOR of the rolled base.
-    // lv10 ~+4%, lv70 ~+28%, lv120 ~+48%. Tier stays the dominant axis.
-    private static final double LEVEL_RAMP_DIVISOR = 250.0;
-
-    /** A skill-less basic swing, and the fallback when Skill.wz carries no percentage to read. */
+    private static final int SP_PER_LEVEL = 3;
     public static final int PLAIN_SWING_PERCENT = 100;
 
-    // Skill points a level hands out divided into what one skill level costs: 3. The same rate
-    // BotSummonTable.skillLevelForBot and BotEnergyCharge use, so a bot's kit fills in at the pace a
-    // player's would rather than arriving maxed.
-    private static final int SP_PER_LEVEL = 3;
+    record DamageRange(int min, int max) {
+        int roll() {
+            return ThreadLocalRandom.current().nextInt(min, max + 1);
+        }
+    }
 
-    /**
-     * One per-line damage roll for a bot of this job tier and level, on a swing whose skill carries
-     * {@code skillPercent} damage.
-     *
-     * @param skillPercent the WZ per-line damage percentage (100 = a plain swing); values <= 0 fall
-     *                     back to {@link #PLAIN_SWING_PERCENT}
-     */
+    static DamageRange physicalRange(int jobTier, int level, int percent) {
+        int effectiveLevel = Math.clamp(level, 1, BotSkillLevelGate.maxLevelForTier(jobTier));
+        int upper = 1;
+        while (upper < PHYSICAL_BANDS.length - 1 && effectiveLevel > PHYSICAL_BANDS[upper][0]) {
+            upper++;
+        }
+        int[] low = PHYSICAL_BANDS[upper - 1];
+        int[] high = PHYSICAL_BANDS[upper];
+        double progress = (double) (effectiveLevel - low[0]) / (high[0] - low[0]);
+        double multiplier = (percent > 0 ? percent : PLAIN_SWING_PERCENT) / 100.0;
+        return supportedRange((low[1] + (high[1] - low[1]) * progress) * multiplier,
+                (low[2] + (high[2] - low[2]) * progress) * multiplier);
+    }
+
     public static int rollLine(int jobTier, int level, int skillPercent) {
-        int tier = Math.max(0, Math.min(TIER_BAND.length - 1,
-                Math.min(jobTier, BotSkillLevelGate.tierForLevel(level))));
-        int[] band = TIER_BAND[tier];
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        return physicalRange(jobTier, level, skillPercent).roll();
+    }
 
-        int base = (band[0] >= band[1]) ? band[0] : rng.nextInt(band[0], band[1] + 1);
+    static DamageRange attackRange(Character bot, WeaponType weapon, BotAttackProfile.Route route,
+                                   int skillId, StatEffect effect) {
+        // Snipe's fixed hit is implemented in the host's attack handler, not the WZ damage field.
+        if (skillId == Marksman.SNIPE) {
+            return supportedRange(195_000, 199_999);
+        }
+        boolean magic = route == BotAttackProfile.Route.MAGIC;
+        int power = skillPower(skillId, effect, magic);
+        boolean companion = CompanionRoster.isCompanion(bot.getId());
+        if (magic && effect != null) {
+            return magicRange(bot, skillId, power, companion);
+        }
+        if (companion && weapon != null && bot.getTotalWatk() > 0) {
+            double max = bot.calculateMaxBaseDamage(bot.getTotalWatk(), weapon) * (power / 100.0);
+            return supportedRange(max * 0.55, max);
+        }
+        return physicalRange(bot.getJob().getJobTier(), bot.getLevel(), power);
+    }
 
-        if (level > 0) {
-            base = (int) Math.round(base * (1.0 + level / LEVEL_RAMP_DIVISOR));
+    private static DamageRange magicRange(Character bot, int skillId, int power, boolean companion) {
+        int level = bot.getLevel();
+        int intelligence = companion ? bot.getTotalInt() : level * 4 + level / 2;
+        int equipmentMagic = bot.getTotalMagic() - bot.getTotalInt();
+        int magic = companion ? bot.getTotalMagic()
+                : intelligence + (equipmentMagic > 0 ? equipmentMagic : 20 + Math.min(level, 120) * 2 / 3);
+        if (skillId == Cleric.HEAL) {
+            int luck = companion ? bot.getTotalLuk() : level + 3;
+            double max = (intelligence * 4.8 + luck * 4.0) * magic / 1_000 * (power / 100.0);
+            return supportedRange(max * 0.6, max);
         }
-        int percent = skillPercent > 0 ? skillPercent : PLAIN_SWING_PERCENT;
-        if (percent != PLAIN_SWING_PERCENT) {
-            base = (int) Math.round(base * (percent / 100.0));
-        }
-        return scaleDamage(base);
+        // v83's magic formula: WZ mad is raw spell power, not % of physical attack.
+        double common = (double) magic * magic / 30_000 + intelligence / 200.0;
+        double magicTerm = magic / 30.0;
+        return supportedRange((common + magicTerm * 0.6) * power, (common + magicTerm) * power);
+    }
+
+    private static DamageRange supportedRange(double min, double max) {
+        return new DamageRange(scaleDamage((int) Math.round(min)), scaleDamage((int) Math.round(max)));
     }
 
     static int scaleDamage(int damage) {
         return Math.max(1, damage / 2);
     }
 
-    /**
-     * The WZ per-line damage percentage of {@code skillId} at the level this bot holds it, or
-     * {@link #PLAIN_SWING_PERCENT} when the skill is unknown or carries no readable percentage (a
-     * skill-less swing, a summon's own strike, Meso Explosion's formula-driven blast).
-     *
-     * <p>Magic attacks carry {@code mad} where physical ones carry {@code damage}, and StatEffect
-     * defaults the latter to 100 - so a row is treated as magic when it has a matk and its damage
-     * field is still at that default.
-     */
+    /** Summons use their own strike and may have no damage field. */
     public static int skillPercent(int skillId, int botLevel) {
-        if (skillId <= 0) {
-            return PLAIN_SWING_PERCENT;
-        }
         StatEffect effect = effectFor(skillId, botLevel);
+        if (effect != null && effect.getDamage() == PLAIN_SWING_PERCENT && effect.getMatk() > 0) {
+            return effect.getMatk();
+        }
+        return skillPower(skillId, effect, false);
+    }
+
+    static int skillPower(int skillId, StatEffect effect, boolean magic) {
         if (effect == null) {
             return PLAIN_SWING_PERCENT;
         }
-        int damage = effect.getDamage();
-        int matk = effect.getMatk();
-        if (matk > 0 && damage == PLAIN_SWING_PERCENT) {
-            return matk;
-        }
-        return damage > 0 ? damage : PLAIN_SWING_PERCENT;
-    }
-
-    /**
-     * How many damage lines {@code skillId} actually draws at the level this bot holds it, capped by
-     * what the caller's profile authored.
-     *
-     * <p>Only a count the WZ <em>states</em> may shrink the authored swing. Several skills ship no
-     * attackCount/bulletCount at all - Back Spin Blow (5101002) and Battleship Torpedo (5221008)
-     * among them - and StatEffect reports the default 1 for those. Treating that default as
-     * authoritative would silently cut those attacks down to a single line.
-     */
-    public static int linesFor(int skillId, int botLevel, int profileLines) {
-        if (skillId <= 0 || profileLines <= 1) {
-            return profileLines;
-        }
-        StatEffect effect = effectFor(skillId, botLevel);
-        if (effect == null) {
-            return profileLines;
-        }
-        return capLines(effect.getAttackCount(), effect.getBulletCount(), profileLines);
-    }
-
-    /**
-     * The pure half of {@link #linesFor}: which of the two WZ line fields applies, and the cap.
-     *
-     * <p>Ranged and thrown skills split their hits with {@code bulletCount}; everything else uses
-     * {@code attackCount}. A stated count of 1 or less is indistinguishable from an absent field, so
-     * it defers to the authored count instead of overriding it.
-     */
-    static int capLines(int attackCount, int bulletCount, int profileLines) {
-        int stated = Math.max(attackCount, bulletCount);
-        if (stated <= 1) {
-            return profileLines;
-        }
-        return Math.min(profileLines, stated);
+        int power = switch (skillId) {
+            case Cleric.HEAL -> effect.getHp();
+            case Hunter.ARROW_BOMB -> effect.getX(); // WZ stores the blast's % in x
+            default -> magic ? effect.getMatk() : effect.getDamage();
+        };
+        return power > 0 ? power : PLAIN_SWING_PERCENT;
     }
 
     /**
@@ -176,22 +144,15 @@ public final class BotDamageModel {
 
     /** The skill's WZ effect at this bot's derived skill level, or null when unreadable. */
     static StatEffect effectFor(int skillId, int botLevel) {
-        return effectFor(SkillFactory.getSkill(skillId), botLevel);
+        return skillId > 0 ? effectFor(SkillFactory.getSkill(skillId), botLevel) : null;
     }
 
     static StatEffect effectFor(Skill skill, int botLevel) {
-        if (skill == null) {
-            return null;
-        }
-        int maxLevel = skill.getMaxLevel();
-        if (maxLevel <= 0) {
-            return null;
-        }
-        int level = Math.min(maxLevel, skillLevelFor(botLevel, skill.getId()));
-        try {
-            return skill.getEffect(level);
-        } catch (IndexOutOfBoundsException ignored) {
-            return null; // a WZ row shorter than maxLevel - treat as unreadable, never crash a swing
-        }
+        int level = skillLevelFor(skill, botLevel);
+        return level > 0 ? skill.getEffect(level) : null;
+    }
+
+    static int skillLevelFor(Skill skill, int botLevel) {
+        return skill == null ? 0 : Math.min(skill.getMaxLevel(), skillLevelFor(botLevel, skill.getId()));
     }
 }
