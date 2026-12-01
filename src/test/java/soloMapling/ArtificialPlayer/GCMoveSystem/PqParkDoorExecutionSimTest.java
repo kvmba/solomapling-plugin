@@ -61,6 +61,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -386,40 +387,27 @@ class PqParkDoorExecutionSimTest {
 
         Point start = GCMovement.portalApproachPoint(hall, hall.getPortal("st00"));
         var pos = new AtomicReference<>(start);
-        var here = new AtomicReference<>(hall);
-        Character member = spy(new CharacterDouble(BOT_ID, hall, pos::get, pos::set));
-        var client = mock(Client.class);
-        doReturn(client).when(member).getClient();
-        when(client.getPlayer()).thenReturn(member);
-        doAnswer(call -> here.get()).when(member).getMap();
-        doAnswer(call -> here.get().getId()).when(member).getMapId();
-        doReturn(instance).when(member).getEventInstance();
-        doReturn(mock(Party.class)).when(member).getParty();
-        doReturn(job).when(member).getJob();
-        doReturn(60).when(member).getLevel();
-        doReturn(true).when(member).isLoggedInWorld();
-        when(instance.getLeader()).thenReturn(member);
-        orbisEarlierPrizesHeldByPlayer(instance, member);
-
         List<Integer> visited = new ArrayList<>();
         List<String> tried = new ArrayList<>();
-        doAnswer(call -> {
-            MapleMap destination = call.getArgument(0);
-            Portal portal = call.getArgument(1);
-            here.set(destination);
-            pos.set(new Point(portal.getPosition()));
-            if (destination != hall) visited.add(destination.getId());
-            return null;
-        }).when(member).changeMap(any(MapleMap.class), any(Portal.class));
-        doAnswer(call -> {
-            Point at = pos.get();
-            tried.add(hall.getPortals().stream()
-                    .filter(p -> "party3_r4pt".equals(p.getScriptName()))
-                    .min(Comparator.comparingDouble(p -> p.getPosition().distanceSq(at)))
-                    .orElseThrow().getName());
-            pos.set(new Point(hall.getPortal(call.<Integer>getArgument(1)).getPosition()));
-            return null;
-        }).when(member).changeMap(anyInt(), any());
+        Character member = new ScriptCharacter(hall, pos, instance, job, 60) {
+            @Override
+            public void changeMap(MapleMap destination, Portal portal) {
+                super.changeMap(destination, portal);
+                if (destination != hall) visited.add(destination.getId());
+            }
+
+            @Override
+            public void changeMap(int mapId, Object target) {
+                Point at = getPosition();
+                tried.add(hall.getPortals().stream()
+                        .filter(p -> "party3_r4pt".equals(p.getScriptName()))
+                        .min(Comparator.comparingDouble(p -> p.getPosition().distanceSq(at)))
+                        .orElseThrow().getName());
+                setPosition(new Point(hall.getPortal((Integer) target).getPosition()));
+            }
+        };
+        when(instance.getLeader()).thenReturn(member);
+        orbisEarlierPrizesHeldByPlayer(instance, member);
 
         Sim sim = registerSim(member, hall, start, pos);
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
@@ -437,12 +425,12 @@ class PqParkDoorExecutionSimTest {
             for (int beat = 0; beat < 180; beat++) {
                 bot.updateState();
                 tickN(sim, 10);
-                if (visited.size() == expectedRooms.size() && here.get() == hall
+                if (visited.size() == expectedRooms.size() && member.getMap() == hall
                         && sim.p().distance(post) < 55 && GCMovement.isSettled(member)) break;
             }
             assertEquals(expectedRooms, visited.stream().sorted().toList(),
                     () -> tried + " " + GCMovement.movementStateReport(member));
-            assertEquals(hall, here.get());
+            assertEquals(hall, member.getMap());
             assertTrue(sim.p().distance(post) < 55, () -> GCMovement.movementStateReport(member));
             if (upper) {
                 var correct = List.of("r4rp1" + combination.charAt(0), "r4rp2" + combination.charAt(1));
@@ -525,8 +513,8 @@ class PqParkDoorExecutionSimTest {
         int x = startX == null ? cloudPosition.x : startX;
         Point start = GCMovement.groundPointBelow(room, x, cloudPosition.y);
         Sim sim = scriptSim(room, room, new ArrayList<>());
-        Character member = sim.st().bot;
-        doReturn(PqRecruitPoints.ORBIS.minLevel()).when(member).getLevel();
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.level = PqRecruitPoints.ORBIS.minLevel();
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
         BotNavigationGraphProvider.getGraph(room, sim.st().movementProfile);
         BotPhysicsEngine.teleportTo(sim.st(), member, start);
@@ -602,10 +590,10 @@ class PqParkDoorExecutionSimTest {
         geometry.generateMapDropRangeCache();
         MapleMap tower = spy(geometry);
         Sim sim = scriptSim(tower, tower, new ArrayList<>());
-        Character member = sim.st().bot;
-        doReturn(job).when(member).getJob();
-        doReturn(level).when(member).getLevel();
-        doReturn(speed).when(member).getTotalMoveSpeedStat();
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.job = job;
+        member.level = level;
+        member.speedStat = speed;
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
         BotNavigationGraphProvider.getGraph(geometry, sim.st().movementProfile);
         Point start = GCMovement.portalApproachPoint(tower, tower.getPortal(arrival));
@@ -633,8 +621,7 @@ class PqParkDoorExecutionSimTest {
             case "statusStg8" -> -1;
             default -> 1;
         });
-        doAnswer(call -> remaining.containsKey(call.getArgument(0)) ? 1 : 0)
-                .when(member).getItemQuantity(anyInt(), eq(false));
+        member.carriedQuestItems = remaining.keySet();
         doAnswer(call -> {
             Item item = call.getArgument(2);
             Point origin = call.getArgument(3);
@@ -699,9 +686,9 @@ class PqParkDoorExecutionSimTest {
         String firstCorrect = "rp01" + stairs.charAt(0);
         Sim sim = scriptSim(room, room, visits,
                 visit -> !visit.from().equals(firstCorrect) || !refused.compareAndSet(false, true));
-        Character member = sim.st().bot;
-        doReturn(speed).when(member).getTotalMoveSpeedStat();
-        doReturn(jump).when(member).getTotalJumpStat();
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.speedStat = speed;
+        member.jumpStat = jump;
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
         var instance = member.getEventInstance();
         when(instance.getIntProperty(any())).thenAnswer(call -> switch (call.<String>getArgument(0)) {
@@ -805,7 +792,7 @@ class PqParkDoorExecutionSimTest {
         List<PortalVisit> visits = new ArrayList<>();
         Sim sim = scriptSim(room, room, visits);
         Character bot = sim.st().bot;
-        doReturn(gender).when(bot).getGender();
+        bot.setGender(gender);
         Monster mob = mock(Monster.class);
         when(mob.getType()).thenReturn(MapObjectType.MONSTER);
         when(mob.isAlive()).thenReturn(true);
@@ -905,42 +892,74 @@ class PqParkDoorExecutionSimTest {
         when(instance.getMapInstance(next.getId())).thenReturn(next);
         Point start = initial.getPortal(0).getPosition();
         var pos = new AtomicReference<>(new Point(start));
-        var map = new AtomicReference<>(initial);
-        Character bot = spy(new CharacterDouble(BOT_ID, initial, pos::get, pos::set));
-        var client = mock(Client.class);
-        when(client.getPlayer()).thenReturn(bot);
-        doReturn(client).when(bot).getClient();
-        doReturn(mock(Party.class)).when(bot).getParty();
-        doReturn(instance).when(bot).getEventInstance();
-        doReturn(Job.FIGHTER).when(bot).getJob();
-        doReturn(75).when(bot).getLevel();
-        doReturn(true).when(bot).isLoggedInWorld();
-        doAnswer(call -> map.get()).when(bot).getMap();
-        doAnswer(call -> map.get().getId()).when(bot).getMapId();
+        Character bot = new ScriptCharacter(initial, pos, instance, Job.FIGHTER, 75) {
+            @Override
+            public void changeMap(int mapId, Object target) {
+                MapleMap destination = instance.getMapInstance(mapId);
+                Portal arrival = target instanceof Integer n ? destination.getPortal(n)
+                        : destination.getPortal((String) target);
+                Portal source = getMap().getPortals().stream().filter(p -> p.getScriptName() != null)
+                        .min(Comparator.comparingDouble(p -> p.getPosition().distanceSq(pos.get()))).orElseThrow();
+                var visit = new PortalVisit(source.getName(), arrival.getName());
+                if (!allowWarp.test(visit)) return;
+                visits.add(visit);
+                changeMap(destination, arrival);
+            }
+        };
         when(instance.getLeader()).thenReturn(bot);
         when(instance.getPlayers()).thenReturn(List.of(bot));
-        doAnswer(call -> {
-            map.set(call.getArgument(0));
-            pos.set(new Point(call.<Portal>getArgument(1).getPosition()));
-            return null;
-        }).when(bot).changeMap(any(MapleMap.class), any(Portal.class));
-        doAnswer(call -> {
-            MapleMap destination = instance.getMapInstance(call.getArgument(0));
-            Object target = call.getArgument(1);
-            Portal arrival = target instanceof Integer n ? destination.getPortal(n)
-                    : destination.getPortal((String) target);
-            Portal source = map.get().getPortals().stream().filter(p -> p.getScriptName() != null)
-                    .min(Comparator.comparingDouble(p -> p.getPosition().distanceSq(pos.get()))).orElseThrow();
-            var visit = new PortalVisit(source.getName(), arrival.getName());
-            if (!allowWarp.test(visit)) return null;
-            visits.add(visit);
-            map.set(destination);
-            pos.set(new Point(arrival.getPosition()));
-            return null;
-        }).when(bot).changeMap(anyInt(), any());
         Sim sim = registerSim(bot, initial, start, pos);
         sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
         return sim;
+    }
+
+    /** Keep the script warp seam without a Mockito spy on the character read on every tick. */
+    private abstract static class ScriptCharacter extends CharacterDouble {
+        private final EventInstanceManager instance;
+        private final Client client = mock(Client.class);
+        private final Party party = mock(Party.class);
+        private MapleMap currentMap;
+        private Job job;
+        private int level;
+        private int speedStat = 100;
+        private int jumpStat = 100;
+        private Set<Integer> carriedQuestItems = Set.of();
+
+        ScriptCharacter(MapleMap map, AtomicReference<Point> position, EventInstanceManager instance,
+                        Job job, int level) {
+            super(BOT_ID, map, position::get, position::set);
+            this.currentMap = map;
+            this.instance = instance;
+            this.job = job;
+            this.level = level;
+            when(client.getPlayer()).thenReturn(this);
+        }
+
+        @Override public MapleMap getMap() { return currentMap; }
+        @Override public int getMapId() { return currentMap.getId(); }
+        @Override public EventInstanceManager getEventInstance() { return instance; }
+        @Override public Client getClient() { return client; }
+        @Override public Party getParty() { return party; }
+        @Override public Job getJob() { return job; }
+        @Override public int getLevel() { return level; }
+        @Override public int getTotalMoveSpeedStat() { return speedStat; }
+        @Override public int getTotalJumpStat() { return jumpStat; }
+        @Override public boolean isLoggedInWorld() { return true; }
+
+        @Override
+        public int getItemQuantity(int itemId, boolean checkEquipped) {
+            return !checkEquipped && carriedQuestItems.contains(itemId) ? 1
+                    : super.getItemQuantity(itemId, checkEquipped);
+        }
+
+        @Override
+        public void changeMap(MapleMap destination, Portal portal) {
+            currentMap = destination;
+            setPosition(new Point(portal.getPosition()));
+        }
+
+        @Override
+        public abstract void changeMap(int mapId, Object target);
     }
 
     private static void tickN(Sim sim, int ticks, boolean observed) {

@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  * buffs, no chair). A test that must VERIFY an interaction, or that reaches an accessor not covered
  * here, still needs a mock - this double is for driving the tick, not for asserting on the avatar.
  */
-final class CharacterDouble extends Character {
+class CharacterDouble extends Character {
 
     private final int id;
     private final MapleMap map;
