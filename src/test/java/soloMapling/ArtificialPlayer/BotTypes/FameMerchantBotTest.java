@@ -1,0 +1,377 @@
+package soloMapling.ArtificialPlayer.BotTypes;
+
+import org.gms.client.Character;
+import org.gms.client.inventory.Inventory;
+import org.gms.client.inventory.InventoryType;
+import org.gms.client.inventory.Item;
+import org.gms.manager.ServerManager;
+import org.gms.property.ServiceProperty;
+import org.gms.server.Trade;
+import org.gms.server.maps.MapleMap;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.StaticMessageSource;
+import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotTypeManager;
+import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeQueue;
+import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
+import soloMapling.Environment.BotMessages;
+import soloMapling.Environment.EnvironmentManager;
+import soloMapling.Environment.PlatformPlacement;
+import soloMapling.FreeMarket.FMEconomyManager;
+import soloMapling.server.SoloMaplingUtilities;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
+
+import static java.util.concurrent.TimeUnit.DAYS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class FameMerchantBotTest {
+    private static final int SELLER_ID = 28_071;
+    private static final int PRICE = 150_000;
+    private static final long START = DAYS.toMillis(100);
+
+    private final AtomicReference<Trade> sellerTrade = new AtomicReference<>();
+    private final AtomicReference<Trade.TradeResultCallback> settlementCallback = new AtomicReference<>();
+    private final Clock clock = mock(Clock.class);
+    private Character seller;
+    private FameMerchantBot bot;
+    private MockedStatic<ServerManager> host;
+    private MockedStatic<Trade> trades;
+    private MockedStatic<GCMovement> movement;
+    private MockedStatic<BotWanderSystem> wander;
+    private MockedStatic<SocialCommands> chat;
+    private Trade.TradeResult result;
+    private MapleMap town;
+
+    @BeforeEach
+    void setUp() {
+        ApplicationContext context = mock(ApplicationContext.class, RETURNS_DEEP_STUBS);
+        ServiceProperty properties = mock(ServiceProperty.class);
+        when(properties.getLanguage()).thenReturn("en-US");
+        when(context.getBean(ServiceProperty.class)).thenReturn(properties);
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        when(context.getBean(anyString(), eq(MessageSource.class))).thenReturn(messages);
+        host = mockStatic(ServerManager.class);
+        host.when(ServerManager::getApplicationContext).thenReturn(context);
+
+        seller = mock(Character.class);
+        when(seller.getId()).thenReturn(SELLER_ID);
+        when(seller.getName()).thenReturn("Fame seller");
+        when(seller.getLevel()).thenReturn(15);
+        when(seller.getMapId()).thenReturn(100_000_000);
+        town = mock(MapleMap.class);
+        Inventory equipment = mock(Inventory.class);
+        when(seller.getMap()).thenReturn(town);
+        when(seller.getInventory(InventoryType.EQUIPPED)).thenReturn(equipment);
+        when(seller.getTrade()).thenAnswer(invocation -> sellerTrade.get());
+        when(clock.millis()).thenReturn(START);
+
+        bot = new FameMerchantBot(seller, PRICE, clock);
+        CharacterStorage.addActiveBot(SELLER_ID, bot);
+        bot.setRunning(true);
+
+        movement = mockStatic(GCMovement.class);
+        wander = mockStatic(BotWanderSystem.class);
+        chat = mockStatic(SocialCommands.class);
+        trades = mockStatic(Trade.class);
+        trades.when(() -> Trade.getFee(PRICE)).thenCallRealMethod();
+        trades.when(() -> Trade.cancelTrade(seller, Trade.TradeResult.PARTNER_CANCEL))
+                .thenAnswer(invocation -> {
+                    sellerTrade.set(null);
+                    return null;
+                });
+        trades.when(() -> Trade.completeTrade(seller)).thenAnswer(invocation -> {
+            settlementCallback.getAndSet(null).onTradeResult(result);
+            sellerTrade.set(null);
+            return null;
+        });
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (chat != null) {
+            chat.close();
+        }
+        if (wander != null) {
+            wander.close();
+        }
+        if (movement != null) {
+            movement.close();
+        }
+        if (trades != null) {
+            trades.close();
+        }
+        if (host != null) {
+            host.close();
+        }
+        CharacterStorage.removeActiveBot(SELLER_ID);
+        BotTradeQueue.getInstance().forgetBot(SELLER_ID);
+    }
+
+    @Test
+    void onlyDeliversAfterTheBuyerLocksAndTheHostSettles() {
+        Character buyer = buyer(7051);
+        Trade sale = invite(buyer, PRICE);
+        Trade payment = sale.getPartner();
+        when(payment.isLocked()).thenReturn(false);
+        bot.updateState();
+        trades.verify(() -> Trade.visitTrade(seller, buyer));
+        verify(sale).chat(BotMessages.get("fame_merchant.quote", PRICE));
+        trades.verify(() -> Trade.completeTrade(seller), never());
+        verify(buyer, never()).gainFame(1, seller, 1);
+
+        when(payment.isLocked()).thenReturn(true);
+        settle(sale, Trade.TradeResult.UNSUCCESSFUL);
+        verify(buyer, never()).gainFame(1, seller, 1);
+
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+        bot.updateState();
+        var settlement = inOrder(seller, buyer);
+        settlement.verify(seller).gainMeso(148_800, false, false, false);
+        settlement.verify(buyer).gainFame(1, seller, 1);
+    }
+
+    @Test
+    void rejectsWrongAmountsAndItemsWithoutConfirming() {
+        Character buyer = buyer(7051);
+        for (int amount : List.of(PRICE - 1, PRICE + 1)) {
+            invite(buyer, amount);
+            bot.updateState();
+            assertNull(sellerTrade.get());
+        }
+        Trade saleWithItem = invite(buyer, PRICE);
+        Item item = mock(Item.class);
+        when(saleWithItem.getPartner().getItems()).thenReturn(List.of(item));
+        bot.updateState();
+
+        assertNull(sellerTrade.get());
+        trades.verify(() -> Trade.completeTrade(seller), never());
+        verify(buyer, never()).gainFame(1, seller, 1);
+    }
+
+    @Test
+    void doesNotGrantFameWhenTheHostSettlesWithoutPayment() {
+        Character buyer = buyer(7051);
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL, 0);
+        verify(buyer, never()).gainFame(1, seller, 1);
+
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(buyer).gainFame(1, seller, 1);
+    }
+
+    @Test
+    void cooldownAppliesToTheSellerAndToTheBuyersCharacterId() {
+        Character buyer = buyer(7051);
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+
+        Character other = buyer(7052);
+        when(clock.millis()).thenReturn(START + DAYS.toMillis(1) - 1);
+        invite(other, PRICE);
+        bot.updateState();
+        assertNull(sellerTrade.get());
+        verify(other, never()).gainFame(1, seller, 1);
+
+        when(clock.millis()).thenReturn(START + DAYS.toMillis(1));
+        Character reconnected = buyer(7051);
+        invite(reconnected, PRICE);
+        bot.updateState();
+        assertNull(sellerTrade.get());
+        verify(reconnected, never()).gainFame(1, seller, 1);
+
+        settle(invite(other, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(other).gainFame(1, seller, 1);
+
+        when(clock.millis()).thenReturn(START + DAYS.toMillis(30));
+        settle(invite(reconnected, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(reconnected).gainFame(1, seller, 1);
+    }
+
+    @Test
+    void refundsPaymentIfTheBuyerReachesTheFameCapDuringSettlement() {
+        Character buyer = buyer(7051);
+        when(buyer.gainFame(1, seller, 1)).thenReturn(false);
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(seller).gainMeso(-148_800, false, false, false);
+        verify(buyer).gainMeso(PRICE, false, true, false);
+
+        Character other = buyer(7052);
+        settle(invite(other, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(other).gainFame(1, seller, 1);
+    }
+
+    @Test
+    void stopsRoamingForTheTradeAndResumesWhenItCloses() {
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(seller));
+        when(GCMovement.isTraveling(seller)).thenReturn(true);
+        Character buyer = buyer(7051);
+        Trade sale = invite(buyer, PRICE);
+        when(sale.getPartner().isLocked()).thenReturn(false);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.stop(seller));
+        movement.verify(() -> GCMovement.disable(seller));
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(seller), times(1));
+
+        when(GCMovement.isTraveling(seller)).thenReturn(false);
+        sellerTrade.set(null);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(seller), times(2));
+    }
+
+    @Test
+    void discardsAnInvitationCanceledBeforeTheMerchantAnswers() {
+        invite(buyer(7051), PRICE);
+        sellerTrade.set(null);
+        bot.updateState();
+        assertFalse(BotTradeQueue.getInstance().hasPendingTrades(seller));
+        wander.verify(() -> BotWanderSystem.start(seller));
+    }
+
+    @Test
+    void onlyConvertsFillersToScrollBotsWhenReloadingTownPopulation() {
+        bot.updateState();
+        assertTrue(bot.isAvailableForAmbientActions());
+        int fillerId = SELLER_ID + 1;
+        Character filler = mock(Character.class);
+        when(filler.getId()).thenReturn(fillerId);
+        BotSM fillerBot = mock(BotSM.class);
+        when(fillerBot.isAvailableForAmbientActions()).thenReturn(true);
+        CharacterStorage.addActiveBot(fillerId, fillerBot);
+
+        try (var maps = mockStatic(PlatformPlacement.class);
+             var types = mockStatic(BotTypeManager.class)) {
+            int mapId = seller.getMapId();
+            maps.when(() -> PlatformPlacement.getAllCharsOnMap(mapId)).thenReturn(List.of(seller, filler));
+            EnvironmentManager.convertRandomIdleBotsToScrollBots(mapId, 2);
+            types.verify(() -> BotTypeManager.setAndStartBots(List.of(fillerId), BotTypeManager.BotType.SCROLL_BOT));
+        } finally {
+            CharacterStorage.removeActiveBot(fillerId);
+        }
+    }
+
+    @Test
+    void followsTheTownPortalRouteAndKeepsItsHomeTown() {
+        int home = 100_000_000;
+        int nextMap = 100_000_100;
+        movement.when(() -> GCMovement.mapsWithinHops(home, 1)).thenReturn(List.of(nextMap));
+
+        try (var maps = mockStatic(MapMobIndex.class);
+             var chance = mockStatic(SoloMaplingUtilities.class)) {
+            maps.when(() -> MapMobIndex.isTown(nextMap)).thenReturn(true);
+            chance.when(() -> SoloMaplingUtilities.rollChanceInverse(12)).thenReturn(true);
+
+            bot.updateState();
+            wander.verify(() -> BotWanderSystem.start(seller));
+            wander.when(() -> BotWanderSystem.isWandering(seller)).thenReturn(true);
+            bot.updateState();
+            bot.updateState();
+
+            movement.verify(() -> GCMovement.travel(seller, nextMap));
+            wander.verify(() -> BotWanderSystem.stop(seller));
+            wander.when(() -> BotWanderSystem.isWandering(seller)).thenReturn(false);
+            MapleMap destination = mock(MapleMap.class);
+            when(seller.getMap()).thenReturn(destination);
+            when(seller.getMapId()).thenReturn(nextMap);
+            bot.updateState();
+            wander.verify(() -> BotWanderSystem.start(seller), times(2));
+            assertEquals(home, bot.getHomeMapId());
+        }
+    }
+
+    @Test
+    void switchesToTomorrowShoutsUntilTheSaleCooldownExpires() {
+        Character buyer = buyer(7051);
+        when(town.getCharacters()).thenReturn(List.of(buyer));
+        AtomicReference<String> heard = new AtomicReference<>();
+        chat.when(() -> SocialCommands.BotFullChat(eq(seller), anyString())).thenAnswer(invocation -> {
+            heard.set(invocation.getArgument(1));
+            return null;
+        });
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+
+        when(clock.millis()).thenReturn(START + 90_001);
+        bot.updateState();
+        assertAdvertisement(heard.get(), "fame_merchant.tomorrow_");
+
+        heard.set(null);
+        when(clock.millis()).thenReturn(START + DAYS.toMillis(1));
+        bot.updateState();
+        assertAdvertisement(heard.get(), "fame_merchant.advertise_");
+    }
+
+    private static void assertAdvertisement(String message, String keyPrefix) {
+        String shorthand = FMEconomyManager.formatPriceToShorthand(PRICE, 0);
+        assertTrue(IntStream.rangeClosed(1, 3)
+                .mapToObj(n -> BotMessages.get(keyPrefix + n, shorthand))
+                .anyMatch(line -> line.equals(message)));
+    }
+
+    private Character buyer(int id) {
+        Character buyer = mock(Character.class);
+        MapleMap map = seller.getMap();
+        when(buyer.getId()).thenReturn(id);
+        when(buyer.getMap()).thenReturn(map);
+        when(buyer.gainFame(1, seller, 1)).thenReturn(true);
+        return buyer;
+    }
+
+    private Trade invite(Character buyer, int mesos) {
+        Trade sale = mock(Trade.class);
+        Trade payment = mock(Trade.class);
+        sellerTrade.set(sale);
+        when(sale.getChr()).thenReturn(seller);
+        when(sale.getPartner()).thenReturn(payment);
+        when(sale.isFullTrade()).thenReturn(false, true);
+        when(buyer.getTrade()).thenReturn(payment);
+        when(payment.getChr()).thenReturn(buyer);
+        when(payment.getPartner()).thenReturn(sale);
+        when(payment.getMeso()).thenReturn(mesos);
+        when(payment.isLocked()).thenReturn(true);
+        doAnswer(invocation -> {
+            settlementCallback.set(invocation.getArgument(0));
+            return null;
+        }).when(sale).setTradeResultCallback(any(Trade.TradeResultCallback.class));
+        BotTradeQueue.getInstance().addTradeRequest(seller, buyer);
+        return sale;
+    }
+
+    private void settle(Trade sale, Trade.TradeResult result) {
+        settle(sale, result, PRICE);
+    }
+
+    private void settle(Trade sale, Trade.TradeResult result, int settledMesos) {
+        when(sale.getExchangeMesos()).thenReturn(settledMesos);
+        this.result = result;
+        bot.updateState();
+        assertNull(sellerTrade.get());
+    }
+}

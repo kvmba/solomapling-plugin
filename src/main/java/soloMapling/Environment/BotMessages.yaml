@@ -117,6 +117,23 @@ trade.wants_separator: ", "
 trade.wants_quantity: "{0}x {1}"
 trade.wants_nothing: "nothing specific"
 
+# Fame merchant
+fame_merchant.advertise_1: "S> my daily fame {0}, just trade me if you need :)"
+fame_merchant.advertise_2: "anyone one fame short for gear? still got mine, {0}, hit trade"
+fame_merchant.advertise_3: "got my +1 left today! {0} if anyone wants it, send trade"
+fame_merchant.tomorrow_1: "today's +1 is gone! anyone need tomorrow's for {0}? catch me when i'm off cooldown :)"
+fame_merchant.tomorrow_2: "already used mine today lol. i'll have another tomorrow for {0} if you're still short"
+fame_merchant.tomorrow_3: "sold today's fame! {0} for tomorrow's, just trade me once my cooldown's up"
+fame_merchant.quote: "hey! just put up {0} mesos, no items needed. i'll fame you as soon as it goes through"
+fame_merchant.daily_limit: "ah sorry, today's is gone! catch me after my cooldown, no need to pay now"
+fame_merchant.buyer_limit: "oh hey, i already famed you! won't let me again till it's been 30 days"
+fame_merchant.at_cap: "whoa, you're already maxed on fame! keep your mesos lol"
+fame_merchant.too_low: "oops, not lv15 yet, it won't let me fame anyone"
+fame_merchant.timed_out: "closed the window for now. send another trade if you're still around!"
+fame_merchant.exact_payment: "ah, it's {0} mesos even, no items. wanna try again?"
+fame_merchant.refunded: "oh, you just hit the fame cap! sent your mesos back"
+fame_merchant.success: "there you go, famed! ty :)"
+
 fm.quest_materials: "Quest Materials"
 
 # ---------------------------------------------------------------------------

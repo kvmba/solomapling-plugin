@@ -16,11 +16,13 @@ import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypeManager;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceConfig;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceSampler;
 import soloMapling.ArtificialPlayer.BotTypes.Blackjack.BlackjackDealerBot;
+import soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot;
 import soloMapling.ArtificialPlayer.ConversationManager;
 import soloMapling.ArtificialPlayer.SocialHotPotatoManager;
 import soloMapling.Casino.CasinoChipConfig;
@@ -34,7 +36,10 @@ import org.gms.constants.id.NpcId;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import static soloMapling.ArtificialPlayer.BotCustomization.EquipBot;
 import static soloMapling.ArtificialPlayer.BotCustomization.getRandomChairId;
@@ -359,8 +364,10 @@ public class EnvironmentManager {
         // Ambient town population from EnvironmentPopulation.yaml waves.town_presence.towns.
         var w9 = pop.townPresence();
         if (w9.enabled()) {
+            List<TownPresenceConfig.TownEntry> towns = TownPresenceConfig.towns();
             List<Runnable> townTasks = new ArrayList<>();
-            for (TownPresenceConfig.TownEntry town : TownPresenceConfig.towns()) {
+            townTasks.add(() -> spawnFameMerchants(towns));
+            for (TownPresenceConfig.TownEntry town : towns) {
                 townTasks.add(() -> spawnTown(town));
             }
             runWave(9, "Town presence", townTasks);
@@ -524,6 +531,46 @@ public class EnvironmentManager {
                 BotTypeManager.BotType.GACHA_BOT, true);
     }
 
+    private static synchronized void spawnFameMerchants(List<TownPresenceConfig.TownEntry> towns) {
+        // These main towns are outside the default ambient-town plan.
+        Set<Integer> standaloneTowns = Set.of(MapId.MUSHROOM_TOWN, MapId.AMHERST, MapId.SOUTHPERRY,
+                HENESYS, MapId.LITH_HARBOUR, MapId.EREVE, MapId.RIEN, MapId.NEO_CITY, MapId.AMORIA);
+        Set<Integer> cityMaps = new LinkedHashSet<>(standaloneTowns);
+        for (TownPresenceConfig.TownEntry town : towns) {
+            if (town.mainMapId() >= 0) {
+                cityMaps.add(town.mainMapId());
+            }
+        }
+
+        // !env loadenv can rerun the wave. Existing merchants still own their fame cooldowns.
+        Set<Integer> occupied = new HashSet<>();
+        for (BotSM bot : CharacterStorage.getAllBots().values()) {
+            if (bot instanceof FameMerchantBot merchant) {
+                occupied.add(merchant.getHomeMapId());
+            }
+        }
+        for (int mapId : cityMaps) {
+            if (occupied.contains(mapId)) {
+                continue;
+            }
+            try {
+                MapleMap map = getMapleMapById(mapId);
+                if (map == null || !map.isTown() || map.getPortal(0) == null) {
+                    continue;
+                }
+                int returnMapId = map.getReturnMapId();
+                if (returnMapId != mapId && cityMaps.contains(returnMapId) && !standaloneTowns.contains(mapId)) {
+                    continue; // A park, hall or annex of another town in the plan.
+                }
+                int count = spawnTownCohort(map, 2 * random().nextInt(1, 5), FameMerchantBot.MIN_SELLER_LEVEL, 70,
+                        BotTypeManager.BotType.FAME_MERCHANT_BOT, true);
+                debugprint(fmt("TownPresence: {} fame merchants on map {}", count, mapId));
+            } catch (RuntimeException e) {
+                debugprint(fmt("TownPresence: could not place fame merchants on map {} ({})", mapId, e.toString()));
+            }
+        }
+    }
+
     // Spawn n stationed ambient SocialBots on a map at spread-out ground spots (uniformly across the whole
     // reachable map, never clustered - see TownPresenceSampler). Returns how many created.
     public static int spawnSocialCohort(int mapId, int n, int loLevel, int hiLevel) {
@@ -550,6 +597,12 @@ public class EnvironmentManager {
             debugprint(fmt("TownPresence: no map / spawn portal for {}", mapId));
             return 0;
         }
+        return spawnTownCohort(map, n, loLevel, hiLevel, type, floorOnly);
+    }
+
+    private static int spawnTownCohort(MapleMap map, int n, int loLevel, int hiLevel,
+                                       BotTypeManager.BotType type, boolean floorOnly) {
+        int mapId = map.getId();
         Point anchor = map.getPortal(0).getPosition();
         List<Point> spots = TownPresenceSampler.sample(map, anchor, n,
                 TownPresenceConfig.overridesFor(mapId), floorOnly);
@@ -1171,7 +1224,7 @@ public class EnvironmentManager {
                 .filter(chr -> {
                     if (!isBot(chr)) return false;
                     BotSM bot = getBotById(chr.getId());
-                    return bot != null && bot.isAvailableForAmbientActions();
+                    return bot != null && !(bot instanceof FameMerchantBot) && bot.isAvailableForAmbientActions();
                 })
                 .map(Character::getId)
                 .collect(Collectors.toList());

@@ -35,11 +35,8 @@ public class TownWandererBot extends BotSM {
 
     private enum WanderState { RESET, IDLE, WANDER, EMOTE, CHANGE_MAP }
 
-    // Written on the tick and read in the travel callback thread - keep volatile.
-    private volatile WanderState wanderState = WanderState.RESET;
-    private volatile boolean traveling = false;
-
-    private int homeMapId = -1;
+    private WanderState wanderState = WanderState.RESET;
+    private volatile int homeMapId = -1;
     private List<Integer> townFamily = List.of(); // home + adjacent mob-free (town/interior) maps
     private long lastMapChangeMs = 0;
 
@@ -67,15 +64,20 @@ public class TownWandererBot extends BotSM {
     // mid ambient chatter with another bot.
     @Override
     public boolean isAvailableForAmbientActions() {
-        return !traveling && !BotChatter.isEngaged(getChr());
+        return !GCMovement.isTraveling(getChr()) && !BotChatter.isEngaged(getChr());
     }
 
     @Override
     public void updateState() {
         super.updateState();
-        if (checkIfNotRunningOrPaused()) {
+        if (!getRunning() || state != BotState.RUNNING) {
             return;
         }
+        updateTownRoutine();
+    }
+
+    /** Idle town behavior, shared with town bots that have their own interactions. */
+    protected void updateTownRoutine() {
         Character chr = getChr();
         if (chr == null || chr.getMap() == null) {
             return;
@@ -101,6 +103,11 @@ public class TownWandererBot extends BotSM {
             }
             case CHANGE_MAP -> doChangeMap();
         }
+    }
+
+    public final int getHomeMapId() {
+        int home = homeMapId;
+        return home < 0 ? getChr().getMapId() : home;
     }
 
     private void doReset() {
@@ -137,7 +144,8 @@ public class TownWandererBot extends BotSM {
         BotChatter.maybeStartChatter(this); // occasional short back-and-forth with a nearby town bot (self-gated)
         ensureRoaming(); // keep the bot drifting whenever it's idle (also restarts the roam after a map hop)
         boolean cooled = (System.currentTimeMillis() - lastMapChangeMs) > MAP_CHANGE_COOLDOWN_MS;
-        if (cooled && townFamily.size() > 1 && rollChanceInverse(12)) {
+        if (cooled && townFamily.size() > 1 && !GCMovement.isTraveling(getChr())
+                && rollChanceInverse(12)) {
             wanderState = WanderState.CHANGE_MAP;
             return;
         }
@@ -155,7 +163,7 @@ public class TownWandererBot extends BotSM {
     // Make sure the self-driving ledge roam is running (unless a map-hop is mid-flight, which owns movement).
     private void ensureRoaming() {
         Character chr = getChr();
-        if (chr != null && !traveling && !BotWanderSystem.isWandering(chr)) {
+        if (chr != null && !GCMovement.isTraveling(chr) && !BotWanderSystem.isWandering(chr)) {
             BotWanderSystem.start(chr);
         }
     }
@@ -169,12 +177,8 @@ public class TownWandererBot extends BotSM {
         }
         doRandomChat("MapTransition");
         BotWanderSystem.stop(chr); // hand movement to travel
-        traveling = true;
         lastMapChangeMs = System.currentTimeMillis();
-        // The callback fires on the GCTravel poller thread, which can race a stop/convert. Do NOT restart
-        // movement here (that would resurrect a stopped bot) - just clear the flag; the next macro tick's
-        // ensureRoaming() restarts the roam, gated by the FSM's own alive-check.
-        GCMovement.travel(chr, dest, ok -> traveling = false);
+        GCMovement.travel(chr, dest);
         wanderState = WanderState.IDLE;
     }
 

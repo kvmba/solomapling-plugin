@@ -141,6 +141,23 @@ trade.wants_separator: "、"
 trade.wants_quantity: "{0} 个 {1}"
 trade.wants_nothing: "随便什么都行"
 
+# Fame merchant
+fame_merchant.advertise_1: "还剩 1 点人气，{0} 出～要的丢交易"
+fame_merchant.advertise_2: "出今天的人气，{0}！差 1 点穿装备的直接交易我哈"
+fame_merchant.advertise_3: "有人缺人气不？我这还有 1 点，{0}，要就点交易 :)"
+fame_merchant.tomorrow_1: "今天那点已经出啦，明天的 {0} 有人要不？冷却好了再来找我哈"
+fame_merchant.tomorrow_2: "刚给人点完，来晚啦～明天还有 1 点，{0}，到时候再交易"
+fame_merchant.tomorrow_3: "差 1 点穿装备的可以约明天哈，{0}，等我能点了再给钱"
+fame_merchant.quote: "来，放 {0} 金币就行，不用放东西～钱到了我马上给你点"
+fame_merchant.daily_limit: "啊，今天那点已经给人啦，冷却好了再来找我哈，先别给钱"
+fame_merchant.buyer_limit: "诶是你呀，上回给你点过了，得隔够 30 天才能再点"
+fame_merchant.at_cap: "哇，你人气都满了！这钱你留着吧"
+fame_merchant.too_low: "我还没到 15 级，点不了人气，白跑一趟了哈"
+fame_merchant.timed_out: "我先关窗口啦，还想买就再丢我个交易哈"
+fame_merchant.exact_payment: "诶，我只收正好 {0} 金币哈，不用放东西。再来一把？"
+fame_merchant.refunded: "咦，你刚好满了，没点上。钱退你啦！"
+fame_merchant.success: "点上啦，谢啦～"
+
 fm.quest_materials: "任务材料专卖"
 
 # ---------------------------------------------------------------------------

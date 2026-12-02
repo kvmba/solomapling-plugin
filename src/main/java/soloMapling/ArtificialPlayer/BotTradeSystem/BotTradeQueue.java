@@ -30,7 +30,8 @@ public final class BotTradeQueue {
     }
 
     public void addTradeRequest(Character artificial, Character partner) {
-        queues.putIfAbsent(artificial.getId(), partner);
+        // The host opens just one trade at a time; a new invite supersedes any canceled one.
+        queues.put(artificial.getId(), partner);
     }
 
     public Character getTradeRequest(Character artificial) {
@@ -43,6 +44,12 @@ public final class BotTradeQueue {
 
     public void removeTradeRequest(Character artificial) {
         queues.remove(artificial.getId());
+    }
+
+    public void discardClosedTrade(Character artificial) {
+        // Recheck against the same entry publication so a new invitation is not discarded.
+        queues.computeIfPresent(artificial.getId(),
+                (id, partner) -> artificial.getTrade() == null ? null : partner);
     }
 
     /** Drop a departed bot's queued invite (the queue would otherwise pin the inviter forever). */

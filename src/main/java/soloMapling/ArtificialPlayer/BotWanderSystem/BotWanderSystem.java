@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 // General-purpose flavor wander: a live bot strolls to a random legal walking point on its current map,
 // idles a beat, then strolls somewhere else - so bots disperse instead of piling on the spawn portal
@@ -78,6 +79,7 @@ public final class BotWanderSystem {
         final boolean banded;     // true = loiter within [bandLo,bandHi] (near an NPC/object)
         final int bandLo;
         final int bandHi;
+        final BooleanSupplier stillWandering;
 
         ScheduledFuture<?> task;
         byte state = DWELLING;    // start dwelling-with-expired-timer so the first tick picks immediately
@@ -93,6 +95,7 @@ public final class BotWanderSystem {
             this.banded = banded;
             this.bandLo = bandLo;
             this.bandHi = bandHi;
+            this.stillWandering = () -> WANDERS.get(bot.getId()) == this;
         }
     }
 
@@ -166,12 +169,15 @@ public final class BotWanderSystem {
         if (bot == null) {
             return;
         }
-        Wander w = WANDERS.remove(bot.getId());
-        if (w != null && w.task != null) {
-            w.task.cancel(false);
-        }
+        stop(WANDERS.get(bot.getId()));
         // Leave the bot's current move intent alone: it finishes its last stroll and idles, which is
         // harmless. A caller stopping the wander to take over movement will issue its own move/travel.
+    }
+
+    private static void stop(Wander w) {
+        if (w != null && WANDERS.remove(w.bot.getId(), w)) {
+            w.task.cancel(false);
+        }
     }
 
     public static boolean isWandering(Character bot) {
@@ -204,11 +210,11 @@ public final class BotWanderSystem {
         }
         // Bail if this Wander was already stopped/replaced (cancel(false) doesn't interrupt an in-flight
         // tick) - prevents a late tick from re-issuing a move (and re-enabling GCMovement) after teardown.
-        if (WANDERS.get(bot.getId()) != w) {
+        if (!w.stillWandering.getAsBoolean()) {
             return;
         }
         if (bot.getMap() == null || bot.getMapId() != w.mapId) {
-            stop(bot); // gone, or left the map we were bound to - the caller owns any re-start
+            stop(w); // gone, or left the map we were bound to - the caller owns any re-start
             return;
         }
         // LOD gate: this poll is 400ms per bot and had no observability check, so an unobserved
@@ -269,7 +275,7 @@ public final class BotWanderSystem {
         }
 
         if (!GCMovement.isMoving(bot)) {
-            GCMovement.wanderTo(bot, w.target.x, w.target.y); // (re)issue the stroll
+            GCMovement.wanderTo(bot, w.target.x, w.target.y, w.stillWandering); // (re)issue the stroll
         }
     }
 
@@ -324,7 +330,7 @@ public final class BotWanderSystem {
         w.state = WALKING;
         w.bestDist = Integer.MAX_VALUE;
         w.progressAtMs = now;
-        GCMovement.wanderTo(w.bot, spot.x, spot.y);
+        GCMovement.wanderTo(w.bot, spot.x, spot.y, w.stillWandering);
     }
 
     // One-shot off-door step for an unobserved bot that just arrived through a portal: send it to a

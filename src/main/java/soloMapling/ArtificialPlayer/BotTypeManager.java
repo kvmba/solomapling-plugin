@@ -8,6 +8,7 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Blackjack.BlackjackDealerBot;
 import soloMapling.ArtificialPlayer.BotTypes.DiceBot;
+import soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot;
 import soloMapling.ArtificialPlayer.BotTypes.FMBot;
 import soloMapling.ArtificialPlayer.BotTypes.GachaBot;
 import soloMapling.ArtificialPlayer.BotTypes.HenesysBot;
@@ -109,6 +110,13 @@ public class BotTypeManager {
             @Override
             public void createAndSetBot(Character character) {
                 NXMerchantBot bot = new NXMerchantBot(character);
+                CharacterStorage.addActiveBot(character.getId(), bot);
+            }
+        },
+        FAME_MERCHANT_BOT {
+            @Override
+            public void createAndSetBot(Character character) {
+                FameMerchantBot bot = new FameMerchantBot(character);
                 CharacterStorage.addActiveBot(character.getId(), bot);
             }
         },

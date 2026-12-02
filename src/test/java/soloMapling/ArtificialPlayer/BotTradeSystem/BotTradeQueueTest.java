@@ -79,6 +79,21 @@ class BotTradeQueueTest {
         assertNull(queue.getTradeRequest(bot));
     }
 
+    @Test
+    void aNewInviteReplacesTheCanceledInviter() {
+        BotTradeQueue queue = BotTradeQueue.getInstance();
+        Character merchant = bot(7003, "Merchant");
+        Character first = bot(9003, "First");
+        Character next = bot(9004, "Next");
+        try {
+            queue.addTradeRequest(merchant, first);
+            queue.addTradeRequest(merchant, next);
+            assertSame(next, queue.getTradeRequest(merchant));
+        } finally {
+            queue.forgetBot(merchant.getId());
+        }
+    }
+
     private static Character bot(int id, String name) {
         Character character = mock(Character.class);
         when(character.getId()).thenReturn(id);

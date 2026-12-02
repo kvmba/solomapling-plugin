@@ -271,11 +271,16 @@ public final class GCMovement {
 
     /** Deck strolls belong to the current voyage; unlike a new command they must not cancel it. */
     public static void wanderTo(Character bot, int x, int y) {
+        wanderTo(bot, x, y, () -> true);
+    }
+
+    public static void wanderTo(Character bot, int x, int y, BooleanSupplier stillWandering) {
         BotMovementState st = stateOf(bot);
         if (st == null) return;
         st.lock.lock();
         try {
-            if (st.tickStopped) return;
+            // Recheck under the same lock that stops movement or starts the next trip.
+            if (st.tickStopped || !stillWandering.getAsBoolean()) return;
             if (GCTravel.isWaitingForTransit(bot)) moveForTravel(bot, x, y);
             else move(bot, x, y);
         } finally {
