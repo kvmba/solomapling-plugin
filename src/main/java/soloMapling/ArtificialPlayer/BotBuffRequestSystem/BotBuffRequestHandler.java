@@ -19,7 +19,13 @@ import org.gms.constants.skills.Paladin;
 import org.gms.constants.skills.Priest;
 import org.gms.constants.skills.Shadower;
 import org.gms.constants.skills.Spearman;
+import org.gms.net.server.Server;
+import org.gms.net.server.world.Party;
+import org.gms.net.server.world.PartyCharacter;
+import org.gms.net.server.world.World;
 import org.gms.server.maps.MapleMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffConfig;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffEffects;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
@@ -28,18 +34,23 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
+import soloMapling.server.ExecutorServiceManager;
 import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Chat-triggered bot buffs. When a real player says "buff", "加buff", "+++" or similar, every
+ * Bots periodically offer support buffs to nearby party members that are missing them.
+ * When a real player says "buff", "加buff", "+++" or similar, every
  * nearby bot that is in the player's party and has usable support buffs reacts - after a short
  * delay it faces the player, emotes, maybe says a line, and hands over a version of
  * <b>every support buff its job owns</b>, each at the skill's natural WZ duration (a Bishop gives
@@ -52,9 +63,12 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class BotBuffRequestHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(BotBuffRequestHandler.class);
+
     private BotBuffRequestHandler() {}
 
     // ---- tunables ----
+    private static final long AUTO_CHECK_SECONDS = 5;
     private static final int PROXIMITY_X = 300;          // "nearby" horizontal reach (px)
     private static final int PROXIMITY_Y = 200;          // vertical reach (px)
     private static final long COOLDOWN_MIN_MS = 30_000;  // per-bot cooldown floor
@@ -76,9 +90,18 @@ public final class BotBuffRequestHandler {
 
     // botId -> epoch ms the bot may buff again. Per-bot; covers all buffs and all players.
     private static final Map<Integer, Long> cooldownUntil = new ConcurrentHashMap<>();
+    private static volatile long autoBuffGeneration;
+    private static ScheduledFuture<?> autoBuffTask;
 
     /** A grantable support buff and the per-branch skill ids that count as "this buff". */
-    private record BuffConcept(int[] skillIds) {}
+    private record BuffConcept(int[] skillIds) {
+        boolean isAppliedTo(Character player) {
+            for (int skillId : skillIds) {
+                if (player.hasBuffFromSourceid(skillId)) return true;
+            }
+            return false;
+        }
+    }
 
     // Every support buff a bot may hand over, best first. A generic request grants ALL of these
     // that the bot's job actually owns (not just the first). Self-only buffs a kit also contains
@@ -102,7 +125,100 @@ public final class BotBuffRequestHandler {
     }
 
     /** A concrete buff a specific bot will cast, identified by its resolved skill id. */
-    private record Grant(int skillId) {}
+    private record Grant(int skillId, BuffConcept concept) {}
+
+    public static synchronized void startAutoBuffs() {
+        if (autoBuffTask == null) {
+            long generation = autoBuffGeneration;
+            autoBuffTask = ExecutorServiceManager.getScheduledExecutorService().scheduleWithFixedDelay(
+                    () -> buffOnlineParties(generation), AUTO_CHECK_SECONDS, AUTO_CHECK_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    public static synchronized void stopAutoBuffs() {
+        if (autoBuffTask != null) {
+            autoBuffGeneration++;
+            autoBuffTask.cancel(false);
+            autoBuffTask = null;
+        }
+    }
+
+    private static void buffOnlineParties(long generation) {
+        if (generation != autoBuffGeneration) return;
+        try {
+            long now = System.currentTimeMillis();
+            var isBot = BotHelpers.botClassifierSnapshot();
+            for (World world : Server.getInstance().getWorlds()) {
+                var players = world.getPlayerStorage();
+                Set<Party> checkedParties = new HashSet<>();
+                // Start from real players so idle bots outside their parties need no checks.
+                for (Character player : players.getAllCharacters()) {
+                    if (generation != autoBuffGeneration) return;
+                    if (isBot.test(player.getId()) || !player.isLoggedInWorld()) continue;
+                    Party party = player.getParty();
+                    if (party == null || !checkedParties.add(party)) continue;
+
+                    for (PartyCharacter member : party.getMembers()) {
+                        int id = member.getId();
+                        if (!isBot.test(id)) continue;
+                        if (generation != autoBuffGeneration) return;
+                        // World storage also includes manually spawned bots that have no FSM tick.
+                        Character bot = players.getCharacterById(id);
+                        if (bot == null) continue;
+                        try {
+                            tryAutoBuff(bot, now);
+                        } catch (RuntimeException e) {
+                            log.warn("Failed to cast automatic party buffs for bot {}", id, e);
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("Failed to check automatic bot party buffs", e);
+        }
+    }
+
+    static void tryAutoBuff(Character bot, long now) {
+        int botId = bot.getId();
+        if (isCoolingDown(botId, now)) return;
+        Party party = bot.getParty();
+        if (party == null) return;
+
+        BotSM behavior = CharacterStorage.getBotById(botId);
+        if (behavior != null && (!behavior.getRunning() || behavior.getState() == BotSM.BotState.TRADING
+                || behavior.status().blocksAttack())) return;
+
+        MapleMap map = bot.getMap();
+        if (map == null || !bot.isAlive() || map.getMapObject(botId) != bot) return;
+
+        List<Character> teammates = new ArrayList<>();
+        for (PartyCharacter member : party.getMembers()) {
+            int id = member.getId();
+            if (!BotHelpers.isBot(id) && map.getMapObject(id) instanceof Character player) {
+                teammates.add(player);
+            }
+        }
+        if (teammates.isEmpty()) return;
+
+        boolean started = false;
+        List<Character> targets = new ArrayList<>(teammates.size());
+        for (Grant grant : grantsFor(BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()))) {
+            Point pos = bot.getPosition();
+            if (pos == null || bot.getMap() != map || bot.getParty() != party || !bot.isAlive()
+                    || map.getMapObject(botId) != bot) return;
+            targets.clear();
+            for (Character player : teammates) {
+                if (isNearbyTeammate(player, map, party, pos) && map.getMapObject(player.getId()) == player
+                        && !grant.concept().isAppliedTo(player)) {
+                    targets.add(player);
+                }
+            }
+            if (targets.isEmpty() || BotBuffEffects.durationOf(grant.skillId()) <= 0) continue;
+            if (!started && !claimCooldown(botId, now)) return;
+            started = true;
+            BotBuffEffects.givePartyBuff(bot, grant.skillId(), targets);
+        }
+    }
 
     /**
      * Inspect a real player's chat line; if it's a buff request, schedule every nearby party-member
@@ -167,52 +283,43 @@ public final class BotBuffRequestHandler {
 
     private static List<Character> findEligibleBots(MapleMap map, Point pos, Character player) {
         long now = System.currentTimeMillis();
-        Integer partyId = player.getParty() != null ? player.getParty().getId() : null;
+        Party party = player.getParty();
         List<Character> result = new ArrayList<>();
-        if (partyId == null) {
+        if (party == null) {
             return result; // must be in a party - nobody's a teammate, nobody answers
         }
 
-        // Scan everyone on the asker's map, not the active-bot registry: inert "!bot spawn"
-        // bots live on the map but were never registered (no bot type assigned), so they'd
-        // otherwise be invisible here. isBot is id-based, so it catches registered + inert alike.
-        for (Character chr : map.getCharacters()) {
-            if (chr == null || !BotHelpers.isBot(chr)) {
+        for (PartyCharacter member : party.getMembers()) {
+            int id = member.getId();
+            if (!BotHelpers.isBot(id) || isCoolingDown(id, now)
+                    || !(map.getMapObject(id) instanceof Character chr) || !isNearbyTeammate(chr, map, party, pos)) {
                 continue;
             }
-            // Teammates only.
-            if (chr.getParty() == null || chr.getParty().getId() != partyId) {
-                continue;
-            }
-            // Only registered bots have a state; an inert spawn is never "busy".
-            BotSM bot = CharacterStorage.getBotById(chr.getId());
+            BotSM bot = CharacterStorage.getBotById(id);
             if (bot != null && bot.getState() == BotSM.BotState.TRADING) {
                 continue; // trading is the only "busy" - attacking / OPQ / idle are all fine
             }
-            Long until = cooldownUntil.get(chr.getId());
-            if (until != null && now < until) {
-                continue; // recently buffed someone
-            }
-            if (grantsFor(chr).isEmpty()) {
+            if (grantsFor(BotBuffConfig.buffsForJob(chr.getJob())).isEmpty()) {
                 continue; // job has no support buff to give
-            }
-            Point bp = chr.getPosition();
-            if (bp == null || Math.abs(bp.x - pos.x) > PROXIMITY_X || Math.abs(bp.y - pos.y) > PROXIMITY_Y) {
-                continue;
             }
             result.add(chr);
         }
         return result;
     }
 
+    private static boolean isNearbyTeammate(Character chr, MapleMap map, Party party, Point origin) {
+        if (chr.getMap() != map || chr.getParty() != party || !chr.isAlive() || !chr.isLoggedInWorld()) return false;
+        Point pos = chr.getPosition();
+        return pos != null && Math.abs(pos.x - origin.x) <= PROXIMITY_X && Math.abs(pos.y - origin.y) <= PROXIMITY_Y;
+    }
+
     /** Every support buff this bot's job owns, in priority order (empty if it has none). */
-    private static List<Grant> grantsFor(Character chr) {
+    private static List<Grant> grantsFor(List<Integer> kit) {
         List<Grant> grants = new ArrayList<>();
-        List<Integer> kit = BotBuffConfig.buffsForJob(chr.getJob());
         for (BuffConcept concept : SUPPORT_BUFFS) {
             for (int id : concept.skillIds()) {
                 if (kit.contains(id)) {
-                    grants.add(new Grant(id));
+                    grants.add(new Grant(id, concept));
                     break;
                 }
             }
@@ -220,46 +327,51 @@ public final class BotBuffRequestHandler {
         return grants;
     }
 
-    private static void grant(Character chr, Character player) {
-        if (chr == null || chr.getMap() == null || player == null || player.getMap() == null) {
-            return;
-        }
-        List<Grant> grants = grantsFor(chr);
-        if (grants.isEmpty()) {
-            return;
-        }
+    private static boolean isCoolingDown(int botId, long now) {
+        Long until = cooldownUntil.get(botId);
+        return until != null && now < until;
+    }
 
-        // Claim the cooldown atomically so two near-simultaneous requests can't double-grant.
-        long now = System.currentTimeMillis();
+    // Both triggers claim the same per-bot cooldown before casting.
+    private static boolean claimCooldown(int botId, long now) {
         synchronized (cooldownUntil) {
-            Long until = cooldownUntil.get(chr.getId());
-            if (until != null && now < until) {
-                return;
-            }
+            if (isCoolingDown(botId, now)) return false;
             long cooldown = ThreadLocalRandom.current().nextLong(COOLDOWN_MIN_MS, COOLDOWN_MAX_MS + 1);
-            cooldownUntil.put(chr.getId(), now + cooldown);
+            cooldownUntil.put(botId, now + cooldown);
+            return true;
         }
+    }
 
-        // Organic reaction: face the asker (if still co-located), emote, maybe say a line, then
-        // hand over every support buff this bot owns.
-        if (chr.getMap().getId() == player.getMap().getId() && player.getPosition() != null) {
-            MovementCommands.botFaceTowardsPoint(chr, player.getPosition());
-        }
+    private static void grant(Character chr, Character player) {
+        MapleMap map = player.getMap();
+        Party party = player.getParty();
+        Point pos = player.getPosition();
+        if (map == null || party == null || pos == null || !player.isAlive() || !player.isLoggedInWorld()
+                || map.getMapObject(player.getId()) != player || map.getMapObject(chr.getId()) != chr
+                || !isNearbyTeammate(chr, map, party, pos)) return;
+
+        BotSM bot = CharacterStorage.getBotById(chr.getId());
+        if (bot != null && bot.getState() == BotSM.BotState.TRADING) return;
+
+        List<Grant> grants = grantsFor(BotBuffConfig.buffsForJob(chr.getJob()));
+        if (grants.isEmpty() || !claimCooldown(chr.getId(), System.currentTimeMillis())) return;
+
+        MovementCommands.botFaceTowardsPoint(chr, pos);
         SocialCommands.BotEmote(chr, REACT_EMOTES[ThreadLocalRandom.current().nextInt(REACT_EMOTES.length)]);
         // Not every grant gets a line - sometimes the bot just does it, which reads as natural.
         if (ThreadLocalRandom.current().nextDouble() < SPEAK_CHANCE) {
             SocialCommands.BotChatbubble(chr, reactLine());
         }
+        List<Character> targets = List.of(player);
         for (Grant grant : grants) {
-            // Natural buff length: the skill's WZ duration at max level (the same cadence the bot
-            // tops itself up on), not the 10-minute GM-command length. The level-scaled overload:
-            // a granted 海盗船 rides the same clamp as a bot's own aura (its WZ time is a ~24-day
-            // mount-style ride - 24 days on a player would be absurd).
-            int durationMs = BotBuffEffects.durationOf(grant.skillId(), chr);
-            if (durationMs <= 0) {
-                continue; // skill has no resolvable duration - skip rather than invent one
-            }
-            BotBuffEffects.giveExtendedBuff(chr, grant.skillId(), List.of(player), durationMs);
+            giveNaturalBuff(chr, grant.skillId(), targets);
+        }
+    }
+
+    private static void giveNaturalBuff(Character bot, int skillId, List<Character> targets) {
+        int durationMs = BotBuffEffects.durationOf(skillId, bot);
+        if (durationMs > 0) {
+            BotBuffEffects.giveExtendedBuff(bot, skillId, targets, durationMs);
         }
     }
 

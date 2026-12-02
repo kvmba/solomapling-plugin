@@ -18,6 +18,7 @@ import org.gms.server.life.MonsterInformationProvider;
 import org.gms.server.maps.MapFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import soloMapling.ArtificialPlayer.BotBuffRequestSystem.BotBuffRequestHandler;
 import soloMapling.ArtificialPlayer.BotClientHandler;
 import soloMapling.ArtificialPlayer.BotFlavorSystem.BotLevelUpNotice;
 import soloMapling.ArtificialPlayer.BotGeneration;
@@ -344,6 +345,7 @@ public final class SoloMaplingExtension implements ServerExtension {
             return;
         }
         BotPartyTimeout.getInstance().start();
+        BotBuffRequestHandler.startAutoBuffs();
         try {
             soloMapling.ArtificialPlayer.BotPetSystem.BotPetSystem.bootstrap();
         } catch (Throwable t) {
@@ -402,6 +404,7 @@ public final class SoloMaplingExtension implements ServerExtension {
     @Override
     public void onUnload() {
         log.info("SoloMapling plugin onUnload");
+        BotBuffRequestHandler.stopAutoBuffs();
         BotPartyTimeout.getInstance().stop();
         soloMapling.ArtificialPlayer.PartyQuest.PqLobbyRotation.stop();
         try {
