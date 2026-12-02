@@ -33,20 +33,25 @@ import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.GCMoveSystem.LodCounts;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
 import soloMapling.server.ExecutorServiceManager;
 import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 
 /**
  * Bots periodically offer support buffs to nearby party members that are missing them.
@@ -92,6 +97,7 @@ public final class BotBuffRequestHandler {
     private static final Map<Integer, Long> cooldownUntil = new ConcurrentHashMap<>();
     private static volatile long autoBuffGeneration;
     private static ScheduledFuture<?> autoBuffTask;
+    private static Future<?> autoBuffWorker;
 
     /** A grantable support buff and the per-branch skill ids that count as "this buff". */
     private record BuffConcept(int[] skillIds) {
@@ -131,7 +137,7 @@ public final class BotBuffRequestHandler {
         if (autoBuffTask == null) {
             long generation = autoBuffGeneration;
             autoBuffTask = ExecutorServiceManager.getScheduledExecutorService().scheduleWithFixedDelay(
-                    () -> buffOnlineParties(generation), AUTO_CHECK_SECONDS, AUTO_CHECK_SECONDS, TimeUnit.SECONDS);
+                    () -> scheduleAutoBuffSweep(generation), AUTO_CHECK_SECONDS, AUTO_CHECK_SECONDS, TimeUnit.SECONDS);
         }
     }
 
@@ -143,34 +149,27 @@ public final class BotBuffRequestHandler {
         }
     }
 
-    private static void buffOnlineParties(long generation) {
-        if (generation != autoBuffGeneration) return;
+    private static synchronized void scheduleAutoBuffSweep(long generation) {
+        // Keep potentially blocking host calls off the shared timer. Skip ticks while the worker is busy.
+        if (generation == autoBuffGeneration && (autoBuffWorker == null || autoBuffWorker.isDone())) {
+            autoBuffWorker = ExecutorServiceManager.getVirtualThreadExecutorService()
+                    .submit(() -> buffOnlineParties(() -> generation == autoBuffGeneration));
+        }
+    }
+
+    private static void buffOnlineParties(BooleanSupplier active) {
+        if (!active.getAsBoolean()) return;
         try {
             long now = System.currentTimeMillis();
             var isBot = BotHelpers.botClassifierSnapshot();
-            for (World world : Server.getInstance().getWorlds()) {
-                var players = world.getPlayerStorage();
-                Set<Party> checkedParties = new HashSet<>();
-                // Start from real players so idle bots outside their parties need no checks.
-                for (Character player : players.getAllCharacters()) {
-                    if (generation != autoBuffGeneration) return;
-                    if (isBot.test(player.getId()) || !player.isLoggedInWorld()) continue;
-                    Party party = player.getParty();
-                    if (party == null || !checkedParties.add(party)) continue;
-
-                    for (PartyCharacter member : party.getMembers()) {
-                        int id = member.getId();
-                        if (!isBot.test(id)) continue;
-                        if (generation != autoBuffGeneration) return;
-                        // World storage also includes manually spawned bots that have no FSM tick.
-                        Character bot = players.getCharacterById(id);
-                        if (bot == null) continue;
-                        try {
-                            tryAutoBuff(bot, now);
-                        } catch (RuntimeException e) {
-                            log.warn("Failed to cast automatic party buffs for bot {}", id, e);
-                        }
-                    }
+            List<Character> players = LodCounts.observedPlayers();
+            if (players != null) {
+                buffParties(players, now, isBot, active);
+            } else {
+                // Manually spawned bots can have no movement observer running.
+                for (World world : Server.getInstance().getWorlds()) {
+                    if (!active.getAsBoolean()) return;
+                    buffParties(world.getPlayerStorage().getAllCharacters(), now, isBot, active);
                 }
             }
         } catch (RuntimeException e) {
@@ -178,46 +177,81 @@ public final class BotBuffRequestHandler {
         }
     }
 
-    static void tryAutoBuff(Character bot, long now) {
+    private static void buffParties(Iterable<Character> players, long now, IntPredicate isBot, BooleanSupplier active) {
+        // Party IDs are local to a world. The observer scan can contain players from different worlds.
+        Set<Party> checkedParties = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Character player : players) {
+            if (!active.getAsBoolean()) return;
+            if (isBot.test(player.getId()) || !player.isLoggedInWorld()) continue;
+            Party party = player.getParty();
+            if (party == null || !checkedParties.add(party)) continue;
+
+            for (PartyCharacter member : party.getMembers()) {
+                Character bot = member.getPlayer();
+                if (bot == null || !isBot.test(member.getId())) continue;
+                try {
+                    tryAutoBuff(bot, party, now, isBot, active);
+                } catch (RuntimeException e) {
+                    log.warn("Failed to cast automatic party buffs for bot {}", member.getId(), e);
+                }
+            }
+        }
+    }
+
+    static void tryAutoBuff(Character bot, Party party, long now, IntPredicate isBot, BooleanSupplier active) {
         int botId = bot.getId();
-        if (isCoolingDown(botId, now)) return;
-        Party party = bot.getParty();
-        if (party == null) return;
+        if (!active.getAsBoolean() || isCoolingDown(botId, now) || bot.getParty() != party) return;
 
         BotSM behavior = CharacterStorage.getBotById(botId);
-        if (behavior != null && (!behavior.getRunning() || behavior.getState() == BotSM.BotState.TRADING
-                || behavior.status().blocksAttack())) return;
+        if (!canAutoCast(behavior)) return;
 
         MapleMap map = bot.getMap();
         if (map == null || !bot.isAlive() || map.getMapObject(botId) != bot) return;
 
+        Point pos = bot.getPosition();
         List<Character> teammates = new ArrayList<>();
         for (PartyCharacter member : party.getMembers()) {
             int id = member.getId();
-            if (!BotHelpers.isBot(id) && map.getMapObject(id) instanceof Character player) {
+            if (!isBot.test(id) && map.getMapObject(id) instanceof Character player
+                    && player.isLoggedInWorld() && !player.isChangingMaps() && isNearbyTeammate(player, map, party, pos)) {
                 teammates.add(player);
             }
         }
         if (teammates.isEmpty()) return;
 
+        List<Grant> grants = grantsFor(BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()));
+        if (grants.isEmpty()) return;
         boolean started = false;
         List<Character> targets = new ArrayList<>(teammates.size());
-        for (Grant grant : grantsFor(BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()))) {
-            Point pos = bot.getPosition();
-            if (pos == null || bot.getMap() != map || bot.getParty() != party || !bot.isAlive()
-                    || map.getMapObject(botId) != bot) return;
+        for (Grant grant : grants) {
+            if (!active.getAsBoolean()) return;
             targets.clear();
             for (Character player : teammates) {
-                if (isNearbyTeammate(player, map, party, pos) && map.getMapObject(player.getId()) == player
-                        && !grant.concept().isAppliedTo(player)) {
+                if (!grant.concept().isAppliedTo(player)) {
                     targets.add(player);
                 }
             }
             if (targets.isEmpty() || BotBuffEffects.durationOf(grant.skillId()) <= 0) continue;
+            if (!active.getAsBoolean() || !canAutoCast(behavior) || !isCasterPresent(bot, map, party)) return;
             if (!started && !claimCooldown(botId, now)) return;
             started = true;
-            BotBuffEffects.givePartyBuff(bot, grant.skillId(), targets);
+            BotBuffEffects.givePartySupportBuff(bot, grant.skillId(), targets, player ->
+                    active.getAsBoolean() && !grant.concept().isAppliedTo(player)
+                            && isCasterPresent(bot, map, party)
+                            && map.getMapObject(player.getId()) == player
+                            && isNearbyTeammate(player, map, party, bot.getPosition())
+                            && player.isLoggedInWorld() && !player.isChangingMaps()
+                            && canAutoCast(behavior) && active.getAsBoolean());
         }
+    }
+
+    private static boolean canAutoCast(BotSM behavior) {
+        return behavior == null || (behavior.getRunning() && behavior.getState() != BotSM.BotState.TRADING
+                && !behavior.status().blocksAttack());
+    }
+
+    private static boolean isCasterPresent(Character bot, MapleMap map, Party party) {
+        return bot.getMap() == map && bot.getParty() == party && bot.isAlive() && map.getMapObject(bot.getId()) == bot;
     }
 
     /**
@@ -308,7 +342,7 @@ public final class BotBuffRequestHandler {
     }
 
     private static boolean isNearbyTeammate(Character chr, MapleMap map, Party party, Point origin) {
-        if (chr.getMap() != map || chr.getParty() != party || !chr.isAlive() || !chr.isLoggedInWorld()) return false;
+        if (chr.getMap() != map || chr.getParty() != party || !chr.isAlive()) return false;
         Point pos = chr.getPosition();
         return pos != null && Math.abs(pos.x - origin.x) <= PROXIMITY_X && Math.abs(pos.y - origin.y) <= PROXIMITY_Y;
     }

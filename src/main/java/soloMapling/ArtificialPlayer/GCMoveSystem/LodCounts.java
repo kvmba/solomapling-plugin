@@ -1,6 +1,9 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
+import org.gms.client.Character;
 import org.gms.server.maps.MapleMap;
+
+import java.util.List;
 
 // Ours (not part of the GreenCatMS port). Public read-only bridge so code outside
 // this package (!env perf) can read observation-tier counts without widening
@@ -32,6 +35,11 @@ public final class LodCounts {
     // this is false, so a world with zero GC-movement bots still behaves.
     public static boolean trackerRunning() {
         return ObserverTracker.started();
+    }
+
+    /** Last observer scan's real players, or null until a scan has completed. */
+    public static List<Character> observedPlayers() {
+        return ObserverTracker.observedPlayers();
     }
 
     // A real player is on this map right now (FULL tier).

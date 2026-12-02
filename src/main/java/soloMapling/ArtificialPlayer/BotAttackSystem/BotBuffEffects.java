@@ -13,6 +13,7 @@ import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Marauder;
+import org.gms.constants.skills.Spearman;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.Server;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 
 /*
  * Buff-visual packet ids here are vanilla Cosmic (org.gms.server.StatEffect), not GreenCatMS-sourced.
@@ -517,6 +519,29 @@ public final class BotBuffEffects {
         }
     }
 
+    /**
+     * Pure stat buffs need the host's effect bookkeeping, but not its HP/MP update path.
+     * Even a zero HP change in applyToTarget enqueues work on the map's stat update list.
+     */
+    public static void givePartySupportBuff(Character bot, int skillId, Collection<Character> targets,
+                                            Predicate<Character> canReceive) {
+        Skill skill = SkillFactory.getSkill(skillId);
+        if (skill == null) return;
+        StatEffect effect = skill.getEffect(skill.getMaxLevel());
+        if (effect == null || effect.getStatups().isEmpty()) return;
+
+        showBuff(bot, skillId);
+        int durationMs = effect.getBuffLocalDuration();
+        for (Character target : targets) {
+            if (!canReceive.test(target)) continue;
+            MapleMap map = target.getMap();
+            // Like StatEffect.applyBuffEffect, keep Hyper Body's existing HP/MP ratio.
+            if (skillId != Spearman.HYPER_BODY) target.cancelEffect(effect, true, -1);
+            registerBuffWithDuration(target, effect, durationMs);
+            if (map != null && target.getMap() == map) showReceivedBuff(target, skillId, map);
+        }
+    }
+
     /*
      * Show the "received a party buff" particle on target. applyToTarget
      * uses the non-primary apply path, which skips the cast effect, so we fire the exact
@@ -563,13 +588,17 @@ public final class BotBuffEffects {
      * and the receive particle. No MP cost, no cast pose on the target.
      */
     private static void applyBuffWithDuration(Character target, StatEffect effect, int skillId, int durationMs) {
-        long start = Server.getInstance().getCurrentTime();
-        target.sendPacket(PacketCreator.giveBuff(effect.getBuffSourceId(), durationMs, effect.getStatups()));
-        target.registerEffect(effect, start, start + durationMs, false);
+        registerBuffWithDuration(target, effect, durationMs);
         // Same layout dispatch as a bot's own aura: a GM may hand over any skill id
         // (incl. a dash / infusion / charge), and its observers must get the extended frame.
         broadcastAura(target, skillId, effect, durationMs);
         showReceivedBuff(target, skillId, target.getMap());
+    }
+
+    private static void registerBuffWithDuration(Character target, StatEffect effect, int durationMs) {
+        long start = Server.getInstance().getCurrentTime();
+        target.sendPacket(PacketCreator.giveBuff(effect.getBuffSourceId(), durationMs, effect.getStatups()));
+        target.registerEffect(effect, start, start + durationMs, false);
     }
 
     /* The bot's party members on the same map within party-buff range (excludes the bot). */

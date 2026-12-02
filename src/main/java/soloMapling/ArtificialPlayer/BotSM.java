@@ -66,7 +66,7 @@ public abstract class BotSM implements EventSubscriber {
     // dispatcher, the movement layers, the removal guard) consult it to decide whether this
     // bot is still live. Volatile so those reads see the stop the writer recorded.
     private volatile boolean running;
-    protected BotState state;
+    protected volatile BotState state; // also read by off-thread support and chat
     private BotDebugHandler debugger;
     private BotInteractorsHandler interactors = new BotInteractorsHandler();
     private BotTradeHandler tradeHandler;

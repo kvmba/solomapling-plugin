@@ -10,6 +10,7 @@ import soloMapling.ArtificialPlayer.BotHelpers;
 
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,7 @@ final class ObserverTracker {
     // Map identity isolates channels, worlds and event instances without allocating keys on hot reads.
     private static volatile Set<MapleMap> fullMaps = Set.of();
     private static volatile Set<MapleMap> haloMaps = Set.of();
+    private static volatile List<Character> observedPlayers;
 
     // The sticky "active" set (full ∪ halo, held for DWELL_MS after observation) — the dwell hysteresis.
     private static final TierDwell<MapleMap> DWELL = new TierDwell<>(DWELL_MS);
@@ -117,6 +119,10 @@ final class ObserverTracker {
     /* Whether the observer poll is running (started by the first GCMovement.enable). */
     static boolean started() {
         return STARTED.get();
+    }
+
+    static List<Character> observedPlayers() {
+        return observedPlayers;
     }
 
     /* A real player is on this map (FULL tier). */
@@ -205,6 +211,7 @@ final class ObserverTracker {
             }
         }
 
+        observedPlayers = realPlayers.isEmpty() ? List.of() : Collections.unmodifiableList(realPlayers);
         observe(full, halo, MovementClock.nowMs());
     }
 

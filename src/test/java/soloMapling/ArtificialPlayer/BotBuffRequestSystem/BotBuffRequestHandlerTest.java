@@ -1,7 +1,10 @@
 package soloMapling.ArtificialPlayer.BotBuffRequestSystem;
 
+import org.gms.client.BuffStat;
 import org.gms.client.Character;
 import org.gms.client.Job;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
 import org.gms.constants.skills.Assassin;
 import org.gms.constants.skills.Bandit;
 import org.gms.manager.ServerManager;
@@ -9,8 +12,10 @@ import org.gms.net.server.Server;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.property.ServiceProperty;
+import org.gms.server.StatEffect;
 import org.gms.server.maps.MapleMap;
 import org.gms.service.ConfigService;
+import org.gms.util.Pair;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,24 +23,38 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.StaticMessageSource;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffEffects;
+import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
+import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
+import soloMapling.ArtificialPlayer.GCMoveSystem.LodCounts;
 import soloMapling.server.ExecutorServiceManager;
+import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class BotBuffRequestHandlerTest {
@@ -113,56 +132,156 @@ class BotBuffRequestHandlerTest {
 
         int skillId = Assassin.HASTE;
         long now = 1_000;
+        var isBot = BotHelpers.botClassifierSnapshot();
+        var active = new AtomicBoolean(true);
         try (var effects = mockStatic(BotBuffEffects.class)) {
-            BotBuffRequestHandler.tryAutoBuff(bot, now);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now, isBot, () -> true);
             effects.verify(() -> BotBuffEffects.durationOf(skillId));
             effects.verifyNoMoreInteractions();
 
             effects.when(() -> BotBuffEffects.durationOf(skillId)).thenReturn(200_000);
-            BotBuffRequestHandler.tryAutoBuff(bot, now);
-            BotBuffRequestHandler.tryAutoBuff(bot, now + 5_000);
-            effects.verify(() -> BotBuffEffects.givePartyBuff(bot, skillId, List.of(first, second)));
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now, isBot, active::get);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 5_000, isBot, () -> true);
+            ArgumentCaptor<Predicate<Character>> canReceive = ArgumentCaptor.captor();
+            effects.verify(() -> BotBuffEffects.givePartySupportBuff(
+                    eq(bot), eq(skillId), eq(List.of(first, second)), canReceive.capture()));
+            assertTrue(canReceive.getValue().test(first));
+            when(first.isChangingMaps()).thenReturn(true);
+            assertFalse(canReceive.getValue().test(first));
+            when(first.isChangingMaps()).thenReturn(false);
+            active.set(false);
+            assertFalse(canReceive.getValue().test(first));
 
             when(first.hasBuffFromSourceid(skillId)).thenReturn(true);
             when(second.hasBuffFromSourceid(skillId)).thenReturn(true);
             effects.clearInvocations();
-            BotBuffRequestHandler.tryAutoBuff(bot, now + 60_000);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 60_000, isBot, () -> true);
             effects.verifyNoInteractions();
 
             when(second.hasBuffFromSourceid(skillId)).thenReturn(false);
-            BotBuffRequestHandler.tryAutoBuff(bot, now + 65_000);
-            effects.verify(() -> BotBuffEffects.givePartyBuff(bot, skillId, List.of(second)));
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 65_000, isBot, () -> true);
+            effects.verify(() -> BotBuffEffects.givePartySupportBuff(eq(bot), eq(skillId), eq(List.of(second)), any()));
         } finally {
             BotBuffRequestHandler.clearBot(bot.getId());
         }
     }
 
     @Test
-    void aStoppedSweepCannotRunAfterTheSchedulerRestarts() {
-        var executor = mock(ScheduledExecutorService.class);
-        var future = mock(ScheduledFuture.class);
-        doReturn(future).when(executor).scheduleWithFixedDelay(any(Runnable.class), eq(5L), eq(5L), eq(TimeUnit.SECONDS));
+    void manualBuffRequestAcceptsATemplateBotWithoutTheHostLoginFlag() {
+        MapleMap map = mock(MapleMap.class);
+        Party party = mock(Party.class);
+        Character bot = place(map, party, 62502, new Point(0, 0));
+        Job job = Job.ASSASSIN;
+        when(bot.getJob()).thenReturn(job);
+        when(bot.isLoggedInWorld()).thenReturn(false);
+        Character player = place(map, party, 1010, new Point(10, 0));
+        var members = List.of(member(bot), member(player));
+        when(party.getMembers()).thenReturn(members);
+
+        var delayed = new AtomicReference<Runnable>();
+        try (var scheduler = mockStatic(MethodScheduler.class);
+             var effects = mockStatic(BotBuffEffects.class);
+             var movement = mockStatic(MovementCommands.class);
+             var social = mockStatic(SocialCommands.class)) {
+            scheduler.when(() -> MethodScheduler.runAfterDelay(any(Runnable.class), anyLong())).thenAnswer(call -> {
+                delayed.set(call.getArgument(0));
+                return null;
+            });
+            effects.when(() -> BotBuffEffects.durationOf(Assassin.HASTE, bot)).thenReturn(200_000);
+            BotBuffRequestHandler.tryHandle(player, "+++");
+            delayed.get().run();
+            effects.verify(() -> BotBuffEffects.giveExtendedBuff(bot, Assassin.HASTE, List.of(player), 200_000));
+        } finally {
+            BotBuffRequestHandler.clearBot(bot.getId());
+        }
+    }
+
+    @Test
+    void autoSupportBuffUsesHostOverwriteAndDurationWithoutUpdatingHpMp() {
+        MapleMap map = mock(MapleMap.class);
+        Character bot = mock(Character.class);
+        when(bot.getMap()).thenReturn(map);
+        Character player = mock(Character.class);
+        when(player.getMap()).thenReturn(map);
+        Character left = mock(Character.class);
+        Skill skill = mock(Skill.class);
+        StatEffect effect = mock(StatEffect.class);
+        when(skill.getMaxLevel()).thenReturn(20);
+        when(skill.getEffect(20)).thenReturn(effect);
+        when(effect.getStatups()).thenReturn(List.of(new Pair<>(BuffStat.SPEED, 40)));
+        when(effect.getBuffSourceId()).thenReturn(Assassin.HASTE);
+        when(effect.getBuffLocalDuration()).thenReturn(200_000);
+        Server server = mock(Server.class);
+        when(server.getCurrentTime()).thenReturn(1_000L);
+
+        try (var skills = mockStatic(SkillFactory.class);
+             var servers = mockStatic(Server.class)) {
+            skills.when(() -> SkillFactory.getSkill(Assassin.HASTE)).thenReturn(skill);
+            servers.when(Server::getInstance).thenReturn(server);
+            BotBuffEffects.givePartySupportBuff(bot, Assassin.HASTE, List.of(player, left), target -> target == player);
+        }
+
+        var order = inOrder(player);
+        order.verify(player).cancelEffect(effect, true, -1L);
+        order.verify(player).registerEffect(effect, 1_000L, 201_000L, false);
+        verify(effect, never()).applyToTarget(bot, player);
+        verifyNoInteractions(left);
+    }
+
+    @Test
+    void sweepUsesASingleWorkerAndReusesTheObserverSnapshot() {
+        var timer = mock(ScheduledExecutorService.class);
+        var timerFuture = mock(ScheduledFuture.class);
+        doReturn(timerFuture).when(timer).scheduleWithFixedDelay(any(Runnable.class), eq(5L), eq(5L), eq(TimeUnit.SECONDS));
+        var workers = mock(ExecutorService.class);
+        var workerFuture = mock(Future.class);
+        doReturn(workerFuture).when(workers).submit(any(Runnable.class));
         Server server = mock(Server.class);
         when(server.getWorlds()).thenReturn(List.of());
+        Character observed = mock(Character.class);
+        when(observed.getId()).thenReturn(1001);
+        when(observed.isLoggedInWorld()).thenReturn(true);
         try (var executors = mockStatic(ExecutorServiceManager.class);
-             var servers = mockStatic(Server.class)) {
-            executors.when(ExecutorServiceManager::getScheduledExecutorService).thenReturn(executor);
+             var servers = mockStatic(Server.class);
+             var lod = mockStatic(LodCounts.class)) {
+            executors.when(ExecutorServiceManager::getScheduledExecutorService).thenReturn(timer);
+            executors.when(ExecutorServiceManager::getVirtualThreadExecutorService).thenReturn(workers);
             servers.when(Server::getInstance).thenReturn(server);
+            lod.when(LodCounts::observedPlayers).thenReturn(null);
             BotBuffRequestHandler.startAutoBuffs();
             BotBuffRequestHandler.startAutoBuffs();
-            var first = ArgumentCaptor.forClass(Runnable.class);
-            verify(executor).scheduleWithFixedDelay(first.capture(), eq(5L), eq(5L), eq(TimeUnit.SECONDS));
-            first.getValue().run();
+            var tasks = ArgumentCaptor.forClass(Runnable.class);
+            verify(timer).scheduleWithFixedDelay(tasks.capture(), eq(5L), eq(5L), eq(TimeUnit.SECONDS));
+            Runnable first = tasks.getValue();
+            first.run();
+            first.run();
+            verifyNoInteractions(server);
+            var work = ArgumentCaptor.forClass(Runnable.class);
+            verify(workers).submit(work.capture());
+            Runnable oldWork = work.getValue();
+            oldWork.run();
             verify(server).getWorlds();
 
             BotBuffRequestHandler.stopAutoBuffs();
             BotBuffRequestHandler.startAutoBuffs();
-            first.getValue().run();
+            verify(timer, times(2)).scheduleWithFixedDelay(tasks.capture(), eq(5L), eq(5L), eq(TimeUnit.SECONDS));
+            tasks.getValue().run();
+            verify(workers).submit(any(Runnable.class));
+
+            when(workerFuture.isDone()).thenReturn(true);
+            first.run();
+            verify(workers).submit(any(Runnable.class));
+            oldWork.run();
+            lod.when(LodCounts::observedPlayers).thenReturn(List.of(observed));
+            tasks.getValue().run();
+            verify(workers, times(2)).submit(work.capture());
+            work.getValue().run();
+            verify(observed).getParty();
             verify(server).getWorlds();
         } finally {
             BotBuffRequestHandler.stopAutoBuffs();
         }
-        verify(future, times(2)).cancel(false);
+        verify(timerFuture, times(2)).cancel(false);
     }
 
     private static Character place(MapleMap map, Party party, int id, Point pos) {
