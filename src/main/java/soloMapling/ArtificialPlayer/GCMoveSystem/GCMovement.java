@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 
@@ -1619,6 +1620,11 @@ public final class GCMovement {
      */
     public static long movementNowMs() {
         return MovementClock.nowMs();
+    }
+
+    /** Elapsed-time clock for action delays, with the same virtual clock in movement simulations. */
+    public static long monotonicNowNanos() {
+        return MovementClock.isVirtual() ? TimeUnit.MILLISECONDS.toNanos(movementNowMs()) : System.nanoTime();
     }
 
     /**

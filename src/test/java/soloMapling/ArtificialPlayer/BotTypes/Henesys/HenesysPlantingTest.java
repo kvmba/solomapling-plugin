@@ -41,6 +41,7 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -230,7 +231,7 @@ class HenesysPlantingTest {
         var clock = new AtomicLong();
         try (var movement = movement(); var swings = mockStatic(BotAttack.class);
              var dropCommands = mockStatic(DropCommands.class, CALLS_REAL_METHODS)) {
-            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> TimeUnit.MILLISECONDS.toNanos(clock.get()));
             movement.when(() -> GCMovement.canPathTo(first, seedAt.x, seedAt.y)).thenReturn(true);
             dropCommands.when(() -> DropCommands.botDropInventoryStack(first, map, seed, 1, flowerAt, false)).thenAnswer(call -> {
                 assertEquals(1, carried.getAndDecrement());

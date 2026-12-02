@@ -11,6 +11,7 @@ import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.maps.MapItem;
+import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
@@ -75,6 +76,7 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -599,9 +601,10 @@ class PqStageTransitionTest {
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
-            var inventory = mockStatic(InventoryManipulator.class);
-            var chat = mockStatic(SocialCommands.class)) {
+             var inventory = mockStatic(InventoryManipulator.class);
+             var chat = mockStatic(SocialCommands.class)) {
             movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> TimeUnit.MILLISECONDS.toNanos(clock.get()));
             movement.when(() -> GCMovement.canPathTo(eq(member), anyInt(), anyInt())).thenReturn(true);
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
@@ -989,7 +992,7 @@ class PqStageTransitionTest {
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
              var chat = mockStatic(SocialCommands.class)) {
-            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> TimeUnit.MILLISECONDS.toNanos(clock.get()));
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(start);
@@ -1039,29 +1042,46 @@ class PqStageTransitionTest {
         return reactor;
     }
 
+    private enum CloudOffering { NORMAL, LATE_CLOUD, BOT_LEAVES, PLAYER_TAKES_PILE, SURPLUS }
+
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void orbisBotsDropTheirOwnCloudsBeforeOneCombinesTheOffering(boolean lateCloud) {
+    @EnumSource(CloudOffering.class)
+    void orbisCombinesTheCloudOfferingOnTheFloor(CloudOffering scenario) {
         int cloud = OrbisPqData.CLOUD_PIECE;
-        short teammateQty = (short) (lateCloud ? 12 : 13);
+        short teammateQty = switch (scenario) {
+            case LATE_CLOUD -> 12;
+            case SURPLUS -> 15;
+            default -> 13;
+        };
         Point at = OrbisPqData.ALTAR_DROP;
         MapleMap room = room(OrbisPqData.STAGE_CLOUDS);
         Reactor altar = mock(Reactor.class);
         when(room.getReactorById(OrbisPqData.ALTAR_REACTOR)).thenReturn(altar);
         when(altar.getReactorType()).thenReturn(100);
         when(altar.getArea()).thenReturn(new Rectangle(at.x - 10, at.y - 10, 20, 20));
+        when(room.calcDropPos(at, at)).thenReturn(at);
         List<MapItem> floor = new ArrayList<>();
+        var oid = new AtomicInteger();
         when(room.getMapObjectsInRect(eq(altar.getArea()), eq(List.of(MapObjectType.ITEM))))
                 .thenAnswer(call -> new ArrayList<>(floor));
         when(room.getMapObjectsInRange(any(Point.class), anyDouble(), eq(List.of(MapObjectType.ITEM))))
                 .thenAnswer(call -> new ArrayList<>(floor));
+        when(room.getMapObject(anyInt())).thenAnswer(call -> {
+            int id = call.getArgument(0);
+            return floor.stream().filter(pile -> pile.getObjectId() == id).findFirst().orElse(null);
+        });
+        when(room.makeDisappearItemFromMap(any(MapItem.class))).thenAnswer(call -> {
+            MapItem pile = call.getArgument(0);
+            pile.setPickedUp(true);
+            return floor.remove(pile);
+        });
         doAnswer(call -> {
-            Character dropper = call.getArgument(0);
-            MapItem pile = new MapItem(call.getArgument(2), at, dropper, dropper, dropper.getClient(), (byte) 2, true);
-            pile.setDropTime(System.currentTimeMillis() - 1_000);
+            Character owner = call.getArgument(1);
+            MapItem pile = new MapItem(call.getArgument(2), at, call.getArgument(0), owner, owner.getClient(), (byte) 2, true);
+            pile.setObjectId(oid.incrementAndGet());
             floor.add(pile);
             return null;
-        }).when(room).spawnItemDrop(any(Character.class), any(Character.class), any(Item.class), eq(at), eq(true), eq(true));
+        }).when(room).spawnItemDrop(any(MapObject.class), any(Character.class), any(Item.class), eq(at), eq(true), eq(true));
 
         Character teammate = mock(Character.class);
         when(teammate.getId()).thenReturn(BOT_ID + 1);
@@ -1075,7 +1095,7 @@ class PqStageTransitionTest {
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
              var chat = mockStatic(SocialCommands.class)) {
-            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> TimeUnit.MILLISECONDS.toNanos(clock.get()));
             List<OPQBot> bots = new ArrayList<>();
             for (Character holder : List.of(member, teammate)) {
                 place(holder, room);
@@ -1110,10 +1130,9 @@ class PqStageTransitionTest {
             assertEquals(0, member.getItemQuantity(cloud, false));
             assertEquals(0, teammate.getItemQuantity(cloud, false));
 
-            if (lateCloud) {
+            if (scenario == CloudOffering.LATE_CLOUD) {
                 MapItem late = new MapItem(new Item(cloud, (short) 0, (short) 1),
                         at, mock(Reactor.class), member, member.getClient(), (byte) 2, false);
-                late.setDropTime(System.currentTimeMillis() - 1_000);
                 floor.add(late);
                 OPQBot first = bots.getFirst();
                 first.updateState();
@@ -1130,19 +1149,40 @@ class PqStageTransitionTest {
                 assertEquals(List.of((short) 7, teammateQty, (short) 1),
                         floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
             }
-            bots.forEach(OPQBot::updateState);
-            assertTrue(floor.isEmpty(), "gathering should leave a visible pause before the offering");
-            assertEquals(OrbisPqData.CLOUD_COUNT, member.getItemQuantity(cloud, false));
-            clock.addAndGet(999);
-            bots.getFirst().updateState();
-            assertTrue(floor.isEmpty());
-            clock.incrementAndGet();
-            bots.getFirst().updateState();
-            verify(member, times(lateCloud ? 4 : 2)).pickupItem(any(MapItem.class));
-            verify(teammate, never()).pickupItem(any(MapItem.class));
-            assertEquals(1, floor.size());
-            assertEquals(OrbisPqData.CLOUD_COUNT, floor.getFirst().getItem().getQuantity());
+            var originalPiles = List.copyOf(floor);
+            OPQBot collector = bots.getFirst();
+            collector.updateState();
+            assertEquals(originalPiles, floor, "the clouds stay accessible during the pause");
             assertEquals(0, member.getItemQuantity(cloud, false));
+            if (scenario == CloudOffering.BOT_LEAVES) {
+                place(member, room(OrbisPqData.EXIT_LOBBY));
+                when(member.getParty()).thenReturn(null);
+                collector = bots.getLast();
+            }
+            clock.addAndGet(999);
+            collector.updateState();
+            assertEquals(originalPiles, floor);
+            if (scenario == CloudOffering.PLAYER_TAKES_PILE) {
+                floor.removeFirst().setPickedUp(true);
+            }
+            clock.incrementAndGet();
+            collector.updateState();
+            bots.getLast().updateState();
+            verify(member, times(scenario == CloudOffering.LATE_CLOUD ? 1 : 0)).pickupItem(any(MapItem.class));
+            verify(teammate, never()).pickupItem(any(MapItem.class));
+            assertEquals(0, member.getItemQuantity(cloud, false));
+            assertEquals(0, teammate.getItemQuantity(cloud, false));
+            if (scenario == CloudOffering.PLAYER_TAKES_PILE) {
+                assertEquals(List.of(originalPiles.getLast()), floor);
+                assertEquals(teammateQty, floor.getFirst().getItem().getQuantity());
+                verify(room, never()).spawnItemDrop(eq(altar), any(), any(), any(), anyBoolean(), anyBoolean());
+            } else {
+                assertEquals(scenario == CloudOffering.SURPLUS ? List.of((short) 2, (short) 20) : List.of((short) 20),
+                        floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
+                verify(room).spawnItemDrop(eq(altar), eq(collector.getChr()),
+                        argThat(item -> item.getItemId() == cloud && item.getQuantity() == OrbisPqData.CLOUD_COUNT),
+                        eq(at), eq(true), eq(true));
+            }
         } finally {
             PqActions.clearSeekState(BOT_ID);
             PqActions.clearSeekState(BOT_ID + 1);

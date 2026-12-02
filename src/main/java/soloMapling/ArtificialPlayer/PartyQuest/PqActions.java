@@ -45,10 +45,12 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
@@ -1018,28 +1020,37 @@ public final class PqActions {
     public enum DropBeat { UNAVAILABLE, WAITING, DROPPED }
 
     public static DropBeat dropStack(Character bot, MapleMap room, int itemId, int qty, Point at, boolean playerDrop) {
-        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
-        synchronized (state) {
+        var pickups = questPickups(bot);
+        synchronized (pickups) {
             if (room == null || bot.getMap() != room) return DropBeat.UNAVAILABLE;
-            if (waitToDrop(bot, state, itemId)) return DropBeat.WAITING;
+            if (waitToDrop(bot, pickups, itemId)) return DropBeat.WAITING;
             return DropCommands.botDropInventoryStack(bot, room, itemId, qty, at, playerDrop)
                     ? DropBeat.DROPPED : DropBeat.UNAVAILABLE;
         }
     }
 
-    private static final long PICKUP_TO_DROP_GAP_MS = 1_000L;
+    private static final long PICKUP_TO_DROP_GAP_NANOS = TimeUnit.SECONDS.toNanos(1);
+    // Each character's map serializes item moves, even across a movement or controller restart.
+    private static final Map<Character, Map<Integer, Long>> QUEST_PICKUPS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static Map<Integer, Long> questPickups(Character bot) {
+        return QUEST_PICKUPS.computeIfAbsent(bot, ignored -> new HashMap<>());
+    }
 
     /** Leave the stack in inventory and retry on the normal stage tick. */
-    private static boolean waitToDrop(Character bot, SeekState state, int itemId) {
-        Long readyAt = state.dropReadyAtByItem.get(itemId);
+    private static boolean waitToDrop(Character bot, Map<Integer, Long> pickups, int itemId) {
+        Long readyAt = pickups.get(itemId);
         if (readyAt == null) return false;
-        long remaining = readyAt - movementNowMs();
+        long remaining = readyAt - GCMovement.monotonicNowNanos();
         if (remaining <= 0) {
-            state.dropReadyAtByItem.remove(itemId);
+            pickups.remove(itemId);
             return false;
         }
         BotSM fsm = CharacterStorage.getBotById(bot.getId());
-        if (fsm != null && fsm.getChr() == bot) fsm.requestTickWithin(remaining);
+        if (fsm != null && fsm.getChr() == bot) {
+            fsm.requestTickWithin(Math.ceilDiv(remaining, TimeUnit.MILLISECONDS.toNanos(1)));
+        }
         return true;
     }
 
@@ -1182,12 +1193,12 @@ public final class PqActions {
         if (bot == null || receiver == null || qty <= 0) {
             return 0;
         }
-        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
-        synchronized (state) {
+        var pickups = questPickups(bot);
+        synchronized (pickups) {
             MapleMap room = bot.getMap();
             if (room == null || room != receiver.getMap()) return 0;
             int handed = Math.min(qty, countItem(bot, itemId));
-            if (handed <= 0 || waitToDrop(bot, state, itemId)) return 0;
+            if (handed <= 0 || waitToDrop(bot, pickups, itemId)) return 0;
             BotClientBinding.runWithBoundPlayer(bot, () ->
                     InventoryManipulator.removeById(bot.getClient(),
                             ItemConstants.getInventoryType(itemId), itemId, handed, true, false));
@@ -1406,7 +1417,7 @@ public final class PqActions {
                 }
                 continue; // out of reach; the pile is picked up on a later tick, up close
             }
-            pickUpQuestDrop(bot, room, drop);
+            pickUpQuestDrop(bot, room, drop, -1);
             recovered++;
             if (recovered >= HANDOFF_RECLAIM_MAX) {
                 break;
@@ -1583,7 +1594,6 @@ public final class PqActions {
         final CombatSpacing spacing = new CombatSpacing();
         volatile MapleMap pickupMap;
         volatile LootWalk lootWalk;
-        final Map<Integer, Long> dropReadyAtByItem = new java.util.HashMap<>();
         // Movement failure callbacks run under the driver lock: never take SeekState's lock there.
         final java.util.Set<MapItem> failedPickups = java.util.concurrent.ConcurrentHashMap.newKeySet();
         /** When set, the chase never falls back to an unreachable mob (see seekAndAttack). */
@@ -2122,7 +2132,7 @@ public final class PqActions {
             LootClaim claim = claimFloorDrop(bot, room, drop);
             if (claim == null) return 0;
             try {
-                int pickedUp = pickUpQuestDrop(bot, drop, control);
+                int pickedUp = pickUpQuestDrop(bot, room, drop, -1);
                 if (!drop.isPickedUp()) control.failedPickups.add(drop);
                 return pickedUp;
             } finally {
@@ -2133,26 +2143,33 @@ public final class PqActions {
         }
     }
 
-    /** Pick up a specific quest stack after the caller has checked its ownership and reach. */
-    public static void pickUpQuestDrop(Character bot, MapleMap room, MapItem drop) {
-        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
-        synchronized (state) {
-            if (bot.getMap() == room) pickUpQuestDrop(bot, drop, state);
-        }
+    /** The pet sweep has already checked its pickup range and entitlement. */
+    public static void pickUpPetDrop(Character bot, MapleMap room, MapItem drop, int petIndex) {
+        pickUpQuestDrop(bot, room, drop, petIndex);
     }
 
-    private static int pickUpQuestDrop(Character bot, MapItem drop, SeekState state) {
-        if (drop.getMeso() > 0) {
-            DropCommands.botLootSingleDrop(bot, drop);
-            return 0;
+    private static int pickUpQuestDrop(Character bot, MapleMap room, MapItem drop, int petIndex) {
+        var pickups = questPickups(bot);
+        synchronized (pickups) {
+            if (bot.getMap() != room) return 0;
+            if (drop.getMeso() > 0) {
+                DropCommands.botLootSingleDrop(bot, drop);
+                return 0;
+            }
+            int itemId = drop.getItemId();
+            int before = countItem(bot, itemId);
+            if (petIndex < 0) {
+                DropCommands.botLootSingleDrop(bot, drop);
+            } else {
+                BotClientBinding.runWithBoundPlayer(bot, () -> bot.pickupItem(drop, petIndex));
+            }
+            int pickedUp = countItem(bot, itemId) - before;
+            if (pickedUp <= 0) return 0;
+            long now = GCMovement.monotonicNowNanos();
+            pickups.values().removeIf(readyAt -> readyAt - now <= 0);
+            pickups.put(itemId, now + PICKUP_TO_DROP_GAP_NANOS);
+            return pickedUp;
         }
-        int itemId = drop.getItemId();
-        int before = countItem(bot, itemId);
-        DropCommands.botLootSingleDrop(bot, drop);
-        int pickedUp = countItem(bot, itemId) - before;
-        if (pickedUp <= 0) return 0;
-        state.dropReadyAtByItem.put(itemId, movementNowMs() + PICKUP_TO_DROP_GAP_MS);
-        return pickedUp;
     }
 
     /**

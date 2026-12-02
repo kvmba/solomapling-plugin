@@ -17,9 +17,13 @@ import org.gms.server.movement.LifeMovementFragment;
 import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.GCMoveSystem.MapleMovement;
+import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
+import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -1511,6 +1515,8 @@ public final class BotPetFollower {
     static void collectLoot(Character chr, MapleMap map, Pet[] pets, BotPetConfig config) {
         long now = System.currentTimeMillis();
         int mapId = map.getId();
+        var fsm = CharacterStorage.getBotById(chr.getId());
+        boolean questBot = (fsm instanceof PartyQuestBot || fsm instanceof OPQBot) && fsm.getChr() == chr;
         for (int idx = 0; idx < pets.length; idx++) {
             Pet pet = pets[idx];
             if (pet == null) {
@@ -1562,7 +1568,11 @@ public final class BotPetFollower {
                 if (!isMeso && !items) {
                     continue;
                 }
-                BotClientBinding.runWithBoundPlayer(chr, () -> chr.pickupItem(mapItem, petIndex));
+                if (questBot && !isMeso) {
+                    PqActions.pickUpPetDrop(chr, map, mapItem, petIndex);
+                } else {
+                    BotClientBinding.runWithBoundPlayer(chr, () -> chr.pickupItem(mapItem, petIndex));
+                }
                 picked++;
             }
             if (picked > 0) {

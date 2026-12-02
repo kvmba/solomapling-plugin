@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.maps.FieldLimit;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
@@ -9,6 +10,7 @@ import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
@@ -29,6 +31,9 @@ import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.TimeUnit;
 
 import static soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.botWarpMapOnPortal;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.mapForBot;
@@ -57,7 +62,9 @@ import static soloMapling.DebugUtilities.debugprint;
 public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private static final int[] CLOUD_LOOT = {OPQConstants.CLOUD_PIECE};
-    private static final long CLOUD_DROP_SETTLE_MS = 400; // Character.pickupItem's landing delay
+    private static final long CLOUD_DROP_SETTLE_MS = 400;
+    private static final long CLOUD_MERGE_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
+    private static final Map<Reactor, Long> CLOUD_MERGE_AT = Collections.synchronizedMap(new WeakHashMap<>());
 
     private final BotPotionSim potionSim = new BotPotionSim();
 
@@ -696,13 +703,13 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         Reactor altar = room.getReactorById(OPQConstants.STAGE_1_ALTAR_REACTOR_ID);
         if (altar == null) return CloudOffering.INCOMPLETE;
         int qty;
-        // The altar requires one stack of 20; only one bot may gather or offer at a time.
         synchronized (altar) {
-            if (bot.getMap() != room || altar.getReactorType() != 100) return CloudOffering.INCOMPLETE;
+            if (bot.getMap() != room || altar.getReactorType() != 100
+                    || FieldLimit.DROP_LIMIT.check(room.getFieldLimit())) return CloudOffering.INCOMPLETE;
             int held = cloudPiecesCount();
             if (!gather && held == 0) return CloudOffering.INCOMPLETE;
             int required = OPQConstants.CLOUD_REQUIRED;
-            int available = held;
+            int available = 0;
             List<MapItem> piles = new ArrayList<>();
             long settledBefore = System.currentTimeMillis() - CLOUD_DROP_SETTLE_MS;
             for (var object : room.getMapObjectsInRect(altar.getArea(), List.of(MapObjectType.ITEM))) {
@@ -711,9 +718,12 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 try {
                     var item = pile.getItem();
                     if (pile.isPickedUp() || item == null || item.getItemId() != OPQConstants.CLOUD_PIECE) continue;
-                    if (item.getQuantity() == required) return CloudOffering.COMPLETE;
-                    if (gather && pile.isPlayerDrop() && !pile.isPermanentOwner()
-                            && pile.getDropTime() <= settledBefore && PqActions.withinPickupReach(bot, pile.getPosition())) {
+                    if (item.getQuantity() == required) {
+                        CLOUD_MERGE_AT.remove(altar);
+                        return CloudOffering.COMPLETE;
+                    }
+                    if (gather && held == 0 && pile.isPlayerDrop() && pile.isFFADrop()
+                            && pile.getDropTime() <= settledBefore) {
                         piles.add(pile);
                         available += item.getQuantity();
                     }
@@ -721,23 +731,70 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     pile.unlockItem();
                 }
             }
-            if (gather && available < required) return CloudOffering.INCOMPLETE;
-            for (MapItem pile : piles) {
-                if (held >= required) break;
-                if (bot.getMap() != room) return CloudOffering.INCOMPLETE;
-                PqActions.pickUpQuestDrop(bot, room, pile);
-                held = cloudPiecesCount();
+            if (held > 0) {
+                qty = Math.min(held, required);
+                var drop = PqActions.dropStack(bot, room, OPQConstants.CLOUD_PIECE, qty, OPQConstants.STAGE_1_DROP_POS, true);
+                if (drop == PqActions.DropBeat.WAITING) return CloudOffering.WAITING;
+                if (drop == PqActions.DropBeat.UNAVAILABLE) return CloudOffering.INCOMPLETE;
+            } else {
+                if (available < required) {
+                    CLOUD_MERGE_AT.remove(altar);
+                    return CloudOffering.INCOMPLETE;
+                }
+                long now = GCMovement.monotonicNowNanos();
+                long remaining = CLOUD_MERGE_AT.computeIfAbsent(altar, ignored -> now + CLOUD_MERGE_DELAY_NANOS) - now;
+                if (remaining > 0) {
+                    requestTickWithin(Math.ceilDiv(remaining, TimeUnit.MILLISECONDS.toNanos(1)));
+                    return CloudOffering.WAITING;
+                }
+                CLOUD_MERGE_AT.remove(altar);
+                qty = mergeCloudPiles(room, altar, bot, piles);
+                if (qty == 0) return CloudOffering.INCOMPLETE;
             }
-            // If a player picked up a pile in the meantime, put the partial stock back for them.
-            qty = Math.min(held, required);
-            if (qty == 0) return CloudOffering.INCOMPLETE;
-            var drop = PqActions.dropStack(bot, room, OPQConstants.CLOUD_PIECE, qty, OPQConstants.STAGE_1_DROP_POS, true);
-            if (drop == PqActions.DropBeat.WAITING) return CloudOffering.WAITING;
-            if (drop == PqActions.DropBeat.UNAVAILABLE) return CloudOffering.INCOMPLETE;
         }
         SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_clouds",
                 qty, qty == 1 ? "" : BotMessages.get("opq.cloud_plural")));
         return qty == OPQConstants.CLOUD_REQUIRED ? CloudOffering.COMPLETE : CloudOffering.INCOMPLETE;
+    }
+
+    /** Consume only the floor stock needed by this altar; no participant holds the team's offering. */
+    private static int mergeCloudPiles(MapleMap room, Reactor altar, Character bot, List<MapItem> piles) {
+        int required = OPQConstants.CLOUD_REQUIRED;
+        Point at = OPQConstants.STAGE_1_DROP_POS;
+        if (!altar.getArea().contains(room.calcDropPos(new Point(at), at))) return 0;
+        int merged = 0;
+        int locked = 0;
+        try {
+            int available = 0;
+            for (MapItem pile : piles) {
+                pile.lockItem();
+                locked++;
+                if (pile.isPickedUp() || !pile.isFFADrop() || room.getMapObject(pile.getObjectId()) != pile) return 0;
+                available += pile.getItem().getQuantity();
+                if (available >= required) break;
+            }
+            if (available < required || bot.getMap() != room || altar.getReactorType() != 100) return 0;
+            for (int index = 0; index < locked; index++) {
+                MapItem pile = piles.get(index);
+                var item = pile.getItem();
+                int qty = item.getQuantity();
+                int needed = required - merged;
+                if (qty > needed) {
+                    item.setQuantity((short) (qty - needed));
+                    merged += needed;
+                } else if (room.makeDisappearItemFromMap(pile)) {
+                    merged += qty;
+                }
+            }
+        } finally {
+            while (locked > 0) piles.get(--locked).unlockItem();
+        }
+        // Spawning can evict a drop at the map's item limit, so release the input locks first.
+        if (merged > 0) {
+            room.spawnItemDrop(altar, bot, BotLogic.generateCleanItemWithQty(OPQConstants.CLOUD_PIECE, merged),
+                    at, true, true);
+        }
+        return merged;
     }
 
     /**
@@ -761,10 +818,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
         // The last reactor can finish its break before its drop appears on the map.
         CloudOffering offering = offerClouds(room, true);
-        if (offering == CloudOffering.WAITING) {
-            transitionTo(OPQBotState.STAGE_1_DROP_ITEMS, "clouds gathered, waiting to drop the stack");
-            return;
-        }
+        if (offering == CloudOffering.WAITING) return;
         if (offering == CloudOffering.INCOMPLETE && getChr().getMap() == room && collectClouds()) {
             transitionTo(OPQBotState.STAGE_1_LOOT, "collecting a late cloud drop");
             return;

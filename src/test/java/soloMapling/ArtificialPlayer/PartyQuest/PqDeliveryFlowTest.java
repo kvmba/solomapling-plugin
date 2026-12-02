@@ -40,6 +40,7 @@ import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -158,14 +159,15 @@ class PqDeliveryFlowTest {
             pile.setPickedUp(true);
             return null;
         }).when(member).pickupItem(pile);
-        var clock = new AtomicLong(31_000);
+        var clock = new AtomicLong();
         PartyQuestBot fsm = mock(PartyQuestBot.class);
         when(fsm.getChr()).thenReturn(member);
         try (var movement = mockStatic(GCMovement.class);
              var storage = mockStatic(CharacterStorage.class);
              var inventory = mockStatic(InventoryManipulator.class);
              var drops = mockStatic(DropCommands.class)) {
-            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::movementNowMs).thenReturn(31_000L);
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> clock.get());
             movement.when(GCMovement::isVirtualClock).thenReturn(true);
             storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(fsm);
             drops.when(() -> DropCommands.isPermanentOwnerLocked(pile)).thenReturn(true);
@@ -176,8 +178,11 @@ class PqDeliveryFlowTest {
             assertEquals(0, PqActions.deliverAndWait(member, ITEM, NPC_ID));
             verify(member).pickupItem(pile);
             verify(fsm).requestTickWithin(1_000);
-            clock.addAndGet(999);
+            PqActions.clearSeekState(BOT_ID);
+            movement.when(GCMovement::movementNowMs).thenReturn(90_000L);
+            clock.set(TimeUnit.SECONDS.toNanos(1) - 1);
             assertEquals(0, PqActions.deliverAndWait(member, ITEM, NPC_ID));
+            verify(fsm).requestTickWithin(1);
             assertEquals(2, carried.get());
             inventory.verifyNoInteractions();
 

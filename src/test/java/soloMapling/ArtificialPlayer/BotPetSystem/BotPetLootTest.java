@@ -19,13 +19,22 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
+import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
+import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
 import java.awt.Point;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
@@ -81,6 +90,57 @@ class BotPetLootTest {
             verify(bot, never()).pickupItem(questDrop);
             verify(bot, never()).pickupItem(questDrop, 0);
             verify(bot).pickupItem(ordinaryDrop, 0);
+        } finally {
+            BotPetFollower.forgetPet(petId);
+        }
+    }
+
+    @Test
+    void aPetPickupDelaysTheQuestBotsDropForAFullSecond() {
+        Character bot = mock(Character.class);
+        PartyQuestBot fsm = mock(PartyQuestBot.class);
+        MapleMap room = mock(MapleMap.class);
+        Pet pet = mock(Pet.class);
+        Point position = new Point();
+        int petId = 987_645;
+        int itemId = 4001132;
+        when(bot.getId()).thenReturn(987_646);
+        when(bot.getMap()).thenReturn(room);
+        when(bot.getMapId()).thenReturn(MagatiaPqData.BEAKER_ROOM_A);
+        when(bot.isEquippedItemPouch((byte) 0)).thenReturn(true);
+        when(fsm.getChr()).thenReturn(bot);
+        when(room.getId()).thenReturn(MagatiaPqData.BEAKER_ROOM_A);
+        when(pet.getUniqueId()).thenReturn(petId);
+        when(pet.getPos()).thenReturn(position);
+        MapItem potion = new MapItem(new Item(itemId, (short) 0, (short) 1),
+                position, mock(Monster.class), bot, null, (byte) 2, false);
+        when(room.getMapObjectsInRange(eq(position), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenReturn(List.of(potion));
+        var stock = new AtomicInteger();
+        when(bot.getItemQuantity(itemId, false)).thenAnswer(call -> stock.get());
+        doAnswer(call -> {
+            stock.incrementAndGet();
+            potion.setPickedUp(true);
+            return null;
+        }).when(bot).pickupItem(potion, 0);
+
+        var clock = new AtomicLong();
+        try (var movement = mockStatic(GCMovement.class); var storage = mockStatic(CharacterStorage.class);
+             var drops = mockStatic(DropCommands.class)) {
+            movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> clock.get());
+            storage.when(() -> CharacterStorage.getBotById(bot.getId())).thenReturn(fsm);
+            drops.when(() -> DropCommands.botCanLoot(bot, potion)).thenCallRealMethod();
+            drops.when(() -> DropCommands.botDropInventoryStack(bot, room, itemId, 1, position, false))
+                    .thenAnswer(call -> stock.getAndDecrement() == 1);
+            BotPetFollower.collectLoot(bot, room, new Pet[]{pet}, BotPetConfig.defaults());
+            verify(bot).pickupItem(potion, 0);
+
+            clock.set(TimeUnit.SECONDS.toNanos(1) - 1);
+            assertFalse(PqActions.dropStack(bot, itemId, 1, position));
+            assertEquals(1, stock.get());
+            clock.incrementAndGet();
+            assertTrue(PqActions.dropStack(bot, itemId, 1, position));
+            assertEquals(0, stock.get());
         } finally {
             BotPetFollower.forgetPet(petId);
         }
