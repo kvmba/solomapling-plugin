@@ -7,6 +7,7 @@ import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
 import org.gms.constants.skills.Corsair;
+import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.Fighter;
 import org.gms.constants.skills.Hermit;
@@ -18,6 +19,7 @@ import org.gms.constants.skills.Outlaw;
 import org.gms.constants.skills.Ranger;
 import org.gms.constants.skills.Rogue;
 import org.gms.constants.skills.Sniper;
+import org.gms.constants.skills.Warrior;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.world.World;
 import org.gms.server.StatEffect;
@@ -28,10 +30,14 @@ import org.gms.server.maps.MapleMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.server.BotTiming;
+import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -41,6 +47,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -60,6 +67,7 @@ class BotCombatRulesTest {
         BotAttackDriver.clearBot(BOT_ID);
         BotAuraState.clearBot(BOT_ID);
         BotFinalAttack.clearBot(BOT_ID);
+        BotComboOrb.clearBot(BOT_ID);
     }
 
     @Test
@@ -87,6 +95,64 @@ class BotCombatRulesTest {
              var movement = mockStatic(GCMovement.class)) {
             skill(skills, Hero.BRANDISH, 30, brandish);
             assertTrue(BotAttackDriver.canReach(bot, mob));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void comparesPackDamageUsingThePrimarySkillsActualReach(boolean brandishHitsThePack) {
+        placeBot(Job.HERO, 140, 4);
+        StatEffect brandish = effect(260, 2, 3);
+        int rightEdge = brandishHitsThePack ? 150 : 45;
+        when(brandish.getAttackBox(new Point(0, 0), false)).thenReturn(new Rectangle(10, -110, rightEdge - 10, 110));
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, Hero.BRANDISH, 30, brandish);
+            skill(skills, Warrior.SLASH_BLAST, 20, effect(130, 1, 6));
+
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            int expectedSkill = brandishHitsThePack ? Hero.BRANDISH : Warrior.SLASH_BLAST;
+            int targets = brandishHitsThePack ? 3 : 4;
+            int lines = brandishHitsThePack ? 2 : 1;
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), argThat(hits -> hits.size() == targets
+                            && hits.values().stream().allMatch(damage -> damage.size() == lines)),
+                    eq(expectedSkill), anyInt(), anyInt(), anyInt(), anyInt(), anyShort(), any()));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 300})
+    void anAcceptedFinisherSpendsItsOrbsExactlyOnceEvenIfItMisses(int damage) {
+        Monster mob = placeBot(Job.CRUSADER, 80, 1);
+        StatEffect combo = effect(100, 1, 1);
+        when(combo.getX()).thenReturn(5);
+        try (var skills = mockStatic(SkillFactory.class);
+             var movement = mockStatic(GCMovement.class);
+             var timing = mockStatic(BotTiming.class);
+             var scheduler = mockStatic(MethodScheduler.class);
+             var animation = mockStatic(BotAttackData.class, call ->
+                     call.getMethod().getName().equals("animationDurationMs") ? 400 : call.callRealMethod())) {
+            skill(skills, Crusader.COMBO, 30, combo);
+            BotComboOrb.fillForTest(bot);
+            assertEquals(6, BotComboOrb.orbsFor(bot));
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(Packet.class), anyInt()))
+                    .thenReturn(false, true);
+            Map<Monster, List<Integer>> hits = Map.of(mob, List.of(damage));
+
+            assertEquals(BotAttackEffects.StrikeResult.REJECTED,
+                    BotAttackEffects.meleeStrike(bot, hits, Crusader.SWORD_PANIC, 30, 5, 0, 4, (short) 300));
+            assertTrue(BotComboOrb.finisherReady(bot));
+            assertEquals(BotAttackEffects.StrikeResult.PENDING,
+                    BotAttackEffects.meleeStrike(bot, hits, Crusader.SWORD_PANIC, 30, 5, 0, 4, (short) 300));
+            assertEquals(BotComboOrb.MIN_ORBS, BotComboOrb.orbsFor(bot));
+            assertFalse(BotComboOrb.finisherReady(bot));
+
+            var impact = ArgumentCaptor.forClass(Runnable.class);
+            timing.verify(() -> BotTiming.after(eq(300L), impact.capture()));
+            impact.getValue().run();
+            assertEquals(BotComboOrb.MIN_ORBS, BotComboOrb.orbsFor(bot));
         }
     }
 

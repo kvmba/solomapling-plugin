@@ -61,37 +61,31 @@ public final class BotComboOrb {
     private BotComboOrb() {
     }
 
-    /*
-     * One landed swing. The mirror of the host's CloseRangeDamageHandler combo branch: a comboed
-     * bot gains exactly ONE orb per swing (regardless of how many mobs the swing hit), until the
-     * counter reaches the effect's cap (X + 1); a finisher instead consumes the ring
-     * (handleOrbconsume resets to 1). Called from the attack layer after the swing landed; a no-op
-     * for every class whose job does not carry the combo buff (the host's comboBuff != null gate)
-     * - which here is the Crusader lineage, the jobs the buff layer shows the aura on.
-     */
-    public static boolean onAttackLanded(Character bot, int skillId) {
-        if (!wantsCombo(bot)) {
-            return false;
+    /** Like the host's orb consume, a finisher spends its ring when cast even if it misses. */
+    static void onFinisherCast(Character bot, int skillId) {
+        if (!isFinisher(skillId) || !wantsCombo(bot) || comboSkillFor(bot) == null) return;
+        orbsByBot.put(bot.getId(), MIN_ORBS);
+        nextFinisherByBot.put(bot.getId(), System.currentTimeMillis() + FINISHER_COOLDOWN_MS);
+        broadcastOrbs(bot);
+    }
+
+    /** A regular landed swing adds one orb regardless of how many mobs it hit. */
+    static void onAttackLanded(Character bot, int skillId) {
+        if (isFinisher(skillId) || !wantsCombo(bot)) {
+            return;
         }
         Skill skill = comboSkillFor(bot);
         if (skill == null) {
-            return false;
-        }
-        if (isFinisher(skillId)) {
-            orbsByBot.put(bot.getId(), MIN_ORBS);
-            nextFinisherByBot.put(bot.getId(), System.currentTimeMillis() + FINISHER_COOLDOWN_MS);
-            broadcastOrbs(bot, skill);
-            return true;
+            return;
         }
         int cap = capFor(bot, skill);
         int orbs = orbsByBot.getOrDefault(bot.getId(), MIN_ORBS);
         if (orbs >= cap) {
-            return false; // the ring is full - the host stops broadcasting here too
+            return; // the ring is full - the host stops broadcasting here too
         }
         orbsByBot.put(bot.getId(), orbs + 1);
         scheduleLapse(bot, skill);
-        broadcastOrbs(bot, skill);
-        return false;
+        broadcastOrbs(bot);
     }
 
     /** This bot's current orb count - the wire value the aura carries (MIN_ORBS when comboed). */
@@ -125,7 +119,7 @@ public final class BotComboOrb {
     /*
      * Whether a finisher may fire on this swing (the 60s cadence elapsed). Read-only: the caller
      * (the attack driver) uses it to hold the finisher profile back and keep building the ring
-     * with the base attacks; the next window is stamped when a finisher actually lands. Non-combo
+     * with the base attacks; the next window is stamped when a finisher is cast. Non-combo
      * jobs always answer true - the gate guards the RING, not their attacks.
      */
     public static boolean finisherReady(Character bot) {
@@ -171,7 +165,7 @@ public final class BotComboOrb {
         }
         orbsByBot.put(bot.getId(), capFor(bot, skill));
         scheduleLapse(bot, skill);
-        broadcastOrbs(bot, skill);
+        broadcastOrbs(bot);
     }
 
     /*
@@ -266,7 +260,7 @@ public final class BotComboOrb {
      * advance sends only this aura refresh (setCombo -> giveForeignBuff), no per-orb effect flash,
      * so the mirror sends exactly that.
      */
-    private static void broadcastOrbs(Character bot, Skill skill) {
+    private static void broadcastOrbs(Character bot) {
         MapleMap map = bot.getMap();
         if (map == null) {
             return;

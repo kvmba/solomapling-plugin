@@ -192,6 +192,7 @@ public final class BotAttackEffects {
         if (!GCMovement.broadcastActiveAttack(bot, packet, BotAttackData.animationDurationMs(bodyActionId))) {
             return StrikeResult.REJECTED;
         }
+        BotComboOrb.onFinisherCast(bot, skillId);
         if (skillId == Cleric.HEAL) {
             BotBuffEffects.applyHeal(bot, map);
             if (hits.isEmpty()) return StrikeResult.HIT;
@@ -290,9 +291,7 @@ public final class BotAttackEffects {
         // A landed swing charges a brawler's energy bar (the host adds 102 per mob hit in its own
         // handler). No-op for every other job, so the ordinary bot pays one job check per strike.
         BotEnergyCharge.onAttackLanded(bot, landedHits.size());
-        // Same idiom for the warrior's 斗气连击 orbs: each landed swing gains one orb until the WZ
-        // cap (a finisher instead consumes the ring), so a comboed bot's orb ring grows and lapses
-        // like a real player's. No-op for every job without the combo buff.
+        // A landed regular swing can add an orb; a finisher already spent the ring when cast.
         if (!landedHits.isEmpty()) {
             BotComboOrb.onAttackLanded(bot, skillId);
             BotMesoBomb.onAttackLanded(bot, skillId, landedHits);

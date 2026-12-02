@@ -605,7 +605,7 @@ public final class BotAttackDriver {
                         packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
                     }
                     if (packTargets.size() >= 2 && (pack == ultimate
-                            || worthwhilePack(bot, botPos, nearest, primary, pack, weapon,
+                            || worthwhilePack(bot, botPos, candidates, nearest, primary, pack, weapon,
                                     Math.min(packTargets.size(), limit), targetOnLeft))) {
                         return new AttackSelection(pack, cap(packTargets, limit), packFacingLeft, pack == ultimate);
                     }
@@ -622,18 +622,35 @@ public final class BotAttackDriver {
         return profile.mobsFor(BotDamageModel.effectFor(profile.skillFor(weapon), bot.getLevel()));
     }
 
-    private static boolean worthwhilePack(Character bot, Point position, Monster nearest, BotAttackProfile single,
-                                          BotAttackProfile pack, WeaponType weapon, int targets, boolean targetOnLeft) {
+    private static boolean worthwhilePack(Character bot, Point position, List<MapObject> candidates, Monster nearest,
+                                          BotAttackProfile primary, BotAttackProfile pack, WeaponType weapon,
+                                          int packHits, boolean targetOnLeft) {
         int level = bot.getLevel();
-        int singleSkill = single.skillFor(weapon), packSkill = pack.skillFor(weapon);
-        StatEffect singleEffect = BotDamageModel.effectFor(singleSkill, level);
+        int primarySkill = primary.skillFor(weapon), packSkill = pack.skillFor(weapon);
+        StatEffect primaryEffect = BotDamageModel.effectFor(primarySkill, level);
         StatEffect packEffect = BotDamageModel.effectFor(packSkill, level);
-        if (single == pack || singleEffect == null || packEffect == null) return true;
+        if (primary == pack || primaryEffect == null || packEffect == null) return true;
 
-        boolean facing = targetOnLeft != attacksBehind(singleSkill);
-        if (!inReach(bot, position, reachBox(position, single, weapon, level, facing), single, nearest)) return true;
+        int primaryPower = primary.swingPower(primarySkill, primaryEffect);
+        int packPower = pack.swingPower(packSkill, packEffect) * packHits;
+        // Brandish, Crusher and other primary skills can themselves hit a pack. Only count
+        // as far as needed to tell whether their reachable damage beats the other attack.
+        int breakEvenHits = packPower / primaryPower;
+        if (breakEvenHits >= primary.mobsFor(primaryEffect)) return true;
 
-        return pack.swingPower(packSkill, packEffect) * targets >= single.swingPower(singleSkill, singleEffect);
+        boolean facing = targetOnLeft != attacksBehind(primarySkill);
+        Rectangle box = reachBox(position, primary, weapon, level, facing);
+        if (!inReach(bot, position, box, primary, nearest)) return true;
+        if (breakEvenHits == 0) return false;
+        int reachableHits = 0;
+        for (MapObject candidate : candidates) {
+            Monster mob = (Monster) candidate;
+            if (PqActions.huntFilterAdmits(bot, mob) && inReach(bot, position, box, primary, mob)
+                    && ++reachableHits > breakEvenHits) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isPirateMeleeAoe(int skillId) {
