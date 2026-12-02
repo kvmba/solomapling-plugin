@@ -5,7 +5,9 @@ import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
+import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Brawler;
+import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Cleric;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Gunslinger;
@@ -99,6 +101,10 @@ public final class BotAttackDriver {
     // Cleric Heal (2301002) restores HP and damages nearby undead in the same cast.
     private static final BotAttackProfile HEAL_PROFILE = BotAttackProfile.magicAoe(Cleric.HEAL, 1);
 
+    // Show Dark Sight for one combat beat before attacking, without leaving a bot hidden on a miss.
+    private static final int ASSASSINATE_PREP_MS = 450;
+    private static final long ASSASSINATE_HIDE_MS = 1_500;
+
     private static boolean canCast(Character bot, int skillId) {
         if (skillId == Marauder.ENERGY_BLAST) {
             return BotEnergyCharge.isCharged(bot.getEnergyBar());
@@ -121,7 +127,8 @@ public final class BotAttackDriver {
         Map<Integer, Long> timers = nextSkillByBot.getOrDefault(bot.getId(), Map.of());
         return BotAttackConfig.resolveAvailable(bot.getJob(), weapon, bot.getLevel(), profile -> {
             int skillId = profile.skillFor(weapon);
-            return now >= timers.getOrDefault(skillId, 0L) && canCast(bot, skillId)
+            // Assassinate is selected only if its narrow hit box still reaches the target.
+            return skillId != Shadower.ASSASSINATE && now >= timers.getOrDefault(skillId, 0L) && canCast(bot, skillId)
                     && (!BotComboOrb.isFinisher(skillId) || BotComboOrb.finisherReady(bot));
         });
     }
@@ -269,9 +276,10 @@ public final class BotAttackDriver {
         BotDebuffState status = BotDebuffState.of(bot);
         if (status != null && status.blocksAttack()) return false;
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, now);
         AttackSelection selection = selectAttack(bot, weapon,
-                attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO);
+                attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO, now);
         return selection != null && selection.targets().contains(mob);
     }
 
@@ -382,7 +390,7 @@ public final class BotAttackDriver {
             }
         }
 
-        AttackSelection selection = selectAttack(bot, weapon, atks.single(), atks.aoe(), atks.ultimate(), choice);
+        AttackSelection selection = selectAttack(bot, weapon, atks.single(), atks.aoe(), atks.ultimate(), choice, now);
         if (selection == null) {
             return AttackResult.miss("no targetable mobs within " + SEEK_RANGE + "px (none, or all on a separate ledge)");
         }
@@ -400,8 +408,9 @@ public final class BotAttackDriver {
         // The 独行客 bank-and-spend beat: enough own Pickpocket bags inside Money Explosion's WZ
         // box (with a mob in the blast) turns this swing into the bomb. AUTO only - forced GM
         // choices keep probing the regular slots. On a null result nothing was spent, so the
-        // regular swing below runs as if this call never happened.
-        if (choice == Choice.AUTO) {
+        // regular swing below runs as if this call never happened. A prepared Assassinate keeps its
+        // swing instead of breaking Dark Sight by detonating money bags.
+        if (choice == Choice.AUTO && profile != BotAttackConfig.ASSASSINATE) {
             BotMesoBomb.Blast blast = BotMesoBomb.tryDetonate(bot, facingLeft);
             if (blast != null) {
                 return AttackResult.hit(targets.get(0).getName(), blast.totalDamage(), blast.killed());
@@ -428,6 +437,17 @@ public final class BotAttackDriver {
 
         int facingMask = facingLeft ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         int skillId = profile.skillFor(weapon); // sword/axe & spear/pole-arm forms resolve here
+        if (choice == Choice.AUTO && skillId == Bandit.SAVAGE_BLOW
+                && !canCast(bot, Shadower.ASSASSINATE)
+                && canReachWithAssassinate(bot, weapon, targets.getFirst(), facingLeft, now)) {
+            long readyAt = now + ASSASSINATE_PREP_MS;
+            if (!claimSwing(botId, previousAttackAt, readyAt)) return AttackResult.miss("on cooldown");
+            if (BotBuffEffects.prepareDarkSight(bot, map, ASSASSINATE_PREP_MS, ASSASSINATE_HIDE_MS)) {
+                return AttackResult.miss("preparing Assassinate");
+            }
+            nextAttackByBot.remove(botId, readyAt);
+            previousAttackAt = null;
+        }
         Skill skill = skillId > 0 ? SkillFactory.getSkill(skillId) : null;
         int level = bot.getLevel();
         int skillLevel = BotDamageModel.skillLevelFor(skill, level);
@@ -496,11 +516,8 @@ public final class BotAttackDriver {
                         : landed -> tryFinalAttack(bot, profile, weapon, followUpSkill, bodyActionId, facingMask, landed.keySet());
         // The recovery and combat ticks can both choose a cast. Claim the shared cooldown before broadcasting.
         long cooldownUntil = System.currentTimeMillis() + profile.cooldownMs;
-        if (!force) {
-            boolean claimed = previousAttackAt == null
-                    ? nextAttackByBot.putIfAbsent(botId, cooldownUntil) == null
-                    : nextAttackByBot.replace(botId, previousAttackAt, cooldownUntil);
-            if (!claimed) return AttackResult.miss("on cooldown");
+        if (!force && !claimSwing(botId, previousAttackAt, cooldownUntil)) {
+            return AttackResult.miss("on cooldown");
         }
         BotAttackEffects.StrikeResult result = switch (profile.route) {
             case CLOSE  -> BotAttackEffects.meleeStrike(bot, hits, skillId, skillLevel,
@@ -528,6 +545,27 @@ public final class BotAttackDriver {
                 : targets.get(0).getName();
         return result == BotAttackEffects.StrikeResult.PENDING ? AttackResult.pending(label, reported)
                 : AttackResult.hit(label, reported, result == BotAttackEffects.StrikeResult.KILLED);
+    }
+
+    private static boolean claimSwing(int botId, Long previous, long until) {
+        return previous == null ? nextAttackByBot.putIfAbsent(botId, until) == null
+                : nextAttackByBot.replace(botId, previous, until);
+    }
+
+    private static boolean canReachWithAssassinate(Character bot, WeaponType weapon,
+                                                    Monster target, boolean facingLeft, long now) {
+        if ((weapon != WeaponType.DAGGER_OTHER && weapon != WeaponType.DAGGER_THIEVES)
+                || !bot.getJob().isA(Job.SHADOWER)
+                || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Shadower.ASSASSINATE)
+                || now < nextSkillByBot.getOrDefault(bot.getId(), Map.of()).getOrDefault(Shadower.ASSASSINATE, 0L)
+                || SkillFactory.getSkill(Shadower.ASSASSINATE) == null) {
+            return false;
+        }
+        BotAttackProfile assassinate = BotAttackConfig.ASSASSINATE;
+        Point position = bot.getPosition();
+        if (position == null) return false;
+        Rectangle box = reachBox(position, assassinate, weapon, bot.getLevel(), facingLeft);
+        return inReach(bot, position, box, assassinate, target);
     }
 
     private static double elementFactor(Monster target, Element element) {
@@ -562,7 +600,7 @@ public final class BotAttackDriver {
     // swing, not a firing position; aura gates, facing, AUTO profile and target cap are identical.
     private static AttackSelection selectAttack(Character bot, WeaponType weapon,
                                                  BotAttackProfile single, BotAttackProfile aoe,
-                                                 BotAttackProfile ultimate, Choice choice) {
+                                                 BotAttackProfile ultimate, Choice choice, long now) {
         BotAttackProfile primary = switch (choice) {
             case SINGLE -> single;
             case AOE -> aoe;
@@ -589,6 +627,10 @@ public final class BotAttackDriver {
         boolean targetOnLeft = nearest.getPosition().x < botPos.x;
         BotAttackProfile profile = primary;
         if (choice == Choice.AUTO) {
+            if (primary.skillFor(weapon) == Bandit.SAVAGE_BLOW && canCast(bot, Shadower.ASSASSINATE)
+                    && canReachWithAssassinate(bot, weapon, nearest, targetOnLeft, now)) {
+                return new AttackSelection(BotAttackConfig.ASSASSINATE, List.of(nearest), targetOnLeft, false);
+            }
             if (isClericVsUndead(bot, nearest)) {
                 profile = HEAL_PROFILE;
             } else {
@@ -608,6 +650,14 @@ public final class BotAttackDriver {
                             || worthwhilePack(bot, botPos, candidates, nearest, primary, pack, weapon,
                                     Math.min(packTargets.size(), limit), targetOnLeft))) {
                         return new AttackSelection(pack, cap(packTargets, limit), packFacingLeft, pack == ultimate);
+                    }
+                }
+                if (weapon == WeaponType.KNUCKLE && primary.skillFor(weapon) == Buccaneer.BARRAGE
+                        && canCast(bot, Buccaneer.DEMOLITION)) {
+                    BotAttackProfile demolition = BotAttackConfig.DEMOLITION;
+                    if (inReach(bot, botPos, reachBox(botPos, demolition, weapon, bot.getLevel(), targetOnLeft),
+                            demolition, nearest)) {
+                        return new AttackSelection(demolition, List.of(nearest), targetOnLeft, false);
                     }
                 }
             }

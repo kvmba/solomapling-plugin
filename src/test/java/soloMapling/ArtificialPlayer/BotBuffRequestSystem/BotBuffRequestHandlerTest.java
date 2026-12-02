@@ -7,7 +7,9 @@ import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.constants.skills.Assassin;
 import org.gms.constants.skills.Bandit;
+import org.gms.constants.skills.Buccaneer;
 import org.gms.manager.ServerManager;
+import org.gms.net.packet.Packet;
 import org.gms.net.server.Server;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
@@ -15,6 +17,7 @@ import org.gms.property.ServiceProperty;
 import org.gms.server.StatEffect;
 import org.gms.server.maps.MapleMap;
 import org.gms.service.ConfigService;
+import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import soloMapling.server.ExecutorServiceManager;
 import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -46,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
@@ -173,6 +178,7 @@ class BotBuffRequestHandlerTest {
         Character bot = place(map, party, 62502, new Point(0, 0));
         Job job = Job.ASSASSIN;
         when(bot.getJob()).thenReturn(job);
+        when(bot.getLevel()).thenReturn(30);
         when(bot.isLoggedInWorld()).thenReturn(false);
         Character player = place(map, party, 1010, new Point(10, 0));
         var members = List.of(member(bot), member(player));
@@ -191,6 +197,34 @@ class BotBuffRequestHandlerTest {
             BotBuffRequestHandler.tryHandle(player, "+++");
             delayed.get().run();
             effects.verify(() -> BotBuffEffects.giveExtendedBuff(bot, Assassin.HASTE, List.of(player), 200_000));
+        } finally {
+            BotBuffRequestHandler.clearBot(bot.getId());
+        }
+    }
+
+    @Test
+    void autoBuffOffersBuccaneerSupportAfterFourthJobUnlocks() {
+        MapleMap map = mock(MapleMap.class);
+        Party party = mock(Party.class);
+        Character bot = place(map, party, 62503, new Point(0, 0));
+        Character player = place(map, party, 1001, new Point(10, 0));
+        List<PartyCharacter> members = List.of(member(bot), member(player));
+        when(party.getMembers()).thenReturn(members);
+        when(bot.getJob()).thenReturn(Job.BUCCANEER);
+        when(bot.getLevel()).thenReturn(119);
+        var isBot = BotHelpers.botClassifierSnapshot();
+        try (var effects = mockStatic(BotBuffEffects.class)) {
+            BotBuffRequestHandler.tryAutoBuff(bot, party, 1_000, isBot, () -> true);
+            effects.verifyNoInteractions();
+
+            when(bot.getLevel()).thenReturn(120);
+            effects.when(() -> BotBuffEffects.durationOf(Buccaneer.MAPLE_WARRIOR)).thenReturn(900_000);
+            effects.when(() -> BotBuffEffects.durationOf(Buccaneer.SPEED_INFUSION)).thenReturn(300_000);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, 1_000, isBot, () -> true);
+            effects.verify(() -> BotBuffEffects.givePartySupportBuff(eq(bot), eq(Buccaneer.MAPLE_WARRIOR),
+                    eq(List.of(player)), any()));
+            effects.verify(() -> BotBuffEffects.givePartySupportBuff(eq(bot), eq(Buccaneer.SPEED_INFUSION),
+                    eq(List.of(player)), any()));
         } finally {
             BotBuffRequestHandler.clearBot(bot.getId());
         }
@@ -226,6 +260,38 @@ class BotBuffRequestHandlerTest {
         order.verify(player).registerEffect(effect, 1_000L, 201_000L, false);
         verify(effect, never()).applyToTarget(bot, player);
         verifyNoInteractions(left);
+    }
+
+    @Test
+    void speedInfusionUsesThePiratePacketForBothTheRecipientAndObservers() {
+        MapleMap map = mock(MapleMap.class);
+        Character bot = mock(Character.class);
+        Character recipient = mock(Character.class);
+        when(bot.getMap()).thenReturn(map);
+        when(recipient.getMap()).thenReturn(map);
+        when(recipient.getId()).thenReturn(1010);
+        int skillId = Buccaneer.SPEED_INFUSION;
+        List<Pair<BuffStat, Integer>> stats = List.of(new Pair<>(BuffStat.SPEED_INFUSION, -2));
+        StatEffect effect = mock(StatEffect.class);
+        when(effect.getStatups()).thenReturn(stats);
+        when(effect.getBuffSourceId()).thenReturn(skillId);
+        when(effect.getBuffLocalDuration()).thenReturn(300_000);
+        Skill skill = mock(Skill.class);
+        when(skill.getMaxLevel()).thenReturn(20);
+        when(skill.getEffect(20)).thenReturn(effect);
+        try (var skills = mockStatic(SkillFactory.class);
+             var servers = mockStatic(Server.class)) {
+            skills.when(() -> SkillFactory.getSkill(skillId)).thenReturn(skill);
+            Server server = mock(Server.class);
+            servers.when(Server::getInstance).thenReturn(server);
+            BotBuffEffects.givePartySupportBuff(bot, skillId, List.of(recipient), target -> true);
+        }
+
+        byte[] own = PacketCreator.givePirateBuff(stats, skillId, 300).getBytes();
+        byte[] foreign = PacketCreator.giveForeignPirateBuff(recipient.getId(), skillId, 300, stats).getBytes();
+        verify(recipient).sendPacket(argThat((Packet packet) -> Arrays.equals(own, packet.getBytes())));
+        verify(map).broadcastMessage(eq(recipient),
+                argThat((Packet packet) -> Arrays.equals(foreign, packet.getBytes())), eq(false));
     }
 
     @Test

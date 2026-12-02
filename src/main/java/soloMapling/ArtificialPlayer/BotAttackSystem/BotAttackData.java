@@ -71,13 +71,10 @@ public final class BotAttackData {
     private static final int SHOT = 93;                                  // gun fire ("shot", the gunner's own pose)
     private static final int CLAW_1 = 24, CLAW_2 = 25, CLAW_3 = 26;      // claw throw
     private static final int WAND_1 = 28, WAND_2 = 29;                   // wand/staff cast
-    // The client maps the direction byte through a FIXED internal enum (the client's
-    // "actions.txt" order), NOT the order actions appear in Character/00002000.img. The two
-    // AGREE up to ~shoot2 (idx 23) - walk/swing/stab/shoot - which is why basic swings and
-    // shoot1 work, but DIVERGE above it (the enum reserves slots, e.g. claw 24-26 / wand 28-29).
-    // So everything past 23 must use the canonical enum value, not the WZ file ordinal.
-    // Values below match the GreenCatMS reference BODY_ACTION_ID_OVERRIDES (proven in-game).
+    // The attack direction byte carries the raw client action code (docs/client/actions.md),
+    // not the position of that action in Character.wz/00002000.img or a movement stance.
     private static final int SAVAGE = 55;                               // "savage" dagger combo (Savage Blow)
+    private static final int ALERT_2 = 41;                              // "alert2" (Heal)
     private static final int ALERT_3 = 42;                              // "alert3" roar (Dragon Roar)
     private static final int MAGIC_1 = 49, MAGIC_2 = 50, MAGIC_3 = 51;  // "magicN" 3rd-job spell casts
     private static final int BURSTER_2 = 54;                            // "burster2" spear thrust combo (Crusher lv16+)
@@ -89,9 +86,11 @@ public final class BotAttackData {
     private static final int BRANDISH_1 = 63;                          // "brandish1" (Brandish)
     private static final int SANCTUARY = 65;                           // "sanctuary" (Heaven's Hammer)
     private static final int METEOR = 66;                              // "meteor" (Meteor Shower)
+    private static final int PARALYZE = 67;                            // "paralyze" (Paralyze)
     private static final int BLIZZARD = 68;                            // "blizzard" (Blizzard)
     private static final int GENESIS = 69;                             // "genesis" (Genesis)
     private static final int BLAST = 71;                               // "blast" (Paladin Blast)
+    private static final int CHAIN_LIGHTNING = 75;                     // "chainlightning" (Chain Lightning)
 
     // ----- Pirate poses (canonical v83 enum, from the client's action table) -----
     private static final int STRAIGHT = 79;                            // "straight" (Flash Fist / basic brawl punch)
@@ -142,6 +141,7 @@ public final class BotAttackData {
     private static final Map<Integer, Integer> SKILL_ACTION = Map.ofEntries(
             Map.entry(Rogue.DOUBLE_STAB,             STAB_O1),   // 4001334 -> "stabO1" (dagger stab, not a random swing)
             Map.entry(FPWizard.FIRE_ARROW,           SHOOT_1),   // 2101004 -> "shoot1" (arrow draw, not a wand cast)
+            Map.entry(Cleric.HEAL,                   ALERT_2),   // 2301002 -> "alert2"
             Map.entry(Cleric.HOLY_ARROW,             SHOOT_1),   // 2301005 -> "shoot1"
             Map.entry(Bandit.SAVAGE_BLOW,            SAVAGE),    // 4201005 -> "savage" (dagger combo, not a normal stab)
             // ----- 3rd-job skills audited 2026-06-22 (action node read from Skill.wz) -----
@@ -160,7 +160,9 @@ public final class BotAttackData {
             Map.entry(Hero.BRANDISH,                 BRANDISH_1),    // 1121008 -> "brandish1"
             Map.entry(Paladin.BLAST,                 BLAST),         // 1221009 -> "blast"
             Map.entry(Paladin.HEAVENS_HAMMER,        SANCTUARY),     // 1221011 -> "sanctuary"
+            Map.entry(FPArchMage.PARALYZE,           PARALYZE),      // 2121006 -> "paralyze"
             Map.entry(FPArchMage.METEOR_SHOWER,      METEOR),        // 2121007 -> "meteor"
+            Map.entry(ILArchMage.CHAIN_LIGHTNING,    CHAIN_LIGHTNING), // 2221006 -> "chainlightning"
             Map.entry(ILArchMage.BLIZZARD,           BLIZZARD),      // 2221007 -> "blizzard"
             Map.entry(Bishop.ANGEL_RAY,              SHOOT_1),       // 2321007 -> "shoot1" (holy bolt draw, like Holy Arrow)
             Map.entry(Bishop.GENESIS,                GENESIS),       // 2321008 -> "genesis"
@@ -213,9 +215,9 @@ public final class BotAttackData {
             int[] durations = new int[160];
             for (int id = 0; id < durations.length; id++) {
                 String name = switch (id) {
-                    case SWING_O1 -> "swingO1";
-                    case SWING_O2 -> "swingO2";
-                    case SWING_O3 -> "swingO3";
+                    case SWING_O1, CLAW_1, WAND_1 -> "swingO1";
+                    case SWING_O2, CLAW_2 -> "swingO2";
+                    case SWING_O3, CLAW_3, WAND_2 -> "swingO3";
                     case SWING_T1 -> "swingT1";
                     case SWING_T2 -> "swingT2";
                     case SWING_T3 -> "swingT3";
@@ -226,10 +228,8 @@ public final class BotAttackData {
                     case SHOOT_1 -> "shoot1";
                     case SHOOT_2 -> "shoot2";
                     case SHOT -> "shot";
-                    case CLAW_1, CLAW_2, CLAW_3 -> "swingO1"; // no named claw/wand node: conservative basic-body hold
-                    case WAND_1 -> "swingO1";
-                    case WAND_2 -> "swingO2";
                     case SAVAGE -> "savage";
+                    case ALERT_2 -> "alert2";
                     case ALERT_3 -> "alert3";
                     case MAGIC_1 -> "magic1";
                     case MAGIC_2 -> "magic2";
@@ -242,6 +242,8 @@ public final class BotAttackData {
                     case BRANDISH_1 -> "brandish1";
                     case SANCTUARY -> "sanctuary";
                     case METEOR -> "meteor";
+                    case PARALYZE -> "paralyze";
+                    case CHAIN_LIGHTNING -> "chainlightning";
                     case BLIZZARD -> "blizzard";
                     case GENESIS -> "genesis";
                     case BLAST -> "blast";

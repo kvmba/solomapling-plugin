@@ -1,24 +1,40 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Job;
+import org.gms.constants.skills.Buccaneer;
+import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
+import org.gms.constants.skills.Marauder;
+import org.gms.constants.skills.Paladin;
+import org.gms.constants.skills.WhiteKnight;
+import org.gms.server.StatEffect;
+import org.gms.server.maps.MapleMap;
 import soloMapling.server.MethodScheduler;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 
 /*
  * Bot buff maintenance. For each of the bot's class buffs whose recast timer has elapsed,
  * broadcasts the buff visual via BotBuffEffects - no stats, MP, or registered effect, just
- * the packets that make the buff look like it happened. Recast cadence is 90% of the buff's
- * WZ duration; timer-gated, so most ticks cast nothing. Call clearBot when a bot despawns.
+ * the packets that make the buff look like it happened. Refreshes respect WZ duration and cooldown.
+ * Call clearBot when a bot despawns.
  */
 // Bot-buff maintenance loop; cosmetic reimplementation inspired by GreenCatMS. Credit: NutNNut for the idea.
 public final class BotBuffDriver {
 
-    // botId -> (skillId -> absolute epoch-ms at which this buff may be re-shown)
-    private static final Map<Integer, Map<Integer, Long>> nextCastByBot = new ConcurrentHashMap<>();
+    private static final Map<Integer, Map<Integer, Recast>> nextCastByBot = new ConcurrentHashMap<>();
+
+    private static final class Recast {
+        final long nextAt; // pending casts have their own identity until they run
+
+        Recast(long nextAt) {
+            this.nextAt = nextAt;
+        }
+    }
 
     // Recast cadence for a buff whose WZ duration is missing / non-positive.
     private static final long FALLBACK_RECAST_MS = 60_000L;
@@ -30,11 +46,15 @@ public final class BotBuffDriver {
     private BotBuffDriver() {}
 
     /*
-     * Maintain the bot's class buffs (the botBuff() entry point). Timer-gated
-     * and cheap; safe to call every tick for every bot.
+     * Maintain the bot's class buffs from its regular behavior tick.
      */
     public static void botBuff(Character bot) {
-        castDueBuffs(bot, false, false);
+        botBuff(bot, false);
+    }
+
+    /** On arrival, due buffs may be applied without replaying their cast animation. */
+    public static void botBuff(Character bot, boolean silent) {
+        castDueBuffs(bot, false, silent, System::currentTimeMillis);
     }
 
     /*
@@ -43,7 +63,7 @@ public final class BotBuffDriver {
      * buffs broadcast (0 means this bot's job has no configured buffs).
      */
     public static int forceBuff(Character bot) {
-        return castDueBuffs(bot, true, false);
+        return forceBuff(bot, false);
     }
 
     /*
@@ -52,7 +72,7 @@ public final class BotBuffDriver {
      * already look buffed instead of every bot on the map casting at them at once.
      */
     public static int forceBuff(Character bot, boolean silent) {
-        return castDueBuffs(bot, true, silent);
+        return castDueBuffs(bot, true, silent, System::currentTimeMillis);
     }
 
     /* Release a despawned bot's recast timers so the map doesn't grow unbounded. */
@@ -72,60 +92,77 @@ public final class BotBuffDriver {
         return true;
     }
 
-    private static int castDueBuffs(Character bot, boolean force, boolean silent) {
-        if (bot == null) return 0;
+    static int castDueBuffs(Character bot, boolean force, boolean silent, LongSupplier clock) {
+        MapleMap map = bot == null ? null : bot.getMap();
+        if (map == null) return 0;
 
-        List<Integer> buffIds = BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel());
+        Job job = bot.getJob();
+        int level = bot.getLevel();
+        List<Integer> buffIds = BotBuffConfig.buffsFor(job, level);
         if (buffIds.isEmpty()) return 0;
 
-        long now = System.currentTimeMillis();
-        Map<Integer, Long> timers = nextCastByBot.computeIfAbsent(bot.getId(), k -> new ConcurrentHashMap<>());
+        int botId = bot.getId();
+        long now = clock.getAsLong();
+        Map<Integer, Recast> timers = nextCastByBot.computeIfAbsent(botId, k -> new ConcurrentHashMap<>());
+        boolean hasSuperTransform = buffIds.contains(Buccaneer.SUPER_TRANSFORMATION);
+        boolean hasHolyCharge = buffIds.contains(Paladin.SWORD_HOLY_CHARGE);
 
         int cast = 0;
         for (int skillId : buffIds) {
-            if (skillId == Crusader.COMBO) {
-                // The combo ring is BotComboOrb's exclusive wire format - its broadcasts carry the
-                // LIVE orb count, while this sweep's generic aura frame would carry the WZ statup,
-                // which the host pins at 1 (StatEffect's COMBO case). Re-showing 斗气集中 here would
-                // slam an observer's ring back to 1 every recast, so the sweep must never touch it.
+            // The combo frame carries the live orb count; Dash and hides also have their own triggers.
+            if (skillId == Crusader.COMBO || BotAuraState.isDash(skillId) || BotAuraState.isHide(skillId)) {
                 continue;
             }
-            if (BotAuraState.isDash(skillId) || BotAuraState.isHide(skillId)) {
-                // 疾驰 is state-bound (only valid while WALKING) and the movement tick shows/cancels it
-                // for the bot, so the periodic sweep must never fire it - a cast from a stand would
-                // otherwise linger until the next movement tick retired it.
-                //
-                // The hide family (橡木伪装 / 隐身术) is state-bound the same way and is owned by
-                // BotAuraState: the aura only belongs on the bot while the bot is NOT acting. This
-                // sweep fires while the bot is mid-combat, so a barrel / Dark Sight re-shown here is
-                // immediately torn off by the next swing's cancelHidesForAction - the bot visibly
-                // fights under the disguise. An observed-map arrival also runs this sweep silently
-                // (the "already buffed" re-show), painting the disguise onto a bot that is about to
-                // attack. State-bound auras are never re-cast from here; GM casts via castSkill
-                // still reach them.
+            Recast previous = timers.get(skillId);
+            if (!force && ((previous != null && now < previous.nextAt)
+                    || skillId == WhiteKnight.SWORD_FIRE_CHARGE && hasHolyCharge
+                    || skillId == Marauder.TRANSFORMATION && hasSuperTransform && prefersSuperTransform(bot, timers, now))) {
                 continue;
             }
-            // The attack enablers (变身 morphs / 海盗船) ride the normal cadence below: every
-            // actual show re-arms their BotAuraState expiry clock via onAuraShown - the same
-            // "top up the transformation" beat a real player does - and the sweep also serves the
-            // silent on-arrival re-show for them.
-            if (!force && now < timers.getOrDefault(skillId, 0L)) {
-                continue; // not due yet
+            long delay = cast * STAGGER_MS;
+            Recast pending = new Recast(Long.MAX_VALUE);
+            if (force) {
+                timers.put(skillId, pending);
+            } else if (previous == null ? timers.putIfAbsent(skillId, pending) != null
+                    : !timers.replace(skillId, previous, pending)) {
+                continue;
             }
-            final int sid = skillId;
-            // Stagger: each due buff fires ~STAGGER_MS after the previous, in order,
-            // off-thread (never blocks the caller). The recast timer is set now so the
-            // loop won't re-trigger before the scheduled cast runs. castBuff shows the
-            // bot's animation and, for party buffs, spreads to nearby party members.
-            MethodScheduler.runAfterDelay(() -> BotBuffEffects.castBuff(bot, sid, silent), cast * STAGGER_MS);
-
-            // Same overload the gate clock reads: the 海盗船's recast cadence must follow the
-            // level-scaled clamp, not the WZ's ~24-day ride value, or the timers disagree.
-            int durationMs = BotBuffEffects.durationOf(sid, bot);
-            long recastAt = durationMs > 0 ? now + (long) (durationMs * 0.9) : now + FALLBACK_RECAST_MS;
-            timers.put(sid, recastAt);
+            MethodScheduler.runAfterDelay(() -> {
+                if (nextCastByBot.get(botId) != timers || timers.get(skillId) != pending) return;
+                try {
+                    long castAt = clock.getAsLong();
+                    if (bot.getMap() != map || map.getMapObject(botId) != bot || !bot.isAlive() || bot.getJob() != job
+                            || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(skillId)
+                            || !force && skillId == WhiteKnight.SWORD_FIRE_CHARGE
+                                    && bot.getLevel() >= BotSkillLevelGate.minLevelForSkill(Paladin.SWORD_HOLY_CHARGE)
+                                    && job.isA(Job.PALADIN)
+                            || !force && skillId == Marauder.TRANSFORMATION && hasSuperTransform
+                                    && prefersSuperTransform(bot, timers, castAt)) return;
+                    BotBuffEffects.castBuff(bot, skillId, silent);
+                    timers.replace(skillId, pending, new Recast(castAt + recastDelay(bot, skillId)));
+                } finally {
+                    timers.remove(skillId, pending);
+                }
+            }, delay);
             cast++;
         }
         return cast;
+    }
+
+    private static boolean prefersSuperTransform(Character bot, Map<Integer, Recast> timers, long now) {
+        Recast superCast = timers.get(Buccaneer.SUPER_TRANSFORMATION);
+        return superCast == null || superCast.nextAt == Long.MAX_VALUE || now >= superCast.nextAt
+                || BotAuraState.isMorphedAs(bot, Buccaneer.SUPER_TRANSFORMATION);
+    }
+
+    private static long recastDelay(Character bot, int skillId) {
+        int durationMs = BotBuffEffects.durationOf(skillId, bot);
+        // One-shot animations often have a 1s WZ placeholder, not a buff to keep reapplying.
+        long refreshMs = durationMs > 1_000 ? durationMs * 9L / 10 : FALLBACK_RECAST_MS;
+        // The host starts the ship cooldown only when its HP is depleted. The bot's timed refresh
+        // is not a destruction and uses the same level-scaled duration as its visual and attack gate.
+        if (skillId == Corsair.BATTLE_SHIP) return refreshMs;
+        StatEffect effect = BotDamageModel.effectFor(skillId, bot.getLevel());
+        return effect == null ? refreshMs : Math.max(refreshMs, effect.getCooldown() * 1_000L);
     }
 }

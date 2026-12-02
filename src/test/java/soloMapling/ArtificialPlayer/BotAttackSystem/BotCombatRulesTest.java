@@ -1,11 +1,14 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
+import org.gms.client.BuffStat;
 import org.gms.client.Character;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
+import org.gms.constants.skills.Bandit;
+import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.FPArchMage;
@@ -14,12 +17,16 @@ import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Hero;
 import org.gms.constants.skills.ILWizard;
 import org.gms.constants.skills.Magician;
+import org.gms.constants.skills.Marauder;
 import org.gms.constants.skills.Marksman;
 import org.gms.constants.skills.Outlaw;
+import org.gms.constants.skills.Paladin;
 import org.gms.constants.skills.Ranger;
 import org.gms.constants.skills.Rogue;
+import org.gms.constants.skills.Shadower;
 import org.gms.constants.skills.Sniper;
 import org.gms.constants.skills.Warrior;
+import org.gms.constants.skills.WhiteKnight;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.world.World;
 import org.gms.server.StatEffect;
@@ -27,6 +34,7 @@ import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterStats;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapleMap;
+import org.gms.util.Pair;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,8 +43,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.server.BotTiming;
+import soloMapling.server.ExecutorServiceManager;
 import soloMapling.server.MethodScheduler;
 
 import java.awt.Point;
@@ -44,6 +55,7 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +80,7 @@ class BotCombatRulesTest {
         BotAuraState.clearBot(BOT_ID);
         BotFinalAttack.clearBot(BOT_ID);
         BotComboOrb.clearBot(BOT_ID);
+        BotBuffDriver.clearBot(BOT_ID);
     }
 
     @Test
@@ -95,6 +108,181 @@ class BotCombatRulesTest {
              var movement = mockStatic(GCMovement.class)) {
             skill(skills, Hero.BRANDISH, 30, brandish);
             assertTrue(BotAttackDriver.canReach(bot, mob));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shadowerPreparesDarkSightAndFallsBackIfTheTargetMoves(boolean targetMoves) throws Exception {
+        Monster mob = placeBot(Job.SHADOWER, 120, 1);
+        StatEffect darkSight = effect(100, 1, 1);
+        when(darkSight.getStatups()).thenReturn(List.of(new Pair<>(BuffStat.DARKSIGHT, 1)));
+        StatEffect assassinate = effect(170, 3, 1);
+        when(assassinate.getAttackBox(new Point(0, 0), false)).thenReturn(new Rectangle(10, -120, 90, 120));
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.DAGGER_OTHER);
+             var movement = mockStatic(GCMovement.class);
+             var timing = mockStatic(BotTiming.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, Rogue.DARK_SIGHT, 20, darkSight);
+            skill(skills, Shadower.ASSASSINATE, 30, assassinate);
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(Packet.class), eq(450)))
+                    .thenReturn(true);
+
+            assertEquals("preparing Assassinate", BotAttackDriver.botAttack(bot).reason());
+            assertTrue(BotAuraState.isAuraLive(bot, Rogue.DARK_SIGHT));
+            assertTrue(BotAuraState.isMonsterImmune(bot));
+            strikes.verifyNoInteractions();
+            resetSwingTimer();
+            if (targetMoves) when(mob.getPosition()).thenReturn(new Point(5, 0));
+
+            assertTrue(BotAttackDriver.canReach(bot, mob));
+            assertTrue(BotAttackDriver.botAttack(bot).pending());
+            int usedSkill = targetMoves ? Bandit.SAVAGE_BLOW : Shadower.ASSASSINATE;
+            int action = targetMoves ? 55 : 59;
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), anyMap(), eq(usedSkill),
+                    anyInt(), eq(action), anyInt(), anyInt(), anyShort(), isNull()));
+
+            var timeout = ArgumentCaptor.forClass(Runnable.class);
+            timing.verify(() -> BotTiming.after(anyLong(), timeout.capture()));
+            timeout.getValue().run();
+            assertFalse(BotAuraState.isAuraLive(bot, Rogue.DARK_SIGHT));
+            assertFalse(BotAuraState.isMonsterImmune(bot));
+        }
+    }
+
+    @Test
+    void demolitionUsesItsEightLinesOnlyWhileSuperTransformed() throws Exception {
+        placeBot(Job.BUCCANEER, 120, 1);
+        StatEffect demolition = effect(90, 8, 1);
+        when(demolition.getAttackBox(new Point(0, 0), false)).thenReturn(new Rectangle(20, -150, 280, 165));
+        StatEffect transform = effect(100, 1, 1);
+        when(transform.getDuration()).thenReturn(120_000);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.KNUCKLE);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, Buccaneer.DEMOLITION, 30, demolition);
+            skill(skills, Marauder.TRANSFORMATION, 20, transform);
+            skill(skills, Buccaneer.SUPER_TRANSFORMATION, 20, transform);
+            BotAuraState.onAuraShown(bot, Marauder.TRANSFORMATION);
+            assertTrue(BotAttackDriver.botAttack(bot).pending());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), anyMap(), eq(Buccaneer.BARRAGE),
+                    anyInt(), eq(97), anyInt(), anyInt(), anyShort(), isNull()));
+            resetSwingTimer();
+
+            BotAuraState.onAuraShown(bot, Buccaneer.SUPER_TRANSFORMATION);
+            assertTrue(BotAttackDriver.botAttack(bot).pending());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot),
+                    argThat(hits -> hits.values().iterator().next().size() == 8),
+                    eq(Buccaneer.DEMOLITION), eq(1), eq(158), anyInt(), anyInt(), anyShort(), isNull()));
+        }
+    }
+
+    @Test
+    void battleshipRefreshesBeforeTheOtherBuffsAndSkipsStaleMapCasts() {
+        placeBot(Job.CORSAIR, 120, 1);
+        var clock = new AtomicLong(100_000);
+        try (var skills = mockStatic(SkillFactory.class);
+             var effects = mockStatic(BotBuffEffects.class);
+             var scheduler = mockStatic(MethodScheduler.class)) {
+            effects.when(() -> BotBuffEffects.durationOf(anyInt(), eq(bot))).thenReturn(200_000);
+            effects.when(() -> BotBuffEffects.durationOf(Corsair.BATTLE_SHIP, bot)).thenReturn(30_000);
+            StatEffect ship = effect(100, 1, 1);
+            when(ship.getCooldown()).thenReturn(90);
+            skill(skills, Corsair.BATTLE_SHIP, 10, ship);
+            int scheduled = BotBuffDriver.castDueBuffs(bot, false, false, clock::get);
+            assertTrue(scheduled > 1);
+            var initialCasts = ArgumentCaptor.forClass(Runnable.class);
+            scheduler.verify(() -> MethodScheduler.runAfterDelay(initialCasts.capture(), anyLong()), times(scheduled));
+            clock.addAndGet(5_000);
+            initialCasts.getAllValues().forEach(Runnable::run);
+
+            clock.addAndGet(26_000);
+            assertEquals(0, BotBuffDriver.castDueBuffs(bot, false, false, clock::get));
+            scheduler.clearInvocations();
+            effects.clearInvocations();
+
+            clock.addAndGet(1_000);
+            assertEquals(1, BotBuffDriver.castDueBuffs(bot, false, false, clock::get));
+            var cast = ArgumentCaptor.forClass(Runnable.class);
+            scheduler.verify(() -> MethodScheduler.runAfterDelay(cast.capture(), eq(0L)));
+            MapleMap otherMap = mock(MapleMap.class);
+            when(bot.getMap()).thenReturn(otherMap);
+            cast.getValue().run();
+            effects.verify(() -> BotBuffEffects.castBuff(bot, Corsair.BATTLE_SHIP, false), never());
+        }
+    }
+
+    @Test
+    void aQueuedSuperTransformationPreventsSchedulingTheBasicForm() {
+        placeBot(Job.BUCCANEER, 120, 1);
+        var clock = new AtomicLong(100_000);
+        try (var effects = mockStatic(BotBuffEffects.class);
+             var scheduler = mockStatic(MethodScheduler.class)) {
+            int scheduled = BotBuffDriver.castDueBuffs(bot, false, false, clock::get);
+            assertTrue(scheduled > 1);
+            clock.addAndGet(3_000);
+            assertEquals(0, BotBuffDriver.castDueBuffs(bot, false, false, clock::get));
+
+            var casts = ArgumentCaptor.forClass(Runnable.class);
+            scheduler.verify(() -> MethodScheduler.runAfterDelay(casts.capture(), anyLong()), times(scheduled));
+            casts.getAllValues().forEach(Runnable::run);
+            effects.verify(() -> BotBuffEffects.castBuff(bot, Marauder.TRANSFORMATION, false), never());
+            effects.verify(() -> BotBuffEffects.castBuff(bot, Buccaneer.SUPER_TRANSFORMATION, false));
+        }
+    }
+
+    @Test
+    void paladinOnlyRefreshesAndReplaysTheCurrentWeaponCharge() {
+        placeBot(Job.PALADIN, 120, 1);
+        var clock = new AtomicLong(100_000);
+        try (var skills = mockStatic(SkillFactory.class);
+             var effects = mockStatic(BotBuffEffects.class);
+             var scheduler = mockStatic(MethodScheduler.class)) {
+            BotAuraState.onAuraShown(bot, WhiteKnight.SWORD_FIRE_CHARGE);
+            assertTrue(BotAuraState.isAuraLive(bot, WhiteKnight.SWORD_FIRE_CHARGE));
+
+            int scheduled = BotBuffDriver.castDueBuffs(bot, false, false, clock::get);
+            var casts = ArgumentCaptor.forClass(Runnable.class);
+            scheduler.verify(() -> MethodScheduler.runAfterDelay(casts.capture(), anyLong()), times(scheduled));
+            casts.getAllValues().forEach(Runnable::run);
+            effects.verify(() -> BotBuffEffects.castBuff(bot, WhiteKnight.SWORD_FIRE_CHARGE, false), never());
+            effects.verify(() -> BotBuffEffects.castBuff(bot, Paladin.SWORD_HOLY_CHARGE, false));
+
+            BotAuraState.onAuraShown(bot, Paladin.SWORD_HOLY_CHARGE);
+            assertTrue(BotAuraState.hasWeaponCharge(bot));
+            assertFalse(BotAuraState.isAuraLive(bot, WhiteKnight.SWORD_FIRE_CHARGE));
+            assertEquals(List.of(Paladin.SWORD_HOLY_CHARGE), BotAuraState.visibleAurasFor(bot));
+        }
+    }
+
+    @Test
+    void aShipAlreadyOnCooldownIsReplayedToPlayersInTheDestinationMap() {
+        placeBot(Job.CORSAIR, 120, 1);
+        Character observer = mock(Character.class);
+        when(observer.getMap()).thenReturn(map);
+        when(map.getAllPlayers()).thenReturn(List.of(bot, observer));
+        try (var effects = mockStatic(BotBuffEffects.class);
+             var timing = mockStatic(BotTiming.class);
+             var executors = mockStatic(ExecutorServiceManager.class);
+             var helpers = mockStatic(BotHelpers.class);
+             var movement = mockStatic(GCMovement.class)) {
+            effects.when(() -> BotBuffEffects.durationOf(Corsair.BATTLE_SHIP, bot)).thenReturn(30_000);
+            helpers.when(() -> BotHelpers.isBot(bot)).thenReturn(true);
+            executors.when(() -> ExecutorServiceManager.runAsync(any(Runnable.class))).thenAnswer(call -> {
+                call.<Runnable>getArgument(0).run();
+                return null;
+            });
+            BotAuraState.onAuraShown(bot, Corsair.BATTLE_SHIP);
+            BotMapEntryResponder.onBotArrivedObserved(bot);
+
+            var replay = ArgumentCaptor.forClass(Runnable.class);
+            timing.verify(() -> BotTiming.afterRandom(anyLong(), anyLong(), replay.capture()));
+            effects.clearInvocations();
+            replay.getValue().run();
+            effects.verify(() -> BotBuffEffects.replayAurasTo(observer, bot, List.of(Corsair.BATTLE_SHIP)));
+            effects.verifyNoMoreInteractions();
         }
     }
 

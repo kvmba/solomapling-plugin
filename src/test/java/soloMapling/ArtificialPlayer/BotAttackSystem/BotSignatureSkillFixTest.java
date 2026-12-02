@@ -1,6 +1,9 @@
 package soloMapling.ArtificialPlayer.BotAttackSystem;
 
+import org.gms.constants.skills.Cleric;
+import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.FPMage;
+import org.gms.constants.skills.ILArchMage;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -35,6 +38,13 @@ class BotSignatureSkillFixTest {
 
     private static String read(Path p) throws IOException {
         return Files.readString(p, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void spellsWithDedicatedPosesUseTheirOwnClientActions() {
+        assertEquals(41, BotAttackData.actionFor(Cleric.HEAL, null));
+        assertEquals(67, BotAttackData.actionFor(FPArchMage.PARALYZE, null));
+        assertEquals(75, BotAttackData.actionFor(ILArchMage.CHAIN_LIGHTNING, null));
     }
 
     @Test

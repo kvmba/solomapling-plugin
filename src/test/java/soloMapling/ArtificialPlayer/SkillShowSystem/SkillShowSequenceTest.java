@@ -81,13 +81,11 @@ class SkillShowSequenceTest {
     void everyShowcaseJobIsRegisteredInBothRegistries() {
         String buffs = read(BUFF_CONFIG);
         String attacks = read(ATTACK_CONFIG);
-        // 每个终职在两表里必须有自己的一行（或其谱系祖先行覆盖其攻击 —— 黑骑士
-        // 的攻击继承 DRAGONKNIGHT 的 CRUSHER，攻击表无 DARKKNIGHT 行，因此
-        // 攻击侧允许「自己或谱系祖先」命中；增益侧仍要求自己的一行）。
+        // 增益侧要求终职自己的注册；黑骑士与神射手的攻击继承自三转。
         int[][] jobs = {
                 {112, 112}, {122, 122}, {132, 131},           // (buffJob, attackJob-or-ancestor)
                 {212, 212}, {222, 222}, {232, 232},
-                {312, 312}, {322, 322}, {412, 412}, {422, 422},
+                {312, 311}, {322, 322}, {412, 412}, {422, 422},
                 {512, 512}, {522, 522}
         };
         for (int[] pair : jobs) {
@@ -108,6 +106,7 @@ class SkillShowSequenceTest {
             case 212 -> "FP_ARCHMAGE";
             case 222 -> "IL_ARCHMAGE";
             case 232 -> "BISHOP";
+            case 311 -> "RANGER";
             case 312 -> "BOWMASTER";
             case 322 -> "MARKSMAN";
             case 412 -> "NIGHTLORD";

@@ -166,11 +166,6 @@ public class TrainingBot extends BotSM implements GrindTickRegistry.Participant 
     // (BotPlayerReaction), so this stays deliberately sparse to avoid talkative spam.
     private static final long AMBIENT_MIN_MS = 120_000;      // min gap between idle grind lines (2 min)
     private static final long AMBIENT_MAX_MS = 240_000;      // max gap (4 min)
-    // Self-buff cadence while grinding: re-show the bot's class buffs every 90-120s so a watched grinder
-    // looks like it's keeping itself buffed (cosmetic - BotBuffDriver shows visuals only, no real stats).
-    private static final long BUFF_MIN_MS = 90_000;
-    private static final long BUFF_MAX_MS = 120_000;
-
     // How many bots the shared combat ticker currently visits (for !env perf).
     public static int activeGrinderCount() {
         return GrindTickRegistry.getInstance().participantCount(TrainingBot.class);
@@ -239,7 +234,6 @@ public class TrainingBot extends BotSM implements GrindTickRegistry.Participant 
     private long grindUntilMs = 0;
     private long lastExpAccrualMs = 0;
     private long nextChatterMs = 0;        // throttle gate for ambient grind chatter
-    private long nextBuffMs = 0;           // re-buff gate while grinding (only advances after an actual buff)
     private boolean silentNextBuff = false; // next buff is an on-arrival re-show: aura only, no cast animation
     private int lastKnownLevel = -1;       // tracks level to detect a level-up worth announcing
 
@@ -892,7 +886,6 @@ public class TrainingBot extends BotSM implements GrindTickRegistry.Participant 
             grindUntilMs = now() + (resumingFromBreak ? breaks.consumeResumeRemaining() : grindSessionMs());
             breaks.schedule(grindUntilMs, resumingFromBreak);
             lastExpAccrualMs = now();
-            nextBuffMs = now(); // buff up as soon as a player can see it (looks already-buffed on arrival)
             silentNextBuff = true; // ...without broadcasting a cast animation at the new arrival
             GrindTickRegistry.getInstance().register(this);
             lastKnownLevel = chr.getLevel();
@@ -1165,23 +1158,10 @@ public class TrainingBot extends BotSM implements GrindTickRegistry.Participant 
         sayContext("GrindAmbient", chr, null);
     }
 
-    // Re-show the bot's class buffs every 90-120s while grinding. Only fires when a player can see it and
-    // the bot is grounded (no buffing from a rope); the timer advances only on an actual buff, so an
-    // unobserved bot buffs the instant it's first observed and then keeps to the cadence. forceBuff
-    // ignores BotBuffDriver's own duration timers so the visible re-buff stays on this fixed cadence.
     private void maybeSelfBuff(Character chr) {
-        if (now() < nextBuffMs) {
-            return;
-        }
-        if (!GCMovement.isMapObserved(chr.getMap())) {
-            return; // hold the timer until it's worth showing.
-        }
-        if (!GCMovement.isGrounded(chr)) {
-            return; // no buffing from a rope / mid-air; the timer holds, so it fires once grounded.
-        }
-        BotBuffDriver.forceBuff(chr, silentNextBuff);
+        if (!GCMovement.isMapObserved(chr.getMap()) || !GCMovement.isGrounded(chr)) return;
+        BotBuffDriver.botBuff(chr, silentNextBuff);
         silentNextBuff = false; // one-shot: only the first (on-arrival) show is silent
-        nextBuffMs = now() + BUFF_MIN_MS + (long) (rng.nextDouble() * (BUFF_MAX_MS - BUFF_MIN_MS));
     }
 
     // Fires a context-token dialogue node, but only when a real player can see it (observed map), and

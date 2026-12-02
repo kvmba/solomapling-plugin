@@ -80,9 +80,6 @@ class HideCancelAuditTest {
                 "tickMobDamage must skip a hidden bot entirely (no touch hit, no debuff)");
         assertTrue(countOccurrences(contact, "BotAuraState.isMonsterImmune") >= 2,
                 "applyFallDamage must skip a hidden bot too (fall damage is damage while hidden)");
-        String state = read(SRC.resolve("soloMapling/ArtificialPlayer/BotAttackSystem/BotAuraState.java"));
-        assertTrue(state.contains("DARK_SIGHT_UP"),
-                "BotAuraState must track the 隐身术 aura for the immunity gate");
     }
 
     private static int countOccurrences(String haystack, String needle) {

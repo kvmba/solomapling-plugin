@@ -88,6 +88,8 @@ public final class BotAttackConfig {
 
     private static final BotAttackProfile MAGIC_BOLT = magic(Magician.ENERGY_BOLT, 1);
     private static final BotAttackProfile CRUSHER = meleeMultiVar(DragonKnight.SPEAR_CRUSHER, DragonKnight.POLE_ARM_CRUSHER, 3, 3);
+    static final BotAttackProfile ASSASSINATE = melee(Shadower.ASSASSINATE, 3);
+    static final BotAttackProfile DEMOLITION = melee(Buccaneer.DEMOLITION, 8);
 
     static {
         // ===== Warrior (melee) - 3rd/4th sword|axe and spear|pole-arm forms via *Var =====
@@ -110,10 +112,6 @@ public final class BotAttackConfig {
         // 4th-job mages: the ultimate (Meteor Shower / Blizzard) is a throttled full-map nuke in its own
         // slot, and while it cools the bot keeps mobbing with the Fire/Ice Demon (below). Bishop
         // likewise inherits Priest's Shining Ray to mob with while Genesis is on cooldown.
-        // The 4th-job single-target cast (Paralyze / Chain Lightning) renders the wand default
-        // cast on purpose: neither skill has a Skill.wz action node, and the client's action
-        // enum for those poses cannot be safely derived from the WZ order (the verified anchors
-        // drift +4/+6/+7 between weapon classes), so both ride the same default Big Bang rides.
         put(Job.FP_ARCHMAGE,  magic(FPArchMage.PARALYZE, 1),  magicAoe(FPArchMage.FIRE_DEMON, 1), magicAoe(FPArchMage.METEOR_SHOWER, 1));
         put(Job.IL_ARCHMAGE,  magic(ILArchMage.CHAIN_LIGHTNING, 1), magicAoe(ILArchMage.ICE_DEMON, 1), magicAoe(ILArchMage.BLIZZARD, 1));
         put(Job.BISHOP,       magic(Bishop.ANGEL_RAY, 1),     null, magicAoe(Bishop.GENESIS, 1));           // inherits Shining Ray
@@ -132,7 +130,7 @@ public final class BotAttackConfig {
         put(Job.NIGHTLORD,    ranged(NightLord.TRIPLE_THROW, 3), null);                             // inherits Avenger
         put(Job.BANDIT,       melee(Bandit.SAVAGE_BLOW, 6),   null);
         put(Job.CHIEFBANDIT,  null,                           meleeAoe(ChiefBandit.BAND_OF_THIEVES, 1)); // single inherits Bandit's Savage Blow (Assaulter dropped); BoT attackCount=1 (was wrongly 6)
-        put(Job.SHADOWER,     melee(Shadower.ASSASSINATE, 3), meleeAoe(Shadower.BOOMERANG_STEP, 2));
+        put(Job.SHADOWER,     ASSASSINATE, meleeAoe(Shadower.BOOMERANG_STEP, 2));
 
         // ===== Pirate - brawler (knuckle, melee) vs gunslinger (gun, ranged) =====
         put(Job.BRAWLER,      melee(Brawler.DOUBLE_UPPERCUT, 2), meleeAoe(Brawler.BACK_SPIN_BLOW, 1, 3));

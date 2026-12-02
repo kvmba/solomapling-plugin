@@ -13,6 +13,7 @@ import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Marauder;
+import org.gms.constants.skills.Rogue;
 import org.gms.constants.skills.Spearman;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.net.packet.Packet;
@@ -21,10 +22,11 @@ import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.server.StatEffect;
 import org.gms.server.maps.MapleMap;
-import soloMapling.ArtificialPlayer.BotClientBinding;
-import soloMapling.ArtificialPlayer.BotHelpers;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
+import soloMapling.ArtificialPlayer.BotClientBinding;
+import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -101,6 +103,22 @@ public final class BotBuffEffects {
         broadcastAura(bot, skillId, effect);
 
         return effect.getDuration();
+    }
+
+    static boolean prepareDarkSight(Character bot, MapleMap map, int castMs, long durationMs) {
+        if (bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getId()) != bot) return false;
+        Skill skill = SkillFactory.getSkill(Rogue.DARK_SIGHT);
+        StatEffect effect = skill == null ? null : skill.getEffect(skill.getMaxLevel());
+        if (effect == null || !GCMovement.broadcastActiveAttack(bot,
+                PacketCreator.showBuffEffect(bot.getId(), Rogue.DARK_SIGHT, CAST_EFFECT_ID), castMs)) {
+            return false;
+        }
+        if (bot.getMap() == map && bot.isAlive() && map.getMapObject(bot.getId()) == bot) {
+            BotAuraState.onCombatDarkSightShown(bot, durationMs);
+            Packet aura = auraPacket(bot, Rogue.DARK_SIGHT, effect, effect.getDuration());
+            if (aura != null) map.broadcastMessage(bot, aura, false);
+        }
+        return true;
     }
 
     /**
@@ -538,7 +556,11 @@ public final class BotBuffEffects {
             // Like StatEffect.applyBuffEffect, keep Hyper Body's existing HP/MP ratio.
             if (skillId != Spearman.HYPER_BODY) target.cancelEffect(effect, true, -1);
             registerBuffWithDuration(target, effect, durationMs);
-            if (map != null && target.getMap() == map) showReceivedBuff(target, skillId, map);
+            if (map != null && target.getMap() == map) {
+                Packet aura = auraPacket(target, skillId, effect, durationMs);
+                if (aura != null) map.broadcastMessage(target, aura, false);
+                showReceivedBuff(target, skillId, map);
+            }
         }
     }
 
@@ -597,7 +619,12 @@ public final class BotBuffEffects {
 
     private static void registerBuffWithDuration(Character target, StatEffect effect, int durationMs) {
         long start = Server.getInstance().getCurrentTime();
-        target.sendPacket(PacketCreator.giveBuff(effect.getBuffSourceId(), durationMs, effect.getStatups()));
+        int sourceId = effect.getBuffSourceId();
+        List<Pair<BuffStat, Integer>> statups = effect.getStatups();
+        Packet packet = isDash(sourceId) || isInfusion(sourceId)
+                ? PacketCreator.givePirateBuff(statups, sourceId, Math.max(1, durationMs / 1000))
+                : PacketCreator.giveBuff(sourceId, durationMs, statups);
+        target.sendPacket(packet);
         target.registerEffect(effect, start, start + durationMs, false);
     }
 

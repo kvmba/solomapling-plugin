@@ -5,7 +5,9 @@ import org.gms.constants.skills.Assassin;
 import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Bishop;
 import org.gms.constants.skills.Bowmaster;
+import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Cleric;
+import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.DarkKnight;
 import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.FPWizard;
@@ -119,8 +121,10 @@ public final class BotBuffRequestHandler {
         SUPPORT_BUFFS.add(new BuffConcept(new int[]{
                 Hero.MAPLE_WARRIOR, Paladin.MAPLE_WARRIOR, DarkKnight.MAPLE_WARRIOR,
                 FPArchMage.MAPLE_WARRIOR, ILArchMage.MAPLE_WARRIOR, Bishop.MAPLE_WARRIOR,
-                Bowmaster.MAPLE_WARRIOR, Marksman.MAPLE_WARRIOR, NightLord.MAPLE_WARRIOR, Shadower.MAPLE_WARRIOR}));
+                Bowmaster.MAPLE_WARRIOR, Marksman.MAPLE_WARRIOR, NightLord.MAPLE_WARRIOR, Shadower.MAPLE_WARRIOR,
+                Buccaneer.MAPLE_WARRIOR, Corsair.MAPLE_WARRIOR}));
         SUPPORT_BUFFS.add(new BuffConcept(new int[]{Bowmaster.SHARP_EYES, Marksman.SHARP_EYES}));
+        SUPPORT_BUFFS.add(new BuffConcept(new int[]{Buccaneer.SPEED_INFUSION}));
         SUPPORT_BUFFS.add(new BuffConcept(new int[]{Priest.HOLY_SYMBOL}));
         SUPPORT_BUFFS.add(new BuffConcept(new int[]{Spearman.HYPER_BODY}));
         SUPPORT_BUFFS.add(new BuffConcept(new int[]{Fighter.RAGE}));
@@ -219,7 +223,7 @@ public final class BotBuffRequestHandler {
         }
         if (teammates.isEmpty()) return;
 
-        List<Grant> grants = grantsFor(BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel()));
+        List<Grant> grants = grantsFor(bot);
         if (grants.isEmpty()) return;
         boolean started = false;
         List<Character> targets = new ArrayList<>(teammates.size());
@@ -333,7 +337,7 @@ public final class BotBuffRequestHandler {
             if (bot != null && bot.getState() == BotSM.BotState.TRADING) {
                 continue; // trading is the only "busy" - attacking / OPQ / idle are all fine
             }
-            if (grantsFor(BotBuffConfig.buffsForJob(chr.getJob())).isEmpty()) {
+            if (grantsFor(chr).isEmpty()) {
                 continue; // job has no support buff to give
             }
             result.add(chr);
@@ -347,8 +351,9 @@ public final class BotBuffRequestHandler {
         return pos != null && Math.abs(pos.x - origin.x) <= PROXIMITY_X && Math.abs(pos.y - origin.y) <= PROXIMITY_Y;
     }
 
-    /** Every support buff this bot's job owns, in priority order (empty if it has none). */
-    private static List<Grant> grantsFor(List<Integer> kit) {
+    /** Every unlocked support buff this bot may cast, in priority order. */
+    private static List<Grant> grantsFor(Character bot) {
+        List<Integer> kit = BotBuffConfig.buffsFor(bot.getJob(), bot.getLevel());
         List<Grant> grants = new ArrayList<>();
         for (BuffConcept concept : SUPPORT_BUFFS) {
             for (int id : concept.skillIds()) {
@@ -387,7 +392,7 @@ public final class BotBuffRequestHandler {
         BotSM bot = CharacterStorage.getBotById(chr.getId());
         if (bot != null && bot.getState() == BotSM.BotState.TRADING) return;
 
-        List<Grant> grants = grantsFor(BotBuffConfig.buffsForJob(chr.getJob()));
+        List<Grant> grants = grantsFor(chr);
         if (grants.isEmpty() || !claimCooldown(chr.getId(), System.currentTimeMillis())) return;
 
         MovementCommands.botFaceTowardsPoint(chr, pos);
@@ -398,14 +403,10 @@ public final class BotBuffRequestHandler {
         }
         List<Character> targets = List.of(player);
         for (Grant grant : grants) {
-            giveNaturalBuff(chr, grant.skillId(), targets);
-        }
-    }
-
-    private static void giveNaturalBuff(Character bot, int skillId, List<Character> targets) {
-        int durationMs = BotBuffEffects.durationOf(skillId, bot);
-        if (durationMs > 0) {
-            BotBuffEffects.giveExtendedBuff(bot, skillId, targets, durationMs);
+            int durationMs = BotBuffEffects.durationOf(grant.skillId(), chr);
+            if (durationMs > 0) {
+                BotBuffEffects.giveExtendedBuff(chr, grant.skillId(), targets, durationMs);
+            }
         }
     }
 

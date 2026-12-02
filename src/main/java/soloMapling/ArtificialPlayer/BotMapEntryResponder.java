@@ -172,11 +172,24 @@ public final class BotMapEntryResponder implements EventSubscriber {
     // monitor would close an AB-BA cycle with the stop path (stopScheduledTask holds the macro monitor
     // and waits for the movement monitor via GCMovement.disable). Off the driver, no order to invert.
     public static void onBotArrivedObserved(Character bot) {
-        if (bot == null) {
-            return;
-        }
+        MapleMap map = bot == null ? null : bot.getMap();
+        if (map == null) return;
         try {
-            ExecutorServiceManager.runAsync(() -> INSTANCE.nudge(bot));
+            ExecutorServiceManager.runAsync(() -> {
+                INSTANCE.nudge(bot);
+                var auras = BotAuraState.visibleAurasFor(bot);
+                if (auras.isEmpty()) return;
+                // A bot spawn has no host buff holders. Restore its look after placement without
+                // refreshing any buff or changing when the bot can next cast it.
+                BotTiming.afterRandom(NUDGE_MIN_MS, NUDGE_MAX_MS, () -> {
+                    if (bot.getMap() != map || map.getMapObject(bot.getId()) != bot || !bot.isAlive()) return;
+                    for (Character observer : map.getAllPlayers()) {
+                        if (observer.getMap() == map && !isBot(observer)) {
+                            BotBuffEffects.replayAurasTo(observer, bot, auras);
+                        }
+                    }
+                });
+            });
         } catch (Throwable ignored) {
         }
     }

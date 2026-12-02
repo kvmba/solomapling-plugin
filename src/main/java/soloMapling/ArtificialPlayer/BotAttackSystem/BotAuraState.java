@@ -22,8 +22,10 @@ import org.gms.constants.skills.Rogue;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.constants.skills.WhiteKnight;
 import org.gms.constants.skills.WindArcher;
+import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
+import soloMapling.server.BotTiming;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,8 +118,8 @@ public final class BotAuraState {
 
     // Store the visible form and its expiry together. A recast and a movement tick can race.
     private static final Map<Integer, Morph> MORPHS = new ConcurrentHashMap<>();
-    /** botIds whose 隐身术 aura is intended to be up (a cancel is only sent on the drop edge). */
-    private static final Set<Integer> DARK_SIGHT_UP = ConcurrentHashMap.newKeySet();
+    /** Guard/GM hides last until canceled; combat preparation also has a short deadline. */
+    private static final Map<Integer, Long> DARK_SIGHT_UNTIL = new ConcurrentHashMap<>();
     // Hides owned by the guard-crossing policy, so leaving its map retires only our own aura.
     private static final Set<Integer> GUARD_HIDES = ConcurrentHashMap.newKeySet();
     /** The two LPQ rooms whose WZ data seats invincible 9300013 guards. */
@@ -146,6 +148,7 @@ public final class BotAuraState {
      * sends for these - so an entry, once shown, is what every observer present keeps rendering.
      */
     private static final Map<Integer, Set<Integer>> SHOWN_AURAS = new ConcurrentHashMap<>();
+    private static final Map<Integer, Integer> WEAPON_CHARGES = new ConcurrentHashMap<>();
     private static final Map<Integer, Long> SHADOW_PARTNER_UNTIL = new ConcurrentHashMap<>();
 
     /** Expiry fallback for an attack-enabler aura whose WZ duration is missing (the WZ minimum is ~30s). */
@@ -352,7 +355,7 @@ public final class BotAuraState {
             // ride - the clamp is what makes the ship an attack-enabler aura a bot actually
             // cycles, instead of a one-cast-per-bot-session pose.
             int durationMs = BotBuffEffects.durationOf(skillId, bot);
-            long life = durationMs > 0 ? (long) (durationMs * 0.9) : ENABLER_FALLBACK_MS;
+            long life = durationMs > 0 ? durationMs : ENABLER_FALLBACK_MS;
             MORPHS.put(id, new Morph(skillId, System.currentTimeMillis() + life));
         } else if (isDisguise(skillId)) {
             // The disguise rides ONLY the MORPH slot - never the SHOWN_AURAS ledger. The slot is
@@ -362,7 +365,10 @@ public final class BotAuraState {
             // every arriving observer.
             MORPHS.put(id, new Morph(skillId, 0));
         } else if (isDarkSight(skillId)) {
-            DARK_SIGHT_UP.add(id);
+            DARK_SIGHT_UNTIL.put(id, Long.MAX_VALUE);
+        } else if (isWkCharge(skillId)) {
+            // The client has one WK_CHARGE slot; only its current owner can be replayed.
+            WEAPON_CHARGES.put(id, skillId);
         } else if (skillId == Hermit.SHADOW_PARTNER) {
             int duration = BotBuffEffects.durationOf(skillId, bot);
             if (duration > 0) SHADOW_PARTNER_UNTIL.put(id, System.currentTimeMillis() + duration);
@@ -387,6 +393,19 @@ public final class BotAuraState {
         // null), so BotBuffEffects.auraPacket builds none either. Recording one here would put
         // a frame the client has never legitimately received into the on-arrival replay - the
         // exact "数据非法" source - so non-whitelist ids are deliberately NOT tracked.
+    }
+
+    static void onCombatDarkSightShown(Character bot, long durationMs) {
+        int id = bot.getId();
+        long deadline = System.currentTimeMillis() + durationMs;
+        DARK_SIGHT_UNTIL.put(id, deadline);
+        BotTiming.after(durationMs, () -> {
+            DARK_SIGHT_UNTIL.computeIfPresent(id, (ignored, until) -> {
+                if (until != deadline) return until;
+                cancel(bot, DARK_SIGHT_STATS);
+                return null;
+            });
+        });
     }
 
     /**
@@ -416,7 +435,7 @@ public final class BotAuraState {
         }
         int dashSkill = dashSkillFor(bot); // cached (0 = no dash)
         Morph morph = MORPHS.get(id);
-        if (dashSkill == 0 && morph == null && !DARK_SIGHT_UP.contains(id)) {
+        if (dashSkill == 0 && morph == null && !DARK_SIGHT_UNTIL.containsKey(id)) {
             return; // no state-bound aura for this bot (the overwhelming majority)
         }
         boolean observed = GCMovement.isMapObserved(bot.getMap());
@@ -465,7 +484,7 @@ public final class BotAuraState {
         // (BotMount.tick), so no teardown is needed here.
         if (mounted) {
             cancelDisguise(bot);
-            if (DARK_SIGHT_UP.remove(id)) {
+            if (DARK_SIGHT_UNTIL.remove(id) != null) {
                 cancel(bot, DARK_SIGHT_STATS);
             }
         }
@@ -483,7 +502,7 @@ public final class BotAuraState {
         }
         int id = bot.getId();
         cancelDisguise(bot);
-        if (DARK_SIGHT_UP.remove(id)) {
+        if (DARK_SIGHT_UNTIL.remove(id) != null) {
             cancel(bot, DARK_SIGHT_STATS);
         }
     }
@@ -499,7 +518,12 @@ public final class BotAuraState {
             return false;
         }
         int id = bot.getId();
-        return DARK_SIGHT_UP.contains(id) || isDisguised(id);
+        return darkSightLive(id) || isDisguised(id);
+    }
+
+    private static boolean darkSightLive(int botId) {
+        Long until = DARK_SIGHT_UNTIL.get(botId);
+        return until != null && System.currentTimeMillis() < until;
     }
 
     /**
@@ -582,13 +606,16 @@ public final class BotAuraState {
             return false;
         }
         int id = bot.getId();
+        if (isWkCharge(skillId)) {
+            return WEAPON_CHARGES.getOrDefault(id, 0) == skillId;
+        }
         if (skillId == Hermit.SHADOW_PARTNER) {
             return System.currentTimeMillis() < SHADOW_PARTNER_UNTIL.getOrDefault(id, 0L);
         }
         Morph shown = MORPHS.get(id);
         return isAuraLiveGiven(skillId, shown == null ? null : shown.skillId(),
                 shown != null && shown.expiresAt() > System.currentTimeMillis(),
-                DARK_SIGHT_UP.contains(id), DASH_UP.contains(id), DASH_SKILL.getOrDefault(id, 0));
+                darkSightLive(id), DASH_UP.contains(id), DASH_SKILL.getOrDefault(id, 0));
     }
 
     /**
@@ -617,16 +644,14 @@ public final class BotAuraState {
     }
 
     static boolean hasWeaponCharge(Character bot) {
-        Set<Integer> auras = SHOWN_AURAS.get(bot.getId());
-        if (auras == null) return false;
-        for (int skillId : auras) {
-            if (isWkCharge(skillId)) return true;
-        }
-        return false;
+        return WEAPON_CHARGES.containsKey(bot.getId());
     }
 
     private static void cancel(Character bot, List<BuffStat> statups) {
-        bot.getMap().broadcastMessage(bot, PacketCreator.cancelForeignBuff(bot.getId(), statups), false);
+        MapleMap map = bot.getMap();
+        if (map != null) {
+            map.broadcastMessage(bot, PacketCreator.cancelForeignBuff(bot.getId(), statups), false);
+        }
     }
 
     /**
@@ -660,6 +685,8 @@ public final class BotAuraState {
         if (plain != null && !plain.isEmpty()) {
             result.addAll(plain);
         }
+        Integer charge = WEAPON_CHARGES.get(id);
+        if (charge != null) result.add(charge);
         if (isAuraLive(bot, Hermit.SHADOW_PARTNER)) {
             result.add(Hermit.SHADOW_PARTNER);
         }
@@ -669,7 +696,7 @@ public final class BotAuraState {
         if (BotComboOrb.ringShown(bot)) {
             result.add(Crusader.COMBO);
         }
-        if (DARK_SIGHT_UP.contains(id)) {
+        if (darkSightLive(id)) {
             result.add(Rogue.DARK_SIGHT);
         }
         if (DASH_UP.contains(id)) {
@@ -687,9 +714,10 @@ public final class BotAuraState {
         DASH_UP.remove(botId);
         DASH_RESHOW_AT.remove(botId);
         MORPHS.remove(botId);
-        DARK_SIGHT_UP.remove(botId);
+        DARK_SIGHT_UNTIL.remove(botId);
         GUARD_HIDES.remove(botId);
         SHOWN_AURAS.remove(botId);
+        WEAPON_CHARGES.remove(botId);
         SHADOW_PARTNER_UNTIL.remove(botId);
         BotDashBurst.clearBot(botId);
     }

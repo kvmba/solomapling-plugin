@@ -3,6 +3,7 @@ package soloMapling.ArtificialPlayer.BotTypes;
 import org.gms.client.Character;
 import org.gms.constants.game.ExpTable;
 import org.gms.server.maps.Portal;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
@@ -358,11 +359,7 @@ public class RoamerBot extends BotSM implements GrindTickRegistry.Participant {
     // ── Ambient dialogue (observed-only flavor, throttled) ───────────────────
     private static final long AMBIENT_MIN_MS = 120_000;
     private static final long AMBIENT_MAX_MS = 240_000;
-    private static final long BUFF_MIN_MS = 90_000;
-    private static final long BUFF_MAX_MS = 120_000;
     private long nextChatterMs = 0;
-    private long nextBuffMs = 0;
-    private boolean silentNextBuff = false;
 
     private void maybeGrindChatter(Character chr) {
         long t = now();
@@ -377,12 +374,9 @@ public class RoamerBot extends BotSM implements GrindTickRegistry.Participant {
     }
 
     private void maybeSelfBuff(Character chr) {
-        if (now() < nextBuffMs || !GCMovement.isMapObserved(chr.getMap()) || !GCMovement.isGrounded(chr)) {
-            return;
+        if (GCMovement.isMapObserved(chr.getMap()) && GCMovement.isGrounded(chr)) {
+            BotBuffDriver.botBuff(chr);
         }
-        soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver.forceBuff(chr, silentNextBuff);
-        silentNextBuff = false;
-        nextBuffMs = now() + BUFF_MIN_MS + (long) (rng.nextDouble() * (BUFF_MAX_MS - BUFF_MIN_MS));
     }
 
     // Fires a context-token dialogue node, but only when a real player can see it (observed map), and off
@@ -593,7 +587,7 @@ public class RoamerBot extends BotSM implements GrindTickRegistry.Participant {
             clearTrainTarget();
             BotWanderSystem.stop(chr);
             soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver.clearBot(chr.getId());
-            soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver.clearBot(chr.getId());
+            BotBuffDriver.clearBot(chr.getId());
             GCMovement.disable(chr);
         }
         super.stopScheduledTask();
