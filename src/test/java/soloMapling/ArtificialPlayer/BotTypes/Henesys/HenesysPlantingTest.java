@@ -227,10 +227,12 @@ class HenesysPlantingTest {
             return null;
         }).when(first).pickupItem(wanted);
 
+        var clock = new AtomicLong();
         try (var movement = movement(); var swings = mockStatic(BotAttack.class);
-             var actions = mockStatic(PqActions.class, CALLS_REAL_METHODS)) {
+             var dropCommands = mockStatic(DropCommands.class, CALLS_REAL_METHODS)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
             movement.when(() -> GCMovement.canPathTo(first, seedAt.x, seedAt.y)).thenReturn(true);
-            actions.when(() -> PqActions.dropStack(first, seed, 1, flowerAt)).thenAnswer(call -> {
+            dropCommands.when(() -> DropCommands.botDropInventoryStack(first, map, seed, 1, flowerAt, false)).thenAnswer(call -> {
                 assertEquals(1, carried.getAndDecrement());
                 drops.add(planted);
                 when(map.getMapObjectsInRect(eq(secondFlower.getArea()), anyList())).thenReturn(List.of(planted));
@@ -259,9 +261,13 @@ class HenesysPlantingTest {
             movement.verify(() -> GCMovement.move(eq(first), eq(flowerAt.x), eq(flowerAt.y), any(), any()));
 
             when(first.getPosition()).thenReturn(flowerAt);
+            clock.set(999);
+            HenesysStages.plantOneFlower(first);
+            assertEquals(1, carried.get());
+            clock.set(1_000);
             HenesysStages.plantOneFlower(first);
             HenesysStages.plantOneFlower(first); // the script has not consumed the seed yet
-            actions.verify(() -> PqActions.dropStack(first, seed, 1, flowerAt));
+            dropCommands.verify(() -> DropCommands.botDropInventoryStack(first, map, seed, 1, flowerAt, false));
             verify(first, never()).pickupItem(wrong);
             verify(first, never()).pickupItem(planted);
             swings.verifyNoInteractions();
@@ -283,11 +289,12 @@ class HenesysPlantingTest {
         when(claimant.death()).thenReturn(mock(BotDeath.class));
         AtomicReference<Runnable> abandon = new AtomicReference<>();
         try (var storage = mockStatic(CharacterStorage.class); var movement = movement();
-             var actions = mockStatic(PqActions.class, CALLS_REAL_METHODS)) {
+             var drops = mockStatic(DropCommands.class)) {
             storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(claimant);
             movement.when(() -> GCMovement.move(eq(first), eq(flowerAt.x), eq(flowerAt.y), any(), any()))
                     .thenAnswer(call -> { abandon.set(call.getArgument(4)); return null; });
-            actions.when(() -> PqActions.dropStack(second, SEED_FIRST, 1, flowerAt)).thenReturn(true);
+            drops.when(() -> DropCommands.botDropInventoryStack(second, map, SEED_FIRST, 1, flowerAt, false))
+                    .thenReturn(true);
 
             for (int attempt = 0; attempt < 2; attempt++) {
                 HenesysStages.plantOneFlower(first);
@@ -297,7 +304,7 @@ class HenesysPlantingTest {
             assertTrue(PqActions.reactorApproachDeferred(first, oid));
             HenesysStages.plantOneFlower(first); // cannot claim it again before the teammate
             HenesysStages.plantOneFlower(second);
-            actions.verify(() -> PqActions.dropStack(second, SEED_FIRST, 1, flowerAt));
+            drops.verify(() -> DropCommands.botDropInventoryStack(second, map, SEED_FIRST, 1, flowerAt, false));
         }
     }
 

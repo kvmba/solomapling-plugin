@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPQBot;
@@ -40,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -136,6 +138,58 @@ class PqDeliveryFlowTest {
                     member, itemId, quota, leader, NPC_POSITION));
             drops.verify(() -> DropCommands.botThrowToOwnerItemQtyAt(
                     member, itemId, quota, leader, leader.getPosition()), never());
+        }
+    }
+
+    @Test
+    void reclaimedStockStaysInInventoryUntilTheHandoffBeat() {
+        when(map.getId()).thenReturn(925100100);
+        npc(NPC_ID);
+        position.set(NPC_POSITION);
+        var pile = new MapItem(new Item(ITEM, (short) 0, (short) 2),
+                NPC_POSITION, member, leader, null, (byte) 0, true);
+        pile.setPermanentOwner(true);
+        when(map.getMapObjectsInRange(any(), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenAnswer(call -> new ArrayList<>(List.of(pile)));
+        var carried = new AtomicInteger();
+        when(member.getItemQuantity(ITEM, false)).thenAnswer(call -> carried.get());
+        doAnswer(call -> {
+            carried.set(2);
+            pile.setPickedUp(true);
+            return null;
+        }).when(member).pickupItem(pile);
+        var clock = new AtomicLong(31_000);
+        PartyQuestBot fsm = mock(PartyQuestBot.class);
+        when(fsm.getChr()).thenReturn(member);
+        try (var movement = mockStatic(GCMovement.class);
+             var storage = mockStatic(CharacterStorage.class);
+             var inventory = mockStatic(InventoryManipulator.class);
+             var drops = mockStatic(DropCommands.class)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
+            movement.when(GCMovement::isVirtualClock).thenReturn(true);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(fsm);
+            drops.when(() -> DropCommands.isPermanentOwnerLocked(pile)).thenReturn(true);
+            drops.when(() -> DropCommands.botLootSingleDrop(member, pile)).thenCallRealMethod();
+            inventory.when(() -> InventoryManipulator.removeById(null, InventoryType.ETC, ITEM, 2, true, false))
+                    .thenAnswer(call -> { carried.set(0); return null; });
+
+            assertEquals(0, PqActions.deliverAndWait(member, ITEM, NPC_ID));
+            verify(member).pickupItem(pile);
+            verify(fsm).requestTickWithin(1_000);
+            clock.addAndGet(999);
+            assertEquals(0, PqActions.deliverAndWait(member, ITEM, NPC_ID));
+            assertEquals(2, carried.get());
+            inventory.verifyNoInteractions();
+
+            clock.incrementAndGet();
+            when(leader.getMap()).thenReturn(mock(MapleMap.class));
+            assertEquals(0, PqActions.deliverAndWait(member, ITEM, NPC_ID));
+            inventory.verifyNoInteractions();
+
+            when(leader.getMap()).thenReturn(map);
+            assertEquals(2, PqActions.deliverAndWait(member, ITEM, NPC_ID));
+            assertEquals(0, carried.get());
+            drops.verify(() -> DropCommands.botThrowToOwnerItemQtyAt(member, ITEM, 2, leader, NPC_POSITION));
         }
     }
 

@@ -6,7 +6,6 @@ import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
-import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotGeneration;
@@ -25,7 +24,6 @@ import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext.OPQPhase;
 import soloMapling.Environment.BotMessages;
 import soloMapling.Environment.EnvironmentManager;
 import soloMapling.Environment.PlatformPlacement;
-import soloMapling.server.BotTiming;
 
 import java.awt.Point;
 import java.util.ArrayList;
@@ -446,7 +444,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 handleStage2Return();
                 break;
             case STAGE_2_DROP_ITEMS:
-                handleStage2DropItems();
+                handleStage2DropItems(map);
                 break;
             case STAGE_2_WAIT:
                 handleStage2Wait();
@@ -684,24 +682,25 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     }
 
     private void handleStage1DropItems(MapleMap room) {
-        offerClouds(room, false);
+        if (offerClouds(room, false) == CloudOffering.WAITING) return;
         sharedContext.markTaskComplete(getChr().getId());
         startStageWaitTimer();
         transitionTo(OPQBotState.STAGE_1_WAIT,
                 "all cloud reactors broken, waiting for stage-1 clear");
     }
 
-    /** True while the altar has a complete offering to consume. */
-    private boolean offerClouds(MapleMap room, boolean gather) {
+    private enum CloudOffering { INCOMPLETE, WAITING, COMPLETE }
+
+    private CloudOffering offerClouds(MapleMap room, boolean gather) {
         Character bot = getChr();
         Reactor altar = room.getReactorById(OPQConstants.STAGE_1_ALTAR_REACTOR_ID);
-        if (altar == null) return false;
+        if (altar == null) return CloudOffering.INCOMPLETE;
         int qty;
-        // The altar requires one stack of 20. Keep gathering and offering it together.
+        // The altar requires one stack of 20; only one bot may gather or offer at a time.
         synchronized (altar) {
-            if (bot.getMap() != room || altar.getReactorType() != 100) return false;
+            if (bot.getMap() != room || altar.getReactorType() != 100) return CloudOffering.INCOMPLETE;
             int held = cloudPiecesCount();
-            if (!gather && held == 0) return false;
+            if (!gather && held == 0) return CloudOffering.INCOMPLETE;
             int required = OPQConstants.CLOUD_REQUIRED;
             int available = held;
             List<MapItem> piles = new ArrayList<>();
@@ -712,7 +711,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 try {
                     var item = pile.getItem();
                     if (pile.isPickedUp() || item == null || item.getItemId() != OPQConstants.CLOUD_PIECE) continue;
-                    if (item.getQuantity() == required) return true;
+                    if (item.getQuantity() == required) return CloudOffering.COMPLETE;
                     if (gather && pile.isPlayerDrop() && !pile.isPermanentOwner()
                             && pile.getDropTime() <= settledBefore && PqActions.withinPickupReach(bot, pile.getPosition())) {
                         piles.add(pile);
@@ -722,21 +721,23 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     pile.unlockItem();
                 }
             }
-            if (gather && available < required) return false;
+            if (gather && available < required) return CloudOffering.INCOMPLETE;
             for (MapItem pile : piles) {
                 if (held >= required) break;
-                if (bot.getMap() != room) return false;
-                DropCommands.botLootSingleDrop(bot, pile);
+                if (bot.getMap() != room) return CloudOffering.INCOMPLETE;
+                PqActions.pickUpQuestDrop(bot, room, pile);
                 held = cloudPiecesCount();
             }
             // If a player picked up a pile in the meantime, put the partial stock back for them.
             qty = Math.min(held, required);
-            if (qty == 0 || !DropCommands.botDropInventoryStack(bot, room,
-                    OPQConstants.CLOUD_PIECE, qty, OPQConstants.STAGE_1_DROP_POS, true)) return false;
+            if (qty == 0) return CloudOffering.INCOMPLETE;
+            var drop = PqActions.dropStack(bot, room, OPQConstants.CLOUD_PIECE, qty, OPQConstants.STAGE_1_DROP_POS, true);
+            if (drop == PqActions.DropBeat.WAITING) return CloudOffering.WAITING;
+            if (drop == PqActions.DropBeat.UNAVAILABLE) return CloudOffering.INCOMPLETE;
         }
         SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_clouds",
                 qty, qty == 1 ? "" : BotMessages.get("opq.cloud_plural")));
-        return qty == OPQConstants.CLOUD_REQUIRED;
+        return qty == OPQConstants.CLOUD_REQUIRED ? CloudOffering.COMPLETE : CloudOffering.INCOMPLETE;
     }
 
     /**
@@ -759,7 +760,12 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
         // The last reactor can finish its break before its drop appears on the map.
-        if (!offerClouds(room, true) && getChr().getMap() == room && collectClouds()) {
+        CloudOffering offering = offerClouds(room, true);
+        if (offering == CloudOffering.WAITING) {
+            transitionTo(OPQBotState.STAGE_1_DROP_ITEMS, "clouds gathered, waiting to drop the stack");
+            return;
+        }
+        if (offering == CloudOffering.INCOMPLETE && getChr().getMap() == room && collectClouds()) {
             transitionTo(OPQBotState.STAGE_1_LOOT, "collecting a late cloud drop");
             return;
         }
@@ -1213,38 +1219,32 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         requestTickWithin(0);
     }
 
-    private void handleStage2DropItems() {
-        if (lootedRecordItemId > 0) {
-            int recordId = lootedRecordItemId;
-            Character bot = getChr();
-            MapleMap musicRoom = bot.getMap();
-            BotTiming.after(400, () -> {
-                if (bot.getMap() == musicRoom && wantedRecord(musicRoom) == recordId
-                        && !musicPlaying()) {
-                    SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_record"));
-                    DropCommands.botThrowItem(bot, recordId, OPQConstants.STAGE_2_DROP_POS);
-                }
-            });
-            lootedRecordItemId = -1;
-        } else {
-            debugLogf("handleStage2DropItems: no record to drop (lootedId=" + lootedRecordItemId + ")");
-        }
-        waitFor(1000); // replaces the old 400+600ms drop beats
-
-        // If leader already cleared and left, don't bother with remaining boxes
+    private void handleStage2DropItems(MapleMap room) {
         if (leaderLeftStage2()) {
             followLeaderOut();
             return;
         }
 
+        Character bot = getChr();
+        int recordId = lootedRecordItemId;
+        if (recordId > 0 && wantedRecord(room) == recordId && !musicPlaying()) {
+            var drop = PqActions.dropStack(bot, room, recordId, 1, OPQConstants.STAGE_2_DROP_POS, false);
+            if (drop == PqActions.DropBeat.WAITING) return;
+            if (drop == PqActions.DropBeat.DROPPED) {
+                SocialCommands.BotSpeak(bot, BotMessages.get("opq.dropping_record"));
+            }
+        }
+        lootedRecordItemId = -1;
+        waitFor(1_000);
+
         // Check if more boxes remain — loop back if so
-        boolean moreBoxes = orchestrator.hasUnclaimedLiveBoxReactor(
-                getChr().getMap(), getChr().getId());
+        if (bot.getMap() != room) return;
+        boolean moreBoxes = orchestrator.hasUnclaimedLiveBoxReactor(room, bot.getId());
         if (moreBoxes) {
             transitionTo(OPQBotState.STAGE_2_NAVIGATE,
                     "more boxes remaining, looping back for another");
         } else {
-            sharedContext.markTaskComplete(getChr().getId());
+            sharedContext.markTaskComplete(bot.getId());
             startStageWaitTimer();
             transitionTo(OPQBotState.STAGE_2_WAIT,
                     "all boxes broken, waiting for stage-2 clear");

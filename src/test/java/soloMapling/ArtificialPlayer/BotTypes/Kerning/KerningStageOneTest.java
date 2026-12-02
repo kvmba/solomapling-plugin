@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.manager.ServerManager;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
@@ -26,6 +27,7 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
+import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
@@ -419,11 +421,13 @@ class KerningStageOneTest {
         MapleMap room = member.getMap();
         when(leader.getMap()).thenReturn(room);
         when(leader.getPosition()).thenReturn(new Point(600, 0));
-        try (var actions = mockActions(); var movement = mockStatic(GCMovement.class)) {
+        try (var actions = mockActions(); var movement = mockStatic(GCMovement.class);
+             var inventory = mockStatic(InventoryManipulator.class);
+             var drops = mockStatic(DropCommands.class)) {
             actions.when(() -> PqActions.partyLeader(member)).thenReturn(leader);
             actions.when(() -> PqActions.handItemsToLeaderAfterStage(member, PASS, NPC_CLOTO))
                     .thenCallRealMethod();
-            actions.when(() -> PqActions.giveItemAt(member, leader, PASS, 1, CLOTO_POSITION))
+            inventory.when(() -> InventoryManipulator.removeById(null, InventoryType.ETC, PASS, 1, true, false))
                     .thenAnswer(call -> {
                         assertEquals(CLOTO_POSITION, member.getPosition());
                         passes = 0;
@@ -434,11 +438,11 @@ class KerningStageOneTest {
 
             assertEquals(1, passes);
             actions.verify(() -> PqActions.walkTo(member, CLOTO_POSITION));
-            actions.verify(() -> PqActions.giveItemAt(any(), any(), anyInt(), anyInt(), any()), never());
+            drops.verifyNoInteractions();
             when(member.getPosition()).thenReturn(CLOTO_POSITION);
             bot.workStage();
             assertEquals(0, passes);
-            actions.verify(() -> PqActions.giveItemAt(member, leader, PASS, 1, CLOTO_POSITION));
+            drops.verify(() -> DropCommands.botThrowToOwnerItemQtyAt(member, PASS, 1, leader, CLOTO_POSITION));
             actions.verify(() -> PqActions.handItemsToLeader(member, PASS), never());
         }
     }

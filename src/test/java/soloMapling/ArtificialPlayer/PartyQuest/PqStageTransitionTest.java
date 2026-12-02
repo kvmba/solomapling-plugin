@@ -54,6 +54,7 @@ import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQOrchestrator;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
@@ -594,11 +595,13 @@ class PqStageTransitionTest {
         when(tower.calcDropPos(origin, origin)).thenReturn(landing);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        var clock = new AtomicLong();
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
             var inventory = mockStatic(InventoryManipulator.class);
             var chat = mockStatic(SocialCommands.class)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
             movement.when(() -> GCMovement.canPathTo(eq(member), anyInt(), anyInt())).thenReturn(true);
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
@@ -644,6 +647,7 @@ class PqStageTransitionTest {
             bot.updateState();
             movement.verify(() -> GCMovement.move(eq(member), eq(landing.x), eq(landing.y), any(), any()));
             when(member.getPosition()).thenReturn(landing);
+            clock.set(1_000);
             bot.updateState();
             assertEquals(0, quantity.get());
             verify(tower).spawnItemDrop(eq(member), eq(member),
@@ -949,38 +953,69 @@ class PqStageTransitionTest {
 
     @ParameterizedTest
     @EnumSource(value = OPQBot.OPQBotState.class, names = {"STAGE_2_NAVIGATE", "STAGE_2_WAIT"})
-    void orbisCollectsTheRecordAnotherPlayerAlreadyExposed(OPQBot.OPQBotState start) {
+    void orbisCollectsAndDropsTheRecordAnotherPlayerAlreadyExposed(OPQBot.OPQBotState start) {
         MapleMap musicRoom = room(OrbisPqData.STAGE_MUSIC);
         place(member, musicRoom);
         place(leader, musicRoom);
+        Point at = OPQConstants.STAGE_2_DROP_POS;
+        when(member.getPosition()).thenReturn(at);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("statusStg3")).thenReturn(-1);
         Reactor music = mock(Reactor.class);
         int record = OrbisPqData.RECORD_LP_FIRST;
         when(musicRoom.getReactorByName("music")).thenReturn(music);
         when(music.isAlive()).thenReturn(true);
         when(music.getReactorType()).thenReturn(100);
         when(music.getReactItem((byte) 0)).thenReturn(new Pair<>(record, 1));
+        var floorRecord = new MapItem(new Item(record, (short) 0, (short) 1),
+                at, mock(Reactor.class), leader, null, (byte) 2, false);
+        when(musicRoom.getMapObjectsInRange(any(), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenAnswer(call -> new ArrayList<>(List.of(floorRecord)));
+        Client client = mock(Client.class);
+        when(member.getClient()).thenReturn(client);
+        when(client.getPlayer()).thenReturn(member);
+        Inventory inventory = new Inventory(member, InventoryType.ETC, (byte) 24);
+        when(member.getInventory(InventoryType.ETC)).thenReturn(inventory);
+        when(member.getItemQuantity(record, false)).thenAnswer(call -> inventory.countById(record));
+        doAnswer(call -> {
+            inventory.addItem(floorRecord.getItem());
+            floorRecord.setPickedUp(true);
+            return null;
+        }).when(member).pickupItem(floorRecord);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        var clock = new AtomicLong();
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
-             var chat = mockStatic(SocialCommands.class);
-             var actions = mockStatic(PqActions.class)) {
-            actions.when(() -> PqActions.partyLeader(member)).thenReturn(leader);
-            actions.when(() -> PqActions.readEimInt(member, "statusStg3", -1)).thenReturn(-1);
-            actions.when(() -> PqActions.countItem(member, record)).thenReturn(0, 1);
-            actions.when(() -> PqActions.collectReactorLoot(member, new int[]{record}))
-                    .thenReturn(PqActions.LootBeat.PICKED_UP);
+             var chat = mockStatic(SocialCommands.class)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(start);
 
             bot.updateState();
-            actions.verify(() -> PqActions.collectReactorLoot(member, new int[]{record}));
+            verify(member).pickupItem(floorRecord);
             assertEquals(OPQBot.OPQBotState.STAGE_2_LOOT, bot.getOPQBotState());
             bot.updateState();
             assertEquals(OPQBot.OPQBotState.STAGE_2_RETURN, bot.getOPQBotState());
             verify(run, never()).assignBoxReactor(any());
+
+            bot.updateState();
+            clock.set(999);
+            bot.updateState();
+            assertEquals(OPQBot.OPQBotState.STAGE_2_DROP_ITEMS, bot.getOPQBotState());
+            assertEquals(1, inventory.countById(record));
+            verify(musicRoom, never()).spawnItemDrop(any(), any(), any(), any(), anyBoolean(), anyBoolean());
+
+            clock.incrementAndGet();
+            bot.updateState();
+            assertEquals(0, inventory.countById(record));
+            verify(musicRoom).spawnItemDrop(eq(member), eq(member),
+                    argThat(item -> item.getItemId() == record && item.getQuantity() == 1),
+                    eq(at), eq(true), eq(false));
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
         }
     }
 
@@ -1035,10 +1070,12 @@ class PqStageTransitionTest {
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
         when(run.assignCloudReactor(any(OPQBot.class))).thenReturn(null);
         PqActions.clearSeekState(BOT_ID);
+        var clock = new AtomicLong();
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
              var movement = mockStatic(GCMovement.class);
              var chat = mockStatic(SocialCommands.class)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
             List<OPQBot> bots = new ArrayList<>();
             for (Character holder : List.of(member, teammate)) {
                 place(holder, room);
@@ -1087,10 +1124,20 @@ class PqStageTransitionTest {
                 first.updateState();
                 assertEquals(OPQBot.OPQBotState.STAGE_1_DROP_ITEMS, first.getOPQBotState());
                 first.updateState();
+                assertEquals(1, member.getItemQuantity(cloud, false));
+                clock.set(1_000);
+                first.updateState();
                 assertEquals(List.of((short) 7, teammateQty, (short) 1),
                         floor.stream().map(pile -> pile.getItem().getQuantity()).toList());
             }
             bots.forEach(OPQBot::updateState);
+            assertTrue(floor.isEmpty(), "gathering should leave a visible pause before the offering");
+            assertEquals(OrbisPqData.CLOUD_COUNT, member.getItemQuantity(cloud, false));
+            clock.addAndGet(999);
+            bots.getFirst().updateState();
+            assertTrue(floor.isEmpty());
+            clock.incrementAndGet();
+            bots.getFirst().updateState();
             verify(member, times(lateCloud ? 4 : 2)).pickupItem(any(MapItem.class));
             verify(teammate, never()).pickupItem(any(MapItem.class));
             assertEquals(1, floor.size());

@@ -1012,7 +1012,35 @@ public final class PqActions {
      * to be checked against the trigger box.
      */
     public static boolean dropStack(Character bot, int itemId, int qty, Point at) {
-        return DropCommands.botDropInventoryStack(bot, bot.getMap(), itemId, qty, at, false);
+        return dropStack(bot, bot.getMap(), itemId, qty, at, false) == DropBeat.DROPPED;
+    }
+
+    public enum DropBeat { UNAVAILABLE, WAITING, DROPPED }
+
+    public static DropBeat dropStack(Character bot, MapleMap room, int itemId, int qty, Point at, boolean playerDrop) {
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
+        synchronized (state) {
+            if (room == null || bot.getMap() != room) return DropBeat.UNAVAILABLE;
+            if (waitToDrop(bot, state, itemId)) return DropBeat.WAITING;
+            return DropCommands.botDropInventoryStack(bot, room, itemId, qty, at, playerDrop)
+                    ? DropBeat.DROPPED : DropBeat.UNAVAILABLE;
+        }
+    }
+
+    private static final long PICKUP_TO_DROP_GAP_MS = 1_000L;
+
+    /** Leave the stack in inventory and retry on the normal stage tick. */
+    private static boolean waitToDrop(Character bot, SeekState state, int itemId) {
+        Long readyAt = state.dropReadyAtByItem.get(itemId);
+        if (readyAt == null) return false;
+        long remaining = readyAt - movementNowMs();
+        if (remaining <= 0) {
+            state.dropReadyAtByItem.remove(itemId);
+            return false;
+        }
+        BotSM fsm = CharacterStorage.getBotById(bot.getId());
+        if (fsm != null && fsm.getChr() == bot) fsm.requestTickWithin(remaining);
+        return true;
     }
 
     public enum FeedResult { NO_ACTION, WORKING, STUCK }
@@ -1068,8 +1096,8 @@ public final class PqActions {
             return switch (approach) {
                 case TRAVELLING -> FeedResult.WORKING;
                 case STUCK -> FeedResult.STUCK;
-                case IN_POSITION -> bot.getMap() == map && dropStack(bot, itemId, required.getRight(), at)
-                        ? FeedResult.WORKING : FeedResult.NO_ACTION;
+                case IN_POSITION -> dropStack(bot, map, itemId, required.getRight(), at, false) == DropBeat.UNAVAILABLE
+                        ? FeedResult.NO_ACTION : FeedResult.WORKING;
             };
         }
     }
@@ -1147,21 +1175,25 @@ public final class PqActions {
      * of teleporting it to wherever the leader is standing mid-map.
      */
     public static void giveItemAt(Character bot, Character receiver, int itemId, int qty, Point at) {
+        handItemsAt(bot, receiver, itemId, qty, at);
+    }
+
+    private static int handItemsAt(Character bot, Character receiver, int itemId, int qty, Point at) {
         if (bot == null || receiver == null || qty <= 0) {
-            return;
+            return 0;
         }
-        if (bot.getMap() != receiver.getMap()) {
-            return; // nowhere to drop it; the hand-off waits for a shared map
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
+        synchronized (state) {
+            MapleMap room = bot.getMap();
+            if (room == null || room != receiver.getMap()) return 0;
+            int handed = Math.min(qty, countItem(bot, itemId));
+            if (handed <= 0 || waitToDrop(bot, state, itemId)) return 0;
+            BotClientBinding.runWithBoundPlayer(bot, () ->
+                    InventoryManipulator.removeById(bot.getClient(),
+                            ItemConstants.getInventoryType(itemId), itemId, handed, true, false));
+            DropCommands.botThrowToOwnerItemQtyAt(bot, itemId, handed, receiver, at);
+            return handed;
         }
-        int carried = countItem(bot, itemId);
-        if (carried <= 0) {
-            return;
-        }
-        int handed = Math.min(qty, carried);
-        BotClientBinding.runWithBoundPlayer(bot, () ->
-                InventoryManipulator.removeById(bot.getClient(),
-                        ItemConstants.getInventoryType(itemId), itemId, handed, true, false));
-        DropCommands.botThrowToOwnerItemQtyAt(bot, itemId, handed, receiver, at);
     }
 
     /**
@@ -1222,8 +1254,7 @@ public final class PqActions {
             }
             return 0;
         }
-        giveItemTo(bot, leader, itemId, qty);
-        return qty;
+        return handItemsAt(bot, leader, itemId, qty, leader.getPosition());
     }
 
     /** Inside this range a drop at the leader's feet is his to sweep instantly. */
@@ -1303,8 +1334,7 @@ public final class PqActions {
         // At the post: drop the whole stock addressed to the leader. The piles sit here
         // untouched until HE comes for the turn-in - the delivery point is this post and
         // nowhere else.
-        giveItemAt(bot, leader, itemId, qty, post);
-        return qty;
+        return handItemsAt(bot, leader, itemId, qty, post);
     }
 
     /** The common post-work beat: retire the chase, deliver at the named NPC, then wait nearby. */
@@ -1327,7 +1357,11 @@ public final class PqActions {
      * @return how many items were recovered
      */
     public static int recoverUngatheredHandoffs(Character bot, int itemId) {
-        if (bot == null || bot.getMap() == null) {
+        if (bot == null) {
+            return 0;
+        }
+        MapleMap room = bot.getMap();
+        if (room == null) {
             return 0;
         }
         long now = movementNowMs();
@@ -1372,7 +1406,7 @@ public final class PqActions {
                 }
                 continue; // out of reach; the pile is picked up on a later tick, up close
             }
-            DropCommands.botLootSingleDrop(bot, drop);
+            pickUpQuestDrop(bot, room, drop);
             recovered++;
             if (recovered >= HANDOFF_RECLAIM_MAX) {
                 break;
@@ -1549,6 +1583,7 @@ public final class PqActions {
         final CombatSpacing spacing = new CombatSpacing();
         volatile MapleMap pickupMap;
         volatile LootWalk lootWalk;
+        final Map<Integer, Long> dropReadyAtByItem = new java.util.HashMap<>();
         // Movement failure callbacks run under the driver lock: never take SeekState's lock there.
         final java.util.Set<MapItem> failedPickups = java.util.concurrent.ConcurrentHashMap.newKeySet();
         /** When set, the chase never falls back to an unreachable mob (see seekAndAttack). */
@@ -1841,7 +1876,7 @@ public final class PqActions {
                         || bot.getPosition().distanceSq(nearest.getPosition()) > STEPPED_ON_REACH_SQ) {
                     return LootBeat.COLLECTING;
                 }
-                int pickedUp = collectSteppedOn(bot, map, itemIds, nearest, now, partyDrops);
+                int pickedUp = collectSteppedOn(bot, map, nearest, now, partyDrops);
                 return pickedUp > 0 ? LootBeat.PICKED_UP : LootBeat.COLLECTING;
             }
             if (keepWalk) return LootBeat.COLLECTING;
@@ -2077,24 +2112,47 @@ public final class PqActions {
         }
     }
 
-    private static void collectFloorDrop(Character bot, MapleMap room, MapItem drop, double reachSq, PartyDrops partyDrops) {
+    private static int collectFloorDrop(Character bot, MapleMap room, MapItem drop, double reachSq, PartyDrops partyDrops) {
         // The host refuses drops younger than 400ms; that is settling, not a failed pickup.
-        if (System.currentTimeMillis() - drop.getDropTime() < FLOOR_DROP_SETTLE_MS) return;
+        if (System.currentTimeMillis() - drop.getDropTime() < FLOOR_DROP_SETTLE_MS) return 0;
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
             if (bot.getMap() != room || !canCollectFloorDrop(bot, drop, partyDrops)
-                    || bot.getPosition().distanceSq(drop.getPosition()) > reachSq) return;
+                    || bot.getPosition().distanceSq(drop.getPosition()) > reachSq) return 0;
             LootClaim claim = claimFloorDrop(bot, room, drop);
-            if (claim == null) return;
+            if (claim == null) return 0;
             try {
-                DropCommands.botLootSingleDrop(bot, drop);
+                int pickedUp = pickUpQuestDrop(bot, drop, control);
                 if (!drop.isPickedUp()) control.failedPickups.add(drop);
+                return pickedUp;
             } finally {
                 PARTY_LOOT_CLAIMS.remove(drop, claim);
                 LootWalk walk = control.lootWalk;
                 if (walk != null && walk.drop() == drop) stopPartyLoot(bot, control);
             }
         }
+    }
+
+    /** Pick up a specific quest stack after the caller has checked its ownership and reach. */
+    public static void pickUpQuestDrop(Character bot, MapleMap room, MapItem drop) {
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
+        synchronized (state) {
+            if (bot.getMap() == room) pickUpQuestDrop(bot, drop, state);
+        }
+    }
+
+    private static int pickUpQuestDrop(Character bot, MapItem drop, SeekState state) {
+        if (drop.getMeso() > 0) {
+            DropCommands.botLootSingleDrop(bot, drop);
+            return 0;
+        }
+        int itemId = drop.getItemId();
+        int before = countItem(bot, itemId);
+        DropCommands.botLootSingleDrop(bot, drop);
+        int pickedUp = countItem(bot, itemId) - before;
+        if (pickedUp <= 0) return 0;
+        state.dropReadyAtByItem.put(itemId, movementNowMs() + PICKUP_TO_DROP_GAP_MS);
+        return pickedUp;
     }
 
     /**
@@ -2807,19 +2865,12 @@ public final class PqActions {
             }
             return 0;
         }
-        int before = 0;
-        for (int id : itemIds) {
-            before += countItem(bot, id);
-        }
+        int pickedUp = 0;
         for (MapItem drop : reachable) {
-            collectFloorDrop(bot, room, drop, PICKUP_REACH_SQ, drops);
+            pickedUp += collectFloorDrop(bot, room, drop, PICKUP_REACH_SQ, drops);
             blockingSleep(100);
         }
-        int after = 0;
-        for (int id : itemIds) {
-            after += countItem(bot, id);
-        }
-        return after - before;
+        return pickedUp;
     }
 
     /**
@@ -2939,24 +2990,16 @@ public final class PqActions {
         if (nearest == null) {
             return 0;
         }
-        return collectSteppedOn(bot, room, itemIds, nearest, now, drops);
+        return collectSteppedOn(bot, room, nearest, now, drops);
     }
 
-    private static int collectSteppedOn(Character bot, MapleMap room, int[] itemIds, MapItem drop, long now,
+    private static int collectSteppedOn(Character bot, MapleMap room, MapItem drop, long now,
                                        PartyDrops partyDrops) {
-        int before = 0;
-        for (int id : itemIds) {
-            before += countItem(bot, id);
-        }
-        collectFloorDrop(bot, room, drop, STEPPED_ON_REACH_SQ, partyDrops);
+        int pickedUp = collectFloorDrop(bot, room, drop, STEPPED_ON_REACH_SQ, partyDrops);
         nextSteppedOnPickupAtByBot.put(bot.getId(), now + STEPPED_ON_PICKUP_GAP_MIN_MS
                 + ThreadLocalRandom.current().nextLong(STEPPED_ON_PICKUP_GAP_MAX_MS
                 - STEPPED_ON_PICKUP_GAP_MIN_MS + 1));
-        int after = 0;
-        for (int id : itemIds) {
-            after += countItem(bot, id);
-        }
-        return after - before;
+        return pickedUp;
     }
 
     /**
