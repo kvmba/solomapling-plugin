@@ -53,7 +53,7 @@ class TrainingMapExhibitFilterTest {
         String code = code(read(INDEX));
         // The classifier itself: a grindable mob is neither boss-flagged nor exp-less. Boss flags the
         // caged display animals; exp>0 drops exp-less script props that sit on otherwise-mobless maps.
-        assertTrue(code.contains("!m.isBoss() && m.getExp() > 0"),
+        assertTrue(code.contains("!m.isBoss() ? Math.max(0, m.getExp()) : 0"),
                 "isHuntable must require !isBoss() && exp > 0 or the zoo's display animals count as prey");
         assertTrue(code.contains("huntableMedianLevel"),
                 "MapMobInfo must carry a huntable median level");

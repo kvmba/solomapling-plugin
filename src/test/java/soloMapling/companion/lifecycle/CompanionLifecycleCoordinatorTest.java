@@ -96,6 +96,41 @@ class CompanionLifecycleCoordinatorTest {
     }
 
     @Test
+    void fallbackSaveCommitsTheSettlementCursorWhenTheFirstCheckpointFails() {
+        FakeRepository repository =
+                new FakeRepository(profile(25, ONLINE, NOW.minus(Duration.ofHours(1))));
+        FakeRuntime runtime = new FakeRuntime();
+        runtime.failCheckpoints.add(25);
+        CompanionLifecycleCoordinator coordinator = coordinator(repository, runtime);
+
+        coordinator.start();
+
+        assertEquals(NOW, repository.lastSettledUpdates.get(25));
+        assertEquals(List.of("offline"), repository.modeUpdates.get(25));
+        assertFalse(coordinator.status(25).orElseThrow().loaded());
+    }
+
+    @Test
+    void recoveredSpawnDoesNotApplyTheFailedSpawnsSettlementAgain() {
+        FakeRepository repository =
+                new FakeRepository(profile(26, ONLINE, NOW.minus(Duration.ofHours(1))));
+        FakeRuntime runtime = new FakeRuntime();
+        runtime.failCheckpoints.add(26);
+        runtime.failStops.add(26);
+        CompanionLifecycleCoordinator coordinator = coordinator(repository, runtime);
+
+        coordinator.start();
+        assertTrue(coordinator.status(26).orElseThrow().loaded());
+        assertFalse(repository.lastSettledUpdates.containsKey(26));
+
+        coordinator.reconcileNow();
+
+        assertEquals(0, runtime.settlements.get(26).experience());
+        assertEquals(NOW, repository.lastSettledUpdates.get(26));
+        assertEquals(CompanionLifecycleStatus.State.ONLINE, coordinator.status(26).orElseThrow().state());
+    }
+
+    @Test
     void trainWindowStillUsesConservativeOfflineSettlementMultiplier() {
         FakeRepository repository =
                 new FakeRepository(profile(22, ONLINE, NOW.minus(Duration.ofHours(1))));
@@ -207,6 +242,21 @@ class CompanionLifecycleCoordinatorTest {
         assertEquals(1, runtime.stops.getOrDefault(19, 0));
         assertTrue(coordinator.status().values().stream()
                 .allMatch(status -> !status.loaded()));
+    }
+
+    @Test
+    void shutdownDoesNotResumeACompanionAfterAFailedSave() {
+        FakeRepository repository =
+                new FakeRepository(profile(27, ONLINE, NOW.minusSeconds(60)));
+        FakeRuntime runtime = new FakeRuntime();
+        CompanionLifecycleCoordinator coordinator = coordinator(repository, runtime);
+        coordinator.start();
+        runtime.failStops.add(27);
+
+        coordinator.stop();
+
+        assertEquals(List.of(false), runtime.resumeOnSaveFailure);
+        assertEquals("SHUTDOWN_SAVE_FAILED", coordinator.status(27).orElseThrow().code());
     }
 
     @Test
@@ -331,6 +381,9 @@ class CompanionLifecycleCoordinatorTest {
         private final Map<Integer, OfflineProgressionSettlement> settlements = new HashMap<>();
         private final Set<Integer> failLoads = new HashSet<>();
         private final Set<Integer> failAttaches = new HashSet<>();
+        private final Set<Integer> failCheckpoints = new HashSet<>();
+        private final Set<Integer> failStops = new HashSet<>();
+        private final List<Boolean> resumeOnSaveFailure = new java.util.ArrayList<>();
         private final List<String> events;
         private CareerReconciliation career = new CareerReconciliation(0, 0, 0);
         private String diagnostics = "";
@@ -381,6 +434,9 @@ class CompanionLifecycleCoordinatorTest {
         @Override
         public void saveCheckpoint(LoadedCompanion companion) {
             events.add("checkpoint:" + companion.characterId());
+            if (failCheckpoints.remove(companion.characterId())) {
+                throw new IllegalStateException("synthetic checkpoint failure");
+            }
         }
 
         @Override
@@ -392,8 +448,12 @@ class CompanionLifecycleCoordinatorTest {
         }
 
         @Override
-        public void stopSaveAndRemove(LoadedCompanion companion) {
+        public void stopSaveAndRemove(LoadedCompanion companion, boolean resumeOnSaveFailure) {
             stops.merge(companion.characterId(), 1, Integer::sum);
+            this.resumeOnSaveFailure.add(resumeOnSaveFailure);
+            if (failStops.remove(companion.characterId())) {
+                throw new IllegalStateException("synthetic final save failure");
+            }
         }
     }
 

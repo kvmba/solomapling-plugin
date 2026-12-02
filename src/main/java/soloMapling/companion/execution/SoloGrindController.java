@@ -4,12 +4,13 @@ import org.gms.client.Character;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingMap;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingMapChooser;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingRegions;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
-import soloMapling.companion.routine.CompanionNoviceLevel;
 
+import java.awt.Point;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -62,10 +63,16 @@ public final class SoloGrindController {
 
     /** How long to wait before retrying when no hunting ground can be found. */
     private static final long RETRY_MS = 90_000L;
+    private static final long TRAVEL_TIMEOUT_MS = 120_000L;
+    private static final int TRAVEL_PROGRESS_EPS_PX = 16;
 
     private enum Phase { IDLE, TRAVELLING, GRINDING, RESTING }
 
     private final GrindBrain grind;
+    private int travelLastMapId;
+    private Point travelLastPosition;
+    private double expPerKill;
+    private double pendingExp;
 
     /*
      * Every field below is read and written from two different pools: the bot's
@@ -80,7 +87,6 @@ public final class SoloGrindController {
      */
     private volatile Phase phase = Phase.IDLE;
     private volatile int targetMapId = -1;
-    private volatile int targetMobLevel = 0;
     private volatile long phaseUntilMs = 0L;
     private volatile boolean grindRegistered = false;
     private volatile long lastAccrualMs = 0L;
@@ -148,10 +154,13 @@ public final class SoloGrindController {
      * on no player having asked the companion to train with them.
      */
     public void tick(Character companion) {
+        tick(companion, System.currentTimeMillis());
+    }
+
+    void tick(Character companion, long now) {
         if (companion == null || companion.getMap() == null) {
             return;
         }
-        long now = System.currentTimeMillis();
         switch (phase) {
             case IDLE -> {
                 if (now < phaseUntilMs) {
@@ -166,18 +175,12 @@ public final class SoloGrindController {
             }
             case TRAVELLING -> {
                 if (companion.getMapId() != targetMapId) {
-                    if (GCMovement.isWaitingForTransit(companion)) {
-                        // Waiting for a boat to board or a crossing to dock is stillness by design,
-                        // and a cycle runs minutes. Counting it as no progress would cancel the
-                        // crossing and re-plan forever — which is why a companion never used to
-                        // reach another continent at all. GCTravel's transit ceiling bounds it.
+                    if (!GCMovement.isTraveling(companion)) {
+                        endSession(companion, now);
+                    } else if (madeTravelProgress(companion) || GCMovement.isWaitingForTransit(companion)) {
+                        // A long walk or a scheduled crossing can take longer than the stall limit.
                         phaseUntilMs = now + TRAVEL_TIMEOUT_MS;
                     } else if (now > phaseUntilMs) {
-                        // Never arrived. Cancel the crossing as well as dropping the
-                        // session: the trip is still in flight, and if it is left
-                        // alone it will deliver the companion to a hunting ground
-                        // this controller has already given up on — arriving on a
-                        // map nothing is grinding, and staying there.
                         log.info("Companion solo grind travel timed out cid={} target={} at={}",
                                 companion.getId(), targetMapId, companion.getMapId());
                         GCMovement.cancelTravel(companion);
@@ -187,9 +190,9 @@ public final class SoloGrindController {
                     // Landed on another continent's town. It is a place to be, not a ground to
                     // work, so drop the trip and go straight back to idle — the next tick picks a
                     // hunting ground here, which is the whole point of having crossed.
-                    log.info("Companion relocated cid={} from={} to={} level={}",
-                            companion.getId(), targetMapId, companion.getMapId(),
-                            companion.getLevel());
+                    log.info("Companion relocated cid={} to={} level={}",
+                            companion.getId(), targetMapId, companion.getLevel());
+                    relocatedUntilMs = now + ThreadLocalRandom.current().nextLong(STAY_MIN_MS, STAY_MAX_MS);
                     relocating = false;
                     // No reservation was ever taken out on a continent's town: it is not a
                     // hunting ground, and releasing one here would decrement a counter this
@@ -245,7 +248,6 @@ public final class SoloGrindController {
         releaseReservation();
         relocating = false;
         targetMapId = -1;
-        targetMobLevel = 0;
         // IDLE, not RESTING: a stop means someone else is taking over, and a
         // RESTING controller is one that still claims the companion.
         phase = Phase.IDLE;
@@ -253,12 +255,6 @@ public final class SoloGrindController {
     }
 
     private void startSession(Character companion, long now) {
-        if (CompanionNoviceLevel.isNovice(companion.getLevel())) {
-            // Too new to solo. Check again later, not every tick.
-            phase = Phase.RESTING;
-            phaseUntilMs = now + RETRY_MS;
-            return;
-        }
         // Outgrown this continent? The chooser only ever looks a few hops around where the
         // companion stands, so it can never find a hunting ground across the water — a companion
         // that stayed where it spawned would grind trivial mobs forever. Take the crossing first;
@@ -283,20 +279,14 @@ public final class SoloGrindController {
                     // left. (Without this the level-only bar test jumped every companion whose level
                     // cleared a higher continent off a continent that still had mobs for it.)
                     relocatedUntilMs = now + RETRY_MS; // no ground outgrown — ask again later
-                } else if (freeMove
+                } else if (freeMove && !outgrown
                         && ThreadLocalRandom.current().nextDouble()
                                 >= TrainingRegions.OPTIONAL_MOVE_CHANCE) {
                     relocatedUntilMs = now + RETRY_MS; // not this time — ask again later
                 } else {
-                    relocatedUntilMs = now + STAY_MIN_MS
-                            + (long) (ThreadLocalRandom.current().nextDouble()
-                                    * (STAY_MAX_MS - STAY_MIN_MS));
                     relocating = true;
                     targetMapId = continent;
-                    targetMobLevel = 0;
-                    phase = Phase.TRAVELLING;
-                    phaseUntilMs = now + TRAVEL_TIMEOUT_MS;
-                    GCMovement.travel(companion, continent, null);
+                    startTravel(companion, now);
                     log.info("Companion relocating cid={} from={} to={} level={}",
                             companion.getId(), companion.getMapId(), continent,
                             companion.getLevel());
@@ -317,16 +307,34 @@ public final class SoloGrindController {
             return;
         }
         targetMapId = pick.mapId();
-        targetMobLevel = pick.mobLevel();
-        phase = Phase.TRAVELLING;
-        phaseUntilMs = now + TRAVEL_TIMEOUT_MS;
         if (companion.getMapId() == targetMapId) {
             beginGrinding(companion, now);
             return;
         }
-        GCMovement.travel(companion, targetMapId, null);
+        startTravel(companion, now);
         log.info("Companion solo grind travelling cid={} from={} to={} mobLevel={}",
-                companion.getId(), companion.getMapId(), targetMapId, targetMobLevel);
+                companion.getId(), companion.getMapId(), targetMapId, pick.mobLevel());
+    }
+
+    private void startTravel(Character companion, long now) {
+        phase = Phase.TRAVELLING;
+        phaseUntilMs = now + TRAVEL_TIMEOUT_MS;
+        travelLastMapId = companion.getMapId();
+        travelLastPosition = companion.getPosition();
+        GCMovement.travel(companion, targetMapId);
+    }
+
+    private boolean madeTravelProgress(Character companion) {
+        int mapId = companion.getMapId();
+        Point position = companion.getPosition();
+        if (mapId == travelLastMapId
+                && Math.abs(position.x - travelLastPosition.x)
+                        + Math.abs(position.y - travelLastPosition.y) <= TRAVEL_PROGRESS_EPS_PX) {
+            return false;
+        }
+        travelLastMapId = mapId;
+        travelLastPosition = position;
+        return true;
     }
 
     private void beginGrinding(Character companion, long now) {
@@ -335,11 +343,13 @@ public final class SoloGrindController {
         GCMovement.setGrinding(companion, true);
         grindRegistered = true;
         lastAccrualMs = now;
+        expPerKill = MapMobIndex.info(targetMapId).huntableExpPerKill();
+        pendingExp = 0;
         phaseUntilMs = now + SESSION_MIN_MS
                 + (long) (ThreadLocalRandom.current().nextDouble()
                         * (SESSION_MAX_MS - SESSION_MIN_MS));
-        log.info("Companion solo grind started cid={} map={} mobLevel={} observed={}",
-                companion.getId(), companion.getMapId(), targetMobLevel,
+        log.info("Companion solo grind started cid={} map={} expPerKill={} observed={}",
+                companion.getId(), companion.getMapId(), expPerKill,
                 GCMovement.isMapObserved(companion.getMap()));
     }
 
@@ -355,7 +365,6 @@ public final class SoloGrindController {
         releaseReservation();
         relocating = false;
         targetMapId = -1;
-        targetMobLevel = 0;
         phase = Phase.RESTING;
         phaseUntilMs = now + REST_MIN_MS
                 + (long) (ThreadLocalRandom.current().nextDouble()
@@ -377,22 +386,22 @@ public final class SoloGrindController {
     /**
      * Credits experience for time spent alone on a hunting ground.
      *
-     * <p>The rate is the map's own: a companion on a map of level-30 monsters
-     * earns what those monsters are worth, so picking a harder ground is worth
-     * more — the same trade a player makes. Levels are granted through
-     * {@link ExpTable}, the host's own curve, so a companion crosses each
-     * threshold exactly where a player would.</p>
+     * <p>Use the map's base EXP per kill, with the character's ordinary monster EXP rates.
+     * The host still handles each level threshold and its stat gains.</p>
      */
     private void accrueSimulatedExperience(Character companion, long now) {
         double elapsedSec = (now - lastAccrualMs) / 1000.0;
         lastAccrualMs = now;
-        if (elapsedSec <= 0 || targetMobLevel <= 0) {
+        if (elapsedSec <= 0) {
             return;
         }
-        int gain = (int) Math.round((KILLS_PER_MIN / 60.0) * targetMobLevel * elapsedSec);
+        pendingExp += (KILLS_PER_MIN / 60.0) * expPerKill * elapsedSec
+                * companion.getExpRate() * companion.getMobExpRate();
+        int gain = (int) pendingExp;
         if (gain <= 0) {
             return;
         }
+        pendingExp -= gain;
         int startLevel = companion.getLevel();
         // Through the host's own gainExp, never setLevel/setExp: Character.level is a Lombok
         // @Setter field with no side effects, so writing it directly skipped the whole levelUp
@@ -410,6 +419,4 @@ public final class SoloGrindController {
                     companion.getId(), startLevel, companion.getLevel(), companion.getMapId());
         }
     }
-
-    private static final long TRAVEL_TIMEOUT_MS = 120_000L;
 }

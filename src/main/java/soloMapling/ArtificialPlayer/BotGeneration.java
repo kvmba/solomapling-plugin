@@ -4,10 +4,13 @@ import org.gms.client.BotClient;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.Job;
+import org.gms.config.GameConfig;
+import org.gms.constants.id.MapId;
 import org.gms.extension.api.HostCharacterProvisionRequest;
 import org.gms.extension.api.HostCharacterProvisionResult;
 import org.gms.extension.api.HostCharacterProvisioner;
 import org.gms.extension.api.HostRuntime;
+import org.gms.net.server.services.task.world.CharacterSaveService;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.DatabaseConnection;
 import org.slf4j.Logger;
@@ -313,11 +316,11 @@ public class BotGeneration {
         if (!CompanionRoster.isCompanion(characterId)) {
             throw new IllegalArgumentException("Character is not an enabled companion: " + characterId);
         }
-        if (getBotClient() == null) {
-            throw new IllegalStateException("Headless bot client is not initialized");
-        }
         Character existing = getChr(characterId);
         if (existing != null) {
+            if (!(existing.getClient() instanceof BotClient)) {
+                throw new IllegalStateException("Companion character is already logged in: " + characterId);
+            }
             return existing;
         }
 
@@ -328,30 +331,37 @@ public class BotGeneration {
             throw new IllegalStateException("All channels are at capacity; cannot load companion "
                     + characterId);
         }
-        Client companionClient = BotClientHandler.clientFor(channel);
+        // Native loading opens a save session on this client. Keep the same private
+        // client for the whole online lifetime, including the final save.
+        Client companionClient = new BotClient(SoloMaplingConstants.GameConstants.WORLD_SCANIA, channel);
         Character companion =
                 Character.loadCharFromDB(characterId, companionClient, true);
         if (companion == null) {
             throw new IllegalStateException("Unable to load companion character " + characterId);
         }
-        // Move onto a private client right away. clientFor() hands back the channel's SHARED
-        // headless client, which carries exactly one player slot: loading a second companion on
-        // the same channel overwrote the first's setPlayer, and every
-        // BotClientBinding.withBoundPlayer window then restored some OTHER companion's Character
-        // when it exited. Companions persist their inventory and gear, so that cross-talk is a
-        // corruption risk rather than a cosmetic one - and it is the same resource shape
-        // adoptPrivateClient already exists for.
-        adoptPrivateClient(companion);
-        // No map re-resolve here: loadCharFromDB was called with channelServer=true, so the
-        // host already resolved the map through this client's own channel (falling back to
-        // Henesys when the recorded map is missing).
-        if (companion.getMap() == null) {
-            throw new IllegalStateException("Companion has no valid map: " + characterId);
-        }
-
-        addBotToServer(companion);
+        // Autosave must not pick up the character until its initial placement succeeds.
+        companion.setLoggedIn(false);
+        boolean registered = false;
         try {
-            companion.getMap().addPlayer(companion);
+            companionClient.setPlayer(companion);
+            MapleMap map = companion.getMap();
+            if (map == null) {
+                throw new IllegalStateException("Companion has no valid map: " + characterId);
+            }
+            if (map.getId() == MapId.BEIDOU_BEGINNER) {
+                // Old companion records can still point to the starter room with no exit.
+                map = companionClient.getChannelServer().getMapFactory().getMap(MapId.MUSHROOM_TOWN);
+                companion.setMap(map);
+                companion.setInitialSpawnPoint(0);
+                companion.setPosition(map.getPortal(0).getPosition());
+            }
+            if (GameConfig.getServerBoolean("use_add_rates_by_level")) {
+                companion.setPlayerRates();
+            }
+            companion.setWorldRates();
+            addBotToServer(companion);
+            registered = true;
+            map.addPlayer(companion);
             // Character.loadCharFromDB creates a fresh Character instance, while an
             // existing PartyCharacter may still reference the instance from before a
             // companion restart. Publish the live instance through the host's normal
@@ -359,35 +369,23 @@ public class BotGeneration {
             if (companion.getParty() != null) {
                 companion.silentPartyUpdate();
             }
+            // Reroll replaces old decorations instead of accumulating them across loads.
+            BotMedal.reroll(companion);
+            BotDetailWindow.reroll(companion);
+            // Headless companions need help landing from the map's raised entry frame.
+            runAsync(() -> playSpawnChoreography(companion));
         } catch (RuntimeException | Error failure) {
-            try {
-                companion.getMap().removePlayer(companion);
-            } catch (Throwable cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
+            if (registered) {
+                try {
+                    removeBotFromServer(companion);
+                } catch (Throwable cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
             }
-            try {
-                removeBotFromServer(companion);
-            } catch (Throwable cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-            }
-            companion.setLoggedIn(false);
+            CharacterSaveService.getInstance().abandonLoad(companionClient.getCharacterSaveSession());
             throw failure;
         }
-        // addPlayer announces a newly entering character 42px above its portal.
-        // Real clients apply gravity; headless companions need the same recorded
-        // drop-down used by generated bots or they remain visually suspended.
-        runAsync(() -> playSpawnChoreography(companion));
-        // Companions bypass BotDecorate (they load persisted state, not a rolled template),
-        // so give them a title here too. Level/job are final by now. Companions persist
-        // their character, so a granted medal sticks across restarts — reroll() clears any
-        // previous one first, keeping it to at most one at a time.
-        BotMedal.reroll(companion);
-        // Companion loads persisted state, not a rolled template, so preset the detail-window
-        // data here too. Use reroll (clear + apply), NOT apply: a companion persists its quests
-        // (saveCharToDB), so add-only would accumulate medal-collection quests across restarts as
-        // its level changes. reroll keeps the collection equal to the deterministic set for the
-        // companion's current level, matching BotMedal above.
-        BotDetailWindow.reroll(companion);
+        companion.setLoggedIn(true);
         debugprint("[BotGeneration] loaded persistent companion "
                 + companion.getName() + " (" + companion.getId() + ")");
         return companion;
@@ -397,11 +395,26 @@ public class BotGeneration {
      * Saves a persistent companion through BeiDou's native character
      * persistence path before removing it from the simulated online world.
      */
-    public static void saveAndRemovePersistentBot(Character companion) {
+    public static void saveAndRemovePersistentBot(Character companion, boolean resumeOnSaveFailure) {
         if (companion == null || !CompanionRoster.isCompanion(companion.getId())) {
             throw new IllegalArgumentException("Character is not a persistent companion");
         }
-        companion.saveCharToDB(true);
+        boolean wasRunning = removalMustStopFsm(CharacterStorage.getBotById(companion.getId()));
+        if (wasRunning) {
+            BotTypeManager.manuallyStopBot(companion);
+        }
+        try {
+            Character.SaveResult result = companion.saveForSessionHandoff();
+            if (result != Character.SaveResult.SAVED) {
+                throw new IllegalStateException(
+                        "Companion final save failed: " + companion.getId() + " (" + result + ")");
+            }
+        } catch (RuntimeException failure) {
+            if (wasRunning && resumeOnSaveFailure) {
+                BotTypeManager.manuallyStartBot(companion, 0L);
+            }
+            throw failure;
+        }
         removeBotFromServer(companion);
         companion.setLoggedIn(false);
     }

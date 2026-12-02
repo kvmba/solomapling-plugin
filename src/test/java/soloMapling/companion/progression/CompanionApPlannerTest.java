@@ -67,6 +67,19 @@ class CompanionApPlannerTest {
     }
 
     @Test
+    void thiefQualifiesForFirstJobWhenPointsAreSpentEveryLevel() {
+        var stats = new CompanionApPlanner.Stats(12, 5, 4, 4);
+        for (int level = 2; level <= 10; level++) {
+            var plan = CompanionApPlanner.plan(CompanionCareerBuild.NIGHT_LORD, level, stats, 5, 999);
+            stats = new CompanionApPlanner.Stats(
+                    stats.str() + plan.str(), stats.dex() + plan.dex(),
+                    stats.intStat() + plan.intStat(), stats.luk() + plan.luk());
+            assertEquals(5, plan.spent());
+        }
+        assertEquals(25, stats.dex());
+    }
+
+    @Test
     void alreadySatisfiedTargetMakesPlanningIdempotent() {
         CompanionApPlanner.Plan plan = CompanionApPlanner.plan(
                 CompanionCareerBuild.BOWMASTER,

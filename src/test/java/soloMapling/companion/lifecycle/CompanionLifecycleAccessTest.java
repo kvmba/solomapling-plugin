@@ -91,7 +91,7 @@ class CompanionLifecycleAccessTest {
             }
 
             @Override
-            public void stopSaveAndRemove(LoadedCompanion companion) {
+            public void stopSaveAndRemove(LoadedCompanion companion, boolean resumeOnSaveFailure) {
             }
         };
         return new CompanionLifecycleCoordinator(

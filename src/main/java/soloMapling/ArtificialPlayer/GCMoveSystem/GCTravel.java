@@ -173,7 +173,7 @@ final class GCTravel {
         // Set while the bot is somewhere the ride itself must resolve: on a vehicle deck, or in a
         // terminal waiting for boarding to open. The hop ceiling is sized for walking, so a bot
         // patiently waiting out a sailing would otherwise be warped off its own ride.
-        boolean waitingForTransit;
+        volatile boolean waitingForTransit;
         boolean shoutedAtAttack;  // one shout per crossing, not one per poll
         boolean sheltering;      // took cover below during an attack — stay there until it clears
         Boolean sightseer;       // null undecided; true = watches from the rail, false = strolls

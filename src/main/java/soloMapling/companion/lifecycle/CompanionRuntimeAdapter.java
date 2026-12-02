@@ -37,7 +37,7 @@ public interface CompanionRuntimeAdapter {
 
     void attachAndStart(LoadedCompanion companion);
 
-    void stopSaveAndRemove(LoadedCompanion companion);
+    void stopSaveAndRemove(LoadedCompanion companion, boolean resumeOnSaveFailure);
 
     interface LoadedCompanion {
         int characterId();

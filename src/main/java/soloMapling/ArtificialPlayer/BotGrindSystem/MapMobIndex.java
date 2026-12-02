@@ -47,8 +47,9 @@ public final class MapMobIndex {
     // which is the count a TRAINING bot must select by. Both are -1 / 0 when the respective set is empty.
     // town is the map's WZ info/town flag (1 = a town on the game's own world map).
     public record MapMobInfo(int medianLevel, int mobCount, int huntableMedianLevel, int huntableCount,
-                             boolean town, List<Integer> mobIds, List<SpawnPos> spawnPoints) {
-        static final MapMobInfo NONE = new MapMobInfo(-1, 0, -1, 0, false, List.of(), List.of());
+                             boolean town, List<Integer> mobIds, List<SpawnPos> spawnPoints,
+                             double huntableExpPerKill) {
+        static final MapMobInfo NONE = new MapMobInfo(-1, 0, -1, 0, false, List.of(), List.of(), 0);
     }
 
     // Shared, lazily-created WZ handle. Deliberately NOT a ThreadLocal: bot ticks are dispatched
@@ -81,7 +82,7 @@ public final class MapMobIndex {
 
     private static final Map<Integer, MapMobInfo> CACHE = new ConcurrentHashMap<>();
     private static final Map<Integer, Integer> MOB_LEVEL = new ConcurrentHashMap<>();
-    private static final Map<Integer, Boolean> HUNTABLE = new ConcurrentHashMap<>();
+    private static final Map<Integer, Integer> HUNTABLE_EXP = new ConcurrentHashMap<>();
 
     // Representative (median) mob level of a map, or -1 if it has no mobs (towns, etc.).
     public static int level(int mapId) {
@@ -144,6 +145,7 @@ public final class MapMobIndex {
             boolean town = DataTool.getIntConvert("town", info, 0) != 0; // same read as MapFactory.setTown
             List<Integer> levels = new ArrayList<>();
             List<Integer> huntableLevels = new ArrayList<>();
+            long totalHuntableExp = 0L;
             List<Integer> mobIds = new ArrayList<>();
             List<SpawnPos> positions = new ArrayList<>();
             for (Data entry : life) {
@@ -163,8 +165,10 @@ public final class MapMobIndex {
                 int lvl = mobLevel(mobId);
                 if (lvl > 0) {
                     levels.add(lvl);
-                    if (isHuntable(mobId)) {
+                    int exp = huntableExp(mobId);
+                    if (exp > 0) {
                         huntableLevels.add(lvl);
+                        totalHuntableExp += exp;
                     }
                     mobIds.add(mobId);
                     // x + cy is what MapFactory feeds calcPointBelow for the live spawn point; close
@@ -182,8 +186,9 @@ public final class MapMobIndex {
             Collections.sort(huntableLevels);
             int huntableMedian = huntableLevels.isEmpty()
                     ? -1 : huntableLevels.get(huntableLevels.size() / 2);
+            double expPerKill = huntableLevels.isEmpty() ? 0 : (double) totalHuntableExp / huntableLevels.size();
             return new MapMobInfo(levels.get(levels.size() / 2), levels.size(),
-                    huntableMedian, huntableLevels.size(), town, mobIds, positions);
+                    huntableMedian, huntableLevels.size(), town, mobIds, positions, expPerKill);
         } catch (RuntimeException e) {
             return MapMobInfo.NONE;
         }
@@ -254,16 +259,16 @@ public final class MapMobIndex {
     //
     // Memoized like MOB_LEVEL: LifeFactory.getMonster is the expensive part and is already cached by the
     // level lookup, so this reads cheap after the first touch per mob.
-    private static boolean isHuntable(int mobId) {
-        return HUNTABLE.computeIfAbsent(mobId, id -> {
+    private static int huntableExp(int mobId) {
+        return HUNTABLE_EXP.computeIfAbsent(mobId, id -> {
             try {
                 Monster m = LifeFactory.getMonster(id);
                 if (m == null || m.getStats() == null) {
-                    return false;
+                    return 0;
                 }
-                return !m.isBoss() && m.getExp() > 0;
+                return !m.isBoss() ? Math.max(0, m.getExp()) : 0;
             } catch (RuntimeException e) {
-                return false;
+                return 0;
             }
         });
     }

@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.BotGrindSystem;
 
 import org.gms.client.Character;
+import soloMapling.companion.CompanionRoster;
 
 import java.util.List;
 import java.util.Map;
@@ -157,6 +158,12 @@ public final class TrainingMapChooser {
                 minMob = minMobFor(level);
                 maxMob = level + LEVEL_BAND;
                 useReach = reach;
+                eligible = TrainingMapFinder.findTrainingMaps(
+                        chr.getMapId(), level, minMob, maxMob, useReach, excluded, includeOrigin, hardMinMob);
+            }
+            if (eligible.isEmpty() && useReach < MAX_HOPS && CompanionRoster.isCompanion(chr.getId())) {
+                // The local radius can contain only tutorial maps or town interiors.
+                useReach = MAX_HOPS;
                 eligible = TrainingMapFinder.findTrainingMaps(
                         chr.getMapId(), level, minMob, maxMob, useReach, excluded, includeOrigin, hardMinMob);
             }

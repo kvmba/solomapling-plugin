@@ -36,7 +36,7 @@ public final class CompanionApPlanner {
         }
 
         MutablePlan allocation = new MutablePlan(availableAp, current, maximumStat);
-        applyFirstJobMinimum(build, level, allocation);
+        applyFirstJobMinimum(build, allocation);
         applyRegularSecondary(build, level, allocation);
         allocation.add(primaryStat(build), allocation.remaining());
 
@@ -44,12 +44,8 @@ public final class CompanionApPlanner {
         return allocation.freeze(primaryStat(build), secondaryStat(build), secondaryTarget);
     }
 
-    private static void applyFirstJobMinimum(
-            CompanionCareerBuild build, int level, MutablePlan allocation) {
-        int firstJobLevel = build.firstJobId() == 200 ? 8 : 10;
-        if (level < firstJobLevel) {
-            return;
-        }
+    private static void applyFirstJobMinimum(CompanionCareerBuild build, MutablePlan allocation) {
+        // Spend toward the requirement before the gate, while the beginner can still earn AP.
         switch (build.firstJobId()) {
             case 100 -> allocation.addToTarget(Stat.STR, 35);
             case 200 -> allocation.addToTarget(Stat.INT, 20);

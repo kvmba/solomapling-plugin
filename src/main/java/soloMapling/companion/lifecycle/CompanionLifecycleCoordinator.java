@@ -113,8 +113,13 @@ public final class CompanionLifecycleCoordinator {
         knownProfiles.put(characterId, profile);
         RoutineSchedule schedule = RoutineProfileCodec.parse(
                 profile.routineTimezone(), profile.routineProfile());
-        return withProfileLock(characterId, () -> spawnInternal(
-                profile, schedule.activityAt(clock.instant()), clock.instant()));
+        return withProfileLock(characterId, () -> {
+            if (!running.get()) {
+                throw new IllegalStateException("Companion lifecycle is stopped");
+            }
+            Instant now = clock.instant();
+            return spawnInternal(profile, schedule.activityAt(now), now);
+        });
     }
 
     public CompanionLifecycleStatus despawnNow(int characterId) {
@@ -252,7 +257,6 @@ public final class CompanionLifecycleCoordinator {
             if (!running.get()) {
                 return statusOrStopped(profile.characterId(), now);
             }
-            cleanupResidual(profile.characterId());
             if (shouldBeOnline) {
                 CompanionRuntimeAdapter.LoadedCompanion loaded = online.get(profile.characterId());
                 if (loaded == null) {
@@ -271,7 +275,7 @@ public final class CompanionLifecycleCoordinator {
                                 + ";spSpent=" + career.spSpent()
                                 + ";" + career.detail(), now);
             }
-            return online.containsKey(profile.characterId())
+            return isLoaded(profile.characterId())
                     ? despawnInternal(profile.characterId(), profile, now,
                             "ROUTINE_" + activity.name())
                     : putStatus(profile.characterId(),
@@ -290,21 +294,29 @@ public final class CompanionLifecycleCoordinator {
                     true, true, "ALREADY_ONLINE", "", now);
         }
 
+        Instant lastSettledAt = profile.lastSettledAt();
+        if (residualLoaded.containsKey(profile.characterId())) {
+            // Recovery saves any rewards already applied to the previous in-memory character.
+            despawnInternal(profile.characterId(), profile, now, "RECOVERED_FAILED_SPAWN");
+            lastSettledAt = now;
+        }
+
         CompanionRuntimeAdapter.LoadedCompanion loaded = null;
         OfflineProgressionSettlement settlement = null;
-        boolean checkpointSaved = false;
+        boolean characterSaved = false;
         try {
             int persistedLevel = runtime.persistedLevel(profile);
-            settlement = settle(profile, persistedLevel, now);
+            OfflineProgressionSettlement pendingSettlement = settle(lastSettledAt, persistedLevel, now);
             loaded = runtime.load(profile);
             CompanionRuntimeAdapter.CareerReconciliation career =
                     runtime.reconcileCareer(loaded, profile);
-            runtime.applyProgression(loaded, settlement);
+            runtime.applyProgression(loaded, pendingSettlement);
+            settlement = pendingSettlement;
             career = career.plus(runtime.reconcileCareer(loaded, profile));
             // Character and profile persistence are separate transactions. Saving the
             // reward first leaves a bounded duplicate-on-crash window, never a lost reward.
             runtime.saveCheckpoint(loaded);
-            checkpointSaved = true;
+            characterSaved = true;
             runtime.attachAndStart(loaded);
             online.put(profile.characterId(), loaded);
             profiles.updateRuntimeState(
@@ -322,7 +334,8 @@ public final class CompanionLifecycleCoordinator {
             online.remove(profile.characterId());
             if (loaded != null) {
                 try {
-                    runtime.stopSaveAndRemove(loaded);
+                    runtime.stopSaveAndRemove(loaded, false);
+                    characterSaved = true;
                     residualLoaded.remove(profile.characterId());
                 } catch (Throwable cleanupFailure) {
                     exception.addSuppressed(cleanupFailure);
@@ -332,7 +345,7 @@ public final class CompanionLifecycleCoordinator {
             try {
                 profiles.updateRuntimeState(
                         profile.characterId(), "offline", null,
-                        checkpointSaved && settlement != null ? settlement.settledThrough() : null);
+                        characterSaved && settlement != null ? settlement.settledThrough() : null);
             } catch (Throwable profileRollbackFailure) {
                 exception.addSuppressed(profileRollbackFailure);
             }
@@ -344,10 +357,9 @@ public final class CompanionLifecycleCoordinator {
     }
 
     private OfflineProgressionSettlement settle(
-            CompanionProfile profile,
+            Instant since,
             int level,
             Instant now) {
-        Instant since = profile.lastSettledAt();
         if (since == null || since.isAfter(now)) {
             return new OfflineProgressionSettlement(
                     0, 0, Duration.ZERO, Duration.ZERO, now,
@@ -364,6 +376,7 @@ public final class CompanionLifecycleCoordinator {
             Instant now,
             String code) {
         CompanionRuntimeAdapter.LoadedCompanion loaded = online.get(characterId);
+        boolean resumeOnSaveFailure = loaded != null && running.get();
         if (loaded == null) {
             loaded = residualLoaded.get(characterId);
         }
@@ -372,7 +385,7 @@ public final class CompanionLifecycleCoordinator {
                     false, false, "ALREADY_OFFLINE", "", now);
         }
 
-        runtime.stopSaveAndRemove(loaded);
+        runtime.stopSaveAndRemove(loaded, resumeOnSaveFailure);
         online.remove(characterId, loaded);
         residualLoaded.remove(characterId, loaded);
         if (profile != null) {
@@ -389,15 +402,6 @@ public final class CompanionLifecycleCoordinator {
 
     private static boolean shouldBeOnline(RoutineActivity activity) {
         return activity != RoutineActivity.OFFLINE && activity != RoutineActivity.SLEEP;
-    }
-
-    private void cleanupResidual(int characterId) {
-        CompanionRuntimeAdapter.LoadedCompanion residual = residualLoaded.get(characterId);
-        if (residual == null) {
-            return;
-        }
-        runtime.stopSaveAndRemove(residual);
-        residualLoaded.remove(characterId, residual);
     }
 
     private boolean isLoaded(int characterId) {

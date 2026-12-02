@@ -7,8 +7,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.gms.util.DatabaseConnection;
 import soloMapling.ArtificialPlayer.BotGeneration;
-import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
-import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.CompanionBot;
 import soloMapling.companion.CompanionRoster;
 import soloMapling.companion.agent.ProductionCompanionBrain;
@@ -82,14 +80,9 @@ public final class HostCompanionRuntimeAdapter implements CompanionRuntimeAdapte
 
     @Override
     public LoadedCompanion load(CompanionProfile profile) {
+        CompanionCareerBuild careerBuild = CompanionCareerBuild.parse(profile.careerBuild());
         CompanionRoster.register(profile.characterId());
         Character character = BotGeneration.loadPersistentBot(profile.characterId());
-        CompanionCareerBuild careerBuild =
-                CompanionCareerBuild.parse(profile.careerBuild());
-        log.info("Companion build dry-run cid={} job={} level={} build={} {}",
-                character.getId(), character.getJob().getId(), character.getLevel(),
-                careerBuild.id(),
-                CompanionBuildAllocator.preview(character, careerBuild).summary());
         return new HostLoadedCompanion(character, careerBuild);
     }
 
@@ -180,13 +173,8 @@ public final class HostCompanionRuntimeAdapter implements CompanionRuntimeAdapte
             Character character,
             CompanionCareerBuild careerBuild
     ) {
-        return switch (careerBuild.firstJobId()) {
-            case 100 -> character.getStr() >= 35;
-            case 200 -> character.getInt() >= 20;
-            case 300, 400 -> character.getDex() >= 25;
-            case 500 -> character.getDex() >= 20;
-            default -> false;
-        };
+        return character.getClient().getAbstractPlayerInteraction()
+                .canGetFirstJob(careerBuild.firstJobId() / 100);
     }
 
     @Override
@@ -259,7 +247,9 @@ public final class HostCompanionRuntimeAdapter implements CompanionRuntimeAdapte
 
     @Override
     public void saveCheckpoint(LoadedCompanion companion) {
-        unwrap(companion).saveCharToDB(true);
+        if (!unwrap(companion).saveCharToDB(true)) {
+            throw new IllegalStateException("Companion checkpoint failed: " + companion.characterId());
+        }
     }
 
     @Override
@@ -277,14 +267,8 @@ public final class HostCompanionRuntimeAdapter implements CompanionRuntimeAdapte
     }
 
     @Override
-    public void stopSaveAndRemove(LoadedCompanion companion) {
-        Character character = unwrap(companion);
-        BotSM bot = CharacterStorage.getBotById(character.getId());
-        if (bot != null) {
-            bot.setRunning(false);
-            bot.stopScheduledTask();
-        }
-        BotGeneration.saveAndRemovePersistentBot(character);
+    public void stopSaveAndRemove(LoadedCompanion companion, boolean resumeOnSaveFailure) {
+        BotGeneration.saveAndRemovePersistentBot(unwrap(companion), resumeOnSaveFailure);
     }
 
     private static Character unwrap(LoadedCompanion companion) {
