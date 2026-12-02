@@ -71,8 +71,7 @@ public class BotOptionMenu {
      * <p>Used when a player addresses their own party bots by keyword only (no bot name). Returns
      * {@code true} when the line matches one of this menu's options, in which case the menu arms
      * itself silently and the selection runs on the owner's next tick, attributed to {@code player};
-     * {@code false} when no option claims it, so the caller may fall back to showing the menu to one
-     * bot instead of to all of them.
+     * {@code false} when no option claims it.
      */
     public boolean offerDirect(Character player, String content) {
         if (player == null || !matches(content)) {

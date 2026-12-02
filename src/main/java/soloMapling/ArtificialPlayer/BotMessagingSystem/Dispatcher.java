@@ -9,7 +9,6 @@ import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.SocialBot;
 import soloMapling.ArtificialPlayer.BotTypes.CompanionBot;
 
-import java.awt.Point;
 import java.util.Collection;
 import java.util.concurrent.*;
 
@@ -99,17 +98,8 @@ public class Dispatcher implements Runnable {
     }
 
     /**
-     * Addresses every bot in the speaker's own party that shares the speaker's map, WITHOUT the
-     * speaker having typed any bot's name.
-     *
-     * <p>The keyword is handed to each bot individually rather than through the shared tertiary
-     * queue: that queue is single-consumer (whoever polls first takes the message), so broadcasting
-     * through it would deliver a "come here" to exactly one bot and silently drop it for the rest
-     * of the party - the whole point here is that they all answer.
-     *
-     * <p>Bots that recognise the line act on it silently. If nobody recognised it (ordinary party
-     * chatter), exactly one bot - the closest to the speaker - shows its option menu, because the
-     * client only ever displays one hint balloon and N bots fighting over it just flickers.
+     * Offers map chat to each running bot in the speaker's party on the same map.
+     * Only a recognised keyword starts an inquiry through this path.
      *
      * @param namedBotId a bot already reached through the name-call path this tick, or -1
      */
@@ -119,9 +109,6 @@ public class Dispatcher implements Runnable {
         if (party == null) {
             return;
         }
-        BotSM fallback = null;
-        int fallbackDistSq = Integer.MAX_VALUE;
-        Point origin = sender.getPosition();
         for (PartyCharacter pc : party.getMembers()) {
             Character member = pc == null ? null : pc.getPlayer();
             if (member == null || member.getId() == namedBotId || !isBot(member)) {
@@ -137,31 +124,8 @@ public class Dispatcher implements Runnable {
             if (bot.offerKeyword(sender, message.getContent())) {
                 bot.getInteractors().setInquirer(sender);
                 bot.nudgeSoon(0L); // speaker is on this bot's map -> answer on the next tick
-                continue;
-            }
-            int distSq = distanceSq(origin, member.getPosition());
-            if (distSq < fallbackDistSq) {
-                fallbackDistSq = distSq;
-                fallback = bot;
             }
         }
-        // Nobody claimed the line: show the menu once, on the nearest bot.
-        if (fallback != null) {
-            BotSM shown = fallback;
-            executor.execute(() -> {
-                shown.getInteractors().setInquirer(sender);
-                shown.getDialogueHandler().listOptions(sender, shown);
-            });
-        }
-    }
-
-    private static int distanceSq(Point a, Point b) {
-        if (a == null || b == null) {
-            return Integer.MAX_VALUE;
-        }
-        int dx = a.x - b.x;
-        int dy = a.y - b.y;
-        return dx * dx + dy * dy;
     }
 
     private boolean checkIfCharacterOnMap(Collection<Character> chars_on_map, ChatMessage message, int[] botToCall) {

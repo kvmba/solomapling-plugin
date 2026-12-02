@@ -301,12 +301,7 @@ public class FollowerBot extends BotSM {
         menu.show(chr);
     }
 
-    // Party broadcast: same keyword matcher as the menu, no hint balloon shown.
-    //
-    // A "follow me" line is claimed and ignored: this bot is already following, so the instruction is
-    // a no-op - but claiming it stops the Dispatcher treating the line as unrecognised chatter and
-    // popping this bot's option menu ("train here / nevermind") over a player who only said "come on".
-    // The menu is still shown for a genuine menu word, and for a name call (displayCommands).
+    // Party keywords use the menu's matcher. "Follow me" is already satisfied by a follower.
     @Override
     public boolean offerKeyword(Character player, String content) {
         if (content != null && isFollowWord(content)) {
