@@ -25,6 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class BotNavigationManager {
     private static final Logger log = LoggerFactory.getLogger(BotNavigationManager.class);
     private static final int[] NO_CROSS_REGION_COSTS = new int[0];
+    private static final SearchOutcome UNREACHABLE = new SearchOutcome(null, Integer.MAX_VALUE, 0, false);
     private static final int EDGE_READY_X_TOLERANCE = 14;
     private static final int NO_MOVEMENT_WALK_TOLERANCE = 4;
 
@@ -1542,7 +1543,7 @@ final class BotNavigationManager {
                 && targetRegionId > 0 && targetRegionId <= regionCount) {
             costs = graph.coarseCostsTo(targetRegionId, capabilities.teleport());
             if (costs[startRegionId] == Integer.MAX_VALUE) {
-                return new SearchOutcome(null, Integer.MAX_VALUE, 0, false);
+                return UNREACHABLE;
             }
         }
         return runSearch(graph, map, startPos, startRegionId, targetRegionId, targetPos,
@@ -1654,6 +1655,18 @@ final class BotNavigationManager {
                                            String pathfindCaller, boolean zeroHeuristic, boolean instrument,
                                            long routeSeed, BotMovementCapabilities capabilities,
                                            Set<BotNavigationGraph.Edge> rejectedEdges, int[] coarseCosts) {
+        if (coarseCosts == null || coarseCosts.length == 0) {
+            int[] cached = startRegionId > 0 && startRegionId <= graph.regions.size()
+                    ? graph.cachedCoarseCostsTo(targetRegionId, capabilities.teleport()) : null;
+            if (cached != null && cached[startRegionId] == Integer.MAX_VALUE) return UNREACHABLE;
+            if (startRegionId == targetRegionId) {
+                int directCost = directCostIfNoShortcut(graph, startRegionId, startPos, targetPos,
+                        capabilities.teleport(), cached);
+                if (directCost >= 0) {
+                    return new SearchOutcome(List.of(), directCost, 0, false);
+                }
+            }
+        }
         long startedAt = System.nanoTime();
         PathfindProfile profile = null;
         // routeSeed != 0 (per-bot) diversifies routes so 100 bots don't stack on one optimal
@@ -1842,6 +1855,32 @@ final class BotNavigationManager {
                 BotPerformanceMonitor.recordPathfind(pathfindCaller, System.nanoTime() - startedAt);
             }
         }
+    }
+
+    // A detour has to pay for its first edge and a return to this region. If the lower bound
+    // cannot beat walking, the start state is the cheapest goal. Being on one region never
+    // rules out a shortcut: a zero-cost portal can even land on a different point of it.
+    private static int directCostIfNoShortcut(BotNavigationGraph graph, int regionId, Point start,
+                                              Point target, boolean canBlink, int[] returnCosts) {
+        var region = graph.getRegion(regionId);
+        boolean onRope = region != null && region.isRopeRegion;
+        double speed = onRope ? Math.max(1, BotMovementManager.cfg.CLIMB_SPEED_PXS)
+                : Math.max(1.0, graph.movementProfile.walkVelocityPxs());
+        int distance = onRope ? Math.abs(target.y - start.y) : Math.abs(target.x - start.x);
+        int directCost = SearchTravelCosts.travelMillis(distance, speed);
+        List<BotNavigationGraph.Edge> edges = graph.getOutgoing(regionId);
+        for (int i = 0, n = edges.size(); i < n; i++) {
+            var edge = edges.get(i);
+            if (edge.type == BotNavigationGraph.EdgeType.TELEPORT && !canBlink) continue;
+            int budget = directCost - edge.cost;
+            if (returnCosts != null) budget -= returnCosts[edge.toRegionId];
+            if (budget <= 0) continue;
+            int launchX = edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0
+                    ? edge.nearestLaunchX(start.x) : edge.startPoint.x;
+            int approach = onRope ? Math.abs(edge.startPoint.y - start.y) : Math.abs(launchX - start.x);
+            if (SearchTravelCosts.travelMillis(approach, speed) < budget) return -1;
+        }
+        return directCost;
     }
 
     /* Result of a single .runSearch call. */

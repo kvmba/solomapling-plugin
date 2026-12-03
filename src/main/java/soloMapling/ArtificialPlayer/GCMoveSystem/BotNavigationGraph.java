@@ -559,6 +559,11 @@ final class BotNavigationGraph implements Serializable {
         return bounds.toRegion(targetRegion, canBlink);
     }
 
+    int[] cachedCoarseCostsTo(int targetRegion, boolean canBlink) {
+        CoarsePathBounds bounds = coarsePathBounds;
+        return bounds == null ? null : bounds.cachedToRegion(targetRegion, canBlink);
+    }
+
     /**
      * Drop every region's column table. Those tables only exist to make a bake fast; across the
      * ~1200 mob maps they total ~20MB of int arrays, and once a map is baked the graph is queried

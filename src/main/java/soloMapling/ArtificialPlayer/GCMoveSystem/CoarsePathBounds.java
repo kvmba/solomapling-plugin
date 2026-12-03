@@ -51,13 +51,21 @@ final class CoarsePathBounds {
     }
 
     int[] toRegion(int regionId, boolean canBlink) {
-        int slot = (regionId + (canBlink ? CACHED_TARGETS / 2 : 0)) % CACHED_TARGETS;
-        Target target = targets.get(slot);
-        if (target != null && target.regionId == regionId && target.canBlink == canBlink) return target.costs;
+        int[] cached = cachedToRegion(regionId, canBlink);
+        if (cached != null) return cached;
 
         int[] costs = computeCosts(regionId, canBlink);
-        targets.set(slot, new Target(regionId, canBlink, costs));
+        targets.set(slot(regionId, canBlink), new Target(regionId, canBlink, costs));
         return costs;
+    }
+
+    int[] cachedToRegion(int regionId, boolean canBlink) {
+        Target target = targets.get(slot(regionId, canBlink));
+        return target != null && target.regionId == regionId && target.canBlink == canBlink ? target.costs : null;
+    }
+
+    private static int slot(int regionId, boolean canBlink) {
+        return Math.floorMod(regionId + (canBlink ? CACHED_TARGETS / 2 : 0), CACHED_TARGETS);
     }
 
     private int[] computeCosts(int targetRegion, boolean canBlink) {

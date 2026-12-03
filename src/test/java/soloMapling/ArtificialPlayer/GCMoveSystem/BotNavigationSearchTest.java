@@ -263,6 +263,10 @@ class BotNavigationSearchTest {
                 BotMovementCapabilities.NONE);
         assertNull(unreachable.path());
         assertEquals(0, unreachable.expandedNodes());
+        var physics = BotNavigationManager.runSearch(graph, map, ANCHOR, 2, 3, ANCHOR,
+                null, true, false, 42L, false);
+        assertNull(physics.path());
+        assertEquals(0, physics.expandedNodes());
     }
 
     @Test
@@ -325,6 +329,20 @@ class BotNavigationSearchTest {
 
         assertNull(search(graph, null, 1, ANCHOR, 2, ANCHOR).path());
         assertEquals(List.of(), search(graph, null, 1, ANCHOR, 1, ANCHOR).path());
+    }
+
+    @Test
+    void walkingSkipsTheSearchWhenEvenTheFirstDetourStepIsSlower() {
+        var target = new Point(ANCHOR.x + 10, ANCHOR.y);
+        var graph = graph(Map.of(1, List.of(walk(1, 2, 1_000))), floor(1), floor(2));
+
+        var coarse = BotNavigationManager.findCoarsePath(graph, null, ANCHOR, 1, 1, target,
+                BotMovementCapabilities.NONE);
+        var physics = BotNavigationManager.runSearch(graph, null, ANCHOR, 1, 1, target,
+                null, true, false, 42L, false);
+        int walkTime = (int) Math.round(10_000.0 / graph.movementProfile.walkVelocityPxs());
+        assertEquals(new BotNavigationManager.SearchOutcome(List.of(), walkTime, 0, false), coarse);
+        assertEquals(coarse, physics);
     }
 
     private static BotNavigationManager.SearchOutcome search(BotNavigationGraph graph, MapleMap map, int from,
