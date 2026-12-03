@@ -211,12 +211,17 @@ class BotNavigationSearchTest {
                 -300, -200, 0, 0, 0, 0, 0, 25);
         var floor = new Foothold(new Point(-400, 100), new Point(-100, 100), 1);
         var destination = new BotNavigationGraph.Region(3, List.of(new BotNavigationGraph.Segment(floor)));
-        var graph = graph(Map.of(1, List.of(arrivalLeft, arrivalRight), 2, List.of(drop)), destination);
+        var graph = graph(Map.of(1, List.of(arrivalLeft, arrivalRight), 2, List.of(drop)),
+                floor(1), floor(2), destination);
 
         var outcome = search(graph, null, 1, ANCHOR, 3, new Point(-200, 100));
 
         assertEquals(List.of(arrivalRight, drop), outcome.path());
         assertEquals(45, outcome.cost());
+        var coarse = BotNavigationManager.findCoarsePath(graph, null, ANCHOR, 1, 3,
+                new Point(-200, 100), BotMovementCapabilities.NONE);
+        assertEquals(outcome.path(), coarse.path());
+        assertEquals(outcome.cost(), coarse.cost());
     }
 
     @Test
@@ -229,6 +234,57 @@ class BotNavigationSearchTest {
         assertEquals(List.of(blink), search(graph, null, 1, ANCHOR, 2, ANCHOR).path());
         assertNull(BotNavigationManager.runSearch(graph, null, ANCHOR, 1, 2, ANCHOR,
                 null, true, false, 0L, false).path());
+    }
+
+    @Test
+    void coarseSearchPrunesDeadBranchesAndKeepsLivePortalsAndBlinkRequirements() {
+        MapleMap map = mock(MapleMap.class);
+        Portal door = mock(Portal.class);
+        when(map.getPortal(1)).thenReturn(door);
+        var portal = new BotNavigationGraph.Edge(1, 3, PORTAL, ANCHOR, ANCHOR, 0, 1, 0, 0, 0, 0);
+        var blink = new BotNavigationGraph.Edge(1, 3, TELEPORT, ANCHOR, ANCHOR, 0, 0, 0, 0, 0, 5);
+        var graph = graph(Map.of(1, List.of(walk(1, 2, 0), portal, blink)), floor(1), floor(2), floor(3));
+
+        when(door.getPortalStatus()).thenReturn(true);
+        var open = BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 3, ANCHOR,
+                BotMovementCapabilities.NONE);
+        assertEquals(List.of(portal), open.path());
+        assertEquals(2, open.expandedNodes());
+
+        when(door.getPortalStatus()).thenReturn(false);
+        assertNull(BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 3, ANCHOR,
+                BotMovementCapabilities.NONE).path());
+        assertEquals(List.of(blink), BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 3, ANCHOR,
+                BotMovementCapabilities.TELEPORT_ONLY).path());
+        assertNull(BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 3, ANCHOR,
+                BotMovementCapabilities.NONE).path());
+
+        var unreachable = BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 2, 3, ANCHOR,
+                BotMovementCapabilities.NONE);
+        assertNull(unreachable.path());
+        assertEquals(0, unreachable.expandedNodes());
+    }
+
+    @Test
+    void aCoarseWalkStillTakesACheaperShortcutWithinOneRegion() {
+        MapleMap map = mock(MapleMap.class);
+        Portal door = mock(Portal.class);
+        when(map.getPortal(1)).thenReturn(door);
+        var target = new Point(ANCHOR.x + 200, ANCHOR.y);
+        var shortcut = new BotNavigationGraph.Edge(1, 1, PORTAL, ANCHOR, target, 0, 1, 0, 0, 0, 0);
+        var graph = graph(Map.of(1, List.of(shortcut)), floor(1));
+
+        when(door.getPortalStatus()).thenReturn(true);
+        var open = BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 1, target,
+                BotMovementCapabilities.NONE);
+        assertEquals(List.of(shortcut), open.path());
+        assertEquals(0, open.cost());
+
+        when(door.getPortalStatus()).thenReturn(false);
+        var closed = BotNavigationManager.findCoarsePath(graph, map, ANCHOR, 1, 1, target,
+                BotMovementCapabilities.NONE);
+        assertEquals(List.of(), closed.path());
+        assertTrue(closed.cost() > 0);
     }
 
     @Test
@@ -286,6 +342,11 @@ class BotNavigationSearchTest {
 
     private static BotNavigationGraph.Edge walk(int from, int to, int cost) {
         return new BotNavigationGraph.Edge(from, to, WALK, ANCHOR, ANCHOR, 0, 0, 0, 0, 0, cost);
+    }
+
+    private static BotNavigationGraph.Region floor(int id) {
+        var foothold = new Foothold(ANCHOR, new Point(ANCHOR.x + 200, ANCHOR.y), id);
+        return new BotNavigationGraph.Region(id, List.of(new BotNavigationGraph.Segment(foothold)));
     }
 
     private static BotNavigationGraph graph(Map<Integer, List<BotNavigationGraph.Edge>> outgoing,

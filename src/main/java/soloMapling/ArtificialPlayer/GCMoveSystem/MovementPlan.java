@@ -182,8 +182,8 @@ final class MovementPlan {
         if (startRegion < 0 || targetRegion < 0) {
             return null;
         }
-        List<BotNavigationGraph.Edge> edges =
-                BotNavigationManager.findPath(graph, map, startPos, startRegion, targetRegion, targetPos, capabilities);
+        List<BotNavigationGraph.Edge> edges = BotNavigationManager
+                .findCoarsePath(graph, map, startPos, startRegion, targetRegion, targetPos, capabilities).path();
         if (edges == null || edges.isEmpty()) return null;
 
         // A* prices travel to each launch/entry anchor separately from the baked edge. The

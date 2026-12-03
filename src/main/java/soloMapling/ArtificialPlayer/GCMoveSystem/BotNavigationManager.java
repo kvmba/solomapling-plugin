@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
 // Ported from GreenCatMS. Credit: NutNNut.
 final class BotNavigationManager {
     private static final Logger log = LoggerFactory.getLogger(BotNavigationManager.class);
+    private static final int[] NO_CROSS_REGION_COSTS = new int[0];
     private static final int EDGE_READY_X_TOLERANCE = 14;
     private static final int NO_MOVEMENT_WALK_TOLERANCE = 4;
 
@@ -346,7 +347,7 @@ final class BotNavigationManager {
         static final SearchState BLOCKED = new SearchState();
         final boolean onRope;
         final List<BotNavigationGraph.Edge> outgoing;
-        // Indexed by outgoing edge: null means no cached arrival, BLOCKED means unusable non-portal.
+        // Indexed by outgoing edge: null means no cached arrival, BLOCKED means it cannot improve the route.
         final SearchState[] arrivals;
 
         SearchRegion(BotNavigationGraph graph, int regionId) {
@@ -1529,6 +1530,25 @@ final class BotNavigationManager {
                 null, useAdmissibleHeuristic, true, 0L, capabilities).path();
     }
 
+    static SearchOutcome findCoarsePath(BotNavigationGraph graph, MapleMap map, Point startPos,
+                                        int startRegionId, int targetRegionId, Point targetPos,
+                                        BotMovementCapabilities capabilities) {
+        boolean exact = useAdmissibleHeuristic;
+        int[] costs = exact ? NO_CROSS_REGION_COSTS : null;
+        int regionCount = graph.regions.size();
+        // Within one region the direct walk already gives a bound on the first expansion.
+        if (exact && startRegionId != targetRegionId
+                && startRegionId > 0 && startRegionId <= regionCount
+                && targetRegionId > 0 && targetRegionId <= regionCount) {
+            costs = graph.coarseCostsTo(targetRegionId, capabilities.teleport());
+            if (costs[startRegionId] == Integer.MAX_VALUE) {
+                return new SearchOutcome(null, Integer.MAX_VALUE, 0, false);
+            }
+        }
+        return runSearch(graph, map, startPos, startRegionId, targetRegionId, targetPos,
+                "coarse-move", exact, true, 0L, capabilities, null, costs);
+    }
+
     static List<BotNavigationGraph.Edge> findPathForTargetScore(BotNavigationGraph graph,
                                                                 MapleMap map,
                                                                 Point startPos,
@@ -1625,6 +1645,15 @@ final class BotNavigationManager {
                                            String pathfindCaller, boolean zeroHeuristic, boolean instrument,
                                            long routeSeed, BotMovementCapabilities capabilities,
                                            Set<BotNavigationGraph.Edge> rejectedEdges) {
+        return runSearch(graph, map, startPos, startRegionId, targetRegionId, targetPos, pathfindCaller,
+                zeroHeuristic, instrument, routeSeed, capabilities, rejectedEdges, null);
+    }
+
+    private static SearchOutcome runSearch(BotNavigationGraph graph, MapleMap map, Point startPos,
+                                           int startRegionId, int targetRegionId, Point targetPos,
+                                           String pathfindCaller, boolean zeroHeuristic, boolean instrument,
+                                           long routeSeed, BotMovementCapabilities capabilities,
+                                           Set<BotNavigationGraph.Edge> rejectedEdges, int[] coarseCosts) {
         long startedAt = System.nanoTime();
         PathfindProfile profile = null;
         // routeSeed != 0 (per-bot) diversifies routes so 100 bots don't stack on one optimal
@@ -1632,6 +1661,8 @@ final class BotNavigationManager {
         // weighted A* that prunes. Seed 0 = exact legacy behavior (probes/calibration/non-bot).
         boolean randomized = routeSeed != 0;
         double epsilon = randomized ? 1.0 + hashFrac(routeSeed, EPSILON_SALT) * EPSILON_SPAN : 0.0;
+        boolean bounded = coarseCosts != null;
+        boolean crossRegionBounds = bounded && coarseCosts.length != 0;
         // currentThread() returns the virtual thread itself on a virtual-thread call, never its carrier.
         SearchWorker worker = Thread.currentThread() instanceof SearchWorker movementWorker ? movementWorker : null;
         SearchWorkspace workspace = worker == null ? new SearchWorkspace(false) : worker.acquireWorkspace();
@@ -1653,21 +1684,23 @@ final class BotNavigationManager {
             int relaxations = 0;
             int openPeak = 1;
 
-            open.add(startState, 0, hValue(travel, startState.x, targetPos, zeroHeuristic, randomized, epsilon));
+            int startScore = crossRegionBounds ? coarseCosts[startRegionId]
+                    : hValue(travel, startState.x, targetPos, zeroHeuristic, randomized, epsilon);
+            open.add(startState, 0, startScore);
 
             while (open.size != 0) {
                 SearchState state = open.states[0];
                 int currentCost = open.costs[0];
                 int currentScore = open.scores[0];
+                if (bestGoalState != null && currentScore >= bestGoalCost) {
+                    break;
+                }
                 open.removeFirst();
                 // Keep the cost and score snapshots in the queue. A better route changes the
                 // state's best cost, not the ordering of entries already in the heap.
                 if (currentCost != state.cost) {
                     staleNodes++;
                     continue;
-                }
-                if (bestGoalState != null && currentScore >= bestGoalCost) {
-                    break;
                 }
                 expandedNodes++;
 
@@ -1686,13 +1719,29 @@ final class BotNavigationManager {
 
                 // The graph stores outgoing edges in ArrayLists; visit them in their original order.
                 List<BotNavigationGraph.Edge> outgoing = region.outgoing;
+                int goalBudget = bestGoalCost - currentCost;
                 for (int i = 0, n = outgoing.size(); i < n; i++) {
                     BotNavigationGraph.Edge edge = outgoing.get(i);
                     edgeChecks++;
                     if (rejectedEdges != null && rejectedEdges.contains(edge)) continue;
-                    boolean isPortal = edge.type == BotNavigationGraph.EdgeType.PORTAL;
                     SearchState nextState = region.arrivals[i];
                     if (nextState == SearchRegion.BLOCKED) continue;
+                    int remaining = crossRegionBounds ? coarseCosts[edge.toRegionId] : 0;
+                    int stepBudget = goalBudget - remaining;
+                    boolean isPortal = edge.type == BotNavigationGraph.EdgeType.PORTAL;
+                    boolean straightDrop = edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0;
+                    if (bounded) {
+                        int edgeMinimum = isPortal ? 0 : edge.cost;
+                        // Within a region the heuristic is constant, so later expansions there
+                        // cannot arrive earlier. A fixed landing already reached this cheaply
+                        // will never improve; a straight drop can still reach a new column.
+                        if (edgeMinimum >= stepBudget
+                                || (nextState != null && !straightDrop
+                                && edgeMinimum >= nextState.cost - currentCost)) {
+                            region.arrivals[i] = SearchRegion.BLOCKED;
+                            continue;
+                        }
+                    }
                     if ((isPortal || nextState == null)
                             && !isEdgeUsable(graph, map, edge, capabilities, landingVerdicts)) {
                         if (!isPortal) region.arrivals[i] = SearchRegion.BLOCKED;
@@ -1718,7 +1767,6 @@ final class BotNavigationManager {
                     // startPoint) and the downstream goal-walk (from the midpoint landing), which can
                     // lose a strictly-cheaper direct drop to a rope detour. Scoped to DROP+stepX==0
                     // only: directional drops and JUMPs keep their authored start/end geometry.
-                    boolean straightDrop = edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0;
                     int approachX = straightDrop ? edge.nearestLaunchX(state.x) : edge.startPoint.x;
                     int landingX = straightDrop ? approachX : edge.endPoint.x;
                     int stepCost = travel.withinRegion(region.onRope, state, approachX, edge.startPoint.y) + edgeCost;
@@ -1730,8 +1778,8 @@ final class BotNavigationManager {
                     if (randomized) {
                         stepCost += (int) Math.round(stepCost * JITTER_FRAC * hashFrac(routeSeed, edgeKey(edge)));
                     }
+                    if (bounded && stepCost >= stepBudget) continue;
                     int tentativeCost = currentCost + stepCost;
-                    // MAX_VALUE cannot improve even an unseen state.
                     if (tentativeCost == Integer.MAX_VALUE) continue;
                     int landingY = edge.endPoint.y;
                     // A straight drop can reach a different column from another arrival in this region.
@@ -1747,7 +1795,8 @@ final class BotNavigationManager {
                     nextState.previous = state;
                     nextState.incoming = edge;
                     relaxations++;
-                    int fScore = tentativeCost + hValue(travel, edge.endPoint.x, targetPos, zeroHeuristic, randomized, epsilon);
+                    int fScore = tentativeCost + (bounded ? remaining
+                            : hValue(travel, edge.endPoint.x, targetPos, zeroHeuristic, randomized, epsilon));
                     open.add(nextState, tentativeCost, fScore);
                     openPeak = Math.max(openPeak, open.size);
                 }

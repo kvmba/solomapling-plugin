@@ -546,6 +546,18 @@ final class BotNavigationGraph implements Serializable {
     final Map<Integer, List<Edge>> outgoingByRegionId;
     final java.util.Set<Integer> collidableWallIds;
     final java.util.Set<Integer> collidableFromBelowIds;
+    private transient volatile CoarsePathBounds coarsePathBounds;
+
+    int[] coarseCostsTo(int targetRegion, boolean canBlink) {
+        CoarsePathBounds bounds = coarsePathBounds;
+        if (bounds == null) {
+            synchronized (this) {
+                bounds = coarsePathBounds;
+                if (bounds == null) coarsePathBounds = bounds = new CoarsePathBounds(this);
+            }
+        }
+        return bounds.toRegion(targetRegion, canBlink);
+    }
 
     /**
      * Drop every region's column table. Those tables only exist to make a bake fast; across the
