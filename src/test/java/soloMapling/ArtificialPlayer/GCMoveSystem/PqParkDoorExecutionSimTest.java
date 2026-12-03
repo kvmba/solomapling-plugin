@@ -492,6 +492,36 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void orbisTowerChaseCannotUseTheJailDescentBeforeClear(boolean observed) {
+        assumeTrue(wzAvailable(OrbisPqData.TOWER_MAP), "GMS083 WZ needed");
+        MapleMap tower = realRoom(OrbisPqData.TOWER_MAP);
+        var instance = mock(EventInstanceManager.class);
+        tower.setEventInstance(instance);
+        Point start = GCMovement.portalApproachPoint(tower, tower.getPortal("in02"));
+        Point basement = GCMovement.portalApproachPoint(tower, tower.getPortal(OrbisPqData.JAIL_ENTRANCE_PORTAL));
+        Sim sim = sim(tower, start);
+        Character member = sim.st().bot;
+        assertFalse(GCMovement.canPathTo(member, basement.x, basement.y), "Chase path enters the sealed basement");
+        GCMovement.moveTracking(member, basement.x, basement.y, 48);
+        for (int tick = 0; tick < 180; tick++) {
+            if (observed && tick % 30 == 0) ObserverTracker.markObservedNow(tower);
+            tickN(sim, 1, false);
+            assertTrue(sim.p().y < basement.y, () -> GCMovement.movementStateReport(member));
+        }
+
+        // A bot already stranded at the bottom must recover even if its chase order has ended.
+        GCMovement.stop(member);
+        BotPhysicsEngine.teleportTo(sim.st(), member, basement);
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+        tickN(sim, 1, observed);
+        assertTrue(sim.p().y < basement.y, () -> GCMovement.movementStateReport(member));
+
+        when(instance.isEventCleared()).thenReturn(true);
+        assertTrue(GCMovement.canPathTo(member, basement.x, basement.y), "Clear opens the same route for exploration");
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {1, 2, 3})
     void orbisFollowsAnExplorerThroughTheJailAndWorksTheTraps(int jailNumber) {
         int cellId = OrbisPqData.STAGE_JAIL + 10 * jailNumber;

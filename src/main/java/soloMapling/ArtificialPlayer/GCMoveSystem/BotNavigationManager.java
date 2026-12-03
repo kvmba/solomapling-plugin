@@ -8,6 +8,7 @@ import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Rope;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -1655,6 +1656,7 @@ final class BotNavigationManager {
                                            String pathfindCaller, boolean zeroHeuristic, boolean instrument,
                                            long routeSeed, BotMovementCapabilities capabilities,
                                            Set<BotNavigationGraph.Edge> rejectedEdges, int[] coarseCosts) {
+        if (targetPos != null && OrbisPqData.isUnclearedTowerBasement(map, targetPos.y)) return UNREACHABLE;
         if (coarseCosts == null || coarseCosts.length == 0) {
             int[] cached = startRegionId > 0 && startRegionId <= graph.regions.size()
                     ? graph.cachedCoarseCostsTo(targetRegionId, capabilities.teleport()) : null;
@@ -2067,6 +2069,9 @@ final class BotNavigationManager {
 
     private static boolean isEdgeUsable(BotNavigationGraph graph, MapleMap map, BotNavigationGraph.Edge edge,
                                         BotMovementCapabilities capabilities, Map<Integer, Boolean> landingVerdicts) {
+        // The tower graph keeps the route for post-clear exploration. The ladder's CLIMB
+        // edge would otherwise take a chase down there before the usual landing checks.
+        if (OrbisPqData.isUnclearedTowerBasement(map, edge.endPoint.y)) return false;
         return switch (edge.type) {
             case WALK, CLIMB -> true;
             case TELEPORT -> capabilities.teleport();

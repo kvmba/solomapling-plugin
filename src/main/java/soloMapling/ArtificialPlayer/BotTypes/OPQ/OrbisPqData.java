@@ -1,5 +1,7 @@
 package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
+import org.gms.server.maps.MapleMap;
+
 import java.awt.Point;
 import java.util.List;
 
@@ -53,6 +55,7 @@ public final class OrbisPqData {
 
     public static final int TREASURE_BOX     = 2002014;
     public static final String JAIL_ENTRANCE_PORTAL = "hiden00";
+    private static final int TOWER_BASEMENT_Y = 281; // hiden00..05 at y=281..284, floor at y=332
     public static final int JAIL_LEVER        = 2008007;
     static final int JAIL_MONSTER            = 9300044;
     static final int[] JAIL_BOXES             = {2002017, 2002018};
@@ -372,6 +375,13 @@ public final class OrbisPqData {
 
     static boolean isBonusRoom(int mapId) {
         return isJailRoom(mapId) || mapId == STAGE_PRIZE || mapId == TREASURE_MAP;
+    }
+
+    /** The basement has no route back to the tower except through the bonus jail. */
+    public static boolean isUnclearedTowerBasement(MapleMap map, int y) {
+        if (y < TOWER_BASEMENT_Y || map.getId() != TOWER_MAP) return false;
+        var instance = map.getEventInstance();
+        return instance == null || !instance.isEventCleared();
     }
 
     /**
