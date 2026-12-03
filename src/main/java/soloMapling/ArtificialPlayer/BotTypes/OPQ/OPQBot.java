@@ -137,7 +137,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         if (instance.isEventCleared()) {
             if (mapId == OrbisPqData.STAGE_PRIZE && PqActions.findHumanPartyRoom(bot, map -> map == room) == room) {
                 PqActions.seekAndAttack(bot);
-            } else if (mapId == OrbisPqData.TREASURE_MAP || OrbisPqData.isJailRoom(mapId)) {
+            } else if (mapId == OrbisPqData.TREASURE_MAP || OrbisPqData.isJailStorage(mapId)
+                    || (OrbisPqData.isJailCell(mapId) && PqActions.reactorBeatArmed(bot)
+                    && room.countMonster(OrbisPqData.JAIL_MONSTER) > 0)) {
                 PqActions.workReactorOnBeat(bot);
             }
             return;
@@ -356,7 +358,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             if (getChr().getMap() != map) return;
             if (instance.isEventCleared()) {
                 transitionTo(OPQBotState.EXIT_DETECT, "settling the cleared run");
-                workSettlement(map);
+                workSettlement(map, instance);
                 return;
             }
             if (map.getId() == OrbisPqData.TOWER_MAP) {
@@ -1097,7 +1099,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
      *
      * <p>The exit belongs to the room the bot is IN, not the room it wants. Most rooms publish it
      * as {@code st00} (entered by {@code party3_roomout}, whose script switches on the map id);
-     * the lounge's sub-rooms, the jail and the prize room use {@code out00}.
+     * the lounge's sub-rooms and the jail use {@code out00}.
      */
     private void walkOutOfCurrentRoom() {
         var exit = getChr().getMap().getPortal(OrbisPqData.ROOM_EXIT_PORTAL_NAME);
@@ -1361,26 +1363,26 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     // Phase: Exit
     // =========================================================================
 
-    private void workSettlement(MapleMap here) {
+    private void workSettlement(MapleMap here, EventInstanceManager instance) {
         Character bot = getChr();
-        var instance = here.getEventInstance();
+        // An explorer can be a teammate while the leader is still talking to Minerva.
         MapleMap target = PqActions.findHumanPartyRoom(bot,
-                room -> room.getEventInstance() == instance && OrbisPqData.isOrbisRoom(room.getId()));
+                room -> room.getEventInstance() == instance && OrbisPqData.isBonusRoom(room.getId()));
+        if (target == null) {
+            target = PqActions.findHumanPartyRoom(bot,
+                    room -> room.getEventInstance() == instance && OrbisPqData.isOrbisRoom(room.getId()));
+        }
         if (target == null) {
             returnToLobby();
             return;
         }
         int mapId = here.getId();
         int to = target.getId();
-        if (mapId != OrbisPqData.TREASURE_MAP
-                && !(here == target && OrbisPqData.isJailRoom(mapId) && mapId % 10 == 2)) {
-            PqActions.armReactorBeat(bot, -1);
-        }
         if (mapId == OrbisPqData.REWARD_MAP) {
             PqActions.waitNearStageNpc(bot, OrbisPqData.MINERVA);
         } else if (to != mapId && (to == OrbisPqData.REWARD_MAP || to == OrbisPqData.TREASURE_MAP)) {
-            // Minerva can be entered from either branch; Eak's hidden-room dialogue is
-            // leader-only. Follow only into a settlement room already opened for the party.
+            // Minerva sends players to the reward room from either branch. Only Eak can
+            // open the treasure room for the leader, so wait until a player has entered it.
             GCMovement.changeMap(bot, target, target.getPortal(0));
         } else if (mapId == OrbisPqData.TREASURE_MAP) {
             if (!PqActions.workActiveReactors(bot, OrbisPqData.TREASURE_BOX)) {
@@ -1391,48 +1393,40 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 PqActions.stopHunting(bot);
                 PqActions.waitNearStageNpc(bot, OrbisPqData.EAK);
             }
+        } else if (OrbisPqData.isJailStorage(mapId) && to == mapId) {
+            PqActions.workActiveReactors(bot, OrbisPqData.JAIL_BOXES);
+        } else if (OrbisPqData.isJailCell(mapId) && (to == mapId || to == mapId + 2)
+                && here.countMonster(OrbisPqData.JAIL_MONSTER) > 0) {
+            PqActions.workActiveReactors(bot, OrbisPqData.JAIL_LEVER);
         } else {
+            PqActions.armReactorBeat(bot, -1);
             followSettlementDoor(here, to);
         }
     }
 
     private void followSettlementDoor(MapleMap here, int to) {
+        Character bot = getChr();
         int mapId = here.getId();
         var door = switch (mapId) {
-            case OrbisPqData.TOWER_MAP -> OrbisPqData.isJailRoom(to) ? here.getPortal("hiden00")
-                    : to == OrbisPqData.STAGE_PRIZE ? here.getPortal("in06") : null;
-            case OrbisPqData.STAGE_JAIL -> OrbisPqData.isJailRoom(to) && to != mapId
-                    ? here.getPortal("in0" + (to - mapId) / 10) : null;
-            default -> null;
+            case OrbisPqData.TOWER_MAP -> {
+                var jail = here.getPortal(OrbisPqData.JAIL_ENTRANCE_PORTAL);
+                // Below the ladder, the jail is the only way back into the tower.
+                if (OrbisPqData.isJailRoom(to) || (jail != null && bot.getPosition().y >= jail.getPosition().y)) {
+                    yield jail;
+                }
+                yield to == OrbisPqData.STAGE_PRIZE ? here.getPortal("in06") : null;
+            }
+            case OrbisPqData.STAGE_JAIL -> to == mapId ? null
+                    : here.getPortal(OrbisPqData.isJailRoom(to) ? "in0" + (to - mapId) / 10 : "out00");
+            default -> to != mapId && OrbisPqData.isJailRoom(mapId)
+                    ? here.getPortal(OrbisPqData.isJailCell(mapId) && to == mapId + 2 ? "in00" : "out00")
+                    : null;
         };
         if (door != null) {
-            PqActions.walkThroughPortal(getChr(), door);
+            PqActions.walkThroughPortal(bot, door);
         } else if (mapId == OrbisPqData.TOWER_MAP) {
-            PqActions.waitNearStageNpc(getChr(), OrbisPqData.MINERVA);
-        } else if (mapId == OrbisPqData.STAGE_JAIL && to == OrbisPqData.TOWER_MAP) {
-            PqActions.walkThroughPortal(getChr(), here.getPortal("out00"));
-        } else if (OrbisPqData.isJailRoom(mapId) && mapId != OrbisPqData.STAGE_JAIL) {
-            if (mapId % 10 == 2) {
-                if (to == mapId) {
-                    PqActions.workActiveReactors(getChr(), 2002017, 2002018);
-                } else {
-                    PqActions.walkThroughPortal(getChr(), here.getPortal("out00"));
-                }
-                return;
-            }
-            if (to == mapId || to == mapId + 2) {
-                var lever = here.getAllReactors().stream()
-                        .filter(reactor -> reactor.getId() == 2008007 && reactor.getState() == 0)
-                        .findFirst().orElse(null);
-                if (lever != null) PqActions.hitReactor(getChr(), lever.getObjectId());
-            }
-            var gate = here.getPortal("in00");
-            if (to == mapId + 2 && gate != null) PqActions.walkThroughPortal(getChr(), gate);
-            if (to == OrbisPqData.TOWER_MAP || to == OrbisPqData.STAGE_JAIL
-                    || OrbisPqData.isJailRoom(to) && to / 10 != mapId / 10) {
-                PqActions.walkThroughPortal(getChr(), here.getPortal("out00"));
-            }
-        } else if (mapId != to) {
+            PqActions.waitNearStageNpc(bot, OrbisPqData.MINERVA);
+        } else if (mapId != to && !OrbisPqData.isJailRoom(mapId)) {
             walkOutOfCurrentRoom();
         }
     }

@@ -52,6 +52,10 @@ public final class OrbisPqData {
     public static final int REWARD_MAP        = 920011300;
 
     public static final int TREASURE_BOX     = 2002014;
+    public static final String JAIL_ENTRANCE_PORTAL = "hiden00";
+    public static final int JAIL_LEVER        = 2008007;
+    static final int JAIL_MONSTER            = 9300044;
+    static final int[] JAIL_BOXES             = {2002017, 2002018};
 
     /** The four sub-rooms 920010600 opens onto; 604 holds the ten 4001052 reactors. */
     public static final List<Integer> LOUNGE_ROOMS =
@@ -355,16 +359,27 @@ public final class OrbisPqData {
     }
 
     static boolean isJailRoom(int mapId) {
-        return mapId == STAGE_JAIL || mapId >= STAGE_JAIL + 10 && mapId <= STAGE_JAIL + 32
-                && (mapId % 10 == 0 || mapId % 10 == 2);
+        return mapId == STAGE_JAIL || isJailCell(mapId) || isJailStorage(mapId);
+    }
+
+    public static boolean isJailCell(int mapId) {
+        return mapId >= STAGE_JAIL + 10 && mapId <= STAGE_JAIL + 30 && mapId % 10 == 0;
+    }
+
+    static boolean isJailStorage(int mapId) {
+        return isJailCell(mapId - 2);
+    }
+
+    static boolean isBonusRoom(int mapId) {
+        return isJailRoom(mapId) || mapId == STAGE_PRIZE || mapId == TREASURE_MAP;
     }
 
     /**
      * The name of the portal a room walks out to the tower by.
      *
      * <p>Most rooms publish it as {@code st00} (entered by {@code party3_roomout}, whose script
-     * switches on the map id); the lounge's sub-rooms, the jail and the prize room use
-     * {@code out00}. Papa Pixie's room is leader-only ({@code party3_gardenin}) and has no
+     * switches on the map id); the lounge's sub-rooms and the jail use {@code out00}.
+     * Papa Pixie's room is leader-only ({@code party3_gardenin}) and has no
      * walk-out, which is why the bot leaves it by following the leader. Found by name rather than
      * by id because the ids differ per room.
      */

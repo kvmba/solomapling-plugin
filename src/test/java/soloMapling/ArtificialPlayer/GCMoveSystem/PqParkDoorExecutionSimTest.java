@@ -13,6 +13,7 @@ import org.gms.net.server.world.PartyCharacter;
 import org.gms.property.ServiceProperty;
 import org.gms.provider.DataTool;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.scripting.reactor.ReactorScriptManager;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
@@ -67,6 +68,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -487,6 +489,123 @@ class PqParkDoorExecutionSimTest {
             }
         }
         assertEquals(tower, member.getMap(), () -> GCMovement.movementStateReport(member));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    void orbisFollowsAnExplorerThroughTheJailAndWorksTheTraps(int jailNumber) {
+        int cellId = OrbisPqData.STAGE_JAIL + 10 * jailNumber;
+        assumeTrue(wzAvailable(OrbisPqData.TOWER_MAP) && wzAvailable(cellId)
+                        && hostPortalScript("party3_jail" + jailNumber) && hostPortalScript("party3_jailin")
+                        && hostPortalScript("party3_room8")
+                        && Files.isRegularFile(Path.of("scripts-zh-CN/reactor/2008007.js")),
+                "GMS083 WZ and jail scripts needed");
+        MapleMap tower = realRoom(OrbisPqData.TOWER_MAP);
+        MapleMap hall = realRoom(OrbisPqData.STAGE_JAIL);
+        MapleMap cell = spy(realRoom(cellId));
+        MapleMap storage = realRoom(cellId + 2);
+        MapleMap hidden = realRoom(OrbisPqData.STAGE_PRIZE);
+        var instance = mock(EventInstanceManager.class);
+        when(instance.isEventCleared()).thenReturn(true);
+        when(instance.getIntProperty("statusStg8")).thenReturn(1);
+        doReturn(1).when(cell).countMonster(9300044);
+
+        for (MapleMap room : List.of(tower, hall, cell, storage, hidden)) {
+            room.setEventInstance(instance);
+            when(instance.getMapInstance(room.getId())).thenReturn(room);
+            BotNavigationGraphProvider.getGraph(room, BotMovementProfile.base());
+        }
+        for (var entry : mapData(cellId).getChildByPath("reactor")) {
+            int leverId = OrbisPqData.JAIL_LEVER;
+            Reactor lever = new Reactor(ReactorFactory.getReactor(leverId), leverId);
+            lever.setName(DataTool.getString("name", entry));
+            lever.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            cell.spawnReactor(lever);
+        }
+        var boxData = mapData(storage.getId()).getChildByPath("reactor/0");
+        int boxId = DataTool.getIntConvert("id", boxData, 0);
+        Reactor box = new Reactor(ReactorFactory.getReactor(boxId), boxId);
+        box.setPosition(new Point(DataTool.getInt("x", boxData), DataTool.getInt("y", boxData)));
+        storage.spawnReactor(box);
+
+        Point start = GCMovement.groundPointBelow(tower, -48, -916);
+        var position = new AtomicReference<>(start);
+        Character member = new ScriptCharacter(tower, position, instance, Job.FIGHTER, 70) {
+            @Override
+            public void changeMap(int mapId, Object target) {
+                MapleMap destination = instance.getMapInstance(mapId);
+                changeMap(destination, destination.getPortal((Integer) target));
+            }
+        };
+        Sim sim = registerSim(member, tower, start, position);
+        Character leader = mock(Character.class);
+        when(leader.getMap()).thenReturn(tower);
+        PartyCharacter captain = mock(PartyCharacter.class);
+        when(captain.getId()).thenReturn(1);
+        when(captain.getPlayer()).thenReturn(leader);
+        Character explorer = mock(Character.class);
+        when(explorer.getMap()).thenReturn(cell);
+        PartyCharacter teammate = mock(PartyCharacter.class);
+        when(teammate.getId()).thenReturn(2);
+        when(teammate.getPlayer()).thenReturn(explorer);
+        when(member.getParty().getLeaderId()).thenReturn(1);
+        when(member.getParty().getMembers()).thenReturn(List.of(captain, teammate));
+
+        var coordinator = mock(OPQOrchestrator.class);
+        when(coordinator.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator);
+             var swings = mockStatic(BotAttack.class)) {
+            swings.when(() -> BotAttack.basicSwing(member)).thenReturn(true);
+            var bot = new OPQBot(member);
+            bot.setRunning(true);
+            driveOrbisBonus(sim, bot, () -> member.getMap() != tower);
+            assertEquals(hall, member.getMap(),
+                    () -> "Tower exit: " + GCMovement.movementStateReport(member));
+            int leverCount = cell.getAllReactors().size();
+            driveOrbisBonus(sim, bot, () -> cell.getEnvironment().size() == leverCount);
+            assertEquals(cell, member.getMap(),
+                    () -> "Jail descent: " + GCMovement.movementStateReport(member));
+            assertEquals(leverCount, cell.getEnvironment().size(),
+                    () -> "Trap levers " + cell.getEnvironment().keySet() + ": " + GCMovement.movementStateReport(member));
+
+            doReturn(0).when(cell).countMonster(9300044);
+            when(explorer.getMap()).thenReturn(storage);
+            driveOrbisBonus(sim, bot, () -> member.getMap() == storage);
+            assertEquals(storage, member.getMap(), () -> GCMovement.movementStateReport(member));
+
+            // Keep the host's real box states; omit only the loot script's database access.
+            try (var scripts = mockStatic(ReactorScriptManager.class)) {
+                var reactorScripts = mock(ReactorScriptManager.class);
+                scripts.when(ReactorScriptManager::getInstance).thenReturn(reactorScripts);
+                driveOrbisBonus(sim, bot, () -> !PqActions.isStrikeable(box));
+                verify(reactorScripts).act(member.getClient(), box);
+            }
+
+            when(explorer.getMap()).thenReturn(hidden);
+            driveOrbisBonus(sim, bot, () -> member.getMap() == hidden);
+            assertEquals(hidden, member.getMap(),
+                    () -> "Jail return: " + member.getMapId() + " " + GCMovement.movementStateReport(member));
+
+            // The player changes rooms after the bot has already dropped below the tower ladder.
+            when(explorer.getMap()).thenReturn(cell);
+            int entranceY = tower.getPortal(OrbisPqData.JAIL_ENTRANCE_PORTAL).getPosition().y;
+            driveOrbisBonus(sim, bot, () -> member.getMap() == tower && sim.p().y >= entranceY);
+            assertTrue(member.getMap() == tower && sim.p().y >= entranceY,
+                    () -> "Tower basement: " + GCMovement.movementStateReport(member));
+            when(explorer.getMap()).thenReturn(hidden);
+            driveOrbisBonus(sim, bot, () -> member.getMap() == hidden);
+            assertEquals(hidden, member.getMap(),
+                    () -> "Escape from tower basement: " + GCMovement.movementStateReport(member));
+        }
+    }
+
+    private static void driveOrbisBonus(Sim sim, OPQBot bot, BooleanSupplier done) {
+        for (int beat = 0; beat < 360 && !done.getAsBoolean(); beat++) {
+            if (beat % 4 == 0) bot.updateState();
+            bot.grindTick();
+            tickN(sim, 5);
+        }
     }
 
     @ParameterizedTest

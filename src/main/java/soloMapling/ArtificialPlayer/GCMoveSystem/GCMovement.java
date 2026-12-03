@@ -12,6 +12,7 @@ import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMountSystem.BotMount;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 
 import java.awt.Point;
 import java.util.ArrayList;
@@ -610,7 +611,10 @@ public final class GCMovement {
         Point probe = "apqDoor".equals(portal.getScriptName())
                 ? new Point(entrance.x - 20, entrance.y) : entrance;
         Point ground = BotPhysicsEngine.findGroundPoint(map, probe);
-        return ground != null && Math.abs(ground.y - entrance.y) <= 32 ? ground : entrance;
+        // The tower's jail entrances trigger during the fall, 48–51 px above the landing floor.
+        int maxGap = map.getId() == OrbisPqData.TOWER_MAP && portal.getTargetMapId() == OrbisPqData.STAGE_JAIL
+                ? 52 : 32;
+        return ground != null && Math.abs(ground.y - entrance.y) <= maxGap ? ground : entrance;
     }
 
     /** Match the coarse driver's 12px arrival box as well as precise walking. */
