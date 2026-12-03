@@ -135,6 +135,21 @@ class UnobservedBotWorkTest {
     }
 
     @Test
+    void botArrivalPromotesLiveObserversWithoutReadingTheFullMapRoster() {
+        try (var movement = mockStatic(BotMovementManager.class);
+             var graphs = mockStatic(BotNavigationGraphProvider.class)) {
+            GCMovementDriver.onMapChange(new BotMovementState(bot, null), bot);
+            assertFalse(GCMovement.isMapObserved(map));
+
+            when(map.hasRealPlayers()).thenReturn(true);
+            GCMovementDriver.onMapChange(new BotMovementState(bot, null), bot);
+            assertTrue(GCMovement.isMapObserved(map));
+
+            verify(map, never()).getAllPlayers();
+        }
+    }
+
+    @Test
     void haloUsesThePlayersMapManagerAndNeverLoadsColdMaps() throws Exception {
         when(map.getEventInstance()).thenReturn(null);
         Portal portal = mock(Portal.class);

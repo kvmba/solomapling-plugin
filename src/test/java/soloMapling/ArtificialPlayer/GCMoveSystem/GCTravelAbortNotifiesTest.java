@@ -5,6 +5,7 @@ import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
 import org.gms.property.ServiceProperty;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.Portal;
 import org.gms.service.ConfigService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,9 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /**
@@ -140,6 +143,53 @@ class GCTravelAbortNotifiesTest {
         assertNull(GCMovement.moveTargetOf(bot),
                 "the abandoned hop's move order must not outlive the aborted trip - otherwise the "
                         + "bot keeps walking an order its caller has already given up on");
+    }
+
+    @Test
+    void followsTheCachedRouteUntilAnUnexpectedMapRequiresReplanning() throws Exception {
+        int origin = 100000000;
+        int destination = 100000001;
+        int firstHop = 100010000;
+        int secondHop = 100010100;
+        int detour = 100010200;
+        Point firstPortal = new Point(300, 200);
+        Point secondPortal = new Point(400, 200);
+        Point detourPortal = new Point(500, 200);
+        startTrip(ignored -> {});
+        Object trip = trips().get(bot.getId());
+        var tick = GCTravel.class.getDeclaredMethod("tick", trip.getClass());
+        tick.setAccessible(true);
+
+        try (var routes = mockStatic(GCWorldGraph.class); var movement = mockStatic(GCMovement.class)) {
+            routes.when(() -> GCWorldGraph.route(eq(origin), eq(destination), anyInt()))
+                    .thenReturn(List.of(firstHop, secondHop, destination));
+            routes.when(() -> GCWorldGraph.route(eq(detour), eq(destination), anyInt()))
+                    .thenReturn(List.of(destination));
+
+            placeAt(origin, firstHop, firstPortal);
+            tick.invoke(null, trip);
+            movement.verify(() -> GCMovement.moveForTravel(bot, firstPortal.x, firstPortal.y));
+
+            placeAt(firstHop, secondHop, secondPortal);
+            tick.invoke(null, trip);
+            movement.verify(() -> GCMovement.moveForTravel(bot, secondPortal.x, secondPortal.y));
+
+            placeAt(detour, destination, detourPortal);
+            tick.invoke(null, trip);
+            movement.verify(() -> GCMovement.moveForTravel(bot, detourPortal.x, detourPortal.y));
+
+            routes.verify(() -> GCWorldGraph.route(eq(origin), eq(destination), anyInt()));
+            routes.verify(() -> GCWorldGraph.route(eq(detour), eq(destination), anyInt()));
+            routes.verifyNoMoreInteractions();
+        }
+    }
+
+    private void placeAt(int mapId, int exitTo, Point exitPosition) {
+        Portal exit = mock(Portal.class);
+        when(exit.getTargetMapId()).thenReturn(exitTo);
+        when(exit.getPosition()).thenReturn(exitPosition);
+        when(map.getPortals()).thenReturn(List.of(exit));
+        when(bot.getMapId()).thenReturn(mapId);
     }
 
     /**

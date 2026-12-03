@@ -27,13 +27,11 @@ import soloMapling.server.EventMessageSystem.GameEvent;
 import soloMapling.server.BotTiming;
 import soloMapling.server.BotTickService;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.botClearChalkboard;
 import static soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage.botLoggedIn;
-import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
 import static soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands.BotIdleStandingUpdate;
 import static soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeLogic.clearTradeRequest;
 import static soloMapling.BotLogger.log;
@@ -616,19 +614,11 @@ public abstract class BotSM implements EventSubscriber {
 
     // "Is a real player on my map?" - answered by the LOD observer tracker in O(1)
     // (Fable Phase 1, F3) instead of scanning the map's character list per tick.
-    // Falls back to the scan only when the tracker poll isn't running yet
+    // Uses live host membership when the tracker poll isn't running yet
     // (no GC-movement bot enabled, e.g. bare dev spawns).
     public boolean checkMainPlayersOnMap() {
-        if (LodCounts.trackerRunning()) {
-            return LodCounts.isMapFull(character.getMap());
-        }
-        Collection<Character> charsOnMap = character.getMap().getCharacters();
-        for (Character chrs : charsOnMap) {
-            if (!isBot(chrs)) {
-                return true;
-            }
-        }
-        return false;
+        MapleMap map = character.getMap();
+        return map != null && (LodCounts.trackerRunning() ? LodCounts.isMapFull(map) : map.hasRealPlayers());
     }
 
     public void updateState() {

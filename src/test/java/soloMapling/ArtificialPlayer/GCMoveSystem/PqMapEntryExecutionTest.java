@@ -308,8 +308,7 @@ class PqMapEntryExecutionTest {
         when(client.getChannelServer()).thenReturn(channel);
         Inventory equipped = mock(Inventory.class);
         when(avatar.bot.getInventory(InventoryType.EQUIPPED)).thenReturn(equipped);
-        Character viewer = mock(Character.class);
-        when(lobby.getAllPlayers()).thenReturn(List.of(viewer));
+        when(lobby.hasRealPlayers()).thenReturn(true);
         Point floor = new Point(13, 132);
         placeManually(avatar, floor);
 

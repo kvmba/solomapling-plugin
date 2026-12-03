@@ -29,8 +29,8 @@ import java.util.function.Consumer;
  * Cross-map travel executor (the "GCTravel" half). Layers a coarse hop-by-hop orchestrator on top
  * of GCMovement: route via GCWorldGraph, then for each hop walk to the portal that
  * leads to the next map (using GCMove) and step through it; warp (changeMap) any hop with
- * no walkable portal (link/scripted/special) — pure-movement scope. The route is recomputed from
- * the live current map each poll, so landing anywhere unexpected self-corrects.
+ * no walkable portal (link/scripted/special) — pure-movement scope. Landing off the planned route
+ * triggers a new search from the map the bot actually reached.
  *
  * Runs on its own ~300 ms poller per traveling bot, independent of the 50 ms physics tick.
  */
@@ -160,12 +160,11 @@ final class GCTravel {
         long softLockSinceMs;   // when the current soft-lock window opened (0 = unset)
         long hopStartAtMs;      // when the current hop's map was entered — feeds the absolute ceiling
         int lastMapId = -1;
-        // The route from the CURRENT map to the destination, computed once per hop. The poll runs
-        // every 300 ms while walking one hop takes seconds, so recomputing it per poll repeated the
-        // same BFS per hop. GCWorldGraph's edge map is built once and never replaced, so the answer
-        // only changes when the bot changes map — which is exactly the invalidation key below.
+        // Reuse the remaining shortest route after each expected hop. Only an off-route map
+        // needs a new search; the graph does not change during the trip.
         List<Integer> route;
         int routeMapId = -1;
+        int nextHopIndex;
         // Cab boarding: set once the bot has reached the cab NPC, then held for the dwell before the
         // bot "drives off". 0 = not boarding. Rides need this dwell to read as a ride — see GCTaxi.
         long boardingAtMs;
@@ -336,6 +335,11 @@ final class GCTravel {
         // hop timer and clear any stale GCMove target so we re-target a portal on this map.
         if (cur != trip.lastMapId) {
             trip.lastMapId = cur;
+            if (trip.route != null && trip.nextHopIndex < trip.route.size()
+                    && trip.route.get(trip.nextHopIndex) == cur) {
+                trip.nextHopIndex++;
+                trip.routeMapId = cur;
+            }
             resetHopWatchdogs(trip);
             trip.boardingAtMs = 0L;   // this hop's cab is a different cab — board afresh
             trip.waitingForTransit = false;  // new map, new wait — don't inherit the old exemption
@@ -414,25 +418,23 @@ final class GCTravel {
             return;
         }
 
-        List<Integer> route;
-        if (trip.routeMapId == cur) {
-            route = trip.route; // same hop as the last poll: reuse the BFS result
-        } else {
-            route = GCWorldGraph.route(cur, trip.destMapId, MAX_HOPS);
+        if (trip.routeMapId != cur) {
+            trip.route = GCWorldGraph.route(cur, trip.destMapId, MAX_HOPS);
+            trip.nextHopIndex = 0;
             trip.routeMapId = cur;
-            trip.route = route; // null warps the trip out below, so it can be cached as-is
         }
+        List<Integer> route = trip.route;
         if (route == null) {
             // No walkable portal path at all (e.g. towns linked only by taxi/ferry, which
             // pure-movement scope drops) — warp the remainder to the destination.
             warp(bot, trip.destMapId, "no walkable portal route to " + trip.destMapId);
             return;
         }
-        if (route.isEmpty()) {
+        if (trip.nextHopIndex == route.size()) {
             finish(trip, true);
             return;
         }
-        int nextHop = route.get(0);
+        int nextHop = route.get(trip.nextHopIndex);
 
         // Prefer a walkable portal; else a taxi (cab) ride; else warp the hop.
         Portal portal = findPortalTo(bot.getMap(), nextHop);

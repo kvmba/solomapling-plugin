@@ -310,7 +310,7 @@ class FameMerchantBotTest {
     @Test
     void switchesToTomorrowShoutsUntilTheSaleCooldownExpires() {
         Character buyer = buyer(7051);
-        when(town.getCharacters()).thenReturn(List.of(buyer));
+        when(town.hasRealPlayers()).thenReturn(true);
         AtomicReference<String> heard = new AtomicReference<>();
         chat.when(() -> SocialCommands.BotFullChat(eq(seller), anyString())).thenAnswer(invocation -> {
             heard.set(invocation.getArgument(1));

@@ -43,7 +43,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
-import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.server.BotTiming;
@@ -262,14 +261,12 @@ class BotCombatRulesTest {
         placeBot(Job.CORSAIR, 120, 1);
         Character observer = mock(Character.class);
         when(observer.getMap()).thenReturn(map);
-        when(map.getAllPlayers()).thenReturn(List.of(bot, observer));
+        when(map.getRealPlayers()).thenReturn(List.of(observer));
         try (var effects = mockStatic(BotBuffEffects.class);
              var timing = mockStatic(BotTiming.class);
              var executors = mockStatic(ExecutorServiceManager.class);
-             var helpers = mockStatic(BotHelpers.class);
              var movement = mockStatic(GCMovement.class)) {
             effects.when(() -> BotBuffEffects.durationOf(Corsair.BATTLE_SHIP, bot)).thenReturn(30_000);
-            helpers.when(() -> BotHelpers.isBot(bot)).thenReturn(true);
             executors.when(() -> ExecutorServiceManager.runAsync(any(Runnable.class))).thenAnswer(call -> {
                 call.<Runnable>getArgument(0).run();
                 return null;

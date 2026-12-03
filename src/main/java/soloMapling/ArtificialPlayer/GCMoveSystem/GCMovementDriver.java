@@ -1106,7 +1106,7 @@ final class GCMovementDriver {
         entry.coarseActive = false;
         // If a real player is already on this map, mark it observed NOW so the visible spawn (float →
         // drop, jump stance) and FULL combat start this tick instead of waiting up to one observer poll.
-        if (ObserverTracker.hasRealPlayerNow(map)) {
+        if (map.hasRealPlayers()) {
             ObserverTracker.markObservedNow(map);
             // Preserve the first-tick delay for a fresh spawn; only wake bots arriving from another placement.
             if (entry.lastMap != null) {

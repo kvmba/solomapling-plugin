@@ -72,20 +72,6 @@ final class ObserverTracker {
     private static final long FORCE_TTL_MS = 2_000;
     private static final Map<MapleMap, Long> forcedFull = new ConcurrentHashMap<>();
 
-    // A real (non-bot) player is on this map right now — a live check, not the cached poll.
-    static boolean hasRealPlayerNow(MapleMap map) {
-        if (map == null) {
-            return false;
-        }
-        var isBot = BotHelpers.botClassifierSnapshot();
-        for (Character c : map.getAllPlayers()) {
-            if (c != null && !isBot.test(c.getId())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // Treat this map instance as FULL immediately, regardless of the 1s poll.
     static void markObservedNow(MapleMap map) {
         forcedFull.put(map, MovementClock.nowMs() + FORCE_TTL_MS);

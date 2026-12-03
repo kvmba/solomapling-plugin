@@ -309,11 +309,9 @@ public final class CompanionBot extends BotSM implements
             return;
         }
         nextProactiveScanAt = nowMillis + 30_000L;
-        List<Character> players = getChr().getMap().getCharacters().stream()
-                .filter(candidate -> candidate != null && !isBot(candidate)
-                        && candidate.getMapId() == getChr().getMapId())
-                .sorted(java.util.Comparator.comparingInt(Character::getId))
-                .toList();
+        var map = getChr().getMap();
+        if (map == null) return;
+        List<Character> players = map.getRealPlayers();
         if (players.isEmpty()) {
             // Nobody to greet, so every recorded "last proactive" is stale by definition - the map
             // it belonged to has no audience. Clearing here bounds the map by the players actually
@@ -323,10 +321,11 @@ public final class CompanionBot extends BotSM implements
             lastProactiveByPlayer.clear();
             return;
         }
+        players.sort(java.util.Comparator.comparingInt(Character::getId));
         Character candidate = players.get(Math.floorMod(proactiveCursor++, players.size()));
+        if (candidate.getMap() != map) return;
         int companionId = getChr().getId();
         int playerId = candidate.getId();
-        int mapId = getChr().getMapId();
         Instant now = Instant.ofEpochMilli(nowMillis);
         proactiveLookupPending = true;
         brain.relationship(companionId, playerId).whenComplete((relationship, error) -> {
@@ -337,8 +336,7 @@ public final class CompanionBot extends BotSM implements
                 return;
             }
             Character companion = getChr();
-            if (companion == null || companion.getMap() == null || companion.getMapId() != mapId
-                    || candidate.getMap() == null || candidate.getMapId() != mapId
+            if (companion == null || companion.getMap() != map || candidate.getMap() != map
                     || turns.state() != TurnCoordinator.State.ROUTINE
                     || trainingTarget != null || survival.supplyRunActive()) {
                 return;
@@ -351,7 +349,7 @@ public final class CompanionBot extends BotSM implements
                             + "or invite them to help with the current equipment goal. Do not claim they spoke first."));
             nudgeSoon(0);
             log.info("Companion proactive conversation queued cid={} playerCid={} map={}",
-                    companionId, playerId, mapId);
+                    companionId, playerId, map.getId());
         });
     }
 

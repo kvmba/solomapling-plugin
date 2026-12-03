@@ -183,8 +183,8 @@ public final class BotMapEntryResponder implements EventSubscriber {
                 // refreshing any buff or changing when the bot can next cast it.
                 BotTiming.afterRandom(NUDGE_MIN_MS, NUDGE_MAX_MS, () -> {
                     if (bot.getMap() != map || map.getMapObject(bot.getId()) != bot || !bot.isAlive()) return;
-                    for (Character observer : map.getAllPlayers()) {
-                        if (observer.getMap() == map && !isBot(observer)) {
+                    for (Character observer : map.getRealPlayers()) {
+                        if (observer.getMap() == map) {
                             BotBuffEffects.replayAurasTo(observer, bot, auras);
                         }
                     }
