@@ -34,7 +34,6 @@ import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
-import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.MapVFX.CustomReactor;
@@ -487,7 +486,7 @@ public final class PqActions {
     /** Striking box on the same platform: the approach box around its floor point. */
     private static final int APPROACH_X = 90;
     private static final int APPROACH_Y = 70;
-    private static final int REACTOR_WALK_MARGIN_PX = 12; // GCMovement.withinArrivalBox
+    private static final int CLOUD_WALK_MARGIN_PX = 12; // GCMovement.withinArrivalBox
 
     private static boolean withinApproachBox(Point pos, Point target) {
         return Math.abs(pos.x - target.x) <= APPROACH_X && Math.abs(pos.y - target.y) <= APPROACH_Y;
@@ -619,22 +618,18 @@ public final class PqActions {
         if (bot.getMap() != map) return false;
         Reactor reactor = map.getReactorByOid(oid);
         if (!isStrikeable(reactor)) return false;
-        Point aerialTarget = isOrbisCloud(map, reactor) || isJailLever(map, reactor) ? reactor.getPosition() : null;
-        if (aerialTarget != null && !withinApproachBox(bot.getPosition(), aerialTarget)) return false;
+        Point cloud = isOrbisCloud(map, reactor) ? reactor.getPosition() : null;
+        if (cloud != null && !withinApproachBox(bot.getPosition(), cloud)) return false;
         // The animation and the hit are separate operations. A warp during the swing
         // must not resolve this OID against the new room.
         if (!BotAttack.basicSwing(bot) || bot.getMap() != map || !isStrikeable(map.getReactorByOid(oid))
-                || (aerialTarget != null && !withinApproachBox(bot.getPosition(), aerialTarget))) return false;
+                || (cloud != null && !withinApproachBox(bot.getPosition(), cloud))) return false;
         CustomReactor.hitReactorWithScript(map, oid, bot);
         return true;
     }
 
     private static boolean isOrbisCloud(MapleMap map, Reactor reactor) {
         return map.getId() == OPQConstants.OPQ_STAGE_1 && reactor.getId() == OPQConstants.STAGE_1_CLOUD_REACTOR_ID;
-    }
-
-    private static boolean isJailLever(MapleMap map, Reactor reactor) {
-        return reactor.getId() == OrbisPqData.JAIL_LEVER && OrbisPqData.isJailCell(map.getId());
     }
 
     /**
@@ -727,7 +722,7 @@ public final class PqActions {
         return control.reactorWork;
     }
 
-    /** Choose a reactor for the fast sweep to strike. Jail levers get one swing per visit. */
+    /** Choose a breakable copy; the fast sweep owns every swing. */
     public static boolean workActiveReactors(Character bot, int... dataIds) {
         MapleMap map = bot.getMap();
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
@@ -781,46 +776,42 @@ public final class PqActions {
     // is walking to and strikes it the moment the approach reports IN_POSITION, at the
     // driver's swing cadence, so arrival converts into hits within one 250ms beat.
 
-    private record ReactorApproach(Point floor, Rectangle launchArea) {}
+    private record CloudApproach(Point floor, Rectangle launchArea) {}
 
     /** botId -> the box the combat sweep is approaching (oid + map instance). */
-    private record BeatBox(int oid, MapleMap map, boolean descend, ReactorApproach approach, boolean singleStrike) {
+    private record BeatBox(int oid, MapleMap map, boolean descend, CloudApproach cloud) {
     }
 
     private static BeatBox planReactorApproach(Character bot, MapleMap map, int oid, boolean descend, Reactor reactor) {
-        boolean singleStrike = reactor != null && isJailLever(map, reactor);
-        if (!singleStrike && (reactor == null || !isOrbisCloud(map, reactor))) {
-            return new BeatBox(oid, map, descend, null, false);
-        }
+        if (reactor == null || !isOrbisCloud(map, reactor)) return new BeatBox(oid, map, descend, null);
         Point target = reactor.getPosition();
-        // Clouds and jail levers can overhang a ledge; find a floor within reach of the handle.
+        // Some clouds overhang a ledge. The floor at exactly their X can be several stories down.
         Rectangle launchArea = new Rectangle(target.x - APPROACH_X, target.y - APPROACH_Y,
                 2 * APPROACH_X + 1, 2 * APPROACH_Y + 1);
         // A walk may finish near its goal. Keep the goal far enough inside the area to accept that arrival.
         Rectangle floorSearch = new Rectangle(launchArea);
-        floorSearch.grow(-REACTOR_WALK_MARGIN_PX, -REACTOR_WALK_MARGIN_PX);
+        floorSearch.grow(-CLOUD_WALK_MARGIN_PX, -CLOUD_WALK_MARGIN_PX);
         Point floor = GCMovement.nearestReachableGround(bot, floorSearch);
         if (floor == null) {
-            // Widen only the launch area. The swing still has to reach the reactor during the hop.
+            // Widen only the launch area. The swing still has to reach the cloud during the hop.
             int rise = GCMovement.jumpProfile(bot).risePx();
             launchArea.height += rise;
             floorSearch.height += rise;
             floor = GCMovement.nearestReachableGround(bot, floorSearch);
         }
-        if (floor == null) return null;
-        return new BeatBox(oid, map, descend, new ReactorApproach(floor, launchArea), singleStrike);
+        return floor == null ? null : new BeatBox(oid, map, descend, new CloudApproach(floor, launchArea));
     }
 
     private static Approach approachPlannedReactor(Character bot, BeatBox box, Point target) {
-        ReactorApproach approach = box.approach();
-        if (approach == null) {
+        CloudApproach cloud = box.cloud();
+        if (cloud == null) {
             return box.descend() ? descendToFloorAerialTarget(bot, target) : approachUnder(bot, target);
         }
         if (!GCMovement.isSettled(bot) && !GCMovement.hasMoveTarget(bot) && !GCMovement.isClimbing(bot)) {
             // Let the jump finish without a new walk pulling the bot back to the launch floor.
             return withinApproachBox(bot.getPosition(), target) ? Approach.IN_POSITION : Approach.TRAVELLING;
         }
-        return approachTo(bot, approach.floor(), approach.floor(), approach.launchArea());
+        return approachTo(bot, cloud.floor(), cloud.floor(), cloud.launchArea());
     }
 
     private static final Map<Integer, BeatBox> beatBoxByBot = new java.util.concurrent.ConcurrentHashMap<>();
@@ -883,12 +874,8 @@ public final class PqActions {
             Reactor reactor = map.getReactorByOid(oid);
             if (!isStrikeable(reactor)) return Approach.STUCK;
             if (movementShielded(bot.getId())) return Approach.TRAVELLING;
-            // Keep a lever's chosen floor while walking; another floor may be nearer halfway there.
-            BeatBox box = onBeat && isJailLever(map, reactor) ? beatBoxByBot.get(bot.getId()) : null;
-            if (box == null || box.map() != map || box.oid() != oid) {
-                box = planReactorApproach(bot, map, oid, descend, reactor);
-                if (onBeat && box != null) beatBoxByBot.put(bot.getId(), box);
-            }
+            BeatBox box = planReactorApproach(bot, map, oid, descend, reactor);
+            if (onBeat && box != null) beatBoxByBot.put(bot.getId(), box);
             Approach result = box == null ? Approach.STUCK : approachPlannedReactor(bot, box, reactor.getPosition());
             if (result == Approach.STUCK) {
                 clearReactorBeat(bot.getId());
@@ -909,21 +896,19 @@ public final class PqActions {
 
     /**
      * Strike {@code oid} now if the swing beat allows: the basic swing plus the engine's own
-     * hit, the same pair {@link #hitReactor} plays. A finished box or a triggered lever clears
-     * the target and wakes the next stage tick, which picks another reactor.
+     * hit, the same pair {@link #hitReactor} plays. A fully broken box (its state walk has no
+     * further step, {@code isActive} false) drops out of the registration and pulls the next
+     * macro tick forward - picking the next box is stage logic that only runs there, and
+     * without the pull the party stares at the bot standing beside the rubble it just made
+     * for one full macro cadence. The earliest pending deadline wins when several events
+     * arrive before the same tick.
      */
-    private static void strikeReactorOnBeat(Character bot, SeekState control, BeatBox box, long now) {
-        boolean struck = swingAtReactor(bot, box.map(), box.oid());
-        if (struck) {
+    private static void strikeReactorOnBeat(Character bot, BeatBox box, long now) {
+        if (swingAtReactor(bot, box.map(), box.oid())) {
             nextReactorSwingAtByBot.put(bot.getId(), now + REACTOR_SWING_MIN_MS
                     + ThreadLocalRandom.current().nextLong(REACTOR_SWING_JITTER_MS));
-            if (box.singleStrike()) {
-                // Leave time for the spike trap to run while this bot visits the other levers.
-                reactorWork(control, box.map()).defer(box.oid());
-            }
         }
-        if ((struck && box.singleStrike()) || bot.getMap() != box.map()
-                || !isStrikeable(box.map().getReactorByOid(box.oid()))) {
+        if (bot.getMap() != box.map() || !isStrikeable(box.map().getReactorByOid(box.oid()))) {
             beatBoxByBot.remove(bot.getId(), box);
             nudgeStageTick(bot);
         }
@@ -946,11 +931,11 @@ public final class PqActions {
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
             if (movementShielded(bot.getId()) || !reactorBeatArmed(bot)) return false;
-            return workReactorOnBeatUnlocked(bot, control);
+            return workReactorOnBeatUnlocked(bot);
         }
     }
 
-    private static boolean workReactorOnBeatUnlocked(Character bot, SeekState control) {
+    private static boolean workReactorOnBeatUnlocked(Character bot) {
         BeatBox box = beatBoxByBot.get(bot.getId());
         if (box == null || box.map() != bot.getMap()) {
             if (box != null) beatBoxByBot.remove(bot.getId(), box);
@@ -972,13 +957,13 @@ public final class PqActions {
             long now = movementNowMs();
             if (bot.getMap() == box.map() && reactorSwingReady(bot, now) && !GCMovement.isAttacking(bot)) {
                 Point here = bot.getPosition();
-                if (box.approach() != null && !withinApproachBox(here, target)) {
+                if (box.cloud() != null && !withinApproachBox(here, target)) {
                     GCMovement.jumpInPlace(bot);
                     GCMovement.wake(bot);
                 } else {
                     int dx = target.x - here.x;
                     if (dx != 0) GCMovement.face(bot, dx < 0);
-                    strikeReactorOnBeat(bot, control, box, now);
+                    strikeReactorOnBeat(bot, box, now);
                 }
             }
             return false;

@@ -8,7 +8,6 @@ import org.gms.server.maps.MapManager;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Rope;
-import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 
 import java.awt.*;
 import java.io.BufferedInputStream;
@@ -139,11 +138,6 @@ final class BotNavigationGraphProvider {
     }
 
     private record GraphCacheKey(int mapId, int totalSpeedStat, int totalJumpStat, boolean snowShoes) {
-        int version() {
-            // Only the Orbis tower needs to rebuild its jail descent.
-            return mapId == OrbisPqData.TOWER_MAP ? GRAPH_VERSION + 1 : GRAPH_VERSION;
-        }
-
         static GraphCacheKey from(int mapId, BotMovementProfile profile) {
             BotMovementProfile effective = profile == null ? BotMovementProfile.base() : profile;
             return new GraphCacheKey(mapId, effective.totalSpeedStat(), effective.totalJumpStat(),
@@ -685,8 +679,7 @@ final class BotNavigationGraphProvider {
             // Every key dimension is now in the filename, so validate all of them. A mismatch
             // means the file is for a different key (or a stale pre-snowshoe cache) — never
             // hand the caller a graph whose physics disagrees with the profile it asked for.
-            int version = key.version();
-            if (graph.version != version
+            if (graph.version != GRAPH_VERSION
                     || graph.mapId != key.mapId()
                     || graph.movementProfile.totalSpeedStat() != key.totalSpeedStat()
                     || graph.movementProfile.totalJumpStat() != key.totalJumpStat()
@@ -697,7 +690,7 @@ final class BotNavigationGraphProvider {
                 log.warn("Discarding bot nav graph cache {}: {} (map {} speed {} jump {} snowshoes {}"
                                 + " vs wanted map {} speed {} jump {} snowshoes {})",
                         file.getFileName(),
-                        graph.version != version ? "version " + graph.version + " != " + version
+                        graph.version != GRAPH_VERSION ? "version " + graph.version + " != " + GRAPH_VERSION
                                 : "key mismatch",
                         graph.mapId, graph.movementProfile.totalSpeedStat(),
                         graph.movementProfile.totalJumpStat(), graph.movementProfile.snowShoes(),
@@ -903,15 +896,14 @@ final class BotNavigationGraphProvider {
             addFallbackDropEdges(map, groundRegions, regionIdByFootholdId, outgoing, edgeKeys);
             // A dead-region arc prune rides the portal phase: it must run after EVERY edge phase
             // (its verdict is global), and its cost is a small O(E) fixpoint sweep.
-            pruneDeadRegionArcEdges(regions, outgoing, jailEntranceRegion(map, regionIdByFootholdId));
+            pruneDeadRegionArcEdges(regions, outgoing);
             buildProfile.buildPortalEdgesNs = System.nanoTime() - phaseStartedAt;
 
-            GraphCacheKey key = GraphCacheKey.from(map.getId(), movementProfile);
             BotNavigationGraph graph = new BotNavigationGraph(
-                    map.getId(), key.version(), movementProfile, regions, regionsById, regionIdByFootholdId, outgoing,
+                    map.getId(), GRAPH_VERSION, movementProfile, regions, regionsById, regionIdByFootholdId, outgoing,
                     collidableWallIds, collidableFromBelowIds);
             GraphBuildReport report = buildProfile.finish();
-            LAST_BUILD_REPORTS.put(key, report);
+            LAST_BUILD_REPORTS.put(GraphCacheKey.from(map.getId(), movementProfile), report);
             debugprint("Built bot nav graph map {} speed={} jump={} in {} ms (regions={}, edges={}, drop={} ms, jump={} ms, jumpSamples={}, cacheHits={})",
                     map.getId(),
                     movementProfile.totalSpeedStat(),
@@ -1517,8 +1509,7 @@ final class BotNavigationGraphProvider {
      * <p>Runs after every edge phase (the verdict is global), on the finished edge set.
      */
     private static void pruneDeadRegionArcEdges(List<BotNavigationGraph.Region> regions,
-                                                Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
-                                                int externalExitRegion) {
+                                                Map<Integer, List<BotNavigationGraph.Edge>> outgoing) {
         // Fixpoint: start from the provably dead (no exit at all), then a region dies too
         // once every arc it could take lands in the dead set. PORTAL exits count as alive.
         Set<Integer> dead = new java.util.HashSet<>();
@@ -1526,7 +1517,7 @@ final class BotNavigationGraphProvider {
         while (widened) {
             widened = false;
             for (BotNavigationGraph.Region region : regions) {
-                if (region.id == externalExitRegion || dead.contains(region.id)) {
+                if (dead.contains(region.id)) {
                     continue;
                 }
                 List<BotNavigationGraph.Edge> out = outgoing.get(region.id);
@@ -1558,15 +1549,6 @@ final class BotNavigationGraphProvider {
         }
         debugprint("Dead-region arc prune: map regions with no way out = {} ({} regions dead)",
                 dead, dead.size());
-    }
-
-    /** The tower ladder leads to a floor whose only exit is the cross-map jail portal. */
-    private static int jailEntranceRegion(MapleMap map, Map<Integer, Integer> regionIdByFootholdId) {
-        if (map.getId() != OrbisPqData.TOWER_MAP) return -1;
-        Portal entrance = map.getPortal(OrbisPqData.JAIL_ENTRANCE_PORTAL);
-        if (entrance == null || entrance.getTargetMapId() != OrbisPqData.STAGE_JAIL) return -1;
-        Foothold floor = BotPhysicsEngine.findGroundFoothold(map, GCMovement.portalApproachPoint(map, entrance));
-        return floor == null ? -1 : regionIdByFootholdId.getOrDefault(floor.getId(), -1);
     }
 
     private static void addDirectionalDropEdge(BotNavigationGraph.Region from,

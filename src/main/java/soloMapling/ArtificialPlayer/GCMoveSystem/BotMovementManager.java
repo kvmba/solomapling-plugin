@@ -9,7 +9,6 @@ import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Rope;
 import org.gms.util.PacketCreator;
-import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 
 import java.awt.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -1240,7 +1239,6 @@ class BotMovementManager {
      * told to be) or with a goal it is already standing on has nothing to be rescued from: the
      * surface is where the bot was sent. Only a bot whose goal lies on ANOTHER surface is actually
      * trapped - it cannot get there from here, which is precisely the dead pit's signature.
-     * The sealed Orbis basement is never a valid stopping point, so recover even an idle bot there.
      *
      * @return true when the bot WAS trapped and the rescue ran (the caller must stop steering this
      *     tick: the teleport already moved it)
@@ -1249,25 +1247,25 @@ class BotMovementManager {
         if (entry == null || entry.bot == null || entry.climbing || entry.inAir) {
             return false; // a climber/faller is not standing on the surface being judged
         }
+        if (entry.moveTarget == null) {
+            return false; // nothing to reach: an idle spot is not a trap
+        }
         if (entry.unstuckCooldownMs > 0) {
             return false; // the rescue itself is rate-limited; it is not a per-tick action
         }
         Character bot = entry.bot;
-        MapleMap map = bot.getMap();
-        if (map == null || (entry.moveTarget == null && map.getId() != OrbisPqData.TOWER_MAP)) {
-            return false;
-        }
         Point pos = bot.getPosition();
-        if (pos == null || map.getFootholds() == null) {
+        if (pos == null || bot.getMap() == null || bot.getMap().getFootholds() == null) {
             return false;
         }
-        boolean sealedBasement = OrbisPqData.isUnclearedTowerBasement(map, pos.y);
-        if (!sealedBasement && entry.moveTarget == null) return false;
         Foothold standing = BotPhysicsEngine.standingFoothold(entry, pos);
-        if (standing == null || (!sealedBasement && sameSurface(map, standing, entry.moveTarget))) {
-            return false;
+        if (standing == null || sameSurface(bot.getMap(), standing, entry.moveTarget)) {
+            return false; // the goal is this very surface: the bot is where it means to be
         }
-        if (DeadPitGuard.isLivableSurface(map, standing, entry.movementProfile, BotMovementCapabilities.of(bot))) {
+        // DeadPitGuard already caches the VERDICT by geometry, profile and capabilities. A local
+        // "checked this floor" flag would suppress rescue after a second fall or a capability change.
+        if (DeadPitGuard.isLivableSurface(bot.getMap(), standing, entry.movementProfile,
+                BotMovementCapabilities.of(bot))) {
             return false;
         }
         Point rescue = nearestLivableGround(bot, entry.movementProfile);

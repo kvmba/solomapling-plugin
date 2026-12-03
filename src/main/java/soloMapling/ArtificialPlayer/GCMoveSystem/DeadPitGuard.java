@@ -4,7 +4,6 @@ import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Rope;
-import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 
 import java.awt.Point;
 import java.util.List;
@@ -124,10 +123,6 @@ final class DeadPitGuard {
         }
         if (map.isSwim()) {
             return true; // there is no dead-pit concept in water: any surface is left by entering it
-        }
-        // Quest phase belongs to this instance, not to the shared geometry verdict below.
-        if (OrbisPqData.isUnclearedTowerBasement(map, Math.min(foothold.getY1(), foothold.getY2()))) {
-            return false;
         }
         VerdictKey key = cacheKey(profile, capabilities);
         Map<Integer, Boolean> verdicts = VERDICTS
