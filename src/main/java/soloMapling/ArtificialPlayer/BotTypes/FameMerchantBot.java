@@ -25,6 +25,7 @@ public final class FameMerchantBot extends TownWandererBot {
     private static final long DAILY_COOLDOWN_MS = DAYS.toMillis(1);
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
     private static final long TRADE_TIMEOUT_MS = 60_000;
+    private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
 
     private final int price;
     private final Clock clock;
@@ -43,7 +44,6 @@ public final class FameMerchantBot extends TownWandererBot {
         super(character);
         this.price = price;
         this.clock = clock;
-        nextAdvertisementAt = clock.millis() + ThreadLocalRandom.current().nextLong(10_000, 60_001);
         botType = "FameMerchantBot";
     }
 
@@ -90,16 +90,21 @@ public final class FameMerchantBot extends TownWandererBot {
     protected void updateTownRoutine() {
         super.updateTownRoutine();
         Character seller = getChr();
+        if (seller.getLevel() < MIN_SELLER_LEVEL || !isAvailableForAmbientActions() || !checkMainPlayersOnMap()) {
+            return;
+        }
+
         long now = clock.millis();
-        if (now >= nextAdvertisementAt && seller.getLevel() >= MIN_SELLER_LEVEL
-                && isAvailableForAmbientActions() && checkMainPlayersOnMap()) {
+        if (now >= nextAdvertisementAt) {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
             String stateKey = now < nextSaleAt ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
             SocialCommands.BotFullChat(seller,
                     BotMessages.get(stateKey + random.nextInt(1, 4), shorthand));
-            nextAdvertisementAt = now + random.nextLong(120_000, 240_001);
+            now = clock.millis();
+            nextAdvertisementAt = now + ADVERTISEMENT_INTERVAL_MS;
         }
+        requestTickWithin(nextAdvertisementAt - now);
     }
 
     private void updateTrade(Trade sale, Trade payment, long now) {
@@ -201,7 +206,6 @@ public final class FameMerchantBot extends TownWandererBot {
         }
 
         nextSaleAt = now + DAILY_COOLDOWN_MS;
-        nextAdvertisementAt = now + ThreadLocalRandom.current().nextLong(30_000, 90_001);
         buyerCooldownUntil.values().removeIf(until -> until <= now);
         buyerCooldownUntil.put(buyer.getId(), now + BUYER_COOLDOWN_MS);
         SocialCommands.BotReplyWhisper(seller, buyer, BotMessages.get("fame_merchant.success"));

@@ -27,6 +27,7 @@ import soloMapling.Environment.BotMessages;
 import soloMapling.Environment.EnvironmentManager;
 import soloMapling.Environment.PlatformPlacement;
 import soloMapling.FreeMarket.FMEconomyManager;
+import soloMapling.server.BotTickService;
 import soloMapling.server.SoloMaplingUtilities;
 
 import java.time.Clock;
@@ -308,6 +309,27 @@ class FameMerchantBotTest {
     }
 
     @Test
+    void advertisesEveryFiveSecondsWhenPlayersArePresent() {
+        bot.updateState();
+        chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), never());
+
+        when(town.hasRealPlayers()).thenReturn(true);
+        try (var ticks = mockStatic(BotTickService.class)) {
+            bot.updateState();
+            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+            ticks.verify(() -> BotTickService.requestEarlierTick(eq(SELLER_ID), any(Runnable.class), eq(5_000L)));
+
+            when(clock.millis()).thenReturn(START + 4_999);
+            bot.updateState();
+            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+
+            when(clock.millis()).thenReturn(START + 5_000);
+            bot.updateState();
+            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), times(2));
+        }
+    }
+
+    @Test
     void switchesToTomorrowShoutsUntilTheSaleCooldownExpires() {
         Character buyer = buyer(7051);
         when(town.hasRealPlayers()).thenReturn(true);
@@ -318,7 +340,7 @@ class FameMerchantBotTest {
         });
         settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
 
-        when(clock.millis()).thenReturn(START + 90_001);
+        when(clock.millis()).thenReturn(START + 5_000);
         bot.updateState();
         assertAdvertisement(heard.get(), "fame_merchant.tomorrow_");
 
