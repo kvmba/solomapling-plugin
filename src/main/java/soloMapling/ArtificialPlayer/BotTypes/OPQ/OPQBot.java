@@ -167,7 +167,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             }
             default -> {
                 int[] loot = combatLootIds(room, instance);
-                if (loot == null) return;
+                if (loot == null || bot.getMap() != room) return;
                 if ((loot == OrbisStages.WALKWAY_LOOT && !needsWalkwayPieces())
                         || (loot == OrbisStages.LOUNGE_LOOT && !needsLoungePieces())) {
                     PqActions.stopPartyLoot(bot);
@@ -175,6 +175,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 } else if (loot == OrbisStages.LOUNGE_LOOT && PqActions.reactorBeatArmed(bot)) {
                     PqActions.workReactorOnBeat(bot);
                 } else {
+                    if (mapId == OrbisPqData.STAGE_PAPA) PqActions.stopObsoleteReactorFeed(bot, room, loot);
                     OrbisStages.fightAndCollect(bot, loot);
                 }
             }
@@ -192,7 +193,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             case OrbisPqData.STAGE_WALKWAY -> instance.getIntProperty("statusStg1") != 1
                     ? OrbisStages.WALKWAY_LOOT : null;
             case OrbisPqData.STAGE_PAPA -> instance.getIntProperty("statusStg7") == -1 && !OrbisStages.papaSpringPlanted(room)
-                    ? OrbisStages.PAPA_LOOT : null;
+                    ? OrbisStages.papaPhase(room).loot : null;
             default -> OrbisPqData.LOUNGE_ROOMS.contains(room.getId()) && leavingLoungeRoom != room
                     && instance.getIntProperty("statusStg5") != 1 ? OrbisStages.LOUNGE_LOOT : null;
         };

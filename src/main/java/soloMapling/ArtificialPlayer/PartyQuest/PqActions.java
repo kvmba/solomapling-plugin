@@ -352,7 +352,7 @@ public final class PqActions {
     // blocking window. Door walks also hold the landing until the script runs or the shield
     // expires; the combat beat skips only chase steering, not swings.
     private static final long STAGE_WALK_SHIELD_MS = 8_000;
-    private record StageWalkShield(Character bot, MapleMap map, long until, Portal portal) {}
+    private record StageWalkShield(Character bot, MapleMap map, long until, Portal portal, int offeringItemId, Point goal) {}
     private static final Map<Integer, StageWalkShield> stageWalkShieldUntilByBot = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Whether the combat beat must leave this bot's movement alone right now. */
@@ -375,7 +375,12 @@ public final class PqActions {
     }
 
     private static StageWalkShield armStageWalkShield(Character bot, Portal portal) {
-        StageWalkShield shield = new StageWalkShield(bot, bot.getMap(), movementNowMs() + STAGE_WALK_SHIELD_MS, portal);
+        return armStageWalkShield(bot, portal, 0, null);
+    }
+
+    private static StageWalkShield armStageWalkShield(Character bot, Portal portal, int offeringItemId, Point goal) {
+        StageWalkShield shield = new StageWalkShield(
+                bot, bot.getMap(), movementNowMs() + STAGE_WALK_SHIELD_MS, portal, offeringItemId, goal);
         stageWalkShieldUntilByBot.put(bot.getId(), shield);
         return shield;
     }
@@ -426,15 +431,23 @@ public final class PqActions {
      * walls; the honest shot needs the bot standing beside it.
      */
     public static Approach approachUnder(Character bot, Point aerialTarget) {
+        return approachUnder(bot, aerialTarget, 0);
+    }
+
+    private static Approach approachUnder(Character bot, Point aerialTarget, int offeringItemId) {
         if (bot == null || aerialTarget == null || bot.getMap() == null) {
             return Approach.STUCK;
         }
         Point ground = GCMovement.groundPointBelow(bot.getMap(), aerialTarget.x, aerialTarget.y);
         Point to = ground != null ? ground : aerialTarget;
-        return approachTo(bot, to, to, null);
+        return approachTo(bot, to, to, null, offeringItemId);
     }
 
     private static Approach approachTo(Character bot, Point floor, Point steering, Rectangle interactionArea) {
+        return approachTo(bot, floor, steering, interactionArea, 0);
+    }
+
+    private static Approach approachTo(Character bot, Point floor, Point steering, Rectangle interactionArea, int offeringItemId) {
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
             Point pos = bot.getPosition();
@@ -457,7 +470,7 @@ public final class PqActions {
             if (!movementShielded(bot.getId()) && (changed || !GCMovement.hasMoveTarget(bot))) {
                 // Only the driver's actual abandonment counts, never a poll, cancellation or rope pose.
                 ApproachAttempt issued = attempt;
-                StageWalkShield shield = reactorBeatArmed(bot) ? null : armStageWalkShield(bot);
+                StageWalkShield shield = reactorBeatArmed(bot) ? null : armStageWalkShield(bot, null, offeringItemId, steering);
                 GCMovement.move(bot, steering.x, steering.y, () -> {
                     if (shield != null) stageWalkShieldUntilByBot.remove(bot.getId(), shield);
                     nudgeStageTick(bot);
@@ -1061,6 +1074,24 @@ public final class PqActions {
         return feedReactorStep(bot, reactorOid, itemId) == FeedResult.WORKING;
     }
 
+    /** Retract an item offering's walk when its stage no longer needs that item. */
+    public static void stopObsoleteReactorFeed(Character bot, MapleMap room, int[] allowedItems) {
+        int botId = bot.getId();
+        SeekState state = seekStates.get(botId);
+        if (state == null) return;
+        synchronized (state) {
+            StageWalkShield shield = liveStageWalk(botId);
+            if (shield == null || shield.map() != room || shield.offeringItemId() == 0) return;
+            for (int itemId : allowedItems) {
+                if (shield.offeringItemId() == itemId) return;
+            }
+            if (stageWalkShieldUntilByBot.remove(botId, shield)) {
+                GCMovement.stopIfTarget(bot, shield.goal());
+                state.approach = null;
+            }
+        }
+    }
+
     /** Distinguish an abandoned approach from a reactor that still needs its item. */
     public static FeedResult feedReactorStep(Character bot, int reactorOid, int itemId) {
         MapleMap map = bot.getMap();
@@ -1098,11 +1129,11 @@ public final class PqActions {
             Point at = dropOrigin == null ? reactor.getPosition() : dropOrigin;
             Approach approach;
             if (dropOrigin == null) {
-                approach = approachUnder(bot, at);
+                approach = approachUnder(bot, at, itemId);
             } else {
                 Point landing = map.calcDropPos(new Point(at), at);
                 if (!area.contains(landing)) return FeedResult.STUCK;
-                approach = approachTo(bot, landing, landing, area);
+                approach = approachTo(bot, landing, landing, area, itemId);
             }
             return switch (approach) {
                 case TRAVELLING -> FeedResult.WORKING;

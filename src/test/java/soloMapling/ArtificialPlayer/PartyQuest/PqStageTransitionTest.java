@@ -11,6 +11,7 @@ import org.gms.net.packet.Packet;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.life.Monster;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
@@ -1811,6 +1812,67 @@ class PqStageTransitionTest {
 
             bot.updateState();
             actions.verify(() -> PqActions.walkThroughPortal(member, exit));
+        }
+    }
+
+    @Test
+    void orbisCancelsTheTrapWalkWhenPapaPixieSpawns() {
+        MapleMap room = room(OrbisPqData.STAGE_PAPA);
+        place(member, room);
+        place(leader, room);
+        when(member.getClient()).thenReturn(mock(Client.class));
+        when(member.getEventInstance()).thenReturn(instance);
+        when(member.getPosition()).thenReturn(new Point(0, 0));
+        when(member.getItemQuantity(OrbisPqData.PAPA_TRAP_ITEM, false)).thenReturn(1);
+        when(instance.getIntProperty("statusStg7")).thenReturn(-1);
+
+        Reactor trap = orbisReactor(room, OrbisPqData.PAPA_TRAP, 71, 250);
+        Reactor spare = orbisReactor(room, OrbisPqData.PAPA_TRAP, 72, 350);
+        Reactor spring = orbisReactor(room, OrbisPqData.PAPA_SPRING_REACTOR, 73, -750);
+        when(room.getAllReactors()).thenReturn(List.of(trap, spare, spring));
+        when(room.getReactorsByIdRange(OrbisPqData.PAPA_TRAP, OrbisPqData.PAPA_TRAP)).thenReturn(List.of(trap, spare));
+        when(trap.getReactorType()).thenReturn(100);
+        when(trap.getReactItem((byte) 0)).thenReturn(new Pair<>(OrbisPqData.PAPA_TRAP_ITEM, 1));
+        when(trap.getArea()).thenReturn(new Rectangle(220, -30, 60, 60));
+        when(spare.getReactorType()).thenReturn(100);
+        when(spring.getReactorType()).thenReturn(100);
+
+        try (var generation = mockStatic(BotGeneration.class);
+             var executors = mockStatic(ExecutorServiceManager.class);
+             var movement = mockStatic(GCMovement.class);
+             var attacks = mockStatic(BotAttackDriver.class)) {
+            executors.when(ExecutorServiceManager::getScheduledExecutorService)
+                    .thenReturn(mock(ScheduledExecutorService.class));
+            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            try {
+                bot.updateState();
+                movement.verify(() -> GCMovement.move(eq(member), eq(250), eq(0), any(), any()));
+                MapleMap previousRoom = room(OrbisPqData.STAGE_PAPA);
+                PqActions.stopObsoleteReactorFeed(member, previousRoom, new int[0]);
+                assertTrue(PqActions.movementShielded(BOT_ID));
+
+                Monster papa = mock(Monster.class);
+                when(room.getMonsterById(OrbisPqData.PAPA_MOB_LOW)).thenReturn(papa);
+                when(papa.isAlive()).thenReturn(true);
+                when(trap.getState()).thenReturn((byte) 1);
+                when(trap.getReactorType()).thenReturn(999);
+
+                bot.grindTick();
+                bot.updateState();
+                movement.verify(() -> GCMovement.stopIfTarget(member, new Point(250, 0)));
+                assertFalse(PqActions.movementShielded(BOT_ID));
+                attacks.verify(() -> BotAttackDriver.botAttack(member));
+                verify(spring, times(1)).getReactItem((byte) 0);
+
+                when(papa.isAlive()).thenReturn(false);
+                bot.updateState();
+                verify(spring, times(2)).getReactItem((byte) 0);
+                verify(spare, never()).getReactItem((byte) 0);
+            } finally {
+                bot.stopScheduledTask();
+            }
         }
     }
 

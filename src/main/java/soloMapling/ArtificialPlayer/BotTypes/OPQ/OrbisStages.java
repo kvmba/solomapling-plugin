@@ -253,7 +253,29 @@ public final class OrbisStages {
     // Stage 7 - assemble the statue in the tower, then settle Papa Pixie's room
     // =========================================================================
 
-    static final int[] PAPA_LOOT = {OrbisPqData.PAPA_MEDAL, OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED};
+    enum PapaPhase {
+        POTS(OrbisPqData.PAPA_MEDAL, OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED),
+        TRAP(OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED),
+        BOSS(),
+        SPRING(OrbisPqData.PAPA_SEED);
+
+        final int[] loot;
+
+        PapaPhase(int... loot) {
+            this.loot = loot;
+        }
+    }
+
+    static PapaPhase papaPhase(MapleMap room) {
+        var papa = room.getMonsterById(OrbisPqData.PAPA_MOB_LOW);
+        if (papa != null && papa.isAlive()) return PapaPhase.BOSS;
+        // The trap stays spent after Papa dies, including while the root is still dropping.
+        for (Reactor trap : room.getReactorsByIdRange(OrbisPqData.PAPA_TRAP, OrbisPqData.PAPA_TRAP)) {
+            if (trap.getState() > 0) return PapaPhase.SPRING;
+        }
+        // The pots also stop accepting medals as soon as the dark flower appears.
+        return room.getSummonState() ? PapaPhase.POTS : PapaPhase.TRAP;
+    }
 
     static boolean papaSpringPlanted(MapleMap room) {
         Reactor spring = room.getReactorById(OrbisPqData.PAPA_SPRING_REACTOR);
@@ -277,10 +299,12 @@ public final class OrbisStages {
      * keeps working the room until the flag moves.
      */
     static void feedPapaReactors(Character bot) {
-        if (feedReactor(bot, OrbisPqData.PAPA_SPRING_REACTOR, OrbisPqData.PAPA_SEED)
-                || feedReactor(bot, OrbisPqData.PAPA_TRAP, OrbisPqData.PAPA_TRAP_ITEM)
-                || feedReactor(bot, OrbisPqData.PAPA_POT, OrbisPqData.PAPA_MEDAL)) return;
-        feedReactor(bot, OrbisPqData.PAPA_POT_ALT, OrbisPqData.PAPA_MEDAL);
+        PapaPhase phase = papaPhase(bot.getMap());
+        if (phase == PapaPhase.BOSS || feedReactor(bot, OrbisPqData.PAPA_SPRING_REACTOR, OrbisPqData.PAPA_SEED)) return;
+        if (phase == PapaPhase.SPRING || feedReactor(bot, OrbisPqData.PAPA_TRAP, OrbisPqData.PAPA_TRAP_ITEM)) return;
+        if (phase == PapaPhase.POTS && !feedReactor(bot, OrbisPqData.PAPA_POT, OrbisPqData.PAPA_MEDAL)) {
+            feedReactor(bot, OrbisPqData.PAPA_POT_ALT, OrbisPqData.PAPA_MEDAL);
+        }
     }
 
     /** Feed the first live reactor of a data id its item; false when none is standing. */
@@ -349,10 +373,12 @@ public final class OrbisStages {
 
     /** One combat beat. A pickup walk owns steering but must not suppress a swing in range. */
     static void fightAndCollect(Character bot, int[] loot) {
-        if (PqActions.collectPartyQuestLoot(bot, loot) == PqActions.LootBeat.NONE) {
-            PqActions.seekAndAttack(bot);
-        } else {
+        if (loot.length == 0) {
+            PqActions.stopPartyLoot(bot);
+        } else if (PqActions.collectPartyQuestLoot(bot, loot) != PqActions.LootBeat.NONE) {
             PqActions.attack(bot);
+            return;
         }
+        PqActions.seekAndAttack(bot);
     }
 }
