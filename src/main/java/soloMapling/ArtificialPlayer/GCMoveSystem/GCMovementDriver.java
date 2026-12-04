@@ -219,11 +219,9 @@ final class GCMovementDriver {
         }
         // An explicit rope rest holds a pose, not step-based climbing physics.
         if (entry.resting && entry.climbing && !entry.inAir) return UNOBSERVED_IDLE_TICK_MS;
-        // Airborne or on a rope: never drop to the slow cadence. The physics integrator is
-        // step-based, so at 1s per tick a bot hangs in the air for ~20 seconds before it lands -
-        // which is what "stuck in the jump pose" and "standing in mid-air" are. It also keeps
-        // isMoving() true, so the bot never reaches the idle branch that would clear the stance.
-        if (entry.inAir || entry.climbing) {
+        // Only a running analytic plan can move at the slow cadence. When planning cannot
+        // express the approach, walking at one physics step per second stalls the hop.
+        if (entry.inAir || entry.climbing || (entry.moveTarget != null && !entry.coarseActive)) {
             return BotPhysicsEngine.cfg.TICK_MS;
         }
         if (bot != null
@@ -558,12 +556,14 @@ final class GCMovementDriver {
             return;
         }
 
-        // LOD coarse (M2): an unobserved bot with a plannable in-map point goal moves by analytic ETA
-        // over the baked edge times — no physics, no broadcast — so it costs ~nothing. Falls through to
-        // throttled physics when mid-air/climbing or the map has no baked graph (never bake just to move
-        // an unwatched bot). `active` is false here only when nobody can see the bot.
-        if (!active && tryCoarseAdvance(entry, bot, target)) {
-            return;
+        // A baked plan advances by elapsed time. If a goal still needs live physics, give
+        // it normal steps and retry the expensive analytic plan at the coarse cadence.
+        if (!active && target != null && !entry.inAir && !entry.climbing) {
+            long now = MovementClock.nowMs();
+            if (now >= entry.coarseRetryAtMs) {
+                if (tryCoarseAdvance(entry, bot, target, now)) return;
+                entry.coarseRetryAtMs = now + UNOBSERVED_TICK_MS;
+            }
         }
         if (entry.coarseActive) reconstructPhysicsFromCoarse(entry, bot); // analytic fallback after a retarget
         stepMovementCore(entry, target != null ? target : bot.getPosition(), runAiTick);
@@ -572,30 +572,27 @@ final class GCMovementDriver {
     /*
      * Move an unobserved bot toward target analytically. Builds a
      * MovementPlan from the cached graph once, then advances it by wall-clock time and writes
-     * the interpolated position. Returns false (caller falls back to throttled physics) when
-     * the bot is airborne/climbing or the map has no cached graph.
+     * the interpolated position. Returns false when the cached graph cannot supply a plan.
      */
-    private static boolean tryCoarseAdvance(BotMovementState entry, Character bot, Point target) {
-        if (target == null || entry.inAir || entry.climbing) {
-            return false;
-        }
+    private static boolean tryCoarseAdvance(BotMovementState entry, Character bot, Point target, long now) {
         MapleMap map = bot.getMap();
         Point position = bot.getPosition();
         BotNavigationGraph graph = BotNavigationGraphProvider.peekBestGraph(map, entry.movementProfile);
         if (graph == null) {
-            return false; // no cached graph -> let the M1 throttle cover it (don't trigger a bake)
+            return false; // don't bake a graph just to move an unwatched bot
         }
-        long now = MovementClock.nowMs();
         boolean needPlan = entry.coarsePlan == null
                 || entry.coarsePlanMapId != bot.getMapId()
                 || !target.equals(entry.coarsePlanTarget);
         if (needPlan) {
             int from = entry.coarseActive && entry.coarseRegionId > 0 ? entry.coarseRegionId
                     : BotNavigationManager.resolveCurrentRegionId(graph, entry, map, position);
-            int to = graph.findRegionId(map, target);
+            boolean onRope = entry.moveTargetOnRope && entry.moveTarget != null;
+            int to = onRope ? BotNavigationManager.resolveTargetRegionId(graph, entry, map, target)
+                    : graph.findRegionId(map, target);
             if (from < 0 || to < 0) return false;
             // A close goal on a different floor is not arrival. Leave the body where it stands.
-            if (from == to && GCMovement.withinArrivalBox(position, target)) {
+            if (from == to && (onRope ? position.equals(target) : GCMovement.withinArrivalBox(position, target))) {
                 arriveCoarse(entry);
                 return true;
             }
@@ -606,7 +603,13 @@ final class GCMovementDriver {
                 plan = MovementPlan.surfaceWalk(map, position, target,
                         entry.movementProfile.walkVelocityPxs(), graph.getRegion(from));
             } else if (plan != null && entry.moveTargetPrecise) {
-                plan = plan.finishOnSurface(graph, map, target, entry.movementProfile.walkVelocityPxs());
+                if (onRope && position.y < target.y
+                        && plan.edges.getLast().endPoint.y > target.y + COARSE_ARRIVE_PX) {
+                    // Analytic jumps skip the fall between launch and landing. Don't skip past
+                    // a touch portal, then start climbing back up the ladder from below it.
+                    return false;
+                }
+                plan = plan.finishAt(graph, map, target, entry.movementProfile.walkVelocityPxs(), onRope);
             }
             if (plan == null) return false;
             entry.coarsePlan = plan;
@@ -708,7 +711,13 @@ final class GCMovementDriver {
         if (progressed) {
             entry.moveBestDist = distTarget;
         }
-        Point waypoint = (entry.navEdge != null && entry.navTargetPos != null) ? entry.navTargetPos : null;
+        Point waypoint = entry.navEdge != null ? entry.navTargetPos : null;
+        if (waypoint == null && entry.moveTargetOnRope && entry.climbRope != null
+                && entry.climbRope.x() == entry.moveTarget.x) {
+            // The entry drop can start closer to the door than the bottom of the rope.
+            // Once mounted, track the remaining climb from the grab, not from the spawn.
+            waypoint = entry.moveTarget;
+        }
         if (waypoint == null) {
             entry.moveProgressGoal = null;      // no committed edge: the target measure alone owns the verdict
             entry.navProgressBestDist = Integer.MAX_VALUE;
@@ -893,6 +902,9 @@ final class GCMovementDriver {
         if (entry.moveTarget == null) {
             return;
         }
+        // The travel poll owns arrival for a touch portal. A generic climb hold can stop
+        // one step short of a trigger that sits beyond the first or last climbable rung.
+        if (entry.moveTargetOnRope) return;
         Point botPos = entry.bot.getPosition();
         int arrivalDist = entry.moveTargetPrecise ? 8 : BotMovementManager.cfg.STOP_DIST;
         // A TRACKING goal is a live body, and EVERY arrival rule below is a landing rule: "the bot
@@ -1102,6 +1114,7 @@ final class GCMovementDriver {
         // Drop any coarse plan from the previous map; onMapChange re-seeds the physics shadow below.
         entry.coarsePlan = null;
         entry.coarsePlanTarget = null;
+        entry.coarseRetryAtMs = 0L;
         entry.coarseRegionId = -1;
         entry.coarseActive = false;
         // If a real player is already on this map, mark it observed NOW so the visible spawn (float →

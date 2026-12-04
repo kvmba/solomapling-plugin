@@ -180,6 +180,7 @@ class BotMovementState {
     // tick advanced analytically, so the driver reconstructs the physics shadow on promotion to FULL.
     MovementPlan coarsePlan = null;
     long coarsePlanStartMs = 0L;
+    long coarseRetryAtMs = 0L;
     Point coarsePlanTarget = null;
     int coarsePlanMapId = -1;
     int coarseRegionId = -1;
@@ -218,6 +219,7 @@ class BotMovementState {
     Point moveTarget = null;
     MapleMap moveTargetMap = null;
     boolean moveTargetPrecise = false;
+    boolean moveTargetOnRope = false;
     String moveTargetSource = null;
     // No-progress give-up: closest manhattan distance reached toward moveTarget so far, and when that
     // best last improved. If the bot can't get closer for a while it abandons the move (unreachable /

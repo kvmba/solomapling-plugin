@@ -195,10 +195,7 @@ final class MovementPlan {
                 var source = graph.getRegion(edge.fromRegionId);
                 if (source.isRopeRegion) {
                     if (cursor.x != source.minX || edge.startPoint.x != source.minX) return null;
-                    int cost = (int) Math.max(1L, Math.round(Math.abs(cursor.y - edge.startPoint.y) * 1000.0
-                            / BotMovementManager.cfg.CLIMB_SPEED_PXS));
-                    route.add(new BotNavigationGraph.Edge(source.id, source.id, BotNavigationGraph.EdgeType.CLIMB,
-                            cursor, edge.startPoint, 0, 0, source.minX, source.minY, source.maxY, cost));
+                    route.add(climbAlongRope(source, cursor, edge.startPoint));
                 } else {
                     MovementPlan approach = surfaceWalk(map, cursor, edge.startPoint,
                             graph.movementProfile.walkVelocityPxs(), source);
@@ -213,18 +210,34 @@ final class MovementPlan {
     }
 
     /** A* connects regions; a precise move must also reach its point on the final region. */
-    MovementPlan finishOnSurface(BotNavigationGraph graph, MapleMap map, Point target, double walkPxPerSecond) {
+    MovementPlan finishAt(BotNavigationGraph graph, MapleMap map, Point target, double walkPxPerSecond,
+                          boolean onRope) {
         var finalEdge = edges.getLast();
         Point landing = finalEdge.endPoint;
-        if (GCMovement.withinArrivalBox(landing, target)) {
+        if (onRope ? landing.equals(target) : GCMovement.withinArrivalBox(landing, target)) {
             return this;
         }
-        MovementPlan lastWalk = surfaceWalk(map, landing, target, walkPxPerSecond, graph.getRegion(finalEdge.toRegionId));
-        if (lastWalk == null) return null; // Let physics handle a precise goal off the straight walk.
-        var fullRoute = new ArrayList<BotNavigationGraph.Edge>(edges.size() + lastWalk.edges.size());
+        var region = graph.getRegion(finalEdge.toRegionId);
+        List<BotNavigationGraph.Edge> finalLeg;
+        if (region.isRopeRegion) {
+            if (!onRope || target.x != region.minX) return null;
+            finalLeg = List.of(climbAlongRope(region, landing, target));
+        } else {
+            MovementPlan lastWalk = surfaceWalk(map, landing, target, walkPxPerSecond, region);
+            if (lastWalk == null) return null; // Let physics handle a precise goal off the straight walk.
+            finalLeg = lastWalk.edges;
+        }
+        var fullRoute = new ArrayList<BotNavigationGraph.Edge>(edges.size() + finalLeg.size());
         fullRoute.addAll(edges);
-        fullRoute.addAll(lastWalk.edges);
+        fullRoute.addAll(finalLeg);
         return inMap(mapId, fullRoute);
+    }
+
+    private static BotNavigationGraph.Edge climbAlongRope(BotNavigationGraph.Region rope, Point from, Point to) {
+        int cost = (int) Math.max(1L, Math.round(Math.abs(from.y - to.y) * 1000.0
+                / BotMovementManager.cfg.CLIMB_SPEED_PXS));
+        return new BotNavigationGraph.Edge(rope.id, rope.id, BotNavigationGraph.EdgeType.CLIMB,
+                from, to, 0, 0, rope.minX, rope.minY, rope.maxY, cost);
     }
 
     boolean isComplete(long elapsedMs) {

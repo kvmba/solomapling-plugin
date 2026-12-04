@@ -259,11 +259,19 @@ public final class GCMovement {
 
     // A travel poll is already the active command producer; do not cancel it on each hop.
     static void moveForTravel(Character bot, int x, int y) {
+        moveForTravel(bot, x, y, false);
+    }
+
+    static void climbForTravel(Character bot, Point rung) {
+        moveForTravel(bot, rung.x, rung.y, true);
+    }
+
+    private static void moveForTravel(Character bot, int x, int y, boolean onRope) {
         BotMovementState st = stateOf(bot);
         if (st == null) return;
         st.lock.lock();
         try {
-            if (!st.tickStopped) setMoveTarget(st, x, y, null);
+            if (!st.tickStopped) setMoveTarget(st, x, y, null, false, false, onRope);
         } finally {
             st.lock.unlock();
         }
@@ -350,7 +358,7 @@ public final class GCMovement {
             if (sameOrder && current.x == x && current.y == y) {
                 return new Point(current); // unchanged goal: clock untouched
             }
-            setMoveTarget(st, x, y, null, sameOrder, true);
+            setMoveTarget(st, x, y, null, sameOrder, true, false);
             return new Point(st.moveTarget);
         } finally {
             st.lock.unlock();
@@ -393,7 +401,7 @@ public final class GCMovement {
     // Caller holds the same lock as the physics tick: never publish half a move or lose a new
     // target/callback to the previous move's arrival while the combat thread is issuing it.
     private static void setMoveTarget(BotMovementState st, int x, int y, Runnable onArrival) {
-        setMoveTarget(st, x, y, onArrival, false, false);
+        setMoveTarget(st, x, y, onArrival, false, false, false);
     }
 
     /**
@@ -403,10 +411,10 @@ public final class GCMovement {
      *     down instead of retiring it. True from the FIRST order of a chase (unlike keepProgress).
      */
     private static void setMoveTarget(BotMovementState st, int x, int y, Runnable onArrival,
-                                      boolean keepProgress, boolean tracking) {
+                                      boolean keepProgress, boolean tracking, boolean onRope) {
         MapleMap map = st.bot.getMap();
         boolean changed = st.moveTarget == null || st.moveTargetMap != map
-                || st.moveTarget.x != x || st.moveTarget.y != y;
+                || st.moveTarget.x != x || st.moveTarget.y != y || st.moveTargetOnRope != onRope;
         st.climbPositionHeld = false;
         FAILURE_CALLBACKS.remove(st.bot.getId());
         st.following = false;
@@ -415,6 +423,7 @@ public final class GCMovement {
         st.moveTarget = new Point(x, y);
         st.moveTargetMap = map;
         st.moveTargetPrecise = true;
+        st.moveTargetOnRope = onRope;
         st.moveTargetSource = "gcmove";
         st.moveTargetTracking = tracking;
         if (changed && !keepProgress) {
@@ -428,7 +437,11 @@ public final class GCMovement {
         } else {
             ARRIVAL_CALLBACKS.remove(st.bot.getId());
         }
-        if (changed) GCMovementDriver.wake(st);
+        if (changed) {
+            st.coarsePlan = null; // the same pixel can be a different target when it is on a rope
+            st.coarseRetryAtMs = 0L;
+            GCMovementDriver.wake(st);
+        }
     }
 
     /* Anchor at (x,y): walk there and hold position (sentry). */
@@ -794,6 +807,7 @@ public final class GCMovement {
     private static void clearCoarsePlan(BotMovementState st) {
         st.coarsePlan = null;
         st.coarsePlanTarget = null;
+        st.coarseRetryAtMs = 0L;
         st.coarseActive = false;
         st.coarseRegionId = -1;
     }

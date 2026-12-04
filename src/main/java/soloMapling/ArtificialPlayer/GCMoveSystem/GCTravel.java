@@ -3,9 +3,10 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 import org.gms.client.Character;
 import org.gms.net.server.Server;
 import org.gms.scripting.event.EventManager;
+import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
-import org.gms.server.maps.Foothold;
+import org.gms.server.maps.Rope;
 import soloMapling.ArtificialPlayer.BotTravelSystem.BotScriptedWarp;
 import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
@@ -57,6 +58,9 @@ final class GCTravel {
     // vertical tolerance is generous while X stays tight.
     private static final int ENTER_X = 35;
     private static final int ENTER_Y = 100;
+    private static final int TOUCH_PORTAL_TYPE = 3; // WZ collision portal
+    private static final int TOUCH_PORTAL_X_REACH_PX = 48; // half the typical spacing of a row of touch portals
+    private static final int TOUCH_PORTAL_Y_REACH_PX = 24;
     // Warp a hop ONLY when the bot is genuinely stuck — neither closing on the portal NOR moving from the
     // spot it stands in for this long. A bot still walking a huge map (even one whose straight-line distance
     // to the portal isn't dropping — climbing a rope to an elevated portal, detouring round terrain, getting
@@ -141,6 +145,8 @@ final class GCTravel {
 
     private static final Map<Integer, Trip> TRIPS = new ConcurrentHashMap<>();
 
+    private record PortalApproach(Portal portal, Point goal, boolean touchOnRope) {}
+
     private static final class Trip {
         final Character bot;
         final int destMapId;
@@ -160,6 +166,8 @@ final class GCTravel {
         long softLockSinceMs;   // when the current soft-lock window opened (0 = unset)
         long hopStartAtMs;      // when the current hop's map was entered — feeds the absolute ceiling
         int lastMapId = -1;
+        MapleMap lastMap;
+        PortalApproach portalApproach;
         // Reuse the remaining shortest route after each expected hop. Only an off-route map
         // needs a new search; the graph does not change during the trip.
         List<Integer> route;
@@ -321,7 +329,8 @@ final class GCTravel {
 
     private static void tick(Trip trip) {
         Character bot = trip.bot;
-        if (bot == null || bot.getMap() == null) {
+        MapleMap map = bot.getMap();
+        if (map == null) {
             finish(trip, false);
             return;
         }
@@ -333,8 +342,10 @@ final class GCTravel {
 
         // New map since the last poll = a hop completed (or a warp/unexpected change): reset the
         // hop timer and clear any stale GCMove target so we re-target a portal on this map.
-        if (cur != trip.lastMapId) {
+        if (cur != trip.lastMapId || map != trip.lastMap) {
             trip.lastMapId = cur;
+            trip.lastMap = map;
+            trip.portalApproach = null;
             if (trip.route != null && trip.nextHopIndex < trip.route.size()
                     && trip.route.get(trip.nextHopIndex) == cur) {
                 trip.nextHopIndex++;
@@ -437,11 +448,17 @@ final class GCTravel {
         int nextHop = route.get(trip.nextHopIndex);
 
         // Prefer a walkable portal; else a taxi (cab) ride; else warp the hop.
-        Portal portal = findPortalTo(bot.getMap(), nextHop);
-        if (portal != null) {
-            approachAndAct(trip, bot, portal.getPosition(), nextHop,
+        PortalApproach approach = trip.portalApproach;
+        if (approach == null || !approach.portal().getPortalStatus()) {
+            approach = findPortalApproach(map, nextHop, bot.getPosition());
+            trip.portalApproach = approach;
+        }
+        if (approach != null) {
+            Portal portal = approach.portal();
+            Point touchTrigger = approach.touchOnRope() ? portal.getPosition() : null;
+            approachAndAct(trip, bot, approach.goal(), nextHop, touchTrigger,
                     "portal " + portal.getId() + " -> map " + nextHop,
-                    () -> GCPortals.enter(bot, portal)); // walk to the portal, stand a beat, step through
+                    () -> GCPortals.enter(bot, portal));
             return;
         }
         GCTaxi.VehicleEdge vehicle = GCTaxi.vehicle(cur, nextHop);
@@ -477,13 +494,13 @@ final class GCTravel {
             }
             stopIdlingAndWalk(trip);
             trip.waitingForTransit = false;
-            approachAndAct(trip, bot, npcPos, nextHop,
+            approachAndAct(trip, bot, npcPos, nextHop, null,
                     "taxi npc " + taxi.npcId() + " -> map " + nextHop,
                     () -> boardTaxi(trip, bot, taxi));
             return;
         }
-        // Curated scripted-warp portal (e.g. subway entrance): its WZ target is a script, so findPortalTo
-        // can't see it. Walk to the portal's spot and warp to the destination, like the script's pi.warp.
+        // A curated scripted portal (e.g. subway entrance) has no direct WZ destination.
+        // Walk to its trigger and warp to the destination, like the script's pi.warp.
         BotScriptedWarp.WarpEdge sw = BotScriptedWarp.edge(cur, nextHop);
         if (sw != null) {
             Point trigger = BotScriptedWarp.portalPos(bot.getMap(), sw.portalName());
@@ -509,7 +526,7 @@ final class GCTravel {
             // watches on the idle->walk transition; see stopIdlingAndWalk).
             stopIdlingAndWalk(trip);
             trip.waitingForTransit = false;  // walking in now, not parked — bound by the walk ceiling
-            approachAndAct(trip, bot, trigger, nextHop,
+            approachAndAct(trip, bot, trigger, nextHop, null,
                     "scripted portal '" + sw.portalName() + "' -> map " + nextHop,
                     () -> elevatorBoarded(trip, bot, cur, sw));
             return;
@@ -935,9 +952,11 @@ final class GCTravel {
      * a bot still closing the distance OR just moving across the map is never cut off; only a bot that stays
      * in the same spot for the whole window warps the hop.
      */
-    private static void approachAndAct(Trip trip, Character bot, Point dest, int nextHop, String intent, Runnable action) {
+    private static void approachAndAct(Trip trip, Character bot, Point dest, int nextHop,
+                                       Point touchTrigger, String intent, Runnable action) {
         Point bp = bot.getPosition();
         long now = nowMs();
+        boolean touchOnRope = touchTrigger != null;
 
         // Absolute per-hop ceiling: whatever the physics looked like, a hop this old has failed.
         // A bot waiting out a scheduled ride is standing exactly where it should be, so it gets the
@@ -951,11 +970,20 @@ final class GCTravel {
             return;
         }
 
+        // Contact is the action: a bot reaching the trigger on a ladder is still moving
+        // as far as the normal walk-in dwell is concerned.
+        if (touchOnRope && bp.x == dest.x && Math.abs(bp.y - dest.y) <= GCMovementDriver.COARSE_ARRIVE_PX
+                && Math.abs(bp.y - touchTrigger.y) <= TOUCH_PORTAL_Y_REACH_PX) {
+            action.run();
+            return;
+        }
+
         // Snap clock: time since the bot first came near the hop target. Survives brief
         // excursions (wide arc, slide back down the slope) via the grace window.
         long sdx = bp.x - dest.x;
         long sdy = bp.y - dest.y;
-        boolean nearTarget = sdx * sdx + sdy * sdy <= (long) SNAP_ENTER_RADIUS_PX * SNAP_ENTER_RADIUS_PX;
+        boolean nearTarget = !touchOnRope
+                && sdx * sdx + sdy * sdy <= (long) SNAP_ENTER_RADIUS_PX * SNAP_ENTER_RADIUS_PX;
         if (nearTarget) {
             trip.lastNearTargetAtMs = now;
             if (trip.nearTargetSinceMs == 0L) {
@@ -965,7 +993,7 @@ final class GCTravel {
             trip.nearTargetSinceMs = 0L;
         }
 
-        boolean atDest = Math.abs(bp.x - dest.x) <= ENTER_X && Math.abs(bp.y - dest.y) <= ENTER_Y;
+        boolean atDest = !touchOnRope && Math.abs(bp.x - dest.x) <= ENTER_X && Math.abs(bp.y - dest.y) <= ENTER_Y;
         boolean settled = atDest && !GCMovement.isMoving(bot);
         if (settled) {
             if (trip.settledAtMs == 0L) {
@@ -1036,18 +1064,61 @@ final class GCTravel {
             return;
         }
 
-        if (!GCMovement.isMoving(bot)) {
-            GCMovement.moveForTravel(bot, dest.x, dest.y);        // (re)issue the walk to the hop target
+        if (touchOnRope) {
+            // A bot parked on the ladder is still "moving". Resume its climb as soon as
+            // it has no order for this trigger, without interrupting an entry drop or a jump.
+            BotMovementState movement = GCMovement.stateOf(bot);
+            if (movement != null && !movement.inAir && movement.portalDropAtMs == 0L
+                    && (!movement.moveTargetOnRope || !dest.equals(movement.moveTarget))) {
+                GCMovement.climbForTravel(bot, dest);
+            }
+        } else if (!GCMovement.isMoving(bot)) {
+            GCMovement.moveForTravel(bot, dest.x, dest.y);
         }
     }
 
-    private static Portal findPortalTo(MapleMap map, int targetMapId) {
-        for (Portal p : map.getPortals()) {
-            if (p.getTargetMapId() == targetMapId) {
-                return p;
+    private static PortalApproach findPortalApproach(MapleMap map, int targetMapId, Point start) {
+        for (Portal portal : map.getPortals()) {
+            if (portal.getTargetMapId() == targetMapId) {
+                if (portal.getType() == TOUCH_PORTAL_TYPE && portal.getScriptName() == null) {
+                    PortalApproach rope = findRopePortal(map, targetMapId, start);
+                    if (rope != null) return rope;
+                }
+                return new PortalApproach(portal, portal.getPosition(), false);
             }
         }
         return null;
+    }
+
+    // Several touch portals may lead to the same map. Use one that overlaps a climbable
+    // part of a rope, even if its centre is just past the end or the row's Ys differ.
+    private static PortalApproach findRopePortal(MapleMap map, int targetMapId, Point start) {
+        var ropes = map.getRopes();
+        PortalApproach best = null;
+        long bestScore = Long.MAX_VALUE;
+        for (Portal portal : map.getPortals()) {
+            if (portal.getTargetMapId() != targetMapId || portal.getType() != TOUCH_PORTAL_TYPE
+                    || !portal.getPortalStatus() || portal.getScriptName() != null) {
+                continue;
+            }
+            Point trigger = portal.getPosition();
+            for (Rope rope : ropes) {
+                int dx = Math.abs(rope.x() - trigger.x);
+                if (dx > TOUCH_PORTAL_X_REACH_PX) continue;
+                int y = Math.clamp(trigger.y, BotPhysicsEngine.firstClimbableY(rope), rope.bottomY());
+                int dy = Math.abs(y - trigger.y);
+                if (dy > TOUCH_PORTAL_Y_REACH_PX) continue;
+                long score = (long) Math.abs(start.x - rope.x()) + Math.abs(start.y - y) + dx + dy;
+                if (score >= bestScore) continue;
+                Point anchor = new Point(rope.x(), y);
+                Point floor = BotPhysicsEngine.pointBelowIndexed(map, anchor);
+                if (floor == null || floor.y - y > BotPhysicsEngine.cfg.MAX_SNAP_DROP) {
+                    best = new PortalApproach(portal, anchor, true);
+                    bestScore = score;
+                }
+            }
+        }
+        return best;
     }
 
     private static void warp(Character bot, int mapId, String reason) {
@@ -1113,6 +1184,6 @@ final class GCTravel {
     }
 
     private static long nowMs() {
-        return System.nanoTime() / 1_000_000L;
+        return MovementClock.isVirtual() ? MovementClock.nowMs() : System.nanoTime() / 1_000_000L;
     }
 }

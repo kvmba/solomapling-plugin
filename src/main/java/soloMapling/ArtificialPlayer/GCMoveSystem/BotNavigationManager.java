@@ -2533,6 +2533,9 @@ final class BotNavigationManager {
         if (targetPos == null) {
             return -1;
         }
+        if (entry.moveTargetOnRope && targetPos.equals(entry.moveTarget)) {
+            return graph.findNearestRopeRegionId(targetPos, 0);
+        }
 
         // GCMoveSystem: the follow anchor is simply the followed character (set as entry.owner
         // by GCFollow). Replaces BotManager.resolveFollowAnchor (owner/formation resolution).

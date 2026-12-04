@@ -9,12 +9,18 @@ import org.gms.service.ConfigService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.ApplicationContext;
 
 import java.awt.Point;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -258,5 +264,75 @@ public class EosTowerRopeHangReproTest {
         report("floor100 descend", sim);
         org.junit.jupiter.api.Assertions.assertTrue(end.y <= 300,
                 "bot should descend to the in00 row (y=2), ended at " + end);
+    }
+
+    @ParameterizedTest(name = "{0} to {1}, observed={7}, onRope={8}")
+    @CsvSource({
+            "221024400, 221024300, 179, 643, st00, -6, 1950, true, false",
+            "221024400, 221024300, 179, 643, st00, -6, 1950, false, false",
+            "221024400, 221024300, -6, 1800, st00, -6, 1950, true, true",
+            "221024300, 221024200, 13, 757, st00, -11, 2237, false, false",
+            "221024300, 221024400, -9, 2037, st01, 3, 436, true, false",
+            "222000001, 222000000, 0, 0, in00, -51, -463, true, false",
+            "221020500, 221020600, -182, 38, under00, -47, -2056, false, false"
+    })
+    @SuppressWarnings("unchecked")
+    void crossesShaftThroughItsReachablePortal(int sourceId, int destinationId, int startX, int startY,
+                                               String entry, int exitX, int exitY, boolean observed, boolean onRope)
+            throws Exception {
+        Sim sim = sim(sourceId, startX, startY, BotMovementProfile.base());
+        BotMovementState state = sim.st();
+        var bot = state.bot;
+        MapleMap map = bot.getMap();
+        if (onRope) {
+            var rope = map.getRopes().stream()
+                    .filter(r -> r.x() == startX && r.topY() < startY && startY < r.bottomY())
+                    .findFirst().orElseThrow();
+            BotPhysicsEngine.attachToRope(state, bot, rope, startY);
+        }
+        MapleMap destination = BotNavigationMapLoader.loadMapGeometry(destinationId);
+        when(bot.getEventInstance().getMapInstance(destinationId)).thenReturn(destination);
+        var enteredFrom = new AtomicReference<Point>();
+        doAnswer(inv -> {
+            enteredFrom.set(sim.p());
+            return null;
+        }).when(bot).changeMap(destination, destination.getPortal(entry));
+
+        Class<?> tripType = Class.forName(GCTravel.class.getName() + "$Trip");
+        var constructor = tripType.getDeclaredConstructor(org.gms.client.Character.class, int.class, Consumer.class);
+        constructor.setAccessible(true);
+        Object trip = constructor.newInstance(bot, destinationId, null);
+        var poll = GCTravel.class.getDeclaredMethod("tick", tripType);
+        poll.setAccessible(true);
+        var statesField = GCMovement.class.getDeclaredField("STATES");
+        statesField.setAccessible(true);
+        var states = (Map<Integer, BotMovementState>) statesField.get(null);
+
+        states.put(bot.getId(), state);
+        try {
+            int stepMs = BotPhysicsEngine.cfg.TICK_MS;
+            long nextDriverMs = 0;
+            for (int elapsed = 0; elapsed < 45_000 && enteredFrom.get() == null; elapsed += stepMs) {
+                if (observed && elapsed % 1_000 == 0) ObserverTracker.markObservedNow(map);
+                if (elapsed % 300 == 0) poll.invoke(null, trip);
+                if (enteredFrom.get() != null) break;
+                if (elapsed >= nextDriverMs) {
+                    TICK.invoke(null, state);
+                    state.lastTickSpanMs = GCMovementDriver.nextCadenceMs(state);
+                    nextDriverMs = elapsed + state.lastTickSpanMs;
+                }
+                if (startY < exitY) {
+                    assertTrue(sim.p().y <= exitY + 24, () -> "fell past the ladder trigger: " + sim.p());
+                }
+                MovementClock.advance(stepMs);
+            }
+            verify(bot, never()).changeMap(destinationId);
+            Point entrance = enteredFrom.get();
+            assertNotNull(entrance, () -> "did not reach the real exit; stopped at " + sim.p());
+            assertTrue(Math.abs(entrance.x - exitX) <= 12 && Math.abs(entrance.y - exitY) <= 12,
+                    () -> "entered away from the portal approach: " + entrance);
+        } finally {
+            states.remove(bot.getId(), state);
+        }
     }
 }
