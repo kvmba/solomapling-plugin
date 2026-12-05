@@ -18,6 +18,7 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisStages;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.Environment.BotMessages;
 
@@ -76,11 +77,17 @@ public class BotLogic {
      */
     public static final int MESO_DROP_ID = 0;
 
-    /** Drops for the player or an item-triggered altar, regardless of loot ownership. */
+    /** Drops reserved by quest rules, regardless of normal loot ownership. */
     public static boolean reservedQuestDrop(Character bot, MapItem drop) {
         Item item = drop.getItem();
         if (item == null) return false;
         int id = item.getItemId();
+        if (id == OrbisPqData.STATUE_PIECE_8) {
+            var room = bot.getMap();
+            if (room != null && (room.getId() == OrbisPqData.STAGE_PAPA || room.getId() == OrbisPqData.TOWER_MAP)) {
+                return !OrbisStages.isPapaPlanter(bot, room.getEventInstance());
+            }
+        }
         return id == HenesysPqData.RICE_CAKE || id == LudiPqData.ALISHAR_TROPHY
                 || id == LudiPqData.STAGE7_BOX_TRIGGER
                 || id == LudiPqData.PASS && bot.getMapId() == LudiPqData.STAGE_9

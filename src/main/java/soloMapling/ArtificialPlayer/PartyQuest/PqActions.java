@@ -1857,12 +1857,12 @@ public final class PqActions {
         return collectRoomLoot(bot, itemIds, PartyDrops.REACTORS, null, null);
     }
 
-    /** Claim a player's misplaced offering only if it can be carried to its trigger floor. */
+    /** Recover a misplaced offering from the specified dropper if the trigger floor is reachable. */
     public static LootBeat collectMisplacedOfferings(Character bot, Map<Integer, Point> triggerFloors, Character dropper) {
         int[] itemIds = triggerFloors.keySet().stream().mapToInt(Integer::intValue).toArray();
         int dropperId = dropper.getId();
         return collectRoomLoot(bot, itemIds, PartyDrops.MONSTERS_AND_REACTORS, null,
-                (drop, from) -> drop.getItem() != null && drop.isPlayerDrop()
+                (drop, from) -> drop.getItem() != null && (dropper == bot || drop.isPlayerDrop())
                         && drop.getDropper() instanceof Character source && source.getId() == dropperId
                         && GCMovement.canPathBetween(bot, from, triggerFloors.get(drop.getItemId())));
     }

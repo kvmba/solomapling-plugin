@@ -17,6 +17,7 @@ import org.gms.server.life.Monster;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
 import org.gms.server.maps.GenericPortal;
+import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
@@ -619,6 +620,12 @@ class PqParkDoorExecutionSimTest {
         }
         assertEquals(onlyItem == null ? 7 : 1, remaining.size());
         var instance = tower.getEventInstance();
+        if (remaining.containsKey(OrbisPqData.STATUE_PIECE_8)) {
+            MapItem seed = new MapItem(new Item(OrbisPqData.PAPA_SEED, (short) 0, (short) 1), new Point(),
+                    member, member, member.getClient(), (byte) 2, false);
+            seed.setPickedUp(true);
+            when(instance.getObjectProperty("solomapling.opq.papaSpringSeed")).thenReturn(seed);
+        }
         when(instance.getIntProperty(any())).thenAnswer(call -> switch (call.<String>getArgument(0)) {
             case "statusStg7" -> remaining.size() == 1 && remaining.containsKey(OrbisPqData.STATUE_PIECE_8) ? 1 : -1;
             case "statusStg8" -> -1;

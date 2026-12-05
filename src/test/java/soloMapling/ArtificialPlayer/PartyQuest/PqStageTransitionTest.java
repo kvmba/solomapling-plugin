@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.PartyQuest;
 
 import org.gms.client.Character;
 import org.gms.client.Client;
+import org.gms.client.Disease;
 import org.gms.client.Job;
 import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
@@ -11,6 +12,7 @@ import org.gms.net.packet.Packet;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.life.MobSkill;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
@@ -36,6 +38,7 @@ import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
@@ -545,7 +548,7 @@ class PqStageTransitionTest {
     @ParameterizedTest
     @CsvSource({"2008003,4001044,-145,-830,-865,-789", "2008005,4001045,-134,-937,-985,-897",
             "2006001,4001055,-48,-916,-964,-897"})
-    void orbisRecoversAndFitsTheLeadersMisplacedStatuePiece(
+    void orbisRecoversMisplacedPiecesFromTheLeaderOrThePlanter(
             int reactorId, int itemId, int x, int reactorY, int triggerY, int landingY) {
         MapleMap tower = room(OrbisPqData.TOWER_MAP);
         place(member, tower);
@@ -560,6 +563,14 @@ class PqStageTransitionTest {
             when(tower.getReactorById(fittedId)).thenReturn(fittedScar);
         }
         boolean finalPiece = reactorId == OrbisPqData.STATUE_BASE_REACTOR;
+        Character dropper = finalPiece ? member : leader;
+        Character other = finalPiece ? leader : member;
+        if (finalPiece) {
+            MapItem seed = new MapItem(new Item(OrbisPqData.PAPA_SEED, (short) 0, (short) 1), new Point(),
+                    member, member, member.getClient(), (byte) 2, false);
+            seed.setPickedUp(true);
+            when(instance.getObjectProperty("solomapling.opq.papaSpringSeed")).thenReturn(seed);
+        }
         when(instance.getIntProperty("statusStg7")).thenReturn(finalPiece ? 1 : -1);
         when(instance.getIntProperty("statusStg8")).thenReturn(-1);
         Reactor reactor = orbisReactor(tower, reactorId, 101, x);
@@ -579,9 +590,9 @@ class PqStageTransitionTest {
         when(member.getPosition()).thenReturn(start);
 
         Item piece = new Item(itemId, (short) 0, (short) 1);
-        MapItem offering = new MapItem(piece.copy(), landing, leader, leader, null, (byte) 2, true);
-        MapItem otherDrop = new MapItem(piece.copy(), start, member, member, null, (byte) 2, true);
-        MapItem misplaced = new MapItem(piece.copy(), wrongSpot, leader, leader, null, (byte) 2, true);
+        MapItem offering = new MapItem(piece.copy(), landing, dropper, dropper, null, (byte) 2, !finalPiece);
+        MapItem otherDrop = new MapItem(piece.copy(), start, other, other, null, (byte) 2, true);
+        MapItem misplaced = new MapItem(piece.copy(), wrongSpot, dropper, dropper, null, (byte) 2, !finalPiece);
         var drops = new ArrayList<>(List.of(offering, otherDrop));
         var itemTypes = List.of(MapObjectType.ITEM);
         when(tower.getItems()).thenAnswer(call -> new ArrayList<>(drops));
@@ -625,13 +636,15 @@ class PqStageTransitionTest {
 
             drops.remove(offering);
             drops.add(misplaced);
-            movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
             when(member.getItemQuantity(4001048, false)).thenReturn(1);
-            bot.updateState();
-            movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
-            verify(member, never()).pickupItem(misplaced);
-            when(member.getItemQuantity(4001048, false)).thenReturn(0);
-            movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
+            if (!finalPiece) {
+                movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
+                bot.updateState();
+                movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
+                verify(member, never()).pickupItem(misplaced);
+                when(member.getItemQuantity(4001048, false)).thenReturn(0);
+                movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(false);
+            }
             bot.updateState();
             movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
             movement.when(() -> GCMovement.canPathBetween(member, wrongSpot, landing)).thenReturn(true);
@@ -1881,10 +1894,10 @@ class PqStageTransitionTest {
     private enum PapaPlanting { BOT, PLAYER, PLAYER_REPLANTS, UNKNOWN }
 
     @ParameterizedTest
-    @CsvSource({"BOT,true", "BOT,false", "PLAYER,true", "PLAYER_REPLANTS,false", "UNKNOWN,false"})
-    void orbisLeavesTheGrassToItsPlanterAndLetsTheFinalPieceCarrierReturn(
-            PapaPlanting planting, boolean leaderCollects) {
+    @EnumSource(PapaPlanting.class)
+    void orbisKeepsTheBossPrizeWithItsPlanterThroughTheStatue(PapaPlanting planting) {
         MapleMap papa = room(OrbisPqData.STAGE_PAPA);
+        MapleMap tower = room(OrbisPqData.TOWER_MAP);
         Character teammate = mock(Character.class);
         when(teammate.getId()).thenReturn(BOT_ID + 1);
         when(teammate.getParty()).thenReturn(party);
@@ -1914,9 +1927,19 @@ class PqStageTransitionTest {
             return null;
         }).when(instance).setObjectProperty(anyString(), nullable(Object.class));
         when(instance.getObjectProperty(anyString())).thenAnswer(call -> observedSeed.get());
+        when(instance.getIntProperty(anyString())).thenReturn(1);
         when(instance.getIntProperty("statusStg7")).thenReturn(-1);
+        when(instance.getIntProperty("statusStg8")).thenReturn(-1);
+        when(instance.getProperty(startsWith("solomapling.opq.collected."))).thenReturn("true");
         when(instance.getPlayers()).thenReturn(List.of(member, teammate, leader));
         int finalPiece = OrbisPqData.STATUE_PIECE_8;
+        int[] prizeLoot = {finalPiece};
+        int baseId = OrbisPqData.STATUE_BASE_REACTOR;
+        Reactor base = orbisReactor(tower, baseId, 72, 0);
+        when(tower.getReactorsByIdRange(baseId, baseId)).thenReturn(List.of(base));
+        when(base.getReactorType()).thenReturn(100);
+        when(base.getArea()).thenReturn(trigger);
+        when(base.getReactItem((byte) 0)).thenReturn(new Pair<>(finalPiece, 1));
         try (var generation = mockStatic(BotGeneration.class);
              var executors = mockStatic(ExecutorServiceManager.class);
              var movement = mockStatic(GCMovement.class);
@@ -1934,8 +1957,9 @@ class PqStageTransitionTest {
             }
             actions.when(() -> PqActions.findReactorOffering(papa, trigger, seedId, 1)).thenCallRealMethod();
             actions.when(() -> PqActions.countItem(any(Character.class), anyInt())).thenCallRealMethod();
-            actions.when(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece}))
-                    .thenReturn(PqActions.LootBeat.NONE);
+            actions.when(() -> PqActions.readEimInt(any(Character.class), anyString(), anyInt()))
+                    .thenAnswer(call -> instance.getIntProperty(call.getArgument(1)));
+            actions.when(() -> PqActions.collectReactorLoot(teammate, prizeLoot)).thenReturn(PqActions.LootBeat.NONE);
             OPQBot bot = new OPQBot(member);
             OPQBot plantingBot = new OPQBot(teammate);
             bot.setRunning(true);
@@ -1961,44 +1985,75 @@ class PqStageTransitionTest {
                 bot.updateState();
                 plantingBot.updateState();
                 actions.verify(() -> PqActions.workActiveReactors(member, papa, springId), never());
-                int expectedSwings = planting == PapaPlanting.BOT ? 1 : 0;
-                actions.verify(() -> PqActions.workActiveReactors(teammate, papa, springId), times(expectedSwings));
+                boolean botPlanted = planting == PapaPlanting.BOT;
+                int ownerActions = botPlanted ? 1 : 0;
+                actions.verify(() -> PqActions.workActiveReactors(teammate, papa, springId), times(ownerActions));
                 actions.when(() -> PqActions.reactorBeatArmed(any(Character.class))).thenReturn(true);
                 bot.grindTick();
                 plantingBot.grindTick();
                 actions.verify(() -> PqActions.workReactorOnBeat(member), never());
-                actions.verify(() -> PqActions.workReactorOnBeat(teammate), times(expectedSwings));
+                actions.verify(() -> PqActions.workReactorOnBeat(teammate), times(ownerActions));
 
                 when(teammate.getEventInstance()).thenReturn(null); // unregistered before being warped out
                 plantingBot.grindTick();
                 bot.updateState();
-                actions.verify(() -> PqActions.workReactorOnBeat(teammate), times(expectedSwings));
+                actions.verify(() -> PqActions.workReactorOnBeat(teammate), times(ownerActions));
                 actions.verify(() -> PqActions.workActiveReactors(member, papa, springId), never());
 
                 when(instance.getIntProperty("statusStg7")).thenReturn(1);
                 actions.when(() -> PqActions.reactorBeatArmed(any(Character.class))).thenReturn(false);
                 bot.updateState();
-                actions.verify(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece}));
-                actions.verify(() -> PqActions.walkToPortal(member, exit), never());
+                plantingBot.updateState();
+                actions.verify(() -> PqActions.collectReactorLoot(any(Character.class), eq(prizeLoot)), never());
+                when(teammate.getEventInstance()).thenReturn(instance);
 
-                if (leaderCollects) {
-                    when(leader.getItemQuantity(finalPiece, false)).thenReturn(1);
-                } else {
-                    actions.when(() -> PqActions.collectReactorLoot(member, new int[]{finalPiece})).thenAnswer(call -> {
-                        when(member.getItemQuantity(finalPiece, false)).thenReturn(1);
+                if (botPlanted) {
+                    assertTrue(plantingBot.status().apply(Disease.STUN, mock(MobSkill.class)));
+                    plantingBot.updateState();
+                    bot.updateState();
+                    actions.verify(() -> PqActions.collectReactorLoot(any(Character.class), eq(prizeLoot)), never());
+                    plantingBot.status().clearAll();
+                }
+
+                Character prizeOwner = botPlanted ? teammate : leader;
+                MapItem prize = new MapItem(new Item(finalPiece, (short) 0, (short) 1), new Point(),
+                        spring, prizeOwner, prizeOwner.getClient(), (byte) 2, false);
+                assertFalse(DropCommands.botCanLoot(member, prize));
+                assertEquals(botPlanted, DropCommands.botCanLoot(teammate, prize));
+                bot.updateState();
+                plantingBot.updateState();
+                actions.verify(() -> PqActions.collectReactorLoot(member, prizeLoot), never());
+                actions.verify(() -> PqActions.collectReactorLoot(teammate, prizeLoot), times(ownerActions));
+                actions.verify(() -> PqActions.walkToPortal(any(Character.class), eq(exit)), never());
+
+                if (botPlanted) {
+                    actions.when(() -> PqActions.collectReactorLoot(teammate, prizeLoot)).thenAnswer(call -> {
+                        when(teammate.getItemQuantity(finalPiece, false)).thenReturn(1);
                         return PqActions.LootBeat.PICKED_UP;
                     });
-                    bot.updateState();
+                    plantingBot.updateState();
+                    actions.when(() -> PqActions.walkToPortal(teammate, exit)).thenReturn(true);
+                    doAnswer(call -> {
+                        place(member, tower);
+                        place(teammate, tower);
+                        return null;
+                    }).when(instance).warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+                    plantingBot.updateState();
+                    actions.verify(() -> PqActions.walkToPortal(teammate, exit));
+                } else {
+                    place(member, tower); // the player took the garden portal
+                    place(teammate, tower);
                 }
-                bot.updateState();
-                actions.verify(() -> PqActions.walkToPortal(member, exit));
-                verify(instance, never()).warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+                verify(instance, times(ownerActions)).warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
+                assertSame(tower, teammate.getMap());
 
-                actions.when(() -> PqActions.walkToPortal(member, exit)).thenReturn(true);
+                // Even a different bot already holding the item cannot submit it.
+                when(member.getItemQuantity(finalPiece, false)).thenReturn(1);
                 bot.updateState();
-                verify(instance, times(leaderCollects ? 0 : 1))
-                        .warpEventTeam(OrbisPqData.STAGE_PAPA, OrbisPqData.TOWER_MAP);
-                actions.verify(() -> PqActions.enterPortal(member, exit), never());
+                plantingBot.updateState();
+                actions.verify(() -> PqActions.feedReactorStep(eq(member), eq(base), eq(finalPiece), any(Point.class)), never());
+                actions.verify(() -> PqActions.feedReactorStep(eq(teammate), eq(base), eq(finalPiece), any(Point.class)),
+                        times(ownerActions));
             } finally {
                 bot.stopScheduledTask();
                 plantingBot.stopScheduledTask();

@@ -885,11 +885,11 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
 
         if (stage == OrbisStages.SCARS_STAGE || stage == OrbisStages.STATUE_STAGE) {
-            if (bot.getMapId() != OrbisPqData.TOWER_MAP) {
+            if (map.getId() != OrbisPqData.TOWER_MAP) {
                 walkToTower();
                 return;
             }
-            OrbisStages.fitStatuePieces(bot, stage == OrbisStages.STATUE_STAGE);
+            OrbisStages.fitStatuePieces(bot, map, stage == OrbisStages.STATUE_STAGE);
             return;
         }
         // Eak warps the team into Papa Pixie's room from the tower.
@@ -953,19 +953,20 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
         upwardPassage.stopWalking(bot);
         PqActions.stopHunting(bot);
-        if (PqActions.reactorBeatArmed(bot)) return;
-        var loot = PqActions.collectReactorLoot(bot, prize.loot);
-        if (loot != PqActions.LootBeat.NONE) {
-            requestTickWithin(loot == PqActions.LootBeat.PICKED_UP ? 0 : GrindTickRegistry.TICK_MS);
-            return;
-        }
-        if (prize.reactorId < 0) return;
+        if (PqActions.reactorBeatArmed(bot) || collectStatuePrize(bot, prize.loot) || prize.reactorId < 0) return;
         Reactor reactor = map.getReactorById(prize.reactorId);
         if (PqActions.isStrikeable(reactor)
                 && PqActions.approachReactor(bot, map, reactor.getObjectId(), true, true) == PqActions.Approach.STUCK
                 && bot.getMap() == map) {
             PqActions.deferReactorApproach(bot, reactor.getObjectId());
         }
+    }
+
+    private boolean collectStatuePrize(Character bot, int[] lootIds) {
+        var loot = PqActions.collectReactorLoot(bot, lootIds);
+        if (loot == PqActions.LootBeat.NONE) return false;
+        requestTickWithin(loot == PqActions.LootBeat.PICKED_UP ? 0 : GrindTickRegistry.TICK_MS);
+        return true;
     }
 
     private void workPapaRoom(Character bot, MapleMap room) {
@@ -977,28 +978,29 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
         PqActions.stopObsoleteReactorFeed(bot, room, NO_OFFERINGS);
+        if (!OrbisStages.isPapaPlanter(bot, instance) || bot.getHp() <= 0 || status().isFrozen()) {
+            stopRoomWork();
+            return;
+        }
         if (!cleared) {
-            if (OrbisStages.isPapaPlanter(bot, instance)) {
-                PqActions.stopPartyLoot(bot);
-                PqActions.stopHunting(bot);
-                if (!PqActions.reactorBeatArmed(bot)) {
-                    PqActions.workActiveReactors(bot, room, OrbisPqData.PAPA_SPRING_REACTOR);
-                }
-            } else {
-                stopRoomWork();
+            PqActions.stopPartyLoot(bot);
+            PqActions.stopHunting(bot);
+            if (!PqActions.reactorBeatArmed(bot)) {
+                PqActions.workActiveReactors(bot, room, OrbisPqData.PAPA_SPRING_REACTOR);
             }
             return;
         }
         int itemId = OrbisPqData.STATUE_PIECE_8;
-        boolean carrying = PqActions.countItem(bot, itemId) > 0;
-        if (!carrying && !OrbisStages.PAPA_PRIZE.heldByTeam(instance)) {
-            workStatuePrize(room, OrbisStages.PAPA_PRIZE);
+        if (PqActions.countItem(bot, itemId) == 0) {
+            PqActions.armReactorBeat(bot, -1);
+            PqActions.stopHunting(bot);
+            collectStatuePrize(bot, OrbisStages.PAPA_PRIZE_LOOT);
             return;
         }
 
         stopRoomWork();
         var door = room.getPortal("in00");
-        if (door != null && PqActions.walkToPortal(bot, door) && carrying && bot.getMap() == room
+        if (door != null && PqActions.walkToPortal(bot, door) && bot.getMap() == room
                 && bot.getEventInstance() == instance && PqActions.countItem(bot, itemId) > 0) {
             // The script only lets the leader bring the party through. A bot with the same
             // piece can take the garden exit too, without leaving the players behind.

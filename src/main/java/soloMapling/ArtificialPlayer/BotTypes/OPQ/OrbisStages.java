@@ -116,10 +116,6 @@ public final class OrbisStages {
             new StatuePrize(4, OrbisPqData.STAGE_SEALED, OrbisPqData.SEALED_STONE_REACTOR, 4001047, 2008002),
             new StatuePrize(6, OrbisPqData.STAGE_UP, OrbisPqData.LEVER_STONE_REACTOR, 4001049, 2008001));
 
-    // The planter strikes the spring; the room only assigns collection after it breaks.
-    static final StatuePrize PAPA_PRIZE = new StatuePrize(7, OrbisPqData.STAGE_PAPA, -1,
-            OrbisPqData.STATUE_PIECE_8, OrbisPqData.STATUE_BASE_REACTOR);
-
     static final class StatuePrize {
         final int stage;
         final int mapId;
@@ -253,6 +249,7 @@ public final class OrbisStages {
     // Stage 7 - assemble the statue in the tower, then settle Papa Pixie's room
     // =========================================================================
 
+    static final int[] PAPA_PRIZE_LOOT = {OrbisPqData.STATUE_PIECE_8};
     private static final String PAPA_SPRING_SEED = "solomapling.opq.papaSpringSeed";
 
     enum PapaPhase {
@@ -327,10 +324,11 @@ public final class OrbisStages {
         }
     }
 
-    static boolean isPapaPlanter(Character bot, EventInstanceManager instance) {
-        if (bot.getEventInstance() != instance
+    /** The consumed seed identifies the same character in the garden and at the statue base. */
+    public static boolean isPapaPlanter(Character bot, EventInstanceManager instance) {
+        if (instance == null || bot.getEventInstance() != instance
                 || !(instance.getObjectProperty(PAPA_SPRING_SEED) instanceof MapItem seed)
-                || seed.getDropper() != bot) {
+                || !(seed.getDropper() instanceof Character planter) || planter.getId() != bot.getId()) {
             return false;
         }
         seed.lockItem();
@@ -372,9 +370,10 @@ public final class OrbisStages {
 
     private static final int DROP_FLOOR_LOOKUP_OFFSET_PX = 85;
 
-    /** Fit what the bot is carrying first, then recover a misplaced piece the leader dropped. */
-    static void fitStatuePieces(Character bot, boolean finalPiece) {
-        var tower = bot.getMap();
+    /** Fit carried pieces first; recover misplaced pieces from the leader or the final piece's planter. */
+    static void fitStatuePieces(Character bot, MapleMap tower, boolean finalPiece) {
+        var instance = tower.getEventInstance();
+        if (bot.getMap() != tower || (finalPiece && !isPapaPlanter(bot, instance))) return;
         int first = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_FIRST;
         int last = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_LAST;
         var missing = new HashMap<Integer, Point>();
@@ -393,10 +392,9 @@ public final class OrbisStages {
             } else if (PqActions.feedReactorStep(bot, reactor, itemId, origin)
                     == PqActions.FeedResult.WORKING) return;
         }
-        if (missing.isEmpty() || bot.getMap() != tower || carriesStatuePiece(bot)) return;
-        var instance = tower.getEventInstance();
-        Character leader = instance == null ? null : instance.getLeader();
-        if (leader != null && PqActions.collectMisplacedOfferings(bot, missing, leader)
+        if (missing.isEmpty() || bot.getMap() != tower || (!finalPiece && carriesStatuePiece(bot))) return;
+        Character dropper = finalPiece ? bot : (instance == null ? null : instance.getLeader());
+        if (dropper != null && PqActions.collectMisplacedOfferings(bot, missing, dropper)
                 == PqActions.LootBeat.PICKED_UP) {
             SocialCommands.BotSpeak(bot, BotMessages.get("opq.statue_piece_recovered"));
         }

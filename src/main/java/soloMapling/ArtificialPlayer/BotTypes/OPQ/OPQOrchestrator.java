@@ -161,7 +161,6 @@ public class OPQOrchestrator {
         Character chr = bot.getChr();
         MapleMap map = chr.getMap();
         if (map == null || map.getEventInstance() != key.instance() || !participates(bot)
-                || (prize == OrbisStages.PAPA_PRIZE && map.getId() != prize.mapId)
                 || bot.getState() == BotSM.BotState.PAUSE || bot.status().isFrozen()
                 || OrbisStages.carriesStatuePiece(chr)) {
             return false;
