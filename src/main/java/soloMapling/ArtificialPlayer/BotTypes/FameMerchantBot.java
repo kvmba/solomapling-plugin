@@ -37,7 +37,7 @@ public final class FameMerchantBot extends TownWandererBot {
     private long tradeDeadline;
 
     public FameMerchantBot(Character character) {
-        this(character, ThreadLocalRandom.current().nextInt(10, 26) * 10_000, Clock.systemUTC());
+        this(character, ThreadLocalRandom.current().nextInt(10, 16) * 10_000, Clock.systemUTC());
     }
 
     FameMerchantBot(Character character, int price, Clock clock) {
