@@ -63,6 +63,7 @@ import static soloMapling.DebugUtilities.debugprint;
 public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private static final int[] CLOUD_LOOT = {OPQConstants.CLOUD_PIECE};
+    private static final int[] NO_OFFERINGS = {};
     private static final long CLOUD_DROP_SETTLE_MS = 400;
     private static final long CLOUD_REDROP_DELAY_MS = 2_000;
     private static final Set<Reactor> PENDING_CLOUD_REDROPS = ConcurrentHashMap.newKeySet();
@@ -143,8 +144,10 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
         OPQOrchestrator run = orchestrator;
-        if (opqBotState == OPQBotState.MIDDLE_STAGE && run != null
-                && run.ownsStatuePrizeBeat(this, room, instance) && PqActions.reactorBeatArmed(bot)) {
+        if (opqBotState == OPQBotState.MIDDLE_STAGE && PqActions.reactorBeatArmed(bot)
+                && (mapId == OrbisPqData.STAGE_PAPA
+                ? instance.getIntProperty("statusStg7") != 1 && OrbisStages.isPapaPlanter(bot, instance)
+                : run != null && run.ownsStatuePrizeBeat(this, room, instance))) {
             sweepAssignedReactor(bot);
             return;
         }
@@ -967,20 +970,29 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private void workPapaRoom(Character bot, MapleMap room) {
         var instance = room.getEventInstance();
-        if (instance == null) return;
-        var prize = OrbisStages.PAPA_PRIZE;
-        if (instance.getIntProperty("statusStg7") != 1) {
-            if (OrbisStages.papaSpringPlanted(room)) {
-                workStatuePrize(room, prize);
+        if (instance == null || bot.getMap() != room) return;
+        boolean cleared = instance.getIntProperty("statusStg7") == 1;
+        if (!cleared && !OrbisStages.papaSpringPlanted(room)) {
+            OrbisStages.feedPapaReactors(bot, room, instance);
+            return;
+        }
+        PqActions.stopObsoleteReactorFeed(bot, room, NO_OFFERINGS);
+        if (!cleared) {
+            if (OrbisStages.isPapaPlanter(bot, instance)) {
+                PqActions.stopPartyLoot(bot);
+                PqActions.stopHunting(bot);
+                if (!PqActions.reactorBeatArmed(bot)) {
+                    PqActions.workActiveReactors(bot, room, OrbisPqData.PAPA_SPRING_REACTOR);
+                }
             } else {
-                OrbisStages.feedPapaReactors(bot);
+                stopRoomWork();
             }
             return;
         }
         int itemId = OrbisPqData.STATUE_PIECE_8;
         boolean carrying = PqActions.countItem(bot, itemId) > 0;
-        if (!carrying && !prize.heldByTeam(instance)) {
-            workStatuePrize(room, prize);
+        if (!carrying && !OrbisStages.PAPA_PRIZE.heldByTeam(instance)) {
+            workStatuePrize(room, OrbisStages.PAPA_PRIZE);
             return;
         }
 

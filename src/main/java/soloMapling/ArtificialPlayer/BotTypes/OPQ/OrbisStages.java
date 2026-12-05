@@ -116,8 +116,8 @@ public final class OrbisStages {
             new StatuePrize(4, OrbisPqData.STAGE_SEALED, OrbisPqData.SEALED_STONE_REACTOR, 4001047, 2008002),
             new StatuePrize(6, OrbisPqData.STAGE_UP, OrbisPqData.LEVER_STONE_REACTOR, 4001049, 2008001));
 
-    // The spring has to be hit before it marks stage 7 clear, so its room drives this prize directly.
-    static final StatuePrize PAPA_PRIZE = new StatuePrize(7, OrbisPqData.STAGE_PAPA, OrbisPqData.PAPA_SPRING_REACTOR,
+    // The planter strikes the spring; the room only assigns collection after it breaks.
+    static final StatuePrize PAPA_PRIZE = new StatuePrize(7, OrbisPqData.STAGE_PAPA, -1,
             OrbisPqData.STATUE_PIECE_8, OrbisPqData.STATUE_BASE_REACTOR);
 
     static final class StatuePrize {
@@ -253,6 +253,8 @@ public final class OrbisStages {
     // Stage 7 - assemble the statue in the tower, then settle Papa Pixie's room
     // =========================================================================
 
+    private static final String PAPA_SPRING_SEED = "solomapling.opq.papaSpringSeed";
+
     enum PapaPhase {
         POTS(OrbisPqData.PAPA_MEDAL, OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED),
         TRAP(OrbisPqData.PAPA_TRAP_ITEM, OrbisPqData.PAPA_SEED),
@@ -285,25 +287,58 @@ public final class OrbisStages {
     /**
      * Feed Papa Pixie's item-triggered reactors; the combat sweep supplies their items.
      *
-     * <p>Every reactor here is {@code type 100}: it fires only when the item it wants is DROPPED
-     * inside its box (hitting one does nothing). Feeding a pot ({@code 2001000/2001001}) its medal
+     * <p>The reactors start at {@code type 100} and need the matching item dropped inside
+     * their box. Feeding a pot ({@code 2001000/2001001}) its medal
      * {@code 4001053} makes the room's mobs appear; those mobs drop the medal the pots take, and
      * the darker one drops {@code 4001074} that the traps ({@code 2001016}) take. Feeding a trap a
      * {@code 4001074} ends the room and brings Papa Pixie ({@code 9300039}) out; he drops the Root
-     * of Life ({@code 4001054}), and the spring ({@code 2002003}) takes that and is what sets
-     * {@code statusStg7}.
+     * of Life ({@code 4001054}). Feeding the spring ({@code 2002003}) grows the grass;
+     * breaking it sets {@code statusStg7}.
      *
      * <p>This is the honest limit of a non-leader bot here: the mobs drop each item on whoever
      * kills them, so the bot loots its own share and feeds the reactors exactly as a player does.
      * If another member carries the item, the helper's copy is what the flag needs; the loop just
      * keeps working the room until the flag moves.
      */
-    static void feedPapaReactors(Character bot) {
-        PapaPhase phase = papaPhase(bot.getMap());
-        if (phase == PapaPhase.BOSS || feedReactor(bot, OrbisPqData.PAPA_SPRING_REACTOR, OrbisPqData.PAPA_SEED)) return;
+    static void feedPapaReactors(Character bot, MapleMap room, EventInstanceManager instance) {
+        if (bot.getMap() != room || bot.getEventInstance() != instance) return;
+        PapaPhase phase = papaPhase(room);
+        if (phase == PapaPhase.BOSS || feedPapaSpring(bot, room, instance)) return;
         if (phase == PapaPhase.SPRING || feedReactor(bot, OrbisPqData.PAPA_TRAP, OrbisPqData.PAPA_TRAP_ITEM)) return;
         if (phase == PapaPhase.POTS && !feedReactor(bot, OrbisPqData.PAPA_POT, OrbisPqData.PAPA_MEDAL)) {
             feedReactor(bot, OrbisPqData.PAPA_POT_ALT, OrbisPqData.PAPA_MEDAL);
+        }
+    }
+
+    private static boolean feedPapaSpring(Character bot, MapleMap room, EventInstanceManager instance) {
+        Reactor spring = room.getReactorById(OrbisPqData.PAPA_SPRING_REACTOR);
+        if (spring == null) return false;
+        boolean feeding = PqActions.feedReactorStep(bot, spring, OrbisPqData.PAPA_SEED, null)
+                == PqActions.FeedResult.WORKING;
+        // Read the offering under the same lock the host uses to consume it and grow the grass.
+        spring.hitLockReactor();
+        try {
+            if (spring.getState() > 0) return true;
+            MapItem seed = PqActions.findReactorOffering(room, spring.getArea(), OrbisPqData.PAPA_SEED, 1);
+            instance.setObjectProperty(PAPA_SPRING_SEED, seed);
+            return feeding || seed != null;
+        } finally {
+            spring.hitUnlockReactor();
+        }
+    }
+
+    static boolean isPapaPlanter(Character bot, EventInstanceManager instance) {
+        if (bot.getEventInstance() != instance
+                || !(instance.getObjectProperty(PAPA_SPRING_SEED) instanceof MapItem seed)
+                || seed.getDropper() != bot) {
+            return false;
+        }
+        seed.lockItem();
+        try {
+            // A bot's offered stack starts at slot zero. A normal pickup assigns an inventory slot.
+            return seed.isPickedUp() && seed.getItem().getPosition() == 0;
+        } finally {
+            seed.unlockItem();
         }
     }
 

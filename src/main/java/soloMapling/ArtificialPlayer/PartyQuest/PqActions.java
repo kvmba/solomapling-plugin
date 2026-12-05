@@ -7,6 +7,7 @@ import org.gms.server.life.Monster;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
+import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Reactor;
@@ -724,9 +725,14 @@ public final class PqActions {
 
     /** Choose a breakable copy; the fast sweep owns every swing. */
     public static boolean workActiveReactors(Character bot, int... dataIds) {
-        MapleMap map = bot.getMap();
+        return workActiveReactors(bot, bot.getMap(), dataIds);
+    }
+
+    /** Keep reactor work tied to the room where the caller checked its stage rules. */
+    public static boolean workActiveReactors(Character bot, MapleMap map, int... dataIds) {
         SeekState control = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         synchronized (control) {
+            if (bot.getMap() != map) return false;
             ReactorWork work = reactorWork(control, map);
             Reactor current = work.target < 0 ? null : map.getReactorByOid(work.target);
             if (isStrikeable(current)) {
@@ -1113,18 +1119,7 @@ public final class PqActions {
             var required = reactor.getReactItem(reactor.getEventState());
             if (required == null || required.getLeft() != itemId) return FeedResult.NO_ACTION;
             Rectangle area = reactor.getArea();
-            for (MapObject object : map.getMapObjectsInRect(area,
-                    List.of(org.gms.server.maps.MapObjectType.ITEM))) {
-                MapItem drop = (MapItem) object;
-                drop.lockItem();
-                try {
-                    var item = drop.getItem();
-                    if (!drop.isPickedUp() && item != null && item.getItemId() == itemId
-                            && item.getQuantity() == required.getRight()) return FeedResult.WORKING;
-                } finally {
-                    drop.unlockItem();
-                }
-            }
+            if (findReactorOffering(map, area, itemId, required.getRight()) != null) return FeedResult.WORKING;
             if (countItem(bot, itemId) < required.getRight()) return FeedResult.NO_ACTION;
             Point at = dropOrigin == null ? reactor.getPosition() : dropOrigin;
             Approach approach;
@@ -1142,6 +1137,22 @@ public final class PqActions {
                         ? FeedResult.NO_ACTION : FeedResult.WORKING;
             };
         }
+    }
+
+    /** Find a floor stack that matches the reactor's item trigger. */
+    public static MapItem findReactorOffering(MapleMap map, Rectangle area, int itemId, int quantity) {
+        for (MapObject object : map.getMapObjectsInRect(area, List.of(MapObjectType.ITEM))) {
+            MapItem drop = (MapItem) object;
+            drop.lockItem();
+            try {
+                var item = drop.getItem();
+                if (!drop.isPickedUp() && item != null && item.getItemId() == itemId
+                        && item.getQuantity() == quantity) return drop;
+            } finally {
+                drop.unlockItem();
+            }
+        }
+        return null;
     }
 
     /** How many of an item the bot is carrying. */
