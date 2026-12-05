@@ -193,9 +193,7 @@ final class BotContactDamage {
                 nearby = mob;
                 if (isMobTouchingBot(entry, bot, mob)) {
                     diagnose(bot, mob, "CONTACT", getBotTouchBounds(entry, bot));
-                    // A mob in touch range may also land a debuff (stun/seal/slow/weaken/darkness/poison).
-                    // Its WZ skills are rolled here; the bot's headless client can never trigger the
-                    // engine's own mob-skill path, so the plugin drives it - see BotDebuffApplier.
+                    // A mob without an active controller can still land a debuff on contact.
                     BotDebuffApplier.consider(bot, mob);
                     // A charged brawler (Energy Charge) retaliates on contact: the mob takes a real
                     // hit. The zone is the same one that just touched the bot, so no second scan.

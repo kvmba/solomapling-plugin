@@ -15,12 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Decides, per bot tick, whether a nearby hostile mob lands a disease on the bot, and if so applies it
  * through {@link BotDebuffState}.
  *
- * Why the plugin, not the engine: the engine only fires a mob skill / disease when the mob's controller
- * client sends MOVE_LIFE / TAKE_DAMAGE. A bot is excluded from mob control
- * (Monster.getNextControllerCandidate) and its headless client sends nothing, so no disease ever
- * reaches it. This class re-derives that trigger from the mob's own skill list, using the engine's WZ
- * data (Monster.getSkills / MobSkillFactory) and its own hit roll, then hands the effect to the bot's
- * BotDebuffState.
+ * Contact rolls are a fallback for mobs without an active client controller. The host's area
+ * skills already target bots in range, and {@link BotDebuffState} adopts those diseases. Rolling
+ * again on contact would give every bot its own cast, bypassing the mob's cooldown.
  *
  * Only the diseases a bot visibly reacts to are considered (STUN / SEDUCE / SEAL / SLOW / WEAKEN /
  * DARKNESS / POISON) - the same set the engine's MobSkill.applyEffect turns into a Character disease.
@@ -49,6 +46,10 @@ public final class BotDebuffApplier {
      */
     public static void consider(Character bot, Monster mob) {
         if (bot == null || mob == null || !mob.hasAnySkill()) {
+            return;
+        }
+        Character controller = mob.getController();
+        if (controller != null && controller.isLoggedInWorld() && controller.getMap() == mob.getMap()) {
             return;
         }
         BotDebuffState state = BotDebuffState.of(bot);

@@ -5,17 +5,26 @@ import org.gms.client.Disease;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
+import org.gms.net.packet.Packet;
 import org.gms.property.ServiceProperty;
 import org.gms.server.life.MobSkill;
+import org.gms.server.life.MobSkillFactory;
+import org.gms.server.life.MobSkillId;
+import org.gms.server.life.MobSkillType;
+import org.gms.server.life.Monster;
+import org.gms.server.maps.MapleMap;
 import org.gms.service.ConfigService;
 import org.gms.util.Pair;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -112,6 +122,55 @@ class BotDebuffStateHostAdoptionTest {
         s.tickAt(1_000_000L);
 
         assertTrue(s.moveFactor() < 1.0, "the enemy's Slow must slow the bot down");
+    }
+
+    @Test
+    void aControlledPapaPixieDoesNotRecastSlowForEachBotItTouches() {
+        MapleMap map = mock(MapleMap.class);
+        Character controller = mock(Character.class);
+        when(controller.isLoggedInWorld()).thenReturn(true);
+        when(controller.getMap()).thenReturn(map);
+        Character first = bot();
+        Character second = bot();
+        when(first.getId()).thenReturn(-1);
+        when(second.getId()).thenReturn(-2);
+        when(first.getMap()).thenReturn(map);
+        when(second.getMap()).thenReturn(map);
+        BotDebuffState firstState = new BotDebuffState(first);
+        BotDebuffState secondState = new BotDebuffState(second);
+
+        Monster papa = mock(Monster.class);
+        MobSkillId slowId = new MobSkillId(MobSkillType.SLOW, 5);
+        MobSkill slow = mock(MobSkill.class);
+        when(slow.getId()).thenReturn(slowId);
+        when(slow.getCoolTime()).thenReturn(50_000L);
+        when(slow.makeChanceResult()).thenReturn(true);
+        when(papa.getMap()).thenReturn(map);
+        when(papa.getController()).thenReturn(controller);
+        when(papa.hasAnySkill()).thenReturn(true);
+        when(papa.getSkills()).thenReturn(Set.of(slowId));
+
+        try (var states = mockStatic(BotDebuffState.class);
+             var skills = mockStatic(MobSkillFactory.class);
+             var movement = mockStatic(GCMovement.class)) {
+            states.when(() -> BotDebuffState.of(first)).thenReturn(firstState);
+            states.when(() -> BotDebuffState.of(second)).thenReturn(secondState);
+            skills.when(() -> MobSkillFactory.getMobSkill(MobSkillType.SLOW, 5)).thenReturn(Optional.of(slow));
+            movement.when(() -> GCMovement.isMapObserved(map)).thenReturn(true);
+
+            BotDebuffApplier.consider(first, papa);
+            BotDebuffApplier.consider(second, papa);
+            verify(map, never()).broadcastMessage(any(Character.class), any(Packet.class), eq(false));
+
+            // The old controller can still be referenced while leaving the map.
+            when(controller.getMap()).thenReturn(mock(MapleMap.class));
+            BotDebuffApplier.consider(second, papa);
+            assertTrue(secondState.has(Disease.SLOW));
+            verify(map).broadcastMessage(eq(second), any(Packet.class), eq(false));
+        } finally {
+            BotDebuffApplier.clearBot(first.getId());
+            BotDebuffApplier.clearBot(second.getId());
+        }
     }
 
     @Test
