@@ -8,6 +8,8 @@ import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
+import org.gms.constants.id.ItemId;
+import org.gms.constants.id.MobId;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
@@ -2677,6 +2679,87 @@ class PqStageTransitionTest {
             new EllinPQBot(member).tickPartyQuest();
             actions.verify(() -> PqActions.walkThroughPortal(member, path));
             actions.verify(() -> PqActions.talkTo(member, 2133001, 0), never());
+        }
+    }
+
+    @Test
+    void ellinWaitsForSuppliesConsumesOnePerCaptureAndDeliversAtQuota() {
+        MapleMap frogs = room(EllinPqData.FROG_ROOM);
+        place(member, frogs);
+        place(leader, frogs);
+        when(member.getEventInstance()).thenReturn(instance);
+        Client client = mock(Client.class);
+        when(member.getClient()).thenReturn(client);
+        when(member.getInventory(InventoryType.USE)).thenReturn(mock(Inventory.class));
+        when(member.getPosition()).thenReturn(new Point());
+
+        Point target = new Point(25, 0);
+        Monster frog = mock(Monster.class);
+        when(frog.getObjectId()).thenReturn(42);
+        when(frog.getId()).thenReturn(MobId.POISON_FLOWER);
+        when(frog.isAlive()).thenReturn(true);
+        when(frog.getMaxHp()).thenReturn(1000);
+        when(frog.getHp()).thenReturn(200);
+        when(frog.getPosition()).thenReturn(target);
+        when(frogs.getAllMonsters()).thenReturn(List.of(frog));
+        when(frogs.getMonsterByOid(42)).thenReturn(frog);
+
+        int purifier = ItemId.EPQ_PURIFICATION_MARBLE;
+        int marble = ItemId.EPQ_MONSTER_MARBLE;
+        int npc = 2133001;
+        AtomicInteger supplies = new AtomicInteger();
+        AtomicInteger teamMarbles = new AtomicInteger(18);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            actions.when(() -> PqActions.countItem(member, purifier)).thenAnswer(call -> supplies.get());
+            actions.when(() -> PqActions.needsHuntForLeader(member, marble, 20))
+                    .thenAnswer(call -> teamMarbles.get() < 20);
+            actions.when(() -> PqActions.collectPartyQuestLoot(eq(member), any(int[].class)))
+                    .thenReturn(PqActions.LootBeat.NONE);
+            actions.when(() -> PqActions.walkTo(member, target)).thenReturn(true);
+            inventory.when(() -> InventoryManipulator.addById(client, marble, (short) 1))
+                    .thenReturn(false).thenAnswer(call -> {
+                        teamMarbles.incrementAndGet();
+                        return true;
+                    });
+            inventory.when(() -> InventoryManipulator.removeById(client, InventoryType.USE, purifier, 1, true, true))
+                    .thenAnswer(call -> {
+                        supplies.decrementAndGet();
+                        return null;
+                    });
+
+            PartyQuestBot bot = new EllinPQBot(member);
+            bot.tickPartyQuest();
+            assertFalse(bot.fightsOnSweep());
+            assertTrue(bot.wantsQuestLoot(purifier));
+            inventory.verifyNoInteractions();
+
+            supplies.set(1);
+            assertTrue(bot.fightsOnSweep());
+            assertFalse(bot.wantsQuestLoot(purifier));
+            bot.tickPartyQuest(); // no space for the captured monster marble
+            assertEquals(1, supplies.get());
+            verify(frogs, never()).killMonster(frog, null, false);
+            bot.tickPartyQuest();
+            assertEquals(0, supplies.get());
+            assertEquals(19, teamMarbles.get());
+            verify(frogs).killMonster(frog, null, false);
+
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, npc), times(2));
+            actions.verify(() -> PqActions.talkTo(member, npc), never());
+            actions.verify(() -> PqActions.talkTo(member, npc, 0), never());
+
+            teamMarbles.set(20);
+            supplies.set(1);
+            bot.tickPartyQuest();
+            assertFalse(bot.fightsOnSweep());
+            actions.verify(() -> PqActions.stopPartyLoot(member));
+            actions.verify(() -> PqActions.deliverAndWait(member, marble, npc));
+            actions.verify(() -> PqActions.collectPartyQuestLoot(eq(member), any(int[].class)), times(2));
+            assertEquals(1, supplies.get());
         }
     }
 

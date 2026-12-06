@@ -13,7 +13,6 @@ import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
-import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
 
 import java.awt.Point;
 
@@ -34,6 +33,7 @@ public class EllinPQBot extends PartyQuestBot {
     private static final int MAGIC_STONE = 4001163;
     private static final int MARBLES_REQUIRED = 20;
     private static final int[] POISON_LOOT = {EllinPqData.RAW_POISON, DILUTED_POISON};
+    private static final int[] PURIFIER_LOOT = {ItemId.EPQ_PURIFICATION_MARBLE};
     private static final int[] STONE_LOOT = {MAGIC_STONE};
 
     public EllinPQBot(Character character) {
@@ -96,6 +96,15 @@ public class EllinPQBot extends PartyQuestBot {
     }
 
     @Override
+    protected boolean wantsQuestLoot(int itemId) {
+        Character bot = getChr();
+        if (itemId == ItemId.EPQ_PURIFICATION_MARBLE && bot.getMapId() == EllinPqData.FROG_ROOM) {
+            return PqActions.countItem(bot, itemId) == 0;
+        }
+        return super.wantsQuestLoot(itemId);
+    }
+
+    @Override
     protected boolean workStage() {
         Character bot = getChr();
         MapleMap room = bot.getMap();
@@ -104,13 +113,7 @@ public class EllinPQBot extends PartyQuestBot {
             case 930000700 -> settleRewardRoom(MAZE_NPC);
             case EllinPqData.FOREST_MAP -> workForest(bot, room);
             case EllinPqData.MAZE_MAP -> workMaze(bot);
-            case EllinPqData.FROG_ROOM -> {
-                if (!PqActions.needsHuntForLeader(bot, ItemId.EPQ_MONSTER_MARBLE, MARBLES_REQUIRED)) {
-                    PqActions.deliverAndWait(bot, ItemId.EPQ_MONSTER_MARBLE, MAZE_NPC);
-                } else if (PqStageChat.isRoomSpeaker(this)) {
-                    workFrogRoom(bot);
-                }
-            }
+            case EllinPqData.FROG_ROOM -> workFrogRoom(bot, room);
             case STONE_MAP -> workStoneRoom(bot);
             case ALTAR_MAP -> {
                 if (altarCleared(room)) {
@@ -215,11 +218,24 @@ public class EllinPQBot extends PartyQuestBot {
         if (box >= 0) PqActions.approachReactor(bot, box, false, true);
     }
 
-    private static void workFrogRoom(Character bot) {
-        var instance = bot.getEventInstance();
-        if (instance == null) return;
-        int marble = ItemId.EPQ_MONSTER_MARBLE;
-        var room = bot.getMap();
+    private static boolean needsMonsterMarbles(Character bot) {
+        return PqActions.needsHuntForLeader(bot, ItemId.EPQ_MONSTER_MARBLE, MARBLES_REQUIRED);
+    }
+
+    private static void workFrogRoom(Character bot, MapleMap room) {
+        if (!needsMonsterMarbles(bot)) {
+            PqActions.stopPartyLoot(bot);
+            PqActions.deliverAndWait(bot, ItemId.EPQ_MONSTER_MARBLE, MAZE_NPC);
+            return;
+        }
+        int purifier = ItemId.EPQ_PURIFICATION_MARBLE;
+        if (PqActions.countItem(bot, purifier) == 0) {
+            PqActions.stopHunting(bot);
+            if (PqActions.collectPartyQuestLoot(bot, PURIFIER_LOOT) == PqActions.LootBeat.NONE) {
+                PqActions.waitNearStageNpc(bot, MAZE_NPC);
+            }
+            return;
+        }
         var position = bot.getPosition();
         Monster target = null;
         double nearest = Double.POSITIVE_INFINITY;
@@ -231,24 +247,20 @@ public class EllinPQBot extends PartyQuestBot {
                 nearest = distance;
             }
         }
-        if (target == null) return; // the combat sweep is still weakening the wave
-        int purifier = ItemId.EPQ_PURIFICATION_MARBLE;
-        if (PqActions.countItem(bot, purifier) == 0) {
-            // The first visit explains the job, the next prompt issues ten purifiers.
-            if (instance.gridCheck(bot) == 1) {
-                PqActions.talkTo(bot, MAZE_NPC);
-            } else {
-                PqActions.talkTo(bot, MAZE_NPC, 0);
-            }
-            return;
-        }
-        if (!PqActions.walkTo(bot, target.getPosition())) return;
+        if (target == null || !PqActions.walkTo(bot, target.getPosition())) return;
         target.lockMonster();
         try {
             if (bot.getMap() != room || room.getMonsterByOid(target.getObjectId()) != target
-                    || !EllinPqData.canPurify(target)
-                    || !InventoryManipulator.addById(bot.getClient(), marble, (short) 1)) return;
-            InventoryManipulator.removeById(bot.getClient(), InventoryType.USE, purifier, 1, true, true);
+                    || !EllinPqData.canPurify(target)) return;
+            var supplies = bot.getInventory(InventoryType.USE);
+            supplies.lockInventory();
+            try {
+                if (PqActions.countItem(bot, purifier) == 0
+                        || !InventoryManipulator.addById(bot.getClient(), ItemId.EPQ_MONSTER_MARBLE, (short) 1)) return;
+                InventoryManipulator.removeById(bot.getClient(), InventoryType.USE, purifier, 1, true, true);
+            } finally {
+                supplies.unlockInventory();
+            }
             room.broadcastMessage(PacketCreator.catchMonster(target.getObjectId(), purifier, (byte) 1));
             room.killMonster(target, null, false);
         } finally {
@@ -258,12 +270,15 @@ public class EllinPQBot extends PartyQuestBot {
 
     @Override
     protected boolean fightsOnSweep() {
-        MapleMap room = getChr().getMap();
+        Character bot = getChr();
+        MapleMap room = bot.getMap();
         return switch (room.getId()) {
             case EllinPqData.ENTRY_MAP, 930000700, EllinPqData.LAST_ROOM -> false;
             case EllinPqData.CLEARING_MAP -> room.getSpawnedMonstersOnMap() > 0;
             case EllinPqData.FOREST_MAP -> blockingSpine(room) != null;
-            case STONE_MAP -> PqActions.needsHuntForLeader(getChr(), MAGIC_STONE, 1);
+            case EllinPqData.FROG_ROOM -> PqActions.countItem(bot, ItemId.EPQ_PURIFICATION_MARBLE) > 0
+                    && needsMonsterMarbles(bot);
+            case STONE_MAP -> PqActions.needsHuntForLeader(bot, MAGIC_STONE, 1);
             case ALTAR_MAP -> !altarCleared(room);
             default -> true;
         };

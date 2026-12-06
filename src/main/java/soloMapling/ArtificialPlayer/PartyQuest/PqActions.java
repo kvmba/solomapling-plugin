@@ -12,6 +12,7 @@ import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Reactor;
 import org.gms.server.life.NPC;
+import org.gms.constants.id.ItemId;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
@@ -2125,6 +2126,14 @@ public final class PqActions {
 
     private static boolean canAccessFloorDrop(Character bot, MapItem drop, PartyDrops partyDrops) {
         if (partyDrops == PartyDrops.REACTORS && !(drop.getDropper() instanceof Reactor)) return false;
+        Item item = drop.getItem();
+        if (item != null && item.getItemId() == ItemId.EPQ_PURIFICATION_MARBLE
+                && bot.getMapId() == EllinPqData.FROG_ROOM) {
+            // Ellin's leader may hand out several purifiers in one ordinary player drop.
+            return item.getQuantity() > 0 && drop.isPlayerDrop()
+                    && drop.getDropper() instanceof Character source && source == partyLeader(bot) && !isBot(source)
+                    && !DropCommands.isPermanentOwnerLocked(drop) && DropCommands.botCanLoot(bot, drop);
+        }
         if (!isFloorLoot(drop) || !(DropCommands.botCanLoot(bot, drop)
                 || (!BotLogic.reservedQuestDrop(bot, drop) && isPartySourceDrop(bot, drop, partyDrops)))) return false;
         // A Chief Bandit's Pickpocket bags are bomb fuel, not loot: botCanLoot passes them (they

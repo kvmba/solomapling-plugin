@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.constants.id.ItemId;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
@@ -31,6 +33,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -148,6 +151,48 @@ class PqLootClaimTest {
             PqActions.lootSteppedOn(bot, new int[]{poison});
             verify(bot, never()).pickupItem(inPond);
             verify(bot).pickupItem(outside);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 7})
+    void ellinWalksToAndPicksUpOnlyTheHumanLeadersPurifierDrop(int quantity) {
+        when(room.getId()).thenReturn(EllinPqData.FROG_ROOM);
+        Character bot = botOn(FIRST_ID, 0);
+        Character captain = mock(Character.class);
+        when(captain.getId()).thenReturn(123);
+        PartyCharacter leader = member(captain);
+        when(leader.getPlayer()).thenReturn(captain);
+        when(party.getLeader()).thenReturn(leader);
+        Character other = mock(Character.class);
+        when(other.getId()).thenReturn(124);
+        int purifier = ItemId.EPQ_PURIFICATION_MARBLE;
+        Point at = new Point(180, 0);
+        MapItem supply = new MapItem(new Item(purifier, (short) 0, (short) quantity), at,
+                captain, captain, null, (byte) 2, true);
+        MapItem otherDrop = new MapItem(new Item(purifier, (short) 0, (short) 1), new Point(5, 0),
+                other, other, null, (byte) 2, true);
+        floor(supply, otherDrop);
+        AtomicInteger held = new AtomicInteger();
+        when(bot.getItemQuantity(purifier, false)).thenAnswer(call -> held.get());
+        doAnswer(call -> {
+            supply.setPickedUp(true);
+            held.addAndGet(quantity);
+            return null;
+        }).when(bot).pickupItem(supply);
+
+        try (var movement = mockStatic(GCMovement.class)) {
+            movement.when(() -> GCMovement.canPathTo(bot, at.x, at.y)).thenReturn(true);
+            int[] loot = {purifier};
+            assertEquals(PqActions.LootBeat.COLLECTING, PqActions.collectPartyQuestLoot(bot, loot));
+            movement.verify(() -> GCMovement.move(eq(bot), eq(at.x), eq(at.y), any(), any()));
+            verify(bot, never()).pickupItem(any());
+
+            when(bot.getPosition()).thenReturn(at);
+            assertEquals(PqActions.LootBeat.PICKED_UP, PqActions.collectPartyQuestLoot(bot, loot));
+            verify(bot).pickupItem(supply);
+            verify(bot, never()).pickupItem(otherDrop);
+            assertEquals(quantity, held.get());
         }
     }
 
