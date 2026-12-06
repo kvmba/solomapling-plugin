@@ -5,7 +5,9 @@ import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.constants.id.ItemId;
 import org.gms.server.life.Monster;
+import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
+import org.gms.server.maps.Reactor;
 import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -25,15 +27,13 @@ public class EllinPQBot extends PartyQuestBot {
 
     /** The NPC standing in the maze whose talk warps the team out of it. */
     private static final int MAZE_NPC = 2133001;
-    private static final int FOREST_MAP = 930000200;
     private static final int STONE_MAP = 930000500;
     private static final int ALTAR_MAP = 930000600;
     private static final int STONE_NPC = 2133004;
-    private static final int RAW_POISON = 4001161;
     private static final int DILUTED_POISON = 4001162;
     private static final int MAGIC_STONE = 4001163;
     private static final int MARBLES_REQUIRED = 20;
-    private static final int[] POISON_LOOT = {RAW_POISON, DILUTED_POISON};
+    private static final int[] POISON_LOOT = {EllinPqData.RAW_POISON, DILUTED_POISON};
     private static final int[] STONE_LOOT = {MAGIC_STONE};
 
     public EllinPQBot(Character character) {
@@ -80,7 +80,7 @@ public class EllinPQBot extends PartyQuestBot {
         return switch (mapId) {
             case EllinPqData.MAZE_MAP -> questName + ".maze";
             case EllinPqData.FROG_ROOM -> hasLiveQuestMonster() ? questName : null;
-            case FOREST_MAP -> PqActions.findReactorOid(getChr(), EllinPqData.SPINE_REACTOR) >= 0
+            case EllinPqData.FOREST_MAP -> blockingSpine(getChr().getMap()) != null
                     ? questName + ".forest" : null;
             default -> null;
         };
@@ -89,7 +89,7 @@ public class EllinPQBot extends PartyQuestBot {
     @Override
     protected int[] steppedOnLootIds() {
         return switch (getChr().getMapId()) {
-            case FOREST_MAP -> POISON_LOOT;
+            case EllinPqData.FOREST_MAP -> POISON_LOOT;
             case STONE_MAP -> STONE_LOOT;
             default -> super.steppedOnLootIds();
         };
@@ -98,10 +98,11 @@ public class EllinPQBot extends PartyQuestBot {
     @Override
     protected boolean workStage() {
         Character bot = getChr();
-        switch (bot.getMapId()) {
-            case EllinPqData.ENTRY_MAP -> PqActions.waitNearStageNpc(bot, MAZE_NPC);
+        MapleMap room = bot.getMap();
+        switch (room.getId()) {
+            case EllinPqData.ENTRY_MAP -> waitAtDoor(bot, room, "east00");
             case 930000700 -> settleRewardRoom(MAZE_NPC);
-            case FOREST_MAP -> workForest(bot);
+            case EllinPqData.FOREST_MAP -> workForest(bot, room);
             case EllinPqData.MAZE_MAP -> workMaze(bot);
             case EllinPqData.FROG_ROOM -> {
                 if (!PqActions.needsHuntForLeader(bot, ItemId.EPQ_MONSTER_MARBLE, MARBLES_REQUIRED)) {
@@ -112,17 +113,16 @@ public class EllinPQBot extends PartyQuestBot {
             }
             case STONE_MAP -> workStoneRoom(bot);
             case ALTAR_MAP -> {
-                var instance = bot.getEventInstance();
-                if (instance != null && instance.isEventCleared()) {
-                    settleRewardRoom(MAZE_NPC);
+                if (altarCleared(room)) {
+                    waitAtDoor(bot, room, "out00");
                 } else if (!feed(bot, 3001000, MAGIC_STONE)) {
                     PqActions.seekAndAttack(bot);
                 }
             }
             case EllinPqData.LAST_ROOM -> settleExitPortal("east00");
             default -> {
-                if (bot.getMap().getMonsters().isEmpty()) {
-                    PqActions.waitNearStageNpc(bot, MAZE_NPC);
+                if (room.getMonsters().isEmpty()) {
+                    waitAtDoor(bot, room, "east00");
                 } else {
                     PqActions.seekAndAttack(bot);
                 }
@@ -131,14 +131,37 @@ public class EllinPQBot extends PartyQuestBot {
         return false;
     }
 
-    private static void workForest(Character bot) {
-        if (PqActions.findReactorOid(bot, EllinPqData.SPINE_REACTOR) < 0) {
-            PqActions.waitNearStageNpc(bot, MAZE_NPC);
-        } else if (!feed(bot, EllinPqData.SPINE_REACTOR, DILUTED_POISON)
-                && !feed(bot, 3002000, RAW_POISON)) {
-            PqActions.seekAndAttack(bot, false, POISON_LOOT);
-            PqActions.loot(bot, bot.getPosition(), 1_200, POISON_LOOT);
+    private static void waitAtDoor(Character bot, MapleMap room, String name) {
+        Portal door = room.getPortal(name);
+        if (door != null) {
+            PqActions.stopHunting(bot);
+            PqActions.waitAtPuzzlePost(bot, GCMovement.portalApproachPoint(room, door));
         }
+    }
+
+    private static Reactor blockingSpine(MapleMap room) {
+        Reactor spine = room.getReactorByName(EllinPqData.SPINE_NAME);
+        return spine != null && spine.getState() < 4 ? spine : null;
+    }
+
+    private static boolean altarCleared(MapleMap room) {
+        var instance = room.getEventInstance();
+        return instance != null && instance.isEventCleared();
+    }
+
+    private static void workForest(Character bot, MapleMap room) {
+        Reactor spine = blockingSpine(room);
+        if (spine == null) {
+            waitAtDoor(bot, room, "east00");
+            return;
+        }
+        if (PqActions.feedReactor(bot, spine.getObjectId(), DILUTED_POISON)) return;
+        Reactor pond = room.getReactorById(EllinPqData.POND_REACTOR);
+        // The pond's artwork is below the walkable floor. Approach the offering's actual landing.
+        if (pond != null && PqActions.feedReactorStep(bot, pond, EllinPqData.RAW_POISON, pond.getPosition())
+                == PqActions.FeedResult.WORKING) return;
+        PqActions.seekAndAttack(bot, false, POISON_LOOT);
+        PqActions.loot(bot, bot.getPosition(), 1_200, POISON_LOOT);
     }
 
     private static boolean feed(Character bot, int reactorId, int itemId) {
@@ -235,10 +258,13 @@ public class EllinPQBot extends PartyQuestBot {
 
     @Override
     protected boolean fightsOnSweep() {
-        return switch (getChr().getMapId()) {
-            case 930000700, EllinPqData.LAST_ROOM -> false;
-            case FOREST_MAP -> PqActions.findReactorOid(getChr(), EllinPqData.SPINE_REACTOR) >= 0;
+        MapleMap room = getChr().getMap();
+        return switch (room.getId()) {
+            case EllinPqData.ENTRY_MAP, 930000700, EllinPqData.LAST_ROOM -> false;
+            case EllinPqData.CLEARING_MAP -> room.getSpawnedMonstersOnMap() > 0;
+            case EllinPqData.FOREST_MAP -> blockingSpine(room) != null;
             case STONE_MAP -> PqActions.needsHuntForLeader(getChr(), MAGIC_STONE, 1);
+            case ALTAR_MAP -> !altarCleared(room);
             default -> true;
         };
     }

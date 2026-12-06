@@ -51,6 +51,7 @@ import soloMapling.ArtificialPlayer.BotTypes.BossRush.BossRushPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Horntail.HorntailPQBot;
@@ -2549,21 +2550,86 @@ class PqStageTransitionTest {
     }
 
     @Test
-    void ellinFeedsTheFountainInsteadOfHittingAnItemTriggeredSpine() {
-        MapleMap forest = room(930000200);
+    void ellinOffersRawPoisonFromThePondsDropLanding() {
+        MapleMap forest = room(EllinPqData.FOREST_MAP);
         place(member, forest);
         place(leader, forest);
+        Point pondPosition = new Point(1057, 188);
+        Point floor = new Point(1057, 150);
+        when(member.getPosition()).thenReturn(floor);
+        int poison = EllinPqData.RAW_POISON;
+        when(member.getItemQuantity(poison, false)).thenReturn(1);
+        Reactor spine = mock(Reactor.class);
+        when(spine.getId()).thenReturn(EllinPqData.SPINE_REACTOR);
+        when(spine.isActive()).thenReturn(true);
+        when(forest.getReactorByName(EllinPqData.SPINE_NAME)).thenReturn(spine);
+        Reactor pond = mock(Reactor.class);
+        when(pond.getId()).thenReturn(EllinPqData.POND_REACTOR);
+        when(pond.getObjectId()).thenReturn(11);
+        when(pond.getPosition()).thenReturn(pondPosition);
+        when(pond.getArea()).thenReturn(new Rectangle(955, 137, 202, 81));
+        when(pond.getReactorType()).thenReturn(100);
+        when(pond.getReactItem((byte) 0)).thenReturn(new Pair<>(poison, 1));
+        when(pond.isActive()).thenReturn(true);
+        when(pond.isAlive()).thenReturn(true);
+        when(forest.getAllReactors()).thenReturn(List.of(spine, pond));
+        when(forest.getReactorById(EllinPqData.POND_REACTOR)).thenReturn(pond);
+        when(forest.getReactorByOid(11)).thenReturn(pond);
+        when(forest.calcDropPos(pondPosition, pondPosition)).thenReturn(floor);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var drops = mockStatic(DropCommands.class)) {
+            movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
+            movement.when(() -> GCMovement.peekRegionIdAt(forest, pondPosition.x, pondPosition.y)).thenReturn(-1);
+            movement.when(() -> GCMovement.peekRegionIdAt(forest, floor.x, floor.y)).thenReturn(3);
+            drops.when(() -> DropCommands.botDropInventoryStack(member, forest, poison, 1, pondPosition, false))
+                    .thenReturn(true);
+
+            new EllinPQBot(member).tickPartyQuest();
+            drops.verify(() -> DropCommands.botDropInventoryStack(member, forest, poison, 1, pondPosition, false));
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"930000000,east00", "930000100,east00", "930000200,east00", "930000600,out00"})
+    void ellinWaitsAtTheStageExitThenFollowsTheLeader(int mapId, String portalName) {
+        MapleMap here = room(mapId);
+        place(member, here);
+        place(leader, here);
+        when(instance.isEventCleared()).thenReturn("out00".equals(portalName));
+        if (mapId == EllinPqData.FOREST_MAP) {
+            Reactor spine = mock(Reactor.class);
+            when(spine.getState()).thenReturn((byte) 4);
+            when(here.getReactorByName(EllinPqData.SPINE_NAME)).thenReturn(spine);
+        }
+        Portal exit = door(here, portalName, 999999999);
+        Point approach = new Point(250, 150);
         try (var generation = mockStatic(BotGeneration.class);
              var movement = mockStatic(GCMovement.class);
              var actions = mockStatic(PqActions.class)) {
-            actions.when(() -> PqActions.findReactorOid(member, 3009000)).thenReturn(7);
-            actions.when(() -> PqActions.findReactorOid(member, 3002000)).thenReturn(11);
-            actions.when(() -> PqActions.feedReactor(member, 11, 4001161)).thenReturn(true);
+            movement.when(() -> GCMovement.portalApproachPoint(here, exit)).thenReturn(approach);
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenReturn(here);
+            PartyQuestBot bot = new EllinPQBot(member);
+            bot.tickPartyQuest();
 
-            new EllinPQBot(member).tickPartyQuest();
-            actions.verify(() -> PqActions.feedReactor(member, 7, 4001162));
-            actions.verify(() -> PqActions.feedReactor(member, 11, 4001161));
-            actions.verify(() -> PqActions.hitReactor(eq(member), anyInt()), never());
+            assertFalse(bot.fightsOnSweep());
+            actions.verify(() -> PqActions.waitAtPuzzlePost(member, approach));
+            actions.verify(() -> PqActions.enterPortal(eq(member), any()), never());
+            actions.verify(() -> PqActions.waitNearStageNpc(eq(member), anyInt()), never());
+
+            if ("east00".equals(portalName)) {
+                MapleMap next = room(mapId + 100);
+                place(leader, next);
+                actions.when(() -> PqActions.walkToPortal(member, exit)).thenReturn(true);
+                actions.when(() -> PqActions.enterPortal(member, exit)).thenAnswer(call -> {
+                    place(member, next);
+                    return null;
+                });
+                bot.tickPartyQuest();
+                assertSame(next, member.getMap());
+            }
         }
     }
 

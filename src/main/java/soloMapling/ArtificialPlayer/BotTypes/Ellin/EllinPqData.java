@@ -32,6 +32,8 @@ public final class EllinPqData {
 
     public static final int RECRUIT_MAP = 300030100;
     public static final int ENTRY_MAP   = 930000000;
+    public static final int CLEARING_MAP = 930000100;
+    public static final int FOREST_MAP = 930000200;
     public static final int LAST_ROOM   = 930000800;
 
     /** The room that holds the maze of dead-end portals. */
@@ -62,6 +64,8 @@ public final class EllinPqData {
     /** The reactor that blocks the way out of the second room until it is broken. */
     public static final int SPINE_REACTOR = 3009000;
     public static final String SPINE_NAME = "spine";
+    public static final int POND_REACTOR = 3002000;
+    public static final int RAW_POISON = 4001161;
 
     /** Whether a map is one of the quest's rooms. */
     public static boolean isQuestRoom(int mapId) {
@@ -74,9 +78,9 @@ public final class EllinPqData {
      */
     public static int[] mobRangeIn(int mapId) {
         return switch (mapId) {
-            case 930000100 -> new int[]{9300172, 9300172};
-            case 930000200 -> new int[]{9300173, 9300173};
-            case 930000400 -> new int[]{9300175, 9300175};
+            case CLEARING_MAP -> new int[]{9300172, 9300172};
+            case FOREST_MAP -> new int[]{9300173, 9300173};
+            case FROG_ROOM -> new int[]{9300175, 9300175};
             default -> null;
         };
     }

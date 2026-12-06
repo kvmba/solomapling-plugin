@@ -15,6 +15,7 @@ import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
@@ -82,6 +83,13 @@ public class BotLogic {
         Item item = drop.getItem();
         if (item == null) return false;
         int id = item.getItemId();
+        if (id == EllinPqData.RAW_POISON && item.getQuantity() == 1) {
+            MapleMap room = bot.getMap();
+            var pond = room != null && room.getId() == EllinPqData.FOREST_MAP
+                    ? room.getReactorById(EllinPqData.POND_REACTOR) : null;
+            // A monster drop inside the pond is already an offering, even while the pond resets.
+            return pond != null && pond.isAlive() && pond.getArea().contains(drop.getPosition());
+        }
         if (id == OrbisPqData.STATUE_PIECE_8) {
             var room = bot.getMap();
             if (room != null && (room.getId() == OrbisPqData.STAGE_PAPA || room.getId() == OrbisPqData.TOWER_MAP)) {

@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -126,6 +127,27 @@ class PqLootClaimTest {
             floor(offering);
             assertEquals(PqActions.LootBeat.NONE, PqActions.collectReactorLoot(bot, new int[]{itemId}));
             verify(bot, never()).pickupItem(offering);
+        }
+    }
+
+    @Test
+    void ellinCollectsRawPoisonOutsideThePondButLeavesAnOfferingInsideIt() {
+        when(room.getId()).thenReturn(EllinPqData.FOREST_MAP);
+        Character bot = botOn(FIRST_ID, 0);
+        Reactor pond = mock(Reactor.class);
+        when(pond.isAlive()).thenReturn(true);
+        when(pond.getArea()).thenReturn(new Rectangle(-10, -10, 20, 20));
+        when(room.getReactorById(EllinPqData.POND_REACTOR)).thenReturn(pond);
+        Monster bug = mock(Monster.class);
+        int poison = EllinPqData.RAW_POISON;
+        MapItem inPond = drop(poison, new Point(), bug, bot);
+        MapItem outside = drop(poison, new Point(30, 0), bug, bot);
+        floor(inPond, outside);
+
+        try (var movement = mockStatic(GCMovement.class)) {
+            PqActions.lootSteppedOn(bot, new int[]{poison});
+            verify(bot, never()).pickupItem(inPond);
+            verify(bot).pickupItem(outside);
         }
     }
 
