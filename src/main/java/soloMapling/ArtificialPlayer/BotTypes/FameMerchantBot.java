@@ -18,32 +18,41 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static java.util.concurrent.TimeUnit.DAYS;
+import static java.util.concurrent.TimeUnit.HOURS;
 
 public final class FameMerchantBot extends TownWandererBot {
     public static final int MIN_SELLER_LEVEL = 15;
     private static final int MAX_FAME = 30_000;
+    private static final int MIN_PRICE = 100_000;
+    private static final int PRICE_STEP = 10_000;
+    private static final int PRICE_OPTIONS = 6;
+    private static final long PRICE_REFRESH_INTERVAL_MS = HOURS.toMillis(2);
     private static final long DAILY_COOLDOWN_MS = DAYS.toMillis(1);
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
     private static final long TRADE_TIMEOUT_MS = 60_000;
     private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
 
-    private final int price;
     private final Clock clock;
     // Generated merchants have no persistent character row for the host's famelog.
     private final Map<Integer, Long> buyerCooldownUntil = new HashMap<>();
+    private int price;
+    private long nextPriceRefreshAt;
     private long nextSaleAt;
     private long nextAdvertisementAt;
     private Trade quotedTrade;
+    private int quotedPrice;
     private long tradeDeadline;
 
     public FameMerchantBot(Character character) {
-        this(character, ThreadLocalRandom.current().nextInt(10, 16) * 10_000, Clock.systemUTC());
+        this(character, MIN_PRICE + ThreadLocalRandom.current().nextInt(PRICE_OPTIONS) * PRICE_STEP,
+                Clock.systemUTC());
     }
 
     FameMerchantBot(Character character, int price, Clock clock) {
         super(character);
         this.price = price;
         this.clock = clock;
+        nextPriceRefreshAt = clock.millis() + PRICE_REFRESH_INTERVAL_MS;
         botType = "FameMerchantBot";
     }
 
@@ -73,6 +82,14 @@ public final class FameMerchantBot extends TownWandererBot {
             state = BotState.RUNNING;
         }
         long now = clock.millis();
+        long overdueMs = now - nextPriceRefreshAt;
+        if (overdueMs >= 0) {
+            // Draw from the other price points, skipping the current price.
+            int candidate = MIN_PRICE + ThreadLocalRandom.current().nextInt(PRICE_OPTIONS - 1) * PRICE_STEP;
+            price = candidate < price ? candidate : candidate + PRICE_STEP;
+            // Keep the next deadline on schedule even if this tick arrived late.
+            nextPriceRefreshAt = now + PRICE_REFRESH_INTERVAL_MS - overdueMs % PRICE_REFRESH_INTERVAL_MS;
+        }
         Trade payment = sale == null ? null : sale.getPartner();
         if (getRunning() && payment != null && (invited || sale == quotedTrade)) {
             if (sale != quotedTrade) {
@@ -128,6 +145,7 @@ public final class FameMerchantBot extends TownWandererBot {
                     return;
                 }
                 quotedTrade = sale;
+                quotedPrice = price;
                 tradeDeadline = now + TRADE_TIMEOUT_MS;
                 state = BotState.TRADING;
             }
@@ -142,7 +160,7 @@ public final class FameMerchantBot extends TownWandererBot {
                 return;
             }
             if (opening) {
-                sale.chat(BotMessages.get("fame_merchant.quote", price));
+                sale.chat(BotMessages.get("fame_merchant.quote", quotedPrice));
             }
             if (payment.isLocked()) {
                 confirmSale(sale, payment, buyer, now);
@@ -167,29 +185,30 @@ public final class FameMerchantBot extends TownWandererBot {
     }
 
     private void confirmSale(Trade sale, Trade payment, Character buyer, long now) {
-        if (payment.getMeso() != price || !payment.getItems().isEmpty()) {
-            decline(buyer, BotMessages.get("fame_merchant.exact_payment", price));
+        int tradePrice = quotedPrice;
+        if (payment.getMeso() != tradePrice || !payment.getItems().isEmpty()) {
+            decline(buyer, BotMessages.get("fame_merchant.exact_payment", tradePrice));
             return;
         }
         // Confirm second, after the buyer's offer is locked. The host runs this callback
         // synchronously only after the trade passes its settlement checks.
         sale.setTradeResultCallback(result -> {
             if (result == Trade.TradeResult.SUCCESSFUL) {
-                deliverFame(sale, buyer, now);
+                deliverFame(sale, buyer, now, tradePrice);
             }
         });
         Trade.completeTrade(getChr());
     }
 
-    private void deliverFame(Trade sale, Character buyer, long now) {
+    private void deliverFame(Trade sale, Character buyer, long now, int tradePrice) {
         // Check the host's settled escrow, even though we already checked the locked offer.
         int paid = sale.getExchangeMesos();
         Character seller = getChr();
-        if (paid != price) {
+        if (paid != tradePrice) {
             if (paid > 0) {
                 buyer.gainMeso(paid, false, true, false);
             }
-            SocialCommands.BotReplyWhisper(seller, buyer, BotMessages.get("fame_merchant.exact_payment", price));
+            SocialCommands.BotReplyWhisper(seller, buyer, BotMessages.get("fame_merchant.exact_payment", tradePrice));
             return;
         }
 

@@ -11,6 +11,7 @@ import org.gms.server.maps.MapleMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
@@ -36,11 +37,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 import static java.util.concurrent.TimeUnit.DAYS;
+import static java.util.concurrent.TimeUnit.HOURS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -103,7 +107,7 @@ class FameMerchantBotTest {
         wander = mockStatic(BotWanderSystem.class);
         chat = mockStatic(SocialCommands.class);
         trades = mockStatic(Trade.class);
-        trades.when(() -> Trade.getFee(PRICE)).thenCallRealMethod();
+        trades.when(() -> Trade.getFee(anyLong())).thenCallRealMethod();
         trades.when(() -> Trade.cancelTrade(seller, Trade.TradeResult.PARTNER_CANCEL))
                 .thenAnswer(invocation -> {
                     sellerTrade.set(null);
@@ -161,6 +165,44 @@ class FameMerchantBotTest {
     }
 
     @Test
+    void refreshesTheAdvertisedPriceAfterTwoHoursAndHonorsAnOpenQuote() {
+        long refreshAt = START + HOURS.toMillis(2);
+        Character buyer = buyer(7051);
+        Trade sale = invite(buyer, PRICE);
+        Trade payment = sale.getPartner();
+        when(payment.isLocked()).thenReturn(false);
+        when(clock.millis()).thenReturn(refreshAt - 1);
+        bot.updateState();
+        verify(sale).chat(BotMessages.get("fame_merchant.quote", PRICE));
+
+        when(clock.millis()).thenReturn(refreshAt);
+        when(payment.isLocked()).thenReturn(true);
+        settle(sale, Trade.TradeResult.SUCCESSFUL);
+        verify(buyer).gainFame(1, seller, 1);
+
+        when(town.hasRealPlayers()).thenReturn(true);
+        bot.updateState();
+        var advertisement = ArgumentCaptor.forClass(String.class);
+        chat.verify(() -> SocialCommands.BotFullChat(eq(seller), advertisement.capture()));
+        String message = advertisement.getValue();
+        assertTrue(prices().anyMatch(
+                price -> price != PRICE && isAdvertisement(message, "fame_merchant.tomorrow_", price)),
+                () -> "Unexpected advertisement after refresh: " + message);
+    }
+
+    @Test
+    void quotesNewPricesOnScheduleAfterALateTick() {
+        Character buyer = buyer(7051);
+        when(clock.millis()).thenReturn(START + HOURS.toMillis(2) + 30_000);
+        int firstPrice = quotedPrice(openTrade(buyer));
+        assertNotEquals(PRICE, firstPrice);
+
+        sellerTrade.set(null);
+        when(clock.millis()).thenReturn(START + HOURS.toMillis(4));
+        assertNotEquals(firstPrice, quotedPrice(openTrade(buyer)));
+    }
+
+    @Test
     void rejectsWrongAmountsAndItemsWithoutConfirming() {
         Character buyer = buyer(7051);
         for (int amount : List.of(PRICE - 1, PRICE + 1)) {
@@ -207,11 +249,11 @@ class FameMerchantBotTest {
         assertNull(sellerTrade.get());
         verify(reconnected, never()).gainFame(1, seller, 1);
 
-        settle(invite(other, PRICE), Trade.TradeResult.SUCCESSFUL);
+        settleAtQuotedPrice(other);
         verify(other).gainFame(1, seller, 1);
 
         when(clock.millis()).thenReturn(START + DAYS.toMillis(30));
-        settle(invite(reconnected, PRICE), Trade.TradeResult.SUCCESSFUL);
+        settleAtQuotedPrice(reconnected);
         verify(reconnected).gainFame(1, seller, 1);
     }
 
@@ -342,19 +384,23 @@ class FameMerchantBotTest {
 
         when(clock.millis()).thenReturn(START + 5_000);
         bot.updateState();
-        assertAdvertisement(heard.get(), "fame_merchant.tomorrow_");
+        assertTrue(isAdvertisement(heard.get(), "fame_merchant.tomorrow_", PRICE));
 
         heard.set(null);
         when(clock.millis()).thenReturn(START + DAYS.toMillis(1));
         bot.updateState();
-        assertAdvertisement(heard.get(), "fame_merchant.advertise_");
+        assertTrue(prices().anyMatch(price -> isAdvertisement(heard.get(), "fame_merchant.advertise_", price)));
     }
 
-    private static void assertAdvertisement(String message, String keyPrefix) {
-        String shorthand = FMEconomyManager.formatPriceToShorthand(PRICE, 0);
-        assertTrue(IntStream.rangeClosed(1, 3)
+    private static boolean isAdvertisement(String message, String keyPrefix, int price) {
+        String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
+        return IntStream.rangeClosed(1, 3)
                 .mapToObj(n -> BotMessages.get(keyPrefix + n, shorthand))
-                .anyMatch(line -> line.equals(message)));
+                .anyMatch(line -> line.equals(message));
+    }
+
+    private static IntStream prices() {
+        return IntStream.rangeClosed(10, 15).map(units -> units * 10_000);
     }
 
     private Character buyer(int id) {
@@ -384,6 +430,30 @@ class FameMerchantBotTest {
         }).when(sale).setTradeResultCallback(any(Trade.TradeResultCallback.class));
         BotTradeQueue.getInstance().addTradeRequest(seller, buyer);
         return sale;
+    }
+
+    private Trade openTrade(Character buyer) {
+        Trade sale = invite(buyer, 0);
+        when(sale.getPartner().isLocked()).thenReturn(false);
+        bot.updateState();
+        return sale;
+    }
+
+    private static int quotedPrice(Trade sale) {
+        var quote = ArgumentCaptor.forClass(String.class);
+        verify(sale).chat(quote.capture());
+        String message = quote.getValue();
+        return prices().filter(amount -> BotMessages.get("fame_merchant.quote", amount).equals(message))
+                .findFirst().orElseThrow(() -> new AssertionError("Unexpected quote: " + message));
+    }
+
+    private void settleAtQuotedPrice(Character buyer) {
+        Trade sale = openTrade(buyer);
+        Trade payment = sale.getPartner();
+        int price = quotedPrice(sale);
+        when(payment.getMeso()).thenReturn(price);
+        when(payment.isLocked()).thenReturn(true);
+        settle(sale, Trade.TradeResult.SUCCESSFUL, price);
     }
 
     private void settle(Trade sale, Trade.TradeResult result) {
