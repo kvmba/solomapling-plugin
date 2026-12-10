@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Owns the persistent companion online/offline lifecycle.
@@ -49,7 +50,7 @@ public final class CompanionLifecycleCoordinator {
             new ConcurrentHashMap<>();
     private final ConcurrentMap<Integer, CompanionLifecycleStatus> statuses =
             new ConcurrentHashMap<>();
-    private final ConcurrentMap<Integer, Object> profileLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Integer, ReentrantLock> profileLocks = new ConcurrentHashMap<>();
     private final AtomicBoolean running = new AtomicBoolean();
     private final AtomicBoolean reconciling = new AtomicBoolean();
 
@@ -441,9 +442,13 @@ public final class CompanionLifecycleCoordinator {
     }
 
     private <T> T withProfileLock(int characterId, LockedOperation<T> operation) {
-        Object lock = profileLocks.computeIfAbsent(characterId, ignored -> new Object());
-        synchronized (lock) {
+        // Saving and despawning can wait on host and movement locks on a JDK 21 virtual thread.
+        ReentrantLock lock = profileLocks.computeIfAbsent(characterId, ignored -> new ReentrantLock());
+        lock.lock();
+        try {
             return operation.run();
+        } finally {
+            lock.unlock();
         }
     }
 

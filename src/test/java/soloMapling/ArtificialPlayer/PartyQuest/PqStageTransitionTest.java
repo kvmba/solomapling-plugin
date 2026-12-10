@@ -2239,7 +2239,7 @@ class PqStageTransitionTest {
             actions.verify(() -> PqActions.talkTo(any(), eq(KerningPqData.NPC_NELLA), eq(0)), never());
             verify(instance).unregisterPlayer(member);
             verify(instance).unregisterPlayer(anotherBot);
-            verify(instance, never()).dispose(false);
+            verify(instance, times(2)).disposeIfEmpty();
         }
     }
 
@@ -2794,29 +2794,20 @@ class PqStageTransitionTest {
     }
 
     @Test
-    void theLastBotClosesTheInstanceButEarlierExitsDoNot() {
-        Character anotherBot = mock(Character.class);
+    void leavingAsksTheHostToDisposeAnEmptyInstanceAfterUnregistering() {
         when(member.getEventInstance()).thenReturn(instance);
-        when(anotherBot.getEventInstance()).thenReturn(instance);
-        AtomicInteger remaining = new AtomicInteger(2);
-        when(instance.getPlayerCount()).thenAnswer(call -> remaining.get());
         doAnswer(call -> {
-            Character leaving = call.getArgument(0);
-            when(leaving.getEventInstance()).thenReturn(null);
-            remaining.decrementAndGet();
+            when(member.getEventInstance()).thenReturn(null);
             return null;
-        }).when(instance).unregisterPlayer(any());
+        }).when(instance).unregisterPlayer(member);
 
         PqActions.leaveEventInstance(member);
-        verify(instance, never()).dispose(false);
+        PqActions.leaveEventInstance(member);
 
-        PqActions.leaveEventInstance(anotherBot);
-        PqActions.leaveEventInstance(anotherBot);
         var order = inOrder(instance);
         order.verify(instance).unregisterPlayer(member);
-        order.verify(instance).unregisterPlayer(anotherBot);
-        order.verify(instance).dispose(false);
-        verify(instance, times(1)).dispose(false);
+        order.verify(instance).disposeIfEmpty();
+        verify(instance, times(1)).disposeIfEmpty();
     }
 
     @Test
@@ -2843,7 +2834,7 @@ class PqStageTransitionTest {
             new KerningPQBot(member).tickPartyQuest();
 
             assertSame(lobby, member.getMap());
-            verify(instance).dispose(false);
+            verify(instance).disposeIfEmpty();
         }
     }
 

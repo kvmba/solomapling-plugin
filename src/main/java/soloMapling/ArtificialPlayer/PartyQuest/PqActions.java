@@ -1493,12 +1493,7 @@ public final class PqActions {
         if (instance == null) return;
         instance.unregisterPlayer(bot);
         // With no changedMap callback after detaching, the last bot owns disposal.
-        // Registration also takes this monitor: don't close a run as another member joins it.
-        synchronized (instance) {
-            if (!instance.isEventDisposed() && instance.getPlayerCount() == 0) {
-                instance.dispose(false);
-            }
-        }
+        instance.disposeIfEmpty();
     }
 
     /** Prefer the real leader's room, or another teammate's if the leader already left. */

@@ -1,8 +1,16 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
+import org.gms.client.Character;
+import org.gms.client.Job;
+import org.gms.manager.ServerManager;
+import org.gms.server.maps.MapleMap;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
+import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 
 import java.lang.reflect.Field;
+import java.util.Map;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -10,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 class GCMovementDriverTest {
     @Test
@@ -46,6 +57,47 @@ class GCMovementDriverTest {
         } finally {
             deadline.cancel(false);
             pool.remove((Runnable) deadline);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anOfflineTickRetiresTheSessionWithoutRecreatingAuraState() throws Exception {
+        Character bot;
+        MapleMap map;
+        var context = mock(ApplicationContext.class);
+        try (var host = mockStatic(ServerManager.class)) {
+            host.when(ServerManager::getApplicationContext).thenReturn(context);
+            bot = mock(Character.class);
+            map = mock(MapleMap.class);
+        }
+        int id = 99003;
+        when(bot.getId()).thenReturn(id);
+        when(bot.getJob()).thenReturn(Job.BEGINNER);
+        when(bot.getMap()).thenReturn(map); // The host leaves the map reference intact.
+        var session = new BotMovementState(bot, null);
+        Field statesField = GCMovement.class.getDeclaredField("STATES");
+        statesField.setAccessible(true);
+        var states = (Map<Integer, BotMovementState>) statesField.get(null);
+        var tick = GCMovementDriver.class.getDeclaredMethod(
+                "runScheduledTick", BotMovementState.class, long.class, long.class);
+        tick.setAccessible(true);
+        Field dashSkill = BotAuraState.class.getDeclaredField("DASH_SKILL");
+        dashSkill.setAccessible(true);
+
+        BotAuraState.clearBot(id);
+        assertTrue(MovementCommands.tryAcquireMovementLock(bot, session));
+        states.put(id, session);
+        when(bot.isAwayFromWorld()).thenReturn(true);
+        try {
+            tick.invoke(null, session, session.tickGeneration, 0L);
+            assertTrue(session.tickStopped);
+            assertNull(GCMovement.stateOf(bot));
+            assertFalse(((Map<?, ?>) dashSkill.get(null)).containsKey(id));
+        } finally {
+            GCMovement.disable(bot);
+            MovementCommands.clearMovementState(bot);
+            BotAuraState.clearBot(id);
         }
     }
 

@@ -34,6 +34,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * GM 技能观测表演：4 转 bot 逐个登场（job id 升序），把自己的职业体系技能
@@ -49,7 +50,7 @@ import java.util.Set;
  * <p>攻击技在木桩在场时走 {@link BotAttackEffects} 的三条打击路径（发包带伤害行 +
  * {@code applyExternalHit} 真实扣血），木桩缺席时才退回 {@link BotAttack} 的空挥族。</p>
  *
- * <p>拍子链（MethodScheduler）的每一拍（含就绪轮询）都是 synchronized 且携带代际号
+ * <p>拍子链（MethodScheduler）的每一拍（含就绪轮询）由同一把锁串行化且携带代际号
  * {@link #generation}：stop()/重新 start 使旧 token 立即作废，过期续拍与过期轮询既不会
  * 驱动新一场表演，也不会把上一场已生成、尚未登记的 bot 遗留在图里。</p>
  */
@@ -179,6 +180,8 @@ public final class SkillShowController {
 
     private enum Phase { IDLE, SPAWN, ARRIVE, STEP, DESPAWN }
 
+    // Beats run on virtual threads and can wait for movement or host locks during teardown.
+    private static final ReentrantLock SHOW_LOCK = new ReentrantLock();
     private static Phase phase = Phase.IDLE;
     private static int jobIndex = -1;
     private static Character bot;
@@ -207,47 +210,57 @@ public final class SkillShowController {
     // ---- 命令入口（!bot skillshow） ----
 
     /** 开启。返回给 GM 的错误提示，null = 已开启。表演全程在 GM 所在频道进行。 */
-    public static synchronized String start(Point pos, int gmMapId, int gmChannel, Character gm) {
-        if (phase != Phase.IDLE) {
-            return "表演已在进行中（第 " + (jobIndex + 1) + "/" + jobTotal
-                    + " 个职业），!bot skillshow stop 可停止。";
+    public static String start(Point pos, int gmMapId, int gmChannel, Character gm) {
+        SHOW_LOCK.lock();
+        try {
+            if (phase != Phase.IDLE) {
+                return "表演已在进行中（第 " + (jobIndex + 1) + "/" + jobTotal
+                        + " 个职业），!bot skillshow stop 可停止。";
+            }
+            if (pos == null) {
+                return "无法取得 GM 的位置。";
+            }
+            gmCharacter = gm;
+            mapId = gmMapId;
+            channelId = gmChannel > 0 ? gmChannel : BotChannelRouter.DEFAULT_CHANNEL;
+            jobIndex = -1;
+            steps.clear();
+            pending = null;
+            stepTotal = 0;
+            stepDone = 0;
+            jobTotal = SHOWCASE_JOBS.length;
+            consecutiveSpawnFailures = 0;
+            // 起点吸附：GM 在楼梯/斜坡上启动时 pos 是坡面坐标（可能不在任何 foothold
+            // 的支撑正上方），bot 带着它出生、落地编排播完仍悬空表演。先吸附到该 x
+            // 的真实地面，bot 与木桩的出生点才是「高于地面的可站立点」。
+            spawnPos = groundSnap(mapId, pos);
+            phase = Phase.SPAWN;
+            generation++; // 本场的代际号：先前残留的拍子/轮询从此作废
+            say("[skillshow] 开始登场：job 队列 " + jobTotal + " 个职业");
+            scheduleBeat(0, generation);
+            return null;
+        } finally {
+            SHOW_LOCK.unlock();
         }
-        if (pos == null) {
-            return "无法取得 GM 的位置。";
-        }
-        gmCharacter = gm;
-        mapId = gmMapId;
-        channelId = gmChannel > 0 ? gmChannel : BotChannelRouter.DEFAULT_CHANNEL;
-        jobIndex = -1;
-        steps.clear();
-        pending = null;
-        stepTotal = 0;
-        stepDone = 0;
-        jobTotal = SHOWCASE_JOBS.length;
-        consecutiveSpawnFailures = 0;
-        // 起点吸附：GM 在楼梯/斜坡上启动时 pos 是坡面坐标（可能不在任何 foothold
-        // 的支撑正上方），bot 带着它出生、落地编排播完仍悬空表演。先吸附到该 x
-        // 的真实地面，bot 与木桩的出生点才是「高于地面的可站立点」。
-        spawnPos = groundSnap(mapId, pos);
-        phase = Phase.SPAWN;
-        generation++; // 本场的代际号：先前残留的拍子/轮询从此作废
-        say("[skillshow] 开始登场：job 队列 " + jobTotal + " 个职业");
-        scheduleBeat(0, generation);
-        return null;
     }
 
     /** 停止并清理。 */
-    public static synchronized void stop() {
-        if (phase == Phase.IDLE) {
-            return;
+    public static void stop() {
+        SHOW_LOCK.lock();
+        try {
+            if (phase == Phase.IDLE) {
+                return;
+            }
+            generation++; // 在途的拍子与就绪轮询全部作废（迟到的续拍会自行清掉它等的那只 bot）
+            removeShowBot();
+            phase = Phase.IDLE;
+            jobIndex = -1;
+            steps.clear();
+            pending = null;
+            gmCharacter = null;
+        } finally {
+            SHOW_LOCK.unlock();
         }
-        generation++; // 在途的拍子与就绪轮询全部作废（迟到的续拍会自行清掉它等的那只 bot）
-        removeShowBot();
-        phase = Phase.IDLE;
-        jobIndex = -1;
-        steps.clear();
-        pending = null;
-        gmCharacter = null;
     }
 
     /**
@@ -267,13 +280,18 @@ public final class SkillShowController {
     }
 
     /** 当前进度，null = 未在进行。 */
-    public static synchronized String status() {
-        if (phase == Phase.IDLE) {
-            return null;
+    public static String status() {
+        SHOW_LOCK.lock();
+        try {
+            if (phase == Phase.IDLE) {
+                return null;
+            }
+            int job = jobIndex >= 0 && jobIndex < SHOWCASE_JOBS.length ? SHOWCASE_JOBS[jobIndex] : 0;
+            return "skillshow: 第 " + (jobIndex + 1) + "/" + jobTotal + " 个职业 job=" + job
+                    + "，技能 " + stepDone + "/" + stepTotal;
+        } finally {
+            SHOW_LOCK.unlock();
         }
-        int job = jobIndex >= 0 && jobIndex < SHOWCASE_JOBS.length ? SHOWCASE_JOBS[jobIndex] : 0;
-        return "skillshow: 第 " + (jobIndex + 1) + "/" + jobTotal + " 个职业 job=" + job
-                + "，技能 " + stepDone + "/" + stepTotal;
     }
 
     static boolean running() {
@@ -288,30 +306,35 @@ public final class SkillShowController {
      * 会滞留地图。所以整拍包在这里兜：出错则干净收场（退场 + 状态归位），而不是
      * 留下一具再也不会动的站桩尸体。
      */
-    private static synchronized void beat(int token) {
-        if (token != generation) {
-            return; // 过期续拍：stop()/重新 start 之后，这一拍不属于任何在演的场次
-        }
+    private static void beat(int token) {
+        SHOW_LOCK.lock();
         try {
-            switch (phase) {
-                case SPAWN -> beatSpawn(token);
-                case ARRIVE -> {
-                    phase = Phase.STEP;
-                    scheduleBeat(0, token);
-                }
-                case STEP -> beatStep(token);
-                case DESPAWN -> {
-                    removeShowBot();
-                    say("[skillshow] job " + (jobIndex >= 0 ? SHOWCASE_JOBS[jobIndex] : 0)
-                            + " 表演完毕退场");
-                    phase = Phase.SPAWN;
-                    scheduleBeat(INTER_JOB_GAP_MS, token);
-                }
-                default -> { }
+            if (token != generation) {
+                return; // 过期续拍：stop()/重新 start 之后，这一拍不属于任何在演的场次
             }
-        } catch (Throwable t) {
-            say("[skillshow] 拍子异常，中断收场: " + t);
-            stop();
+            try {
+                switch (phase) {
+                    case SPAWN -> beatSpawn(token);
+                    case ARRIVE -> {
+                        phase = Phase.STEP;
+                        scheduleBeat(0, token);
+                    }
+                    case STEP -> beatStep(token);
+                    case DESPAWN -> {
+                        removeShowBot();
+                        say("[skillshow] job " + (jobIndex >= 0 ? SHOWCASE_JOBS[jobIndex] : 0)
+                                + " 表演完毕退场");
+                        phase = Phase.SPAWN;
+                        scheduleBeat(INTER_JOB_GAP_MS, token);
+                    }
+                    default -> { }
+                }
+            } catch (Throwable t) {
+                say("[skillshow] 拍子异常，中断收场: " + t);
+                stop();
+            }
+        } finally {
+            SHOW_LOCK.unlock();
         }
     }
 
@@ -445,59 +468,64 @@ public final class SkillShowController {
      * 此刻可能已站着新一场表演的木桩。旧续询既不能把上一场的 bot 交给新一场，也不会
      * 把没有归属的 bot 留在图里。</p>
      */
-    private static synchronized void waitBotReady(int token, int cid, int attemptsLeft) {
-        if (token != generation) {
-            // 生成管线的登记可能晚于本拍（这正是轮询存在的理由）：预算内继续找，
-            // 找到即退；预算耗尽仍未出现就放手（终端超时路径同样处理）。
-            if (!removeCreatedBot(cid) && attemptsLeft > 0) {
-                MethodScheduler.runAfterDelay(() -> waitBotReady(token, cid, attemptsLeft - 1), 100);
+    private static void waitBotReady(int token, int cid, int attemptsLeft) {
+        SHOW_LOCK.lock();
+        try {
+            if (token != generation) {
+                // 生成管线的登记可能晚于本拍（这正是轮询存在的理由）：预算内继续找，
+                // 找到即退；预算耗尽仍未出现就放手（终端超时路径同样处理）。
+                if (!removeCreatedBot(cid) && attemptsLeft > 0) {
+                    MethodScheduler.runAfterDelay(() -> waitBotReady(token, cid, attemptsLeft - 1), 100);
+                }
+                return;
             }
-            return;
-        }
-        Character ready = attemptsLeft > 0 ? BotHelpers.getCharFromChannelStorage(cid) : null;
-        if (ready == null) {
-            if (attemptsLeft <= 0) {
+            Character ready = attemptsLeft > 0 ? BotHelpers.getCharFromChannelStorage(cid) : null;
+            if (ready == null) {
+                if (attemptsLeft <= 0) {
+                    consecutiveSpawnFailures++;
+                    say("[skillshow] job " + cidToJob(cid) + " 的 bot " + cid
+                            + " 生成后 3s 未就绪，跳过。失败 " + consecutiveSpawnFailures + "/3");
+                    removeShowBot();
+                    phase = Phase.SPAWN;
+                    scheduleBeat(INTER_JOB_GAP_MS, token);
+                    return;
+                }
+                MethodScheduler.runAfterDelay(() -> waitBotReady(token, cid, attemptsLeft - 1), 100);
+                return;
+            }
+            bot = ready;
+            steps.clear();
+            try {
+                steps.addAll(buildSteps(bot));
+            } catch (Throwable t) {
                 consecutiveSpawnFailures++;
-                say("[skillshow] job " + cidToJob(cid) + " 的 bot " + cid
-                        + " 生成后 3s 未就绪，跳过。失败 " + consecutiveSpawnFailures + "/3");
+                say("[skillshow] job " + cidToJob(cid) + " 表演序列构建失败: " + t);
                 removeShowBot();
                 phase = Phase.SPAWN;
                 scheduleBeat(INTER_JOB_GAP_MS, token);
                 return;
             }
-            MethodScheduler.runAfterDelay(() -> waitBotReady(token, cid, attemptsLeft - 1), 100);
-            return;
+            stepTotal = steps.size();
+            stepDone = 0;
+            pending = null;
+            consecutiveSpawnFailures = 0;
+            // 落地锚定：bot 的出生编排是录像回放（带 offset 平移），GM 在楼梯/斜坡上
+            // 启动时回放终点不在 foothold 上 —— 无客户端重力替它结算，最后一帧悬空
+            // 就是整场表演的姿态。开演前把位置吸附到脚下地面并广播 idle 站立帧
+            // （settleRecordedReplay 同款收尾），确保站得实、不掉屏。
+            MovementCommands.settleOnGround(bot);
+            // 木桩（毒雾/影网/影子貔貅/能量反击的可作用目标）与 bot 同登同退，
+            // 放在 bot 摆位之后：木桩出生点由 bot 落点 + TARGET_GAP_PX 推出，
+            // 保证「面向木桩 + 一小段间隔」，近战/远程的攻击帧才落在木桩身上。
+            boolean staged = SkillShowTarget.spawn(stageTargetPos(bot), bot.getMap(), bot.getId());
+            faceTarget(bot);
+            say("[skillshow] job " + cidToJob(cid) + " 登场（cid " + cid + "），"
+                    + stepTotal + " 个技能" + (staged ? "，木桩就位" : "") + "，"
+                    + (stepTotal * 4500 / 1000) + " 秒演完");
+            scheduleBeat(ARRIVE_MS, token);
+        } finally {
+            SHOW_LOCK.unlock();
         }
-        bot = ready;
-        steps.clear();
-        try {
-            steps.addAll(buildSteps(bot));
-        } catch (Throwable t) {
-            consecutiveSpawnFailures++;
-            say("[skillshow] job " + cidToJob(cid) + " 表演序列构建失败: " + t);
-            removeShowBot();
-            phase = Phase.SPAWN;
-            scheduleBeat(INTER_JOB_GAP_MS, token);
-            return;
-        }
-        stepTotal = steps.size();
-        stepDone = 0;
-        pending = null;
-        consecutiveSpawnFailures = 0;
-        // 落地锚定：bot 的出生编排是录像回放（带 offset 平移），GM 在楼梯/斜坡上
-        // 启动时回放终点不在 foothold 上 —— 无客户端重力替它结算，最后一帧悬空
-        // 就是整场表演的姿态。开演前把位置吸附到脚下地面并广播 idle 站立帧
-        // （settleRecordedReplay 同款收尾），确保站得实、不掉屏。
-        MovementCommands.settleOnGround(bot);
-        // 木桩（毒雾/影网/影子貔貅/能量反击的可作用目标）与 bot 同登同退，
-        // 放在 bot 摆位之后：木桩出生点由 bot 落点 + TARGET_GAP_PX 推出，
-        // 保证「面向木桩 + 一小段间隔」，近战/远程的攻击帧才落在木桩身上。
-        boolean staged = SkillShowTarget.spawn(stageTargetPos(bot), bot.getMap(), bot.getId());
-        faceTarget(bot);
-        say("[skillshow] job " + cidToJob(cid) + " 登场（cid " + cid + "），"
-                + stepTotal + " 个技能" + (staged ? "，木桩就位" : "") + "，"
-                + (stepTotal * 4500 / 1000) + " 秒演完");
-        scheduleBeat(ARRIVE_MS, token);
     }
 
     /** cid 反查本次表演的 job id（仅用于日志文案）。 */

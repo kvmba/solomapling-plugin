@@ -10,10 +10,13 @@ import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.net.server.world.PartyOperation;
 import org.gms.net.server.world.World;
+import org.gms.property.ServiceProperty;
 import org.gms.server.maps.MapleMap;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.StaticMessageSource;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.companion.CompanionRoster;
@@ -30,6 +33,14 @@ class BotDespawnTest {
     @CsvSource({"false, true", "true, true", "true, false"})
     void releasesIndependentMovementAndPartyReferences(boolean companion, boolean hasChannel) throws Exception {
         ApplicationContext context = mock(ApplicationContext.class);
+        ServiceProperty properties = new ServiceProperty();
+        properties.setLanguage("zh-CN");
+        when(context.getBean(ServiceProperty.class)).thenReturn(properties);
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        for (String bean : List.of("messageSource", "logSource", "exceptionSource")) {
+            when(context.getBean(bean, MessageSource.class)).thenReturn(messages);
+        }
         try (var host = mockStatic(ServerManager.class);
              var observer = mockStatic(ObserverTracker.class);
              var driver = mockStatic(GCMovementDriver.class)) {

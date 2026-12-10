@@ -825,10 +825,15 @@ public class MovementCommands {
 
     /** Called after the avatar is marked offline. Drain any already-started recorded map transfer. */
     public static void clearMovementState(Character bot) {
-        MovementLock lock = movementLocks.remove(bot);
+        MovementLock lock = movementLocks.get(bot);
         if (lock != null) {
             lock.stateLock.lock();
-            lock.stateLock.unlock();
+            try {
+                // A concurrent teardown must still find this lock until the transfer has finished.
+                movementLocks.remove(bot, lock);
+            } finally {
+                lock.stateLock.unlock();
+            }
         }
     }
 
