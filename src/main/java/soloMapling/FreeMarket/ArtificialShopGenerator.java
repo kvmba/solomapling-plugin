@@ -292,14 +292,21 @@ public class ArtificialShopGenerator {
         return itemList;
     }
 
-    private record QuestMaterial(int itemId, int stock, int unitPrice) {}
+    private record QuestMaterial(int itemId, int stock, int unitPrice, int npcSellPrice, int priceMultiplier) {}
+
+    private static final Map<Integer, Integer> NPC_BOUNDED_PRICE_MULTIPLIERS = Map.of(
+            4000031, 1,
+            4000120, 2,
+            4000187, 1,
+            4000188, 1,
+            4000194, 10);
 
     private static QuestMaterial priceQuestMaterial(int itemId, int stock, int monsterLevel, int dropsPerMillionKills) {
         // Estimate the effort per piece at 1x drop rate. Higher-level mobs cost more per kill.
         double killsPerItem = 1_000_000.0 / dropsPerMillionKills;
         int mesosPerKill = 100 + 8 * monsterLevel;
         int unitPrice = (int) Math.round(killsPerItem * mesosPerKill / 50) * 50;
-        return new QuestMaterial(itemId, stock, unitPrice);
+        return new QuestMaterial(itemId, stock, unitPrice, 0, 1);
     }
 
     // Reference farming sources from v83 Mob.wz and the drop table; no boss or quest-gated drops.
@@ -327,6 +334,10 @@ public class ArtificialShopGenerator {
             priceQuestMaterial(4000266, 250, 100, 600_000), // Wooden Shoulder Pad (Green Cornian)
             priceQuestMaterial(4000267, 250, 105, 600_000), // Skull Shoulder Pad (Dark Cornian)
             priceQuestMaterial(4000365, 160, 58, 600_000), // Plug (Neo Huroid)
+            // Dongfang Shenzhou quest turn-ins.
+            priceQuestMaterial(4000187, 150, 20, 1_000_000), // Chicken Feet (Rooster)
+            priceQuestMaterial(4000188, 150, 22, 1_000_000), // Duck Egg (Duck)
+            priceQuestMaterial(4000194, 75, 37, 500_000), // Black Fur (Black Sheep)
             // Low drop yields, sold in small quantities.
             priceQuestMaterial(4000446, 6, 91, 10_000), // Smiley Mask (Memory Monk)
             priceQuestMaterial(4000451, 6, 106, 10_000), // Neutral Mask (Qualm Monk)
@@ -354,7 +365,15 @@ public class ArtificialShopGenerator {
                         && getIntConvert("tradeBlock", info, 0) != 1
                         && getIntConvert("accountSharable", info, 0) != 1
                         && getIntConvert("only", info, 0) != 1) {
-                    items.add(material);
+                    Integer multiplier = NPC_BOUNDED_PRICE_MULTIPLIERS.get(material.itemId());
+                    if (multiplier == null) {
+                        items.add(material);
+                    } else {
+                        // ETC items use info/price as the NPC sell-back price per piece.
+                        int npcSellPrice = getIntConvert("price", info, 0);
+                        items.add(new QuestMaterial(material.itemId(), material.stock(), material.unitPrice(),
+                                npcSellPrice, multiplier));
+                    }
                 }
             }
             return List.copyOf(items);
@@ -366,7 +385,9 @@ public class ArtificialShopGenerator {
         Collections.shuffle(materials, random);
         int stocked = 0;
         for (QuestMaterial material : materials) {
-            if (addUseableToShop(merchant, material.itemId(), material.stock(), material.unitPrice()) && ++stocked == 8) {
+            if (addUseableToShop(merchant, material.itemId(), material.stock(), material.unitPrice(),
+                    material.npcSellPrice(), material.priceMultiplier())
+                    && ++stocked == 8) {
                 break;
             }
         }
@@ -414,7 +435,7 @@ public class ArtificialShopGenerator {
     }
 
     private static void addEquipToShop(HiredMerchantArtificial merchant, FMEquip fmEquip) {
-        addItemToShop(merchant, fmEquip.getEquip(), 1, fmEquip.getPrice());
+        addItemToShop(merchant, fmEquip.getEquip(), 1, fmEquip.getPrice(), 0, 1);
     }
 
     public static Item generateItem(int itemId, int position, int qty) {
@@ -422,21 +443,33 @@ public class ArtificialShopGenerator {
     }
 
     private static void addUseableToShop(HiredMerchantArtificial merchant, FMItem item) {
-        addUseableToShop(merchant, item.getItemId(), item.getQty(), item.getPrice());
+        addUseableToShop(merchant, item.getItemId(), item.getQty(), item.getPrice(), 0, 1);
     }
 
-    private static boolean addUseableToShop(HiredMerchantArtificial merchant, int itemId, int quantity, int price) {
-        return addItemToShop(merchant, generateItem(itemId, 1, 1), quantity, price);
+    private static boolean addUseableToShop(HiredMerchantArtificial merchant, int itemId, int quantity, int price,
+                                          int npcSellPrice, int priceMultiplier) {
+        return addItemToShop(merchant, generateItem(itemId, 1, 1), quantity, price, npcSellPrice, priceMultiplier);
     }
 
-    private static boolean addItemToShop(HiredMerchantArtificial merchant, Item sellItem, int quantity, int price) {
+    private static boolean addItemToShop(HiredMerchantArtificial merchant, Item sellItem, int quantity, int price,
+                                        int npcSellPrice, int priceMultiplier) {
         // Unnamed items are half-finished WZ data - never put them on a shelf.
         if (isUnsellableItem(sellItem.getItemId())) {
             return false;
         }
         short bundles = (short) adjustFMQuantity(merchant, quantity);
-        int adjustedPrice = adjustFMPrices(merchant, price);
-        return merchant.addItem(new PlayerShopItem(sellItem, bundles, adjustedPrice));
+        long adjustedPrice = (long) adjustFMPrices(merchant, price) * priceMultiplier;
+        if (npcSellPrice > 0) {
+            long minPrice = 10L * npcSellPrice * priceMultiplier;
+            if (minPrice > Integer.MAX_VALUE) {
+                return false;
+            }
+            long maxPrice = Math.min(20L * npcSellPrice * priceMultiplier, Integer.MAX_VALUE);
+            adjustedPrice = Math.clamp(adjustedPrice, minPrice, maxPrice);
+            // The entire listing can be bought at once, with an int-valued purchase total.
+            bundles = (short) Math.min(bundles, Integer.MAX_VALUE / adjustedPrice);
+        }
+        return merchant.addItem(new PlayerShopItem(sellItem, bundles, (int) adjustedPrice));
     }
 
     private static int quantitySelector(String type, String tier) {
