@@ -57,9 +57,8 @@ public class Dispatcher implements Runnable {
     private boolean processMessages() {
         try {
             ChatMessage message = messageQueue.getMessageNonBlocking("primary");
-            if (message == null) {
-                return false;
-            }
+            if (message == null) return false;
+            if (message.getSender().isAwayFromWorld()) return true;
             Collection<Character> chars_on_map = message.getMap().getCharacters();
             final int[] botToCall = new int[1];  // Using an array to hold the bot ID
 
@@ -75,14 +74,6 @@ public class Dispatcher implements Runnable {
                 // inquirer path and never replaces it.
                 if (BotRecruitManager.isRecruitShout(message.getContent())) {
                     BotRecruitManager.broadcastRecruit(message.getSender(), message.getContent());
-                }
-                // A social line to nobody in particular ("你好" / "哈哈"): the nearest few bots answer
-                // it. Skipped while the sender is already mid-conversation (SocialBot respondant or an
-                // open menu), so a reply in progress is not interrupted by a stray "hi" from the crowd.
-                if (SocialIntent.classifyNode(message.getContent()) != null
-                        && !CharacterStorage.checkIfRespondant(message.getSender())
-                        && !CharacterStorage.checkIfInquirer(message.getSender())) {
-                    BotRecruitManager.broadcastSocial(message.getSender(), message.getContent());
                 }
                 handleMessageWithNoBotName(message);
             }
@@ -149,6 +140,9 @@ public class Dispatcher implements Runnable {
                 logBotNotFound(namedBotId);
                 return;
             }
+            if (bot.getChr().isAwayFromWorld() || message.getSender().isAwayFromWorld()) {
+                return;
+            }
 
             // A name call carrying a social line ("小花 你好") is answered with words, not a menu -
             // the bot just got greeted, not asked to pick an option. Types that do not opt in keep
@@ -203,8 +197,7 @@ public class Dispatcher implements Runnable {
             // Addressed to THIS bot: the tertiary queue is single-consumer, so a follow-up meant for
             // one bot's open menu was regularly drained (and dropped) by whichever other bot polled
             // it first.
-            MessageQueue.getInstance().addMessageForBot(bot.getChr().getId(),
-                    new ChatMessage(message.getSender(), remainder));
+            messageQueue.addMessageForBot(bot, new ChatMessage(message.getSender(), remainder));
             bot.nudgeSoon(0L); // player is on the bot's map -> pull the pre-selected option forward so it feels instant
         }
     }
@@ -242,60 +235,36 @@ public class Dispatcher implements Runnable {
 //    }
 
     private void handleMessageWithNoBotName(ChatMessage message) {
-        // message does not contain any info w/ bot names.
-        Character respondant = message.getSender();
+        Character sender = message.getSender();
+        CompanionBot companion = null;
+        BotSM addressee = null;
+        boolean responding = false;
         for (BotSM bot : CharacterStorage.getAllBots().values()) {
-            if (bot instanceof CompanionBot companionBot
-                    && companionBot.acceptsContinuation(respondant)) {
-                companionBot.enqueuePlayerMessage(respondant, message.getContent());
-                companionBot.nudgeSoon(0L);
-                return;
+            if (!bot.getRunning()) continue;
+            if (companion == null && bot instanceof CompanionBot candidate
+                    && candidate.acceptsContinuation(sender)) {
+                companion = candidate;
+            }
+            // An ongoing conversation always outranks a pending menu.
+            if (!responding && bot.getInteractors().isRespondant(sender)) {
+                addressee = bot;
+                responding = true;
+            } else if (addressee == null && bot.getInteractors().isInquirer(sender)) {
+                addressee = bot;
             }
         }
-        if (CharacterStorage.checkIfRespondant(respondant)) { // Check if message contains a respondant
-            expirePlayerChatCommands(respondant); // Expires any bubbles for respondants, catch all.
-            // Deliver to the bot whose conversation this player is actually in. The old shared
-            // "secondary" enqueue let ANY conversational bot that polled first consume the line -
-            // it then discarded it on the sender check and the addressee timed out.
-            BotSM addressee = addresseeFor(respondant);
-            if (addressee != null) {
-                MessageQueue.getInstance().addMessageForBot(addressee.getChr().getId(), message);
-            }
-            // Nobody claims the player any more (the conversation ended between the queue check and
-            // here): the line is stale, and re-adding it to the shared queue would only feed it to
-            // an unrelated bot. Drop it.
-        } else if (CharacterStorage.checkIfInquirer(respondant)) {
-            // Same addressing rule for the option-menu follow-up path.
-            BotSM addressee = addresseeFor(respondant);
-            if (addressee != null) {
-                MessageQueue.getInstance().addMessageForBot(addressee.getChr().getId(), message);
-            }
+        if (addressee == null && SocialIntent.classifyNode(message.getContent()) != null) {
+            BotRecruitManager.broadcastSocial(sender, message.getContent());
         }
-    }
-
-    /**
-     * The bot that is currently in a conversation with {@code player}, or null when none is.
-     *
-     * <p>Resolved from the bots' own interactor records rather than from a shared queue, because
-     * that is the only place the player→bot association actually exists.
-     */
-    private static BotSM addresseeFor(Character player) {
-        if (player == null) {
-            return null;
-        }
-        // Two passes so a live conversation always outranks a pending menu: a bot may still hold the
-        // player as an inquirer after the conversation moved on, and delivering the next line there
-        // would starve the bot actually talking to them.
-        BotSM inquirerMatch = null;
-        for (BotSM bot : CharacterStorage.getAllBots().values()) {
-            if (bot.getInteractors().isRespondant(player)) {
-                return bot;
+        if (companion != null) {
+            companion.enqueuePlayerMessage(sender, message.getContent());
+            companion.nudgeSoon(0L);
+        } else if (addressee != null) {
+            if (responding) {
+                expirePlayerChatCommands(sender);
             }
-            if (inquirerMatch == null && bot.getInteractors().isInquirer(player)) {
-                inquirerMatch = bot;
-            }
+            messageQueue.addMessageForBot(addressee, message);
         }
-        return inquirerMatch;
     }
 
     /*

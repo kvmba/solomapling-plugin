@@ -19,10 +19,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -100,6 +102,8 @@ class BotEventSubscriptionLifecycleTest {
         BotSM bot = stubBot();
         bot.subscribeEvent(EventType.LEVEL_UP);
         bot.subscribeEvent(EventType.SCROLLING);
+        bot.getInteractors().setRespondant(bot.getChr());
+        bot.getInteractors().setInquirer(bot.getChr());
         assertEquals(1, countOf(EventType.LEVEL_UP, bot));
         assertEquals(1, countOf(EventType.SCROLLING, bot));
 
@@ -108,11 +112,13 @@ class BotEventSubscriptionLifecycleTest {
 
         assertEquals(0, countOf(EventType.LEVEL_UP, bot), "a stopped bot must hold no subscription");
         assertEquals(0, countOf(EventType.SCROLLING, bot), "a stopped bot must hold no subscription");
+        assertNull(bot.getInteractors().getRespondant());
+        assertNull(bot.getInteractors().getInquirer());
     }
 
     /**
      * A BotSM that runs REAL method bodies without its constructor. {@code subscribeEvent} and
-     * {@code stopScheduledTask} touch only the bus, the wheel and the character, so an
+     * {@code stopScheduledTask} touch the bus, the wheel and local interaction state, so an
      * Objenesis-instantiated mock with {@code CALLS_REAL_METHODS} exercises the production bodies -
      * while the real constructor would drag in the host's WZ-backed ItemInformationProvider.
      */
@@ -122,6 +128,7 @@ class BotEventSubscriptionLifecycleTest {
         when(chr.getName()).thenReturn("sub-lifecycle");
         BotSM bot = mock(BotSM.class, org.mockito.Mockito.CALLS_REAL_METHODS);
         setCharacter(bot, chr);
+        doReturn(new BotInteractorsHandler()).when(bot).getInteractors();
         createdBots.add(bot);
         return bot;
     }

@@ -13,6 +13,7 @@ import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
 
 import soloMapling.Environment.BotMessages;
+import soloMapling.companion.CompanionRoster;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -88,6 +89,31 @@ public class BotPartyCommands {
         }
     }
 
+    /** A companion can log back into its party; an ambient bot's departure is permanent. */
+    public static void detachOnDespawn(Character bot) {
+        Party party = bot.getParty();
+        if (party == null) return;
+        PartyCharacter member = party.getMemberById(bot.getId());
+        if (member == null || member.getPlayer() != bot) return;
+
+        World world = bot.getWorldServer();
+        int partyId = party.getId();
+        try {
+            if (world.getParty(partyId) != party) return;
+            if (CompanionRoster.isCompanion(bot.getId())) {
+                member.setOnline(false);
+                world.updateParty(partyId, PartyOperation.LOG_ONOFF, member);
+            } else {
+                botLeaveParty(bot, party);
+            }
+        } catch (IllegalArgumentException failure) {
+            if (world.getParty(partyId) == party) throw failure;
+        } finally {
+            // The PQ eligibility roster may still share this member record after LEAVE.
+            if (member.getPlayer() == bot) member.setOnline(false);
+        }
+    }
+
     public static boolean botAcceptPartyInvite(Character fakechar) {
         return botAcceptPartyInvite(fakechar, -1);
     }
@@ -113,7 +139,7 @@ public class BotPartyCommands {
         PartyKey partyKey;
         PartyJoin join;
         synchronized (queue) {
-            if (JOINING_BOTS.contains(botId)) {
+            if (fakechar.isAwayFromWorld() || JOINING_BOTS.contains(botId)) {
                 return false;
             }
             BotPartyQueue.PartyInviteEntry entry = queue.getPartyInvite(fakechar);
@@ -148,7 +174,11 @@ public class BotPartyCommands {
         boolean joined;
         join.lock.lock();
         try {
-            joined = Party.joinParty(fakechar, partyId, false);
+            joined = !fakechar.isAwayFromWorld() && Party.joinParty(fakechar, partyId, false);
+            if (joined && fakechar.isAwayFromWorld()) {
+                detachOnDespawn(fakechar);
+                joined = false;
+            }
         } finally {
             synchronized (queue) {
                 join.lock.unlock();

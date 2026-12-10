@@ -45,7 +45,6 @@ import static soloMapling.ArtificialPlayer.BotCustomization.EquipBot;
 import static soloMapling.ArtificialPlayer.BotCustomization.getRandomChairId;
 import static soloMapling.ArtificialPlayer.BotGeneration.createBotPollReadiness;
 import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
-import static soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage.checkIfRespondant;
 import static soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage.getBotById;
 import static soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands.botFaceTowardsPoint;
 import static soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands.botSitChair;

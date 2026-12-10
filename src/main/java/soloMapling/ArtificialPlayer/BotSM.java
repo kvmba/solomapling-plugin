@@ -108,6 +108,7 @@ public abstract class BotSM implements EventSubscriber {
     // One shared tick body for every (re)schedule path - start / priority change / nudge.
     private final Runnable tickRunnable = () -> {
         try {
+            if (getChr().isAwayFromWorld()) return;
             if (running && state != BotState.TRADING && BotPartyTimeout.getInstance().leaveIfExpired(this)) {
                 onPartyTimeout();
                 return;
@@ -718,7 +719,9 @@ public abstract class BotSM implements EventSubscriber {
     // task alone), the period is measured from tick completion (no pileups), and
     // ticks never overlap for one bot (the wheel's per-entry guard).
     public synchronized void startScheduledTask(long initialDelayMs) {
-        BotTickService.register(getChr().getId(), tickRunnable, initialDelayMs, getRandomDelay());
+        if (!getChr().isAwayFromWorld()) {
+            BotTickService.register(getChr().getId(), tickRunnable, initialDelayMs, getRandomDelay());
+        }
     }
 
     /** Starts a newly placed lobby recruit; PQ movement drivers can take over its arrival. */
@@ -819,6 +822,9 @@ public abstract class BotSM implements EventSubscriber {
         EventBus.getInstance().unsubscribeAll(this);
         botClearChalkboard(this.getChr());
         BotTickService.unregister(getChr().getId(), tickRunnable);
+        getInteractors().resetRespondant();
+        getInteractors().resetInquirer();
+        leaveReplyChannel();
     }
 
     /**

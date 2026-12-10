@@ -33,6 +33,7 @@ public class QueueCleaner implements Runnable {
         cleanQueue("primary", currentTime);
         cleanQueue("secondary", currentTime);
         cleanQueue("tertiary", currentTime);
+        CharacterStorage.getAllBots().values().forEach(bot -> bot.getInteractors().discardOfflineInquirers());
     }
 
     private void cleanQueue(String queueName, long currentTime) {

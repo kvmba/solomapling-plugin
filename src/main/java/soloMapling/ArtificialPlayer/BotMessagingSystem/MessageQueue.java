@@ -1,5 +1,8 @@
 package soloMapling.ArtificialPlayer.BotMessagingSystem;
 
+import org.gms.client.Character;
+import soloMapling.ArtificialPlayer.BotSM;
+
 import java.util.Map;
 import java.util.HashMap;
 import java.util.concurrent.BlockingQueue;
@@ -69,13 +72,16 @@ public class MessageQueue {
      * it, the first poller takes the line even when it is not the addressee, and the intended bot
      * waits out its timeout. Bounded so a spammer cannot grow one bot's queue without limit.
      */
-    public void addMessageForBot(int botCharacterId, ChatMessage message) {
-        if (botCharacterId <= 0 || message == null) {
-            return;
-        }
-        BlockingQueue<ChatMessage> queue = addressed.computeIfAbsent(botCharacterId,
-                id -> new LinkedBlockingQueue<>(ADDRESSED_CAPACITY));
-        queue.offer(message); // full = the bot is far behind anyway; drop the newest
+    void addMessageForBot(BotSM bot, ChatMessage message) {
+        Character avatar = bot.getChr();
+        addressed.compute(avatar.getId(), (id, queue) -> {
+            // Despawn removes the FSM before forgetBot. Check ownership under the same key's
+            // map operation so a late dispatcher cannot recreate the queue after forgetBot.
+            if (avatar.isAwayFromWorld() || CharacterStorage.getBotById(id) != bot) return queue;
+            if (queue == null) queue = new LinkedBlockingQueue<>(ADDRESSED_CAPACITY);
+            queue.offer(message);
+            return queue;
+        });
     }
 
     /** Poll this bot's own queue (never blocks). Null when empty or never used. */

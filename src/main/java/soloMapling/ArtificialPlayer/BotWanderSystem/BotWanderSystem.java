@@ -169,7 +169,8 @@ public final class BotWanderSystem {
         if (bot == null) {
             return;
         }
-        stop(WANDERS.get(bot.getId()));
+        Wander wander = WANDERS.get(bot.getId());
+        if (wander != null && wander.bot == bot) stop(wander);
         // Leave the bot's current move intent alone: it finishes its last stroll and idles, which is
         // harmless. A caller stopping the wander to take over movement will issue its own move/travel.
     }
@@ -200,7 +201,15 @@ public final class BotWanderSystem {
                 // a thrown tick would cancel the periodic task; swallow and re-evaluate next poll
             }
         }, initialDelay, POLL_MS, TimeUnit.MILLISECONDS);
-        WANDERS.put(bot.getId(), w);
+        WANDERS.compute(bot.getId(), (id, previous) -> {
+            if (bot.isAwayFromWorld()) {
+                w.task.cancel(false);
+                return previous;
+            }
+            if (previous != null) previous.task.cancel(false);
+            return w;
+        });
+        if (bot.isAwayFromWorld()) stop(w);
     }
 
     private static void tick(Wander w) {

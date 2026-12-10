@@ -10,7 +10,9 @@ import org.gms.extension.api.HostCharacterProvisionRequest;
 import org.gms.extension.api.HostCharacterProvisionResult;
 import org.gms.extension.api.HostCharacterProvisioner;
 import org.gms.extension.api.HostRuntime;
+import org.gms.net.server.channel.Channel;
 import org.gms.net.server.services.task.world.CharacterSaveService;
+import org.gms.net.server.world.World;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.DatabaseConnection;
 import org.slf4j.Logger;
@@ -18,7 +20,10 @@ import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver;
 import soloMapling.ArtificialPlayer.BotBuffRequestSystem.BotBuffRequestHandler;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
+import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.companion.CompanionRoster;
@@ -583,7 +588,21 @@ public class BotGeneration {
         }
     }
 
+    private static void markDisconnected(Character bot) {
+        if (bot.isAwayFromWorld()) return;
+        try {
+            bot.setDisconnectedFromChannelWorld();
+        } catch (NullPointerException failure) {
+            // BeiDou sets the flag before touching the channel's away-player list.
+            Client client = bot.getClient();
+            if (!bot.isAwayFromWorld() || (client != null && client.getChannelServer() != null)) {
+                throw failure;
+            }
+        }
+    }
+
     public static void removeBotFromServer(Character fakechar) {
+        markDisconnected(fakechar);
         // Stop the FSM FIRST: the BotSM owns the tick-wheel entry, the shared combat-sweep
         // registration and the dynamic movement session, and NONE of them end with the
         // character's own removal (MapleMap.removePlayer leaves the character's map and running
@@ -593,8 +612,13 @@ public class BotGeneration {
         if (removalMustStopFsm(CharacterStorage.getBotById(fakechar.getId()))) {
             BotTypeManager.manuallyStopBot(fakechar);
         }
+        // GM movement and travel can run without a state machine.
+        BotWanderSystem.stop(fakechar);
+        GCMovement.disable(fakechar);
+        MovementCommands.clearMovementState(fakechar);
         // Removing the avatar from a map does not fire the event's change-map callback.
         PqActions.leaveEventInstance(fakechar);
+        BotPartyCommands.detachOnDespawn(fakechar);
         // Detach pets first: they must be shown leaving while the bot is still on
         // its map. Ambient bots keep pets in memory only, so nothing is left
         // behind; companions are skipped here (their saved pets persist).
@@ -604,17 +628,21 @@ public class BotGeneration {
         // the host's own leave-map path, so it must be torn down here or it would linger as a ghost.
         soloMapling.ArtificialPlayer.BotSummonSystem.BotSummonSystem.remove(fakechar);
         closeBotStall(fakechar);
-        fakechar.getMap().removePlayer(fakechar);
+        MapleMap map = fakechar.getMap();
+        if (map != null) map.removePlayer(fakechar);
         // Remove from the channel this bot actually lives on. Removing from a fixed channel
         // would leave a ghost entry behind on every other channel once bots are spread out.
         Client owner = fakechar.getClient();
         int channel = BotChannelRouter.channelOf(fakechar);
-        if (owner != null && owner.getChannelServer() != null) {
-            owner.getChannelServer().removePlayer(fakechar);
-        } else {
-            SoloMaplingUtilities.channel.removePlayer(fakechar);
+        World botWorld = fakechar.getWorldServer();
+        if (botWorld == null) botWorld = world;
+        Channel storageChannel = owner == null ? null : owner.getChannelServer();
+        if (storageChannel == null || !storageChannel.removePlayer(fakechar)) {
+            for (Channel candidate : botWorld.getChannels()) {
+                if (candidate != storageChannel && candidate.removePlayer(fakechar)) break;
+            }
         }
-        world.getPlayerStorage().removePlayer(fakechar.getId());
+        botWorld.getPlayerStorage().removePlayer(fakechar.getId());
         // Paired with the noteBotAdded() in addBotToServer. Both take the channel the bot
         // actually lives on, so the counter cannot drift.
         BotChannelRouter.noteBotRemoved(channel);

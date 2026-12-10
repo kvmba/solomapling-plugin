@@ -51,6 +51,7 @@ class CharacterDouble extends Character {
         this.position = position;
         this.positionSink = positionSink;
         setMap(map);
+        markPresentInWorld();
     }
 
     @Override public int getId() { return id; }

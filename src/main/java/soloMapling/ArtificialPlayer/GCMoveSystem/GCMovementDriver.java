@@ -280,8 +280,9 @@ final class GCMovementDriver {
 
     private static void tick(BotMovementState entry) {
         Character bot = entry.bot;
-        if (bot == null || bot.getMap() == null) {
-            stop(entry);
+        if (bot == null || bot.isAwayFromWorld() || bot.getMap() == null) {
+            GCMovement.disable(bot);
+            if (!entry.tickStopped) stop(entry);
             return;
         }
         soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState.updateGuardHide(bot);

@@ -21,9 +21,10 @@ import org.gms.exception.EmptyMovementException;
 import org.gms.server.maps.MapleMap;
 
 import java.awt.*;
+import java.util.Collections;
 import java.util.Map;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -56,10 +57,9 @@ import static soloMapling.DebugUtilities.debugprint;
 
 public class MovementCommands {
 
-    private static final ConcurrentHashMap<Integer, Boolean> movementInterruptFlags = new ConcurrentHashMap<>();
-
     private static boolean isBotMovementInterrupted(Character fakechar) {
-        return movementInterruptFlags.getOrDefault(fakechar.getId(), false);
+        MovementLock lock = movementLocks.get(fakechar);
+        return fakechar.isAwayFromWorld() || (lock != null && lock.interrupted);
     }
 
 
@@ -796,29 +796,46 @@ public class MovementCommands {
      * it up on its next packet iteration (within ~50-300ms).
      */
     public static void interruptBotMovement(Character fakechar) {
-        if (fakechar == null) {
-            return;
-        }
-        movementInterruptFlags.put(fakechar.getId(), true);
+        MovementLock lock = fakechar == null ? null : movementLock(fakechar);
+        if (lock != null) lock.interrupted = true;
     }
 
     private static void clearBotMovementInterrupt(Character fakechar) {
-        movementInterruptFlags.remove(fakechar.getId());
+        MovementLock lock = movementLocks.get(fakechar);
+        if (lock != null) lock.interrupted = false;
     }
 
     // ── Movement Lock ──────────────────────────────────────────────────
     private static final class MovementLock {
         final ReentrantLock stateLock = new ReentrantLock();
+        volatile boolean interrupted;
         Object owner;
         int holds;
         long attackUntilMs;
     }
 
-    private static final ConcurrentHashMap<Integer, MovementLock> movementLocks = new ConcurrentHashMap<>();
+    // GM recordings can also target a real player, whose logout does not use bot despawn.
+    private static final Map<Character, MovementLock> movementLocks =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
-    /** Thread-bound state guard for bots without a dynamic session, separate from their movement lease. */
+    private static MovementLock movementLock(Character bot) {
+        if (bot.isAwayFromWorld()) return null;
+        return movementLocks.computeIfAbsent(bot, avatar -> avatar.isAwayFromWorld() ? null : new MovementLock());
+    }
+
+    /** Called after the avatar is marked offline. Drain any already-started recorded map transfer. */
+    public static void clearMovementState(Character bot) {
+        MovementLock lock = movementLocks.remove(bot);
+        if (lock != null) {
+            lock.stateLock.lock();
+            lock.stateLock.unlock();
+        }
+    }
+
+    /** State guard for bots without a dynamic session; null once the avatar is offline. */
     public static ReentrantLock movementStateLock(Character bot) {
-        return movementLocks.computeIfAbsent(bot.getId(), k -> new MovementLock()).stateLock;
+        MovementLock lock = movementLock(bot);
+        return lock == null ? null : lock.stateLock;
     }
 
     public static boolean tryAcquireMovementLock(Character fakechar) {
@@ -827,8 +844,10 @@ public class MovementCommands {
 
     // Recorded calls nest on one thread; a dynamic session owns the lease across driver threads.
     public static boolean tryAcquireMovementLock(Character bot, Object owner) {
-        MovementLock lock = movementLocks.computeIfAbsent(bot.getId(), k -> new MovementLock());
+        MovementLock lock = movementLock(bot);
+        if (lock == null) return false;
         synchronized (lock) {
+            if (bot.isAwayFromWorld()) return false;
             if (lock.owner == null && GCMovement.movementNowMs() < lock.attackUntilMs) return false;
             if (lock.owner != null && lock.owner != owner) return false;
             lock.attackUntilMs = 0L;
@@ -840,16 +859,17 @@ public class MovementCommands {
 
     // A recorded replay owns the lease for its whole path. Do not interleave active attacks with it.
     public static boolean tryStartAttack(Character bot, long untilMs) {
-        MovementLock lock = movementLocks.computeIfAbsent(bot.getId(), k -> new MovementLock());
+        MovementLock lock = movementLock(bot);
+        if (lock == null) return false;
         synchronized (lock) {
-            if (lock.owner != null || CharacterStance.isClimbing(bot.getStance())) return false;
+            if (bot.isAwayFromWorld() || lock.owner != null || CharacterStance.isClimbing(bot.getStance())) return false;
             lock.attackUntilMs = Math.max(lock.attackUntilMs, untilMs);
             return true;
         }
     }
 
     public static boolean isAttacking(Character bot) {
-        MovementLock lock = movementLocks.get(bot.getId());
+        MovementLock lock = movementLocks.get(bot);
         if (lock == null) return false;
         synchronized (lock) {
             return GCMovement.movementNowMs() < lock.attackUntilMs;
@@ -865,7 +885,12 @@ public class MovementCommands {
     }
 
     public static void releaseMovementLock(Character bot, Object owner, long attackUntilMs) {
-        MovementLock lock = movementLocks.get(bot.getId());
+        MovementLock lock = movementLocks.get(bot);
+        if (lock == null) {
+            // A recorded replay may release its lease after the avatar has been removed.
+            if (bot.isAwayFromWorld()) return;
+            throw new IllegalMonitorStateException("The bot has no movement lock");
+        }
         synchronized (lock) {
             if (lock.owner != owner) throw new IllegalMonitorStateException("Not the bot's movement owner");
             lock.attackUntilMs = Math.max(lock.attackUntilMs, attackUntilMs);
@@ -874,7 +899,7 @@ public class MovementCommands {
     }
 
     public static boolean isBotMoving(Character fakechar) {
-        MovementLock lock = movementLocks.get(fakechar.getId());
+        MovementLock lock = movementLocks.get(fakechar);
         if (lock == null) return false;
         synchronized (lock) {
             return lock.owner != null;

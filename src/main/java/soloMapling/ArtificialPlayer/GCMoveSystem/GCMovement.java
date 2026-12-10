@@ -59,7 +59,7 @@ public final class GCMovement {
     }
 
     private static boolean enable(Character bot, boolean arriving) {
-        if (bot == null) {
+        if (bot == null || bot.isAwayFromWorld()) {
             return false;
         }
         ObserverTracker.ensureStarted(); // LOD observability poll (idempotent)
@@ -69,6 +69,7 @@ public final class GCMovement {
                 resumed.lock.lock();
                 try {
                     if (STATES.get(bot.getId()) != resumed) continue;
+                    if (resumed.bot != bot || bot.isAwayFromWorld()) return false;
                     resumed.disableAfterLanding = false;
                     return true;
                 } finally {
@@ -80,7 +81,11 @@ public final class GCMovement {
             // session's lease token; a stale teardown cannot release a newer session's lock.
             if (!MovementCommands.tryAcquireMovementLock(bot, st)) return false;
             st.lock.lock();
+            boolean started = false;
             try {
+                if (STATES.putIfAbsent(bot.getId(), st) != null) continue;
+                // Despawn can now find and lock this session, including while it is starting.
+                if (bot.isAwayFromWorld()) return false;
                 st.movementProfile = BotMovementProfile.fromCharacter(bot);
                 if (arriving) {
                     GCMovementDriver.onMapChange(st, bot);
@@ -92,26 +97,25 @@ public final class GCMovement {
                     BotMovementManager.resetEntryStateAfterTeleport(st);
                     BotNavigationGraphProvider.warmGraphAsync(bot.getMap(), st.movementProfile);
                 }
-                STATES.put(bot.getId(), st);
                 GCMovementDriver.start(st);
+                started = true;
                 return true;
-            } catch (RuntimeException | Error e) {
-                GCMovementDriver.stop(st);
-                STATES.remove(bot.getId(), st);
-                MovementCommands.releaseMovementLock(bot, st);
-                throw e;
             } finally {
-                st.lock.unlock();
+                try {
+                    if (!started) {
+                        if (STATES.get(bot.getId()) == st) releaseState(st, bot);
+                        else MovementCommands.releaseMovementLock(bot, st);
+                    }
+                } finally {
+                    st.lock.unlock();
+                }
             }
         }
     }
 
     /* Remove a bot from dynamic control and release the shared movement lock. */
     public static void disable(Character bot) {
-        if (bot == null) {
-            return;
-        }
-        BotMovementState st = STATES.get(bot.getId());
+        BotMovementState st = stateOf(bot);
         if (st != null) {
             st.lock.lock();
             try {
@@ -119,6 +123,10 @@ public final class GCMovement {
                 GCFollow.cancel(bot);
                 GCTravel.cancel(bot);
                 GCFidget.cancel(bot);
+                if (bot.isAwayFromWorld() || bot.getMap() == null) {
+                    releaseState(st, bot);
+                    return;
+                }
                 // Keep the live state AND lease through a natural landing. Removing/reinserting
                 // here allowed enable() to publish a second driver in the handover gap.
                 if (st.inAir || st.portalDropAtMs > 0L || st.lastMap != bot.getMap()) {
@@ -148,6 +156,10 @@ public final class GCMovement {
         // finishDeferredDisable(空中延迟交接)也收敛到这里;对无疾驰 bot 是一次缓存查询即早退。
         BotDashBurst.tickMovement(bot, bot.getPosition().x, MovementClock.nowMs(), true);
         soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState.tickMovement(bot);
+        releaseState(st, bot);
+    }
+
+    private static void releaseState(BotMovementState st, Character bot) {
         GCMovementDriver.stop(st);
         ARRIVAL_CALLBACKS.remove(bot.getId());
         FAILURE_CALLBACKS.remove(bot.getId());
@@ -206,7 +218,7 @@ public final class GCMovement {
     }
 
     public static boolean isEnabled(Character bot) {
-        return bot != null && STATES.containsKey(bot.getId());
+        return stateOf(bot) != null;
     }
 
     /* Package-private snapshot of the enabled dynamic states (for LodMetrics reporting). */
@@ -227,11 +239,8 @@ public final class GCMovement {
     }
 
     public static void move(Character bot, int x, int y, Runnable onArrival, Runnable onFailure) {
-        if (bot == null) {
-            return;
-        }
-        enable(bot);
-        BotMovementState st = STATES.get(bot.getId());
+        if (!enable(bot)) return;
+        BotMovementState st = stateOf(bot);
         if (st == null) {
             return;
         }
@@ -248,7 +257,8 @@ public final class GCMovement {
     }
 
     static BotMovementState stateOf(Character bot) {
-        return bot == null ? null : STATES.get(bot.getId());
+        BotMovementState st = bot == null ? null : STATES.get(bot.getId());
+        return st != null && st.bot == bot ? st : null;
     }
 
     /** Pull a background movement deadline forward without starting a second tick chain. */
@@ -302,8 +312,8 @@ public final class GCMovement {
     }
 
     public static void moveIfTargetChanged(Character bot, int x, int y, int epsilonPx, Runnable onArrival) {
-        enable(bot);
-        BotMovementState st = STATES.get(bot.getId());
+        if (!enable(bot)) return;
+        BotMovementState st = stateOf(bot);
         if (st == null) {
             return;
         }
@@ -335,8 +345,8 @@ public final class GCMovement {
      * @return the goal the driver now holds for this order, so the caller can retract exactly that one.
      */
     public static Point moveTracking(Character bot, int x, int y, int leashPx) {
-        enable(bot);
-        BotMovementState st = STATES.get(bot.getId());
+        if (!enable(bot)) return null;
+        BotMovementState st = stateOf(bot);
         if (st == null) {
             return null;
         }
@@ -574,11 +584,12 @@ public final class GCMovement {
             transfer.getAsBoolean();
             return;
         }
-        BotMovementState st = STATES.get(bot.getId());
+        BotMovementState st = stateOf(bot);
         ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
+        if (lock == null) return;
         lock.lock();
         try {
-            if (st != null && st.tickStopped) return;
+            if (bot.isAwayFromWorld() || (st != null && st.tickStopped)) return;
             MapleMap before = bot.getMap();
             Point positionBefore = bot.getPosition();
             int stanceBefore = bot.getStance();
@@ -635,11 +646,12 @@ public final class GCMovement {
     /** Enter a scripted quest portal without racing the physics tick, including same-map warps. */
     public static void enterPortal(Character bot, Portal portal) {
         if (bot == null || portal == null || bot.getClient() == null || bot.getMap() == null) return;
-        BotMovementState st = STATES.get(bot.getId());
+        BotMovementState st = stateOf(bot);
         ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
+        if (lock == null) return;
         lock.lock();
         try {
-            if (st != null && st.tickStopped) return;
+            if (bot.isAwayFromWorld() || (st != null && st.tickStopped)) return;
             MapleMap map = bot.getMap();
             Point before = new Point(bot.getPosition());
             if (map.getPortal(portal.getId()) != portal || !portal.getPortalStatus()
@@ -743,11 +755,12 @@ public final class GCMovement {
     /** Commit an active attack under the physics lock; passive contact retaliation bypasses this path. */
     public static boolean broadcastActiveAttack(Character bot, Packet packet, int durationMs) {
         if (bot == null) return false;
-        BotMovementState st = STATES.get(bot.getId());
+        BotMovementState st = stateOf(bot);
         ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
+        if (lock == null) return false;
         lock.lock();
         try {
-            if (bot.getMap() == null) return false;
+            if (bot.isAwayFromWorld() || bot.getMap() == null) return false;
             if (st != null ? st.tickStopped || st.climbing : CharacterStance.isClimbing(bot.getStance())) return false;
             long until = MovementClock.nowMs() + durationMs;
             if (st == null && !MovementCommands.tryStartAttack(bot, until)) return false;
@@ -771,11 +784,13 @@ public final class GCMovement {
 
     /** Apply a skill's self-displacement without releasing its movement hold or replacing the move goal. */
     public static void displaceOnHit(Character bot, MapleMap map, Point target) {
-        BotMovementState st = STATES.get(bot.getId());
+        BotMovementState st = stateOf(bot);
         ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
+        if (lock == null) return;
         lock.lock();
         try {
-            if (bot.getMap() != map || !bot.isAlive() || map.getMapObject(bot.getObjectId()) != bot) return;
+            if (bot.isAwayFromWorld() || bot.getMap() != map || !bot.isAlive()
+                    || map.getMapObject(bot.getObjectId()) != bot) return;
             if (st != null ? st.tickStopped || st.climbing || st.portalDropAtMs > 0L
                     : MovementCommands.isBotMoving(bot) || CharacterStance.isClimbing(bot.getStance())) return;
 

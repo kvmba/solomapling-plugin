@@ -8,6 +8,7 @@ import org.gms.server.maps.MapleMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotInteractorsHandler;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.server.ExecutorServiceManager;
 
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -75,6 +78,72 @@ class DispatcherPartyChatTest {
             verify(interactors).setInquirer(player);
             verify(bot).nudgeSoon(0L);
             verifyNoInteractions(executor);
+        }
+    }
+
+    @Test
+    void aConsumedInquiryDoesNotSuppressAmbientReplies() {
+        MessageQueue.getInstance();
+        MessageQueue queue = mock(MessageQueue.class);
+        ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
+        ApplicationContext context = mock(ApplicationContext.class, RETURNS_DEEP_STUBS);
+        try (var host = mockStatic(ServerManager.class);
+             var services = mockStatic(ExecutorServiceManager.class);
+             var recruit = mockStatic(BotRecruitManager.class)) {
+            host.when(ServerManager::getApplicationContext).thenReturn(context);
+            services.when(ExecutorServiceManager::getScheduledExecutorService).thenReturn(scheduler);
+
+            Character player = mock(Character.class);
+            MapleMap map = mock(MapleMap.class);
+            when(player.getMap()).thenReturn(map);
+            BotSM bot = mock(BotSM.class);
+            when(bot.getRunning()).thenReturn(true);
+            BotInteractorsHandler interactors = new BotInteractorsHandler();
+            when(bot.getInteractors()).thenReturn(interactors);
+            interactors.setInquirer(player);
+            interactors.setInquirer(player);
+            assertSame(player, interactors.pollInquirer());
+            ChatMessage greeting = new ChatMessage(player, "你好");
+            when(queue.getMessageNonBlocking("primary")).thenReturn(greeting).thenReturn(null);
+
+            int botId = 99001;
+            CharacterStorage.addActiveBot(botId, bot);
+            try {
+                new Dispatcher(queue).run();
+                recruit.verify(() -> BotRecruitManager.broadcastSocial(player, "你好"));
+            } finally {
+                CharacterStorage.removeActiveBot(botId);
+            }
+        }
+    }
+
+    @Test
+    void lateDispatchCannotRecreateTheQueueOfARemovedBot() {
+        ApplicationContext context = mock(ApplicationContext.class, RETURNS_DEEP_STUBS);
+        try (var host = mockStatic(ServerManager.class)) {
+            host.when(ServerManager::getApplicationContext).thenReturn(context);
+            int botId = 99001;
+            Character avatar = mock(Character.class);
+            when(avatar.getId()).thenReturn(botId);
+            BotSM bot = mock(BotSM.class);
+            when(bot.getChr()).thenReturn(avatar);
+            when(bot.getInteractors()).thenReturn(new BotInteractorsHandler());
+            ChatMessage message = mock(ChatMessage.class);
+            MessageQueue queue = MessageQueue.getInstance();
+
+            CharacterStorage.addActiveBot(botId, bot);
+            try {
+                queue.addMessageForBot(bot, message);
+                assertSame(message, queue.getAddressedMessage(botId));
+                CharacterStorage.removeActiveBot(botId);
+                queue.forgetBot(botId);
+
+                queue.addMessageForBot(bot, message);
+                assertNull(queue.getAddressedMessage(botId));
+            } finally {
+                CharacterStorage.removeActiveBot(botId);
+                queue.forgetBot(botId);
+            }
         }
     }
 }

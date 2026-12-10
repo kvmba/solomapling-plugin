@@ -282,6 +282,7 @@ public class SocialBot extends BotSM {
             // and a lingering GC session would hold the shared movement lock the old engine needs.
             GCMovement.disable(chr);
         }
+        resetConversation();
         super.stopScheduledTask();
     }
 
