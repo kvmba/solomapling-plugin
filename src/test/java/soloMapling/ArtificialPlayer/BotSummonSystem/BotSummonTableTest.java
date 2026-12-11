@@ -104,8 +104,7 @@ class BotSummonTableTest {
         if (!Files.isRegularFile(host)) {
             return; // host checkout not adjacent; nothing to validate against
         }
-        String src = Files.readString(host, StandardCharsets.UTF_8);
-        String summon = summonBlock(src);
+        String summon = summonBlock(Files.readString(host, StandardCharsets.UTF_8).replace("\r\n", "\n"));
 
         // Silver Hawk / Golden Eagle: STUN. Elquines / Frost Prey: FREEZE. Those are the only two
         // v83 summon debuffs, and the plugin must keep riding them rather than hardcoding a status.

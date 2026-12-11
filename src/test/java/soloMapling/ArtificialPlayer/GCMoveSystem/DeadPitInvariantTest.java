@@ -307,8 +307,8 @@ public class DeadPitInvariantTest {
     @Test
     void aSwimMapIsNeverTreatedAsDead() {
         // There is no dead-pit concept in water: the water itself is the way out (a swimmer rises
-        // and leaves any surface), so the PROBE reads every underwater surface livable, and the
-        // descent ENTRANCES (shouldUseDownJump / the steer and knockback probes) stay no-ops too.
+        // and leaves any surface), so underwater terrain is livable here. Down+Jump still
+        // needs a foothold candidate; swimming out under its own power is a separate action.
         MapleMap map = BotNavigationMapLoader.loadMapGeometry(922010300);
         map.setSwim(true);
         Foothold pitFloor = BotPhysicsEngine.findGroundFoothold(map, PIT_FLOOR);
@@ -317,12 +317,9 @@ public class DeadPitInvariantTest {
         }
         assertTrue(DeadPitGuard.isLivableSurface(map, pitFloor, BotMovementProfile.base()),
                 "the guard's swim rule reads every underwater surface livable");
-        // The swim exception as the ENTRANCES implement it: the fallback's down-jump gate
-        // takes the swim branch (canStartDownJump + short horizontal check) and never
-        // consults the land-map livability probe.
         BotMovementState entry = entryAt(map, PIT_FLOOR.x, PIT_FLOOR.y);
-        assertTrue(BotFallbackMovementManager.swimDownJumpAllowed(entry, PIT_FLOOR,
-                        new Point(PIT_FLOOR.x + 40, PIT_FLOOR.y)),
-                "a swim-map down-jump must not be refused by the dead-pit gate");
+        assertFalse(BotFallbackMovementManager.swimDownJumpAllowed(entry, PIT_FLOOR,
+                        new Point(PIT_FLOOR.x + 40, PIT_FLOOR.y + 90)),
+                "the bottom shelf has no candidate for Down+Jump");
     }
 }

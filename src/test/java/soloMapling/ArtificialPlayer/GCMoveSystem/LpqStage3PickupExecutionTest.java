@@ -4,6 +4,7 @@ import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
 import org.gms.property.ServiceProperty;
+import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
 import org.gms.service.ConfigService;
 import org.junit.jupiter.api.AfterAll;
@@ -97,18 +98,24 @@ class LpqStage3PickupExecutionTest {
     }
 
     @Test
-    void theBoxPlatformAndTheShelfBeyondItsWallAreNotOneWalkRegion() throws Exception {
+    void theBoxPlatformDoesNotRouteIntoTheWalledShelfWithoutALegalExit() {
         BotNavigationGraph graph = BotNavigationGraphProvider.getGraph(map, BotMovementProfile.base());
         Point inside = new Point(200, -1247);
         Point outside = new Point(290, -1247);
         assertTrue(BotPhysicsEngine.isGroundStepBlockedByWall(map, new Point(264, -1247), 7));
         assertNotEquals(graph.findRegionId(map, inside), graph.findRegionId(map, outside),
                 "FH268 blocks the connection between FH267 and FH269");
-        List<BotNavigationGraph.Edge> path = BotNavigationManager.findPath(graph, map, inside,
-                graph.findRegionId(map, inside), graph.findRegionId(map, outside), outside, false);
-        assertNotNull(path, "the outer shelf remains reachable by going around the wall");
-        assertFalse(path.isEmpty(), "the outer shelf must not be treated as a direct walk");
-        drive(BotMovementProfile.base(), inside, outside);
+        int shelfRegion = graph.findRegionId(map, outside);
+        Foothold shelf = BotPhysicsEngine.findGroundFoothold(map, outside);
+        var walkOff = BotPhysicsEngine.simulateWalkOffLanding(map, new Point(225, -1509), 1,
+                BotMovementProfile.base());
+        assertNotNull(walkOff, "the upper platform's natural walk-off remains possible");
+        assertEquals(shelf.getId(), walkOff.landing().foothold().getId());
+        assertFalse(BotPhysicsEngine.canStartDownJump(map, new Point(265, -1247), shelf, false),
+                "the old escape through the wall column dropped 607px");
+        assertFalse(DeadPitGuard.isLivableSurface(map, shelf, BotMovementProfile.base()));
+        assertNull(BotNavigationManager.findPath(graph, map, inside, graph.findRegionId(map, inside),
+                shelfRegion, outside, false), "ordinary routes must avoid the walled shelf");
     }
 
     @ParameterizedTest

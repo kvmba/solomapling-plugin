@@ -203,6 +203,11 @@ class BotMovementManager {
     }
 
     static void clearNavigationState(BotMovementState entry) {
+        if (entry.pendingDownJumpEdge != null) {
+            entry.pendingDownJumpEdge = null;
+            entry.downJumpPending = false;
+            entry.crouching = false;
+        }
         entry.navTargetPos = null;
         entry.navPathTargetPos = null;
         entry.navEdge = null;
@@ -253,7 +258,6 @@ class BotMovementManager {
         try {
             Character bot = entry.bot;
             // Null rope is handled inside advanceClimb/holdClimb — they call beginFall internally.
-            BotPhysicsEngine.tickMotionTimers(entry);
             Point botPos = bot.getPosition();
             int dy = targetPos.y - botPos.y;
             int dxOwner = targetPos.x - entry.climbRope.x();
@@ -351,8 +355,8 @@ class BotMovementManager {
     }
 
     // Ours: a column qualifies as a dismount side only when its FIRST ground below sits within
-    // this drop of the bot (the graph's own bounded-drop rule for down-jumps).
-    private static final int MAX_DISMOUNT_DROP_PX = BotNavigationGraphProvider.DOWN_JUMP_MAX_DROP_PX;
+    // this drop of the bot. A rope dismount has its own landing policy.
+    private static final int MAX_DISMOUNT_DROP_PX = 200;
 
     private static boolean landableColumnAtDepth(MapleMap map, int x, int y) {
         Point ground = BotPhysicsEngine.findGroundPoint(map, new Point(x, y));
@@ -432,8 +436,6 @@ class BotMovementManager {
         long startedAt = System.nanoTime();
         try {
             entry.swimming = false;
-            BotPhysicsEngine.tickMotionTimers(entry);
-
             Character bot = entry.bot;
             Point botPos = bot.getPosition();
 
@@ -499,9 +501,6 @@ class BotMovementManager {
         if (entry.fixedAirArc) {
             return false;
         }
-        if (entry.downJumpGracePeriodMS != 0L) {
-            return false;
-        }
         if (entry.navEdge == null) {
             return true;
         }
@@ -540,7 +539,6 @@ class BotMovementManager {
     static void tickSwimming(BotMovementState entry, Point targetPos) {
         long startedAt = System.nanoTime();
         try {
-            BotPhysicsEngine.tickMotionTimers(entry);
             computeSwimIntents(entry, targetPos);
             BotPhysicsEngine.applySwimMotion(entry);
             broadcastMovement(entry);
@@ -730,8 +728,6 @@ class BotMovementManager {
             entry.swimming = false;
             Character bot = entry.bot;
 
-            BotPhysicsEngine.tickMotionTimers(entry);
-
             Foothold currentFh = BotPhysicsEngine.syncAndDetectGround(entry, bot);
             if (currentFh == null) {
                 broadcastMovement(entry);
@@ -773,6 +769,7 @@ class BotMovementManager {
         if (navEdge != null
                 && (navEdge.type == BotNavigationGraph.EdgeType.JUMP
                 || navEdge.type == BotNavigationGraph.EdgeType.PORTAL
+                || navEdge.isDownwardTeleport()
                 || (navEdge.type == BotNavigationGraph.EdgeType.DROP && navEdge.launchStepX == 0))) {
             return 0;
         }

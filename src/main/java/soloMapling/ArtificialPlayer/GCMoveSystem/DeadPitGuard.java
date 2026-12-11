@@ -273,20 +273,26 @@ final class DeadPitGuard {
                                           int componentRoot) {
         BotMovementProfile profile = key.profile();
         int step = Math.max(1, BotPhysicsEngine.walkStep(map, profile));
+        boolean canBlink = key.capabilities().teleport() && GCMovementSkills.mapAllowsTeleport(map);
         for (int x : probeColumns(loX, hiX, step)) {
             Point standing = new Point(x, surfaceYAt(foothold, x));
+            boolean atEndpoint = x == loX || x == hiX;
+            if (atEndpoint && BotPhysicsEngine.isFootholdEndpointBlocked(map, foothold, x, x == loX ? 1 : -1)) {
+                continue; // a simulation placed exactly on a wall face can claim a false exit
+            }
             // Walk-offs are the plain-fall move: the bot carries its walk momentum past the lip
             // from exactly this column (the graph builder's own drop shape - simulateFallLanding
             // at the ledge column with a full walk step of runoff). A plain fall from a column in
             // the surface's INTERIOR answers only "self" (its first collision is this surface), so
             // only the border columns can pay off - but they must be probed: on a walk-linked
             // multi-piece row the edge columns carry the exits.
-            if ((x == loX || x == hiX)
+            if (atEndpoint
                     && landsElsewhere(BotPhysicsEngine.simulateFallLanding(map, standing,
                             x == loX ? -step : step), roots, componentRoot)) {
                 return true;
             }
-            if (landsElsewhere(BotPhysicsEngine.simulateDownJumpLanding(map, standing),
+            if (landsElsewhere(BotPhysicsEngine.simulateDownJumpLanding(map, standing, foothold,
+                            key.capabilities().extendedDownJump()),
                     roots, componentRoot)) {
                 return true;
             }
@@ -296,7 +302,7 @@ final class DeadPitGuard {
                     return true; // the arced jump: up through a platform, across a gap, or off the edge
                 }
             }
-            if (key.capabilities().teleport() && teleportEscapes(map, standing, roots, componentRoot)) {
+            if (canBlink && teleportEscapes(map, standing, roots, componentRoot)) {
                 return true;
             }
             if (key.capabilities().flashJumpScale() > 0f) {
@@ -503,7 +509,7 @@ final class DeadPitGuard {
         if (!surface.isForbidFallDown()
                 && Math.abs(from.x - rope.x()) <= BotPhysicsEngine.cfg.ROPE_GRAB_X
                 && from.y <= rope.topY() + BotMovementManager.cfg.JUMP_Y_THRESH
-                && BotPhysicsEngine.simulateDownJumpRopeGrab(map, from, rope) != null) {
+                && BotPhysicsEngine.simulateTopRopeEntryGrab(map, from, rope) != null) {
             return true; // 3. crouch-drop catches the head (the graph's canTopStep)
         }
         if (BotPhysicsEngine.canReachRopeFromGround(map, from, rope, profile)) {

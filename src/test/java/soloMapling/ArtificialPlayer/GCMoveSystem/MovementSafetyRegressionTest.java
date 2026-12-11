@@ -71,7 +71,7 @@ class MovementSafetyRegressionTest {
         var state = at(map, lip, profile);
         var oldProbe = BotPhysicsEngine.simulateJumpLanding(map, lip, -9, profile);
         assertTrue(oldProbe == null || DeadPitGuard.isLivableSurface(map, oldProbe.foothold(), profile));
-        var recoil = BotPhysicsEngine.simulateLanding(map, lip, -21.875f, -9, 0);
+        var recoil = BotPhysicsEngine.simulateLanding(map, lip, -21.875f, -9, null);
         assertTrue(recoil == null || !DeadPitGuard.isLivableSurface(map, recoil.foothold(), profile));
         BotContactDamage.applyKnockbackMotion(state, -9);
         assertEquals(0, state.airVelX);

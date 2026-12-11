@@ -322,7 +322,7 @@ class PqParkDoorExecutionSimTest {
 
     @Test
     void walksIntoPortalRangeOnASlopeEvenOnePixelFromTheAnchor() {
-        int mapId = 922019990;
+        int mapId = 993_900_090; // Keep the synthetic geometry separate from other cached fixtures.
         MapleMap map = new MapleMap(mapId, 0, 0, mapId, 0f);
         map.setMapLineBoundings(-100, 850, -160, 460);
         FootholdTree tree = new FootholdTree(new Point(-160, -100), new Point(460, 850));

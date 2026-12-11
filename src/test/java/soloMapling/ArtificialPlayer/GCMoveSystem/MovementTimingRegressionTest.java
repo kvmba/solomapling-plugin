@@ -168,7 +168,7 @@ class MovementTimingRegressionTest {
         BotContactDamage.applyKnockbackMotion(state, secondDir * 9);
         assertEquals(secondDir * 9, state.airVelX);
         assertEquals(vy, state.velY, "an air hit must not restart the vertical jump");
-        var landing = BotPhysicsEngine.simulateLanding(map, before, vy, state.airVelX, state.downJumpGracePeriodMS);
+        var landing = BotPhysicsEngine.simulateLanding(map, before, vy, state.airVelX, state.downJumpSource);
         assertNotNull(landing);
         for (int i = 0; i < 60 && state.inAir; i++) frame(state, TICK_MS);
         assertFalse(state.inAir);

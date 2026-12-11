@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
 import org.gms.constants.game.CharacterStance;
+import org.gms.server.maps.FieldLimit;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
 import org.gms.server.maps.MapleMap;
@@ -27,6 +28,11 @@ final class BotPhysicsEngine {
     // Max horizontal gap between adjacent foothold endpoints that the bot can walk across.
     // Shared with BotNavigationGraphProvider so walk-edge generation and physics agree.
     static final int WALK_GAP_PX = 12;
+    static final int MIN_DOWN_JUMP_GAP_PX = 5;
+    static final int DOWN_JUMP_LIMIT_PX = 600;
+    static final int EXTENDED_DOWN_JUMP_LIMIT_PX = 900;
+    private static final int DOWN_JUMP_PROBE_PX = 300;
+    private static final int TOP_ROPE_GRAB_GRACE_MS = 350;
 
     static class Config {
         public int TICK_MS = 50;
@@ -90,7 +96,6 @@ final class BotPhysicsEngine {
         public int ROPE_GRAB_X = 8;
         public int MAX_SNAP_DROP = 16;
         public int MAX_SLOPE_UP = 26;
-        public int DOWN_JUMP_GRACE_MS = 350;
         // Ours: humanlike pause between two straight down-jumps. A player stands back up out of the
         // crouch, re-orients and re-presses Down+Alt — about a second before the next down-jump. Without
         // this beat the engine can re-fire a DROP within a couple of ticks of landing, which on
@@ -649,6 +654,19 @@ final class BotPhysicsEngine {
         return findGroundWallCollision(map, from, to).type() == AirCollisionType.WALL;
     }
 
+    static boolean isFootholdEndpointBlocked(MapleMap map, Foothold foothold, int x, int inward) {
+        int inside = x + inward;
+        int y = downJumpFootholdY(foothold, inside);
+        Point from = new Point(inside, y);
+        Point to = new Point(x, y);
+        for (Foothold wall : collisionIndex(map).wallBucketAt(x)) {
+            if (wallCollision(wall, from, to, true).type() == AirCollisionType.WALL) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /*
      * Wall top a swimmer must still rise above to pass horizontally from `from` toward `to`, or
      * Integer.MIN_VALUE when no collidable vertical wall blocks that path. Considers only walls
@@ -936,6 +954,7 @@ final class BotPhysicsEngine {
         entry.swimming = false;
         entry.climbUpIntent = false;
         clearRopeEntryIntent(entry);
+        entry.downJumpSource = null;
         entry.velY = 0f;
         entry.airVelX = 0;
         entry.airSteerVelX = 0.0;
@@ -953,12 +972,18 @@ final class BotPhysicsEngine {
         idleOnGround(entry, bot);
         entry.crouching = true;
         entry.downJumpPending = false;
+        entry.pendingDownJumpEdge = null;
         syncCharacterState(entry);
     }
 
     static void queueDownJump(BotMovementState entry, Character bot) {
+        queueDownJump(entry, bot, null);
+    }
+
+    static void queueDownJump(BotMovementState entry, Character bot, BotNavigationGraph.Edge edge) {
         idleOnGround(entry, bot);
         entry.downJumpPending = true;
+        entry.pendingDownJumpEdge = edge;
         entry.crouching = true;
         syncCharacterState(entry);
     }
@@ -1044,13 +1069,15 @@ final class BotPhysicsEngine {
         Point feet = bot.getPosition();
         boolean swim = map != null && map.isSwim();
         Foothold contact = standingFoothold(entry, feet);
-        JumpLanding landing = swim ? null : simulateDownJumpLanding(map, feet, contact);
-        // A dry-map crouch drop must still have a safe landing at the actual launch pixel.
-        if (swim ? contact == null || contact.isForbidFallDown()
-                : landing == null || !DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile,
-                        BotMovementCapabilities.of(bot))) {
+        BotMovementCapabilities capabilities = BotMovementCapabilities.of(bot);
+        BotNavigationGraph.Edge edge = entry.pendingDownJumpEdge;
+        entry.pendingDownJumpEdge = null;
+        JumpLanding landing = swim ? null : simulateDownJumpLanding(map, feet, contact, capabilities.extendedDownJump());
+        // Crouching and takeoff happen on separate ticks. Recheck the live position and rider.
+        if (swim ? !canStartDownJump(map, feet, contact, capabilities.extendedDownJump())
+                : landing == null || !BotNavigationManager.downJumpMatchesEdge(entry.navGraph, edge, contact, landing)
+                        || !DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile, capabilities)) {
             entry.downJumpPending = false;
-            entry.downJumpGracePeriodMS = 0L;
             entry.crouching = false;
             syncCharacterState(entry);
             return;
@@ -1058,17 +1085,16 @@ final class BotPhysicsEngine {
         // In swim maps a down-jump is a committed drop into water, not a land-map hop: swim physics
         // owns motion, so set up swim mode directly instead of routing through launchAirborne — whose
         // px/tick velocity the swim integrator (which reads px/s) would swallow whole, leaving the bot
-        // on its takeoff platform. The bot just sinks under swim gravity; the grace window keeps the
-        // platform it is standing on from re-catching it.
+        // on its takeoff platform. Swim gravity moves it through the takeoff foothold.
+        int launchY = downJumpFootholdY(contact, feet.x);
         if (swim) {
-            Point position = bot.getPosition();
             entry.climbing = false;
             entry.climbRope = null;
             entry.inAir = true;
             entry.swimming = true;
             entry.crouching = false;
-            entry.physX = position.x;
-            entry.physY = position.y;
+            entry.physX = feet.x;
+            entry.physY = launchY;
             entry.velY = 0f;
             stopGroundMotion(entry);
             entry.climbUpIntent = false;
@@ -1076,18 +1102,19 @@ final class BotPhysicsEngine {
             entry.airSteerVelX = 0.0;
             entry.fixedAirArc = false;
             entry.downJumpPending = false;
+            entry.downJumpSource = contact;
+            entry.groundContact = null;
             entry.swimJumpRequested = false;
             // A mid-water swim burst may follow later, but not on the next swim tick just because
             // the steering target is still below the bot.
             entry.swimNextJumpAtMs = MovementClock.nowMs() + cfg.SWIM_JUMP_COOLDOWN_MS;
             setMovementVelocity(entry, 0, 0);
             syncCharacterState(entry);
-            entry.downJumpGracePeriodMS = cfg.DOWN_JUMP_GRACE_MS;
             return;
         }
-        launchAirborne(entry, bot, feet, -downJumpForcePerTick(), 0, false);
+        launchAirborne(entry, bot, new Point(feet.x, launchY), -downJumpForcePerTick(), 0, false);
         entry.fixedAirArc = true;
-        entry.downJumpGracePeriodMS = cfg.DOWN_JUMP_GRACE_MS;
+        entry.downJumpSource = contact;
     }
 
     static void beginTopRopeEntry(BotMovementState entry, Character bot) {
@@ -1143,6 +1170,7 @@ final class BotPhysicsEngine {
         entry.airSteerVelX = 0.0;
         entry.fixedAirArc = false;
         entry.downJumpPending = false;
+        entry.pendingDownJumpEdge = null;
         entry.ropeJumpTarget = null;
         setMovementVelocity(entry, velocityFromDeltaX(airVelX), velocityFromAirStep(entry.velY));
         entry.facingDir = preservedFacingDir;
@@ -1182,7 +1210,8 @@ final class BotPhysicsEngine {
         entry.physY = position.y;
         clearRopeEntryIntent(entry);
         entry.downJumpPending = false;
-        entry.downJumpGracePeriodMS = 0L;
+        entry.pendingDownJumpEdge = null;
+        entry.downJumpSource = null;
         entry.groundPhysicsCarryMs = 0.0;
         entry.groundContact = foothold;
         entry.ropeJumpTarget = null;
@@ -1210,6 +1239,9 @@ final class BotPhysicsEngine {
 
     static void attachToRope(BotMovementState entry, Character bot, Rope rope, int y) {
         entry.groundContact = null;
+        entry.downJumpSource = null;
+        entry.downJumpPending = false;
+        entry.pendingDownJumpEdge = null;
         int ropeY = Math.clamp(y, firstClimbableY(rope), rope.bottomY());
         entry.climbVerticalDir = 0;
         // A flight ends the moment the bot grabs a rope: whatever edge it launched for is no
@@ -1262,16 +1294,6 @@ final class BotPhysicsEngine {
 
         setMovementVelocity(entry, 0, 0);
         syncCharacterState(entry);
-    }
-
-    static void tickMotionTimers(BotMovementState entry) {
-        if (entry.downJumpGracePeriodMS > 0L) {
-            entry.downJumpGracePeriodMS = Math.max(0L, entry.downJumpGracePeriodMS - cfg.TICK_MS);
-        }
-    }
-
-    static boolean canLand(BotMovementState entry) {
-        return entry.downJumpGracePeriodMS == 0L;
     }
 
   /*
@@ -1539,7 +1561,7 @@ final class BotPhysicsEngine {
             entry.airSteerVelX = 0.0;
             entry.fixedAirArc = false;
             entry.downJumpPending = false;
-            entry.downJumpGracePeriodMS = 0L;
+            entry.pendingDownJumpEdge = null;
             // Preserve velY/hspeed from launch — a jump-off-platform should
             // still arc upward under swim physics (matches wasm: NORMAL kick
             // immediately followed by SWIMMING integration).
@@ -1551,6 +1573,7 @@ final class BotPhysicsEngine {
             // bot tunnels straight through the platform. Resync to the truth.
             entry.physX = pos.x;
             entry.physY = pos.y;
+            entry.downJumpSource = null;
         }
 
         double vx = entry.hspeed;
@@ -1614,8 +1637,8 @@ final class BotPhysicsEngine {
         Point prevPt = new Point((int) Math.round(entry.physX), (int) Math.round(entry.physY));
         {
             Point nextPt = new Point((int) Math.round(nextX), (int) Math.round(nextY));
-            AirCollision collision = resolveAirCollision(map, prevPt, nextPt);
-            if (collision.type() == AirCollisionType.LAND && (canLand(entry) || forbidFallDownLanding(collision))) {
+            AirCollision collision = resolveAirCollision(map, prevPt, nextPt, entry.downJumpSource);
+            if (collision.type() == AirCollisionType.LAND) {
                 nextX = collision.point().x;
                 nextY = collision.point().y;
                 vy = 0.0;
@@ -1785,8 +1808,9 @@ final class BotPhysicsEngine {
         Point bounds = hasTerrain ? mapXBounds(map, index) : null;
         Point start = clampStepX(previousPos, bounds);
         Point end = clampStepX(nextPos, bounds);
-        AirCollision collision = hasTerrain ? resolveAirCollision(map, index, start, end, end != nextPos) : AirCollision.none();
-        boolean lands = collision.type() == AirCollisionType.LAND && (canLand(entry) || forbidFallDownLanding(collision));
+        AirCollision collision = hasTerrain
+                ? resolveAirCollision(map, index, start, end, end != nextPos, entry.downJumpSource) : AirCollision.none();
+        boolean lands = collision.type() == AirCollisionType.LAND;
         if (entry.climbUpIntent && MovementClock.nowMs() >= entry.attackMovementLockUntilMs
                 && grabRopeDuringFlight(entry, bot, map, index, bounds, start, end, ropeGrabLimit(collision, lands, start, end))) {
             return AirborneStepResult.GRABBED_ROPE;
@@ -2004,8 +2028,9 @@ final class BotPhysicsEngine {
         return simulateRopeGrab(map, from, -jumpForcePerTick(profile), stepX, targetRope, 0L);
     }
 
-    static Point simulateDownJumpRopeGrab(MapleMap map, Point from, Rope targetRope) {
-        return simulateRopeGrab(map, from, -downJumpForcePerTick(), 0, targetRope, cfg.DOWN_JUMP_GRACE_MS);
+    // The graph uses this reach probe for a top-of-rope attachment, a separate CLIMB action.
+    static Point simulateTopRopeEntryGrab(MapleMap map, Point from, Rope targetRope) {
+        return simulateRopeGrab(map, from, -downJumpForcePerTick(), 0, targetRope, TOP_ROPE_GRAB_GRACE_MS);
     }
 
     static boolean canReachRopeFromGround(MapleMap map, Point from, Rope rope) {
@@ -2030,13 +2055,68 @@ final class BotPhysicsEngine {
                 && dx <= maxHorizontalTravelWithDrop(map, profile, jumpForcePerTick(profile), dropToRopeBottom);
     }
 
-    static boolean canStartDownJump(MapleMap map, Point from) {
-        Foothold foothold = findGroundFoothold(map, from);
-        return foothold != null && !foothold.isForbidFallDown();
+    static boolean mapAllowsDownJump(MapleMap map) {
+        return map != null && !FieldLimit.CANNOTJUMPDOWN.check(map.getFieldLimit());
     }
 
-    /* forbidFallDown footholds are never pass-through — they stay solid even inside a
-     *  down-jump grace window (matches the client; the grace only skips normal platforms). */
+    static boolean canStartDownJump(MapleMap map, Point feet, Foothold contact, boolean extended) {
+        int limit = downJumpLimit(map, feet, contact);
+        return limit == DOWN_JUMP_LIMIT_PX || extended && limit == EXTENDED_DOWN_JUMP_LIMIT_PX;
+    }
+
+    /** v95 CUserLocal::FallDown: the two-sided query around Y+300 gates input, not the landing. */
+    private static int downJumpLimit(MapleMap map, Point feet, Foothold contact) {
+        if (!mapAllowsDownJump(map) || contact == null || contact.isForbidFallDown()
+                || contact.getX1() >= contact.getX2() || feet.x < contact.getX1() || feet.x > contact.getX2()) {
+            return 0;
+        }
+        // Ground walking rounds slopes to the nearest pixel. Evaluate the client rule from
+        // the integer FH height so the live bot and the baked window agree at the cutoffs.
+        int sourceY = downJumpFootholdY(contact, feet.x);
+        if (Math.abs((long) sourceY - feet.y) > GROUND_LINE_SLACK_PX) return 0;
+
+        FootholdCollisionIndex index = collisionIndex(map);
+        if (index.byId().get(contact.getId()) != contact) return 0;
+
+        long pivot = (long) sourceY + DOWN_JUMP_PROBE_PX;
+        long closestBelowPivot = (long) sourceY + EXTENDED_DOWN_JUMP_LIMIT_PX;
+        int closestAbovePivot = Integer.MIN_VALUE;
+        Foothold above = null;
+        for (IndexedGround ground : index.groundBucketAt(feet.x)) {
+            if (!ground.coversX(feet.x)) continue;
+            Foothold foothold = ground.foothold();
+            int y = downJumpFootholdY(foothold, feet.x);
+            if (y <= pivot && y > closestAbovePivot) {
+                above = foothold;
+                closestAbovePivot = y;
+            }
+            if (y >= pivot && y < closestBelowPivot) closestBelowPivot = y;
+        }
+        if (above != null && above.getId() != contact.getId()) {
+            return (long) closestAbovePivot - sourceY < MIN_DOWN_JUMP_GAP_PX ? 0 : DOWN_JUMP_LIMIT_PX;
+        }
+        long drop = closestBelowPivot - sourceY;
+        if (drop < DOWN_JUMP_LIMIT_PX) return DOWN_JUMP_LIMIT_PX;
+        return drop < EXTENDED_DOWN_JUMP_LIMIT_PX ? EXTENDED_DOWN_JUMP_LIMIT_PX : 0;
+    }
+
+    static int downJumpFootholdY(Foothold foothold, int x) {
+        return foothold.getY1() + (int) (((long) x - foothold.getX1())
+                * ((long) foothold.getY2() - foothold.getY1()) / ((long) foothold.getX2() - foothold.getX1()));
+    }
+
+    static Point deepestGroundBelow(MapleMap map, Point origin, int maxY) {
+        int deepest = origin.y;
+        for (IndexedGround ground : collisionIndex(map).groundBucketAt(origin.x)) {
+            if (ground.coversX(origin.x)) {
+                int y = ground.yAt(origin.x);
+                if (y > deepest && y <= maxY) deepest = y;
+            }
+        }
+        return deepest == origin.y ? null : new Point(origin.x, deepest);
+    }
+
+    /* A solid floor remains a collision in the separate top-of-rope reach simulation. */
     private static boolean forbidFallDownLanding(AirCollision collision) {
         return collision.foothold() != null && collision.foothold().isForbidFallDown();
     }
@@ -2046,7 +2126,7 @@ final class BotPhysicsEngine {
     }
 
     static JumpLanding simulateJumpLanding(MapleMap map, Point from, int stepX, BotMovementProfile profile) {
-        return simulateLanding(map, from, -jumpForcePerTick(profile), stepX, 0L);
+        return simulateLanding(map, from, -jumpForcePerTick(profile), stepX, null);
     }
 
     static PostLandingJump simulateJumpLandingWithPostLandingTicks(MapleMap map,
@@ -2061,25 +2141,36 @@ final class BotPhysicsEngine {
         return simulatePostLandingGroundTicks(map, landing, Integer.compare(stepX, 0), profile, postLandingTicks);
     }
 
-    // A down-jump falls through the platform and keeps falling until it lands — NO drop-distance
-    // cap. An earlier 300px cap (attributed to a CUserLocal::FallDown probe) was empirically wrong:
-    // it refused down-jumps players can perform in-game (e.g. descending the Orbis station tower)
-    // and stranded bots on islanded platforms. The exact client eligibility rule is still unknown
-    // (it's neither a 300px probe nor purely the forbidFallDown flag) — until it's pinned, generate
-    // the edge wherever a real landing exists below and let execution abandon any that prove illegal.
     static JumpLanding simulateDownJumpLanding(MapleMap map, Point from) {
-        return simulateDownJumpLanding(map, from, findGroundFoothold(map, from));
+        return simulateDownJumpLanding(map, from, findGroundFoothold(map, from), false);
     }
 
-    static JumpLanding simulateDownJumpLanding(MapleMap map, Point from, Foothold contact) {
-        if (contact == null || contact.isForbidFallDown()) {
+    static JumpLanding simulateDownJumpLanding(MapleMap map, Point from, Foothold contact, boolean extended) {
+        if (!canStartDownJump(map, from, contact, extended)) {
             return null;
         }
-        return simulateLanding(map, from, -downJumpForcePerTick(), 0, cfg.DOWN_JUMP_GRACE_MS);
+        return simulateDownJumpFlight(map, from, contact);
+    }
+
+    record DownJumpLanding(JumpLanding landing, boolean requiresExtendedRange) {}
+
+    static DownJumpLanding planDownJump(MapleMap map, Point from, Foothold contact) {
+        int limit = downJumpLimit(map, from, contact);
+        if (limit == 0) return null;
+        JumpLanding landing = simulateDownJumpFlight(map, from, contact);
+        return landing == null ? null : new DownJumpLanding(landing, limit == EXTENDED_DOWN_JUMP_LIMIT_PX);
+    }
+
+    private static JumpLanding simulateDownJumpFlight(MapleMap map, Point from, Foothold contact) {
+        // CVecCtrl::CollisionDetectFloat skips the takeoff FH. Every other floor can catch us.
+        int launchY = downJumpFootholdY(contact, from.x);
+        Point launch = launchY == from.y ? from : new Point(from.x, launchY);
+        JumpLanding landing = simulateLanding(map, launch, -downJumpForcePerTick(), 0, contact);
+        return landing != null && landing.point().x == launch.x && landing.point().y > launchY ? landing : null;
     }
 
     static JumpLanding simulateFallLanding(MapleMap map, Point from, int stepX) {
-        return simulateLanding(map, from, 0f, stepX, 0L);
+        return simulateLanding(map, from, 0f, stepX, null);
     }
 
     /*
@@ -2156,7 +2247,7 @@ final class BotPhysicsEngine {
     }
 
     static JumpLanding simulateRopeJumpLanding(MapleMap map, Point from, int stepX, BotMovementProfile profile) {
-        return simulateLanding(map, from, -ropeJumpForcePerTick(profile), stepX, 0L);
+        return simulateLanding(map, from, -ropeJumpForcePerTick(profile), stepX, null);
     }
 
     static int estimateJumpLandingTimeMs(MapleMap map, Point from, int stepX) {
@@ -2164,15 +2255,11 @@ final class BotPhysicsEngine {
     }
 
     static int estimateJumpLandingTimeMs(MapleMap map, Point from, int stepX, BotMovementProfile profile) {
-        return estimateLandingTimeMs(map, from, -jumpForcePerTick(profile), stepX, 0L);
-    }
-
-    static int estimateDownJumpLandingTimeMs(MapleMap map, Point from) {
-        return estimateLandingTimeMs(map, from, -downJumpForcePerTick(), 0, cfg.DOWN_JUMP_GRACE_MS);
+        return estimateLandingTimeMs(map, from, -jumpForcePerTick(profile), stepX);
     }
 
     static int estimateFallLandingTimeMs(MapleMap map, Point from, int stepX) {
-        return estimateLandingTimeMs(map, from, 0f, stepX, 0L);
+        return estimateLandingTimeMs(map, from, 0f, stepX);
     }
 
     static int estimateRopeJumpLandingTimeMs(MapleMap map, Point from, int stepX) {
@@ -2180,7 +2267,7 @@ final class BotPhysicsEngine {
     }
 
     static int estimateRopeJumpLandingTimeMs(MapleMap map, Point from, int stepX, BotMovementProfile profile) {
-        return estimateLandingTimeMs(map, from, -ropeJumpForcePerTick(profile), stepX, 0L);
+        return estimateLandingTimeMs(map, from, -ropeJumpForcePerTick(profile), stepX);
     }
 
     static int estimateGroundJumpRopeGrabTimeMs(MapleMap map, Point from, int stepX, Rope targetRope) {
@@ -2191,8 +2278,8 @@ final class BotPhysicsEngine {
         return estimateRopeGrabTimeMs(map, from, -jumpForcePerTick(profile), stepX, targetRope, 0L);
     }
 
-    static int estimateDownJumpRopeGrabTimeMs(MapleMap map, Point from, Rope targetRope) {
-        return estimateRopeGrabTimeMs(map, from, -downJumpForcePerTick(), 0, targetRope, cfg.DOWN_JUMP_GRACE_MS);
+    static int estimateTopRopeEntryGrabTimeMs(MapleMap map, Point from, Rope targetRope) {
+        return estimateRopeGrabTimeMs(map, from, -downJumpForcePerTick(), 0, targetRope, TOP_ROPE_GRAB_GRACE_MS);
     }
 
     static int estimateRopeJumpGrabTimeMs(MapleMap map, Point from, int stepX, Rope targetRope) {
@@ -2204,17 +2291,28 @@ final class BotPhysicsEngine {
     }
 
     static AirCollision resolveAirCollision(MapleMap map, Point previousPos, Point nextPos) {
+        return resolveAirCollision(map, previousPos, nextPos, null);
+    }
+
+    private static AirCollision resolveAirCollision(MapleMap map, Point previousPos, Point nextPos,
+                                                    Foothold downJumpSource) {
         if (map == null || map.getFootholds() == null || previousPos == null || nextPos == null) {
             return AirCollision.none();
         }
         FootholdCollisionIndex index = collisionIndex(map);
         Point bounds = mapXBounds(map, index);
         Point end = clampStepX(nextPos, bounds);
-        return resolveAirCollision(map, index, clampStepX(previousPos, bounds), end, end != nextPos);
+        return resolveAirCollision(map, index, clampStepX(previousPos, bounds), end, end != nextPos, downJumpSource);
     }
 
     private static AirCollision resolveAirCollision(MapleMap map, FootholdCollisionIndex index,
                                                      Point start, Point end, boolean sideClamped) {
+        return resolveAirCollision(map, index, start, end, sideClamped, null);
+    }
+
+    private static AirCollision resolveAirCollision(MapleMap map, FootholdCollisionIndex index,
+                                                     Point start, Point end, boolean sideClamped,
+                                                     Foothold downJumpSource) {
         // Ours (CPQ prep map 980000100): judge the clamped step, not the raw one.
         //
         // Both ends are clamped because the airborne integrator can hold an out-of-range pixel for a
@@ -2231,8 +2329,8 @@ final class BotPhysicsEngine {
         // So: clamp both ends, run the searches, and fall back to the old boundary WALL only when the
         // clamped step truly hit nothing.
         AirCollision wall = findWallCollision(index, start, end, false);
-        AirCollision ceiling = findCeilingCollision(index, start, end);
-        AirCollision landing = findGroundCollision(map, index, start, end);
+        AirCollision ceiling = findCeilingCollision(index, start, end, downJumpSource);
+        AirCollision landing = findGroundCollision(map, index, start, end, downJumpSource);
         AirCollision best = AirCollision.none();
         if (wall.type() != AirCollisionType.NONE) {
             best = wall;
@@ -2274,7 +2372,7 @@ final class BotPhysicsEngine {
         // the floor under the clamp pixel and consuming the fall through it as a WALL.
         // A zero-progress hit has no pre-impact travel to sweep.
         if (best.type() == AirCollisionType.WALL && best.progress() > 0.0) {
-            AirCollision wallSideLanding = findGroundCollision(map, index, start, best.point());
+            AirCollision wallSideLanding = findGroundCollision(map, index, start, best.point(), downJumpSource);
             if (wallSideLanding.type() == AirCollisionType.LAND) {
                 best = new AirCollision(AirCollisionType.LAND, wallSideLanding.point(),
                         wallSideLanding.foothold(), wallSideLanding.progress() * best.progress());
@@ -2321,6 +2419,8 @@ final class BotPhysicsEngine {
         entry.airSteerVelX = 0.0;
         entry.fixedAirArc = false;
         entry.downJumpPending = false;
+        entry.pendingDownJumpEdge = null;
+        entry.downJumpSource = null;
         // A plain jump must never carry a stale flash-jump flag; execFlashJump re-arms
         // pendingFlashJump right after this launch returns (mirrors GreenCatMS).
         entry.pendingFlashJump = false;
@@ -2499,7 +2599,8 @@ final class BotPhysicsEngine {
         entry.topClampSinceMs = 0L;
         entry.navFlightEdge = null; // teleports / map changes / death end any committed flight
         entry.downJumpPending = false;
-        entry.downJumpGracePeriodMS = 0L;
+        entry.pendingDownJumpEdge = null;
+        entry.downJumpSource = null;
         clearRopeEntryIntent(entry);
         setMovementVelocity(entry, 0, 0);
     }
@@ -2778,7 +2879,7 @@ final class BotPhysicsEngine {
     }
 
     private static AirCollision findGroundCollision(MapleMap map, FootholdCollisionIndex index,
-                                                    Point previousPos, Point nextPos) {
+                                                    Point previousPos, Point nextPos, Foothold downJumpSource) {
         if (nextPos.y < previousPos.y) {
             return AirCollision.none();
         }
@@ -2787,14 +2888,14 @@ final class BotPhysicsEngine {
         int endX = nextPos.x;
         int dir = Integer.compare(endX, startX);
         if (dir == 0) {
-            return landingAtX(map, index, previousPos, nextPos, endX, 1.0);
+            return landingAtX(map, index, previousPos, nextPos, endX, 1.0, downJumpSource);
         }
 
         int steps = Math.abs(endX - startX);
         for (int i = 0; i <= steps; i++) {
             int x = startX + dir * i;
             double progress = i / (double) steps;
-            AirCollision landing = landingAtX(map, index, previousPos, nextPos, x, progress);
+            AirCollision landing = landingAtX(map, index, previousPos, nextPos, x, progress, downJumpSource);
             if (landing.type == AirCollisionType.LAND) {
                 return landing;
             }
@@ -2802,13 +2903,15 @@ final class BotPhysicsEngine {
         return AirCollision.none();
     }
 
-    private static AirCollision findCeilingCollision(FootholdCollisionIndex index, Point previousPos, Point nextPos) {
+    private static AirCollision findCeilingCollision(FootholdCollisionIndex index, Point previousPos, Point nextPos,
+                                                     Foothold downJumpSource) {
         if (nextPos.y >= previousPos.y) {
             return AirCollision.none();
         }
 
         AirCollision best = AirCollision.none();
         for (Foothold foothold : index.collidableFromBelow()) {
+            if (foothold == downJumpSource) continue;
             AirCollision collision = ceilingCollision(foothold, previousPos, nextPos);
             if (collision.type() == AirCollisionType.CEILING && collision.progress() < best.progress()) {
                 best = collision;
@@ -2934,6 +3037,7 @@ final class BotPhysicsEngine {
 
     private record FootholdCollisionIndex(Map<Integer, Foothold> byId,
                                           java.util.List<Foothold> collidableWalls,
+                                          Map<Integer, java.util.List<Foothold>> wallsByX,
                                           java.util.List<Foothold> collidableFromBelow,
                                           int bucketMinX,
                                           IndexedGround[][] groundBuckets,
@@ -2943,6 +3047,10 @@ final class BotPhysicsEngine {
         IndexedGround[] groundBucketAt(int x) {
             int b = (x - bucketMinX) >> GROUND_BUCKET_SHIFT;
             return b < 0 || b >= groundBuckets.length ? NO_GROUND : groundBuckets[b];
+        }
+
+        java.util.List<Foothold> wallBucketAt(int x) {
+            return wallsByX.getOrDefault(x, java.util.List.of());
         }
     }
 
@@ -2959,7 +3067,8 @@ final class BotPhysicsEngine {
     // foothold lists) — callers fall back to the original tree/map query so stubbed seams keep
     // working exactly as before.
     private static final FootholdCollisionIndex UNINDEXABLE = new FootholdCollisionIndex(
-            Map.of(), java.util.List.of(), java.util.List.of(), 0, new IndexedGround[0][], 0, 0, Integer.MIN_VALUE);
+            Map.of(), java.util.List.of(), Map.of(), java.util.List.of(), 0,
+            new IndexedGround[0][], 0, 0, Integer.MIN_VALUE);
 
     private static FootholdCollisionIndex collisionIndex(MapleMap map) {
         FootholdTree tree = map != null ? map.getFootholds() : null;
@@ -2983,6 +3092,7 @@ final class BotPhysicsEngine {
             }
             java.util.Set<Integer> fromBelowIds = BotNavigationGraphProvider.classifyCollidableFromBelowFootholds(byId);
             java.util.List<Foothold> walls = new java.util.ArrayList<>();
+            java.util.Map<Integer, java.util.List<Foothold>> wallsByX = new java.util.HashMap<>();
             java.util.List<IndexedGround> ground = new java.util.ArrayList<>();
             java.util.List<Foothold> fromBelow = new java.util.ArrayList<>();
             int minX = Integer.MAX_VALUE;
@@ -2996,6 +3106,7 @@ final class BotPhysicsEngine {
                 if (fh.isWall()) {
                     if (Foothold.isCollidableWall(fh, byId)) {
                         walls.add(fh);
+                        wallsByX.computeIfAbsent(fh.getX1(), ignored -> new java.util.ArrayList<>()).add(fh);
                     }
                     continue;
                 }
@@ -3052,7 +3163,12 @@ final class BotPhysicsEngine {
                     buckets[i] = sorted;
                 }
             }
-            return new FootholdCollisionIndex(byId, java.util.List.copyOf(walls), java.util.List.copyOf(fromBelow),
+            java.util.Map<Integer, java.util.List<Foothold>> frozenWallsByX = new java.util.HashMap<>();
+            for (var entry : wallsByX.entrySet()) {
+                frozenWallsByX.put(entry.getKey(), java.util.List.copyOf(entry.getValue()));
+            }
+            return new FootholdCollisionIndex(byId, java.util.List.copyOf(walls), Map.copyOf(frozenWallsByX),
+                    java.util.List.copyOf(fromBelow),
                     minX, buckets, groundMinX, groundMaxX, groundMaxY);
         });
         LAST_COLLISION_INDEX.set(new CachedCollisionIndex(new WeakReference<>(tree), index));
@@ -3150,7 +3266,8 @@ final class BotPhysicsEngine {
     }
 
     private static AirCollision landingAtX(MapleMap map, FootholdCollisionIndex index,
-                                           Point previousPos, Point nextPos, int x, double progress) {
+                                           Point previousPos, Point nextPos, int x, double progress,
+                                           Foothold downJumpSource) {
         int startY = previousPos.y;
         int yAtX = (int) Math.round(startY + (nextPos.y - startY) * progress);
         boolean allowTangent = x != previousPos.x;
@@ -3158,6 +3275,23 @@ final class BotPhysicsEngine {
             AirCollision landing = landingAtUnindexedProbeY(map, startY, x, yAtX, progress, false);
             return landing.type() == AirCollisionType.LAND || !allowTangent ? landing
                     : landingAtUnindexedProbeY(map, startY, x, yAtX, progress, true);
+        }
+
+        if (downJumpSource != null) {
+            // Slopes can cross, so bucket order is not necessarily height order at this X.
+            Foothold first = null;
+            int firstY = Integer.MAX_VALUE;
+            for (IndexedGround ground : index.groundBucketAt(x)) {
+                Foothold foothold = ground.foothold();
+                if (!ground.coversX(x) || foothold == downJumpSource) continue;
+                int y = downJumpFootholdY(foothold, x);
+                if ((y > startY || allowTangent && y == startY) && y <= yAtX && y < firstY) {
+                    first = foothold;
+                    firstY = y;
+                }
+            }
+            return first == null ? AirCollision.none()
+                    : new AirCollision(AirCollisionType.LAND, new Point(x, firstY), first, progress);
         }
 
         // In bucket order, prefer the first floor below the starting height if the step reaches it.
@@ -3463,21 +3597,19 @@ final class BotPhysicsEngine {
     }
 
     static JumpLanding simulateLanding(MapleMap map, Point from, float initialVelY,
-                                       int stepX, long landingGraceMs) {
+                                       int stepX, Foothold downJumpSource) {
         float velocityY = initialVelY;
         double physX = from.x;
         double physY = from.y;
         int previousIntY = from.y;
-        long remainingLandingGraceMs = Math.max(0L, landingGraceMs);
         final float gravity = gravityPerTick();
         final float maxFall = maxFallPerTick();
         final int floorY = mapFloorY(map);
+        var index = collisionIndex(map);
+        boolean hasTerrain = map != null && map.getFootholds() != null;
+        Point bounds = hasTerrain ? mapXBounds(map, index) : null;
 
         for (int tick = 0; tick < FALL_SIM_TICK_CAP; tick++) {
-            if (remainingLandingGraceMs > 0L) {
-                remainingLandingGraceMs = Math.max(0L, remainingLandingGraceMs - cfg.TICK_MS);
-            }
-
             physX += stepX;
             physY += velocityY + 0.5f * gravity;
             velocityY = Math.min(velocityY + gravity, maxFall);
@@ -3486,7 +3618,10 @@ final class BotPhysicsEngine {
             int intY = (int) Math.round(physY);
             Point previousPoint = new Point((int) Math.round(physX - stepX), previousIntY);
             Point nextPoint = new Point(x, intY);
-            AirCollision collision = resolveAirCollision(map, previousPoint, nextPoint);
+            Point end = clampStepX(nextPoint, bounds);
+            AirCollision collision = hasTerrain
+                    ? resolveAirCollision(map, index, clampStepX(previousPoint, bounds), end, end != nextPoint, downJumpSource)
+                    : AirCollision.none();
             if (collision.type() == AirCollisionType.WALL) {
                 physX = collision.point().x;
                 physY = collision.point().y;
@@ -3501,8 +3636,7 @@ final class BotPhysicsEngine {
                 previousIntY = collision.point().y;
                 continue;
             }
-            if (collision.type() == AirCollisionType.LAND
-                    && (remainingLandingGraceMs == 0L || forbidFallDownLanding(collision))) {
+            if (collision.type() == AirCollisionType.LAND) {
                 return new JumpLanding(collision.point(), collision.foothold(),
                         nextPoint.x - previousPoint.x, nextPoint.y - previousPoint.y, tick + 1);
             }
@@ -3519,9 +3653,8 @@ final class BotPhysicsEngine {
     private static int estimateLandingTimeMs(MapleMap map,
                                              Point from,
                                              float initialVelY,
-                                             int stepX,
-                                             long landingGraceMs) {
-        JumpLanding landing = simulateLanding(map, from, initialVelY, stepX, landingGraceMs);
+                                             int stepX) {
+        JumpLanding landing = simulateLanding(map, from, initialVelY, stepX, null);
         return landing != null ? landing.timeMs() : Integer.MAX_VALUE;
     }
 }

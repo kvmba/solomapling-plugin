@@ -42,7 +42,7 @@ final class TestGraphBake {
 
     /** The bake's own view of the map; footholds come back in tree order, so the text is stable. */
     private static String signature(MapleMap map) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder().append(map.getFieldLimit()).append(':').append(map.isSwim());
         if (map.getMapArea() != null) {
             sb.append(map.getMapArea());
         }
@@ -50,7 +50,8 @@ final class TestGraphBake {
             for (Foothold fh : map.getFootholds().getAllFootholds()) {
                 sb.append('|').append(fh.getId())
                         .append(':').append(fh.getX1()).append(',').append(fh.getY1())
-                        .append('-').append(fh.getX2()).append(',').append(fh.getY2());
+                        .append('-').append(fh.getX2()).append(',').append(fh.getY2())
+                        .append(':').append(fh.isForbidFallDown());
             }
         }
         for (Rope rope : map.getRopes()) {

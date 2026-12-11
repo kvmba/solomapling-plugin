@@ -438,7 +438,6 @@ final class GCMovementDriver {
             if (entry.climbing) {
                 BotPhysicsEngine.holdClimb(entry, bot);
             } else if (entry.inAir) {
-                BotPhysicsEngine.tickMotionTimers(entry);
                 if (isSwimMap(entry)) {
                     entry.swimMoveDir = 0;
                     entry.swimVerticalHold = 0;
@@ -585,7 +584,8 @@ final class GCMovementDriver {
         }
         boolean needPlan = entry.coarsePlan == null
                 || entry.coarsePlanMapId != bot.getMapId()
-                || !target.equals(entry.coarsePlanTarget);
+                || !target.equals(entry.coarsePlanTarget)
+                || entry.coarsePlan.requiresExtendedDownJump && !BotMovementCapabilities.hasExtendedDownJump(bot);
         if (needPlan) {
             int from = entry.coarseActive && entry.coarseRegionId > 0 ? entry.coarseRegionId
                     : BotNavigationManager.resolveCurrentRegionId(graph, entry, map, position);

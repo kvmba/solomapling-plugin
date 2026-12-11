@@ -41,7 +41,7 @@ final class BotNavigationManager {
      * The blink's cast delay: the soonest another blink may fire. A player cannot chain blinks in
      * consecutive frames, and doing so renders as one long warp instead of two casts.
      */
-    private static final long TELEPORT_USE_COOLDOWN_MS = 400L;
+    static final int TELEPORT_USE_COOLDOWN_MS = 400;
 
     /**
      * Whether the bot stands on a blink edge's anchor.
@@ -762,7 +762,7 @@ final class BotNavigationManager {
             case DROP -> tryExecuteDrop(graph, entry, bot, botPos, rawTargetPos, edge);
             case CLIMB -> tryExecuteClimb(graph, entry, bot, botPos, rawTargetPos, edge);
             case PORTAL -> tryExecutePortalEdge(entry, bot, botPos, rawTargetPos, edge);
-            case TELEPORT -> tryExecuteTeleport(entry, bot, rawTargetPos, edge);
+            case TELEPORT -> tryExecuteTeleport(graph, entry, bot, rawTargetPos, edge);
             default -> null;
         };
     }
@@ -788,7 +788,7 @@ final class BotNavigationManager {
      * decided. The refusal also keeps the edge from being re-planned forever: the bot's own graph
      * lands within the same window and the route then reads no-path, which is the truth.
      */
-    private static NavigationDirective tryExecuteTeleport(BotMovementState entry,
+    private static NavigationDirective tryExecuteTeleport(BotNavigationGraph graph, BotMovementState entry,
                                                           Character bot,
                                                           Point rawTargetPos,
                                                           BotNavigationGraph.Edge edge) {
@@ -804,8 +804,16 @@ final class BotNavigationManager {
         if (MovementClock.nowMs() < entry.teleportUseCooldownUntilMs) {
             return null;
         }
-        if (!GCMovementSkills.execTeleport(entry, bot, edge.endPoint.x, edge.endPoint.y)) {
-            clearNavigation(entry);
+        boolean downward = edge.isDownwardTeleport();
+        if (!GCMovementSkills.execTeleport(entry, bot, edge.endPoint.x, edge.endPoint.y,
+                downward ? graph : null, edge.toRegionId)) {
+            if (downward) {
+                // Inside the anchor's tolerance but on the wrong side of a ledge below.
+                // Keep walking to the validated column rather than reselecting this edge at rest.
+                entry.lastEdgeBlockReason = "blink-pos";
+            } else {
+                clearNavigation(entry);
+            }
             return null;
         }
         // A blink is a cast, not a teleport packet: the skill has a cast delay, so two blinks can
@@ -968,33 +976,30 @@ final class BotNavigationManager {
             return null;
         }
 
-        // Void + target guard for a straight down-jump: simulate the drop from the bot's LIVE
-        // pixel and require it to land inside the edge's target region — not merely "some
-        // foothold exists below". The graph baked this edge only from per-column sims
-        // (validateDownJumpLaunchX), but a reused/stale edge can fire from a landing terrace,
-        // and a live pixel one step outside a validated window can graze a different platform
-        // below (mirrors the JUMP edge's arcLaunchesFrom re-check). Execution-time simulation
-        // uses the same integrator as the flight itself, so a fire that passes this guard is
-        // the fire that lands on the target.
+        Foothold contact = BotPhysicsEngine.standingFoothold(entry, botPos);
         BotPhysicsEngine.JumpLanding liveLanding = BotPhysicsEngine.simulateDownJumpLanding(bot.getMap(), botPos,
-                BotPhysicsEngine.standingFoothold(entry, botPos));
-        if (liveLanding == null) {
-            entry.lastEdgeBlockReason = "drop-void";
-            return null;
-        }
-        int landingRegionId = graph != null
-                ? graph.regionIdByFootholdId.getOrDefault(liveLanding.foothold().getId(), -1)
-                : edge.toRegionId; // no graph geometry to disagree with — keep the old void-guard behaviour
-        if (landingRegionId != edge.toRegionId) {
-            entry.lastEdgeBlockReason = "drop-target";
+                contact, BotMovementCapabilities.hasExtendedDownJump(bot));
+        if (!downJumpMatchesEdge(graph, edge, contact, liveLanding)) {
+            entry.lastEdgeBlockReason = "drop-target-pos";
             return null;
         }
 
         entry.lastEdgeBlockReason = null;
         setEdgeExecutionTarget(entry, edge);
-        BotPhysicsEngine.queueDownJump(entry, bot);
+        BotPhysicsEngine.queueDownJump(entry, bot, edge);
         BotMovementManager.broadcastMovement(entry);
         return new NavigationDirective(rawTargetPos, true);
+    }
+
+    static boolean downJumpMatchesEdge(BotNavigationGraph graph, BotNavigationGraph.Edge edge,
+                                       Foothold contact, BotPhysicsEngine.JumpLanding landing) {
+        if (landing == null) return false;
+        if (edge == null) return true; // warmup fallback has no committed edge
+        return graph != null && contact != null && edge.containsLaunchX(landing.point().x)
+                && (edge.downJumpSourceId == BotNavigationGraph.Edge.NO_DOWN_JUMP_SOURCE
+                        || contact.getId() == edge.downJumpSourceId)
+                && graph.regionIdByFootholdId.getOrDefault(contact.getId(), -1) == edge.fromRegionId
+                && graph.regionIdByFootholdId.getOrDefault(landing.foothold().getId(), -1) == edge.toRegionId;
     }
 
     private static NavigationDirective tryExecuteClimb(BotNavigationGraph graph,
@@ -1227,7 +1232,7 @@ final class BotNavigationManager {
             // (14px) is wider than the gate that fires the blink (4px), so trusting it stopped
             // the bot mid-approach and left it standing in the gap - "walked to the door row and
             // waited", the very symptom this feature exists to fix.
-            case TELEPORT -> !atBlinkAnchor(botPos, edge);
+            case TELEPORT -> edge.isDownwardTeleport() || !atBlinkAnchor(botPos, edge);
         };
     }
 
@@ -1377,10 +1382,12 @@ final class BotNavigationManager {
             if (fromRegion == null || fromRegion.isRopeRegion) {
                 return new Point(edge.startPoint);
             }
-            int targetX = edge.containsLaunchX(botPos.x)
-                    ? botPos.x
-                    : steerXWithinLaunchWindow(edge, botPos.x);
-            return fromRegion.pointAt(targetX);
+            var tread = fromRegion.segmentByFootholdId(edge.downJumpSourceId);
+            Foothold contact = tread == null ? null : BotPhysicsEngine.standingFoothold(entry, botPos);
+            boolean onSource = tread == null || contact != null && contact.getId() == tread.footholdId;
+            int targetX = edge.containsLaunchX(botPos.x) && onSource
+                    ? botPos.x : steerXWithinLaunchWindow(edge, botPos.x);
+            return tread == null ? fromRegion.pointAt(targetX) : fromRegion.jumpApproach(botPos, targetX, tread);
         }
 
         BotNavigationGraph.Region fromRegion = graph.getRegion(edge.fromRegionId);
@@ -2069,8 +2076,16 @@ final class BotNavigationManager {
                                         BotMovementCapabilities capabilities, Map<Integer, Boolean> landingVerdicts) {
         return switch (edge.type) {
             case WALK, CLIMB -> true;
-            case TELEPORT -> capabilities.teleport();
+            case TELEPORT -> capabilities.teleport() && (edge.isDownwardTeleport()
+                    ? GCMovementSkills.needsDownwardTeleportEdges(map)
+                        && landingRegionIsLivable(graph, map, edge, capabilities)
+                    : map == null || GCMovementSkills.mapAllowsTeleport(map));
             case JUMP, DROP -> {
+                if (edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0
+                        && (map != null && !BotPhysicsEngine.mapAllowsDownJump(map)
+                            || edge.requiresExtendedDownJump && !capabilities.extendedDownJump())) {
+                    yield false;
+                }
                 // Launch positions may differ, but the landing safety check is per region.
                 // Scope reuse to this search; portals below must still read live state.
                 if (landingVerdicts == null) yield landingRegionIsLivable(graph, map, edge, capabilities);
@@ -2261,7 +2276,8 @@ final class BotNavigationManager {
             return false;
         }
 
-        Point expectedLaunchPoint = fromRegion.pointAt(botPos.x);
+        var tread = fromRegion.segmentByFootholdId(edge.downJumpSourceId);
+        Point expectedLaunchPoint = tread == null ? fromRegion.pointAt(botPos.x) : tread.pointAt(botPos.x);
         return Math.abs(botPos.y - expectedLaunchPoint.y) <= BotMovementManager.cfg.JUMP_Y_THRESH;
     }
 

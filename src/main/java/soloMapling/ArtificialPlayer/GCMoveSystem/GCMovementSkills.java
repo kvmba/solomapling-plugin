@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.constants.game.CharacterStance;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.FieldLimit;
 
 import java.awt.Point;
 
@@ -97,8 +98,13 @@ final class GCMovementSkills {
     // Blink toward (targetX, targetY): pick a same-region landing up to TELEPORT_RANGE_PX toward the target,
     // warp the bot there, and broadcast the blink. Returns false (caller walks) if nothing valid is in range.
     static boolean execTeleport(BotMovementState st, Character bot, int targetX, int targetY) {
+        return execTeleport(st, bot, targetX, targetY, null, -1);
+    }
+
+    static boolean execTeleport(BotMovementState st, Character bot, int targetX, int targetY,
+                                 BotNavigationGraph graph, int destinationRegion) {
         MapleMap map = bot.getMap();
-        if (map == null) {
+        if (!mapAllowsTeleport(map)) {
             return false;
         }
         Point origin = bot.getPosition();
@@ -112,9 +118,14 @@ final class GCMovementSkills {
         if (st.inAir || st.climbing) {
             return false;
         }
-        Point dest = landingToward(map, origin, targetX, targetY, st.movementProfile,
-                BotMovementCapabilities.of(bot));
+        BotMovementCapabilities capabilities = BotMovementCapabilities.of(bot);
+        // A graph-guided descent is a vertical cast even from a few pixels off the anchor.
+        Point dest = graph != null ? downLanding(map, origin, st.movementProfile, capabilities)
+                : landingToward(map, origin, targetX, targetY, st.movementProfile, capabilities);
         if (dest == null || (dest.x == origin.x && dest.y == origin.y)) {
+            return false;
+        }
+        if (graph != null && graph.findRegionId(map, dest) != destinationRegion) {
             return false;
         }
         int hdir = dest.x >= origin.x ? 1 : -1;
@@ -250,17 +261,18 @@ final class GCMovementSkills {
         return BotPhysicsEngine.findGroundPointAbove(map, origin, TELEPORT_RANGE_PX);
     }
 
-    // Furthest platform within range directly below (walk platform-by-platform, keep the last in range) —
-    // the RAW landing ladder; the executor's livability-filtered variant is downLanding below.
+    static boolean mapAllowsTeleport(MapleMap map) {
+        return map != null && !FieldLimit.MOVEMENTSKILLS.check(map.getFieldLimit());
+    }
+
+    // A Down+Jump map restriction does not disable the mage's separate movement skill.
+    static boolean needsDownwardTeleportEdges(MapleMap map) {
+        return mapAllowsTeleport(map) && !map.isSwim() && !BotPhysicsEngine.mapAllowsDownJump(map);
+    }
+
+    // A strict downward search: a ground-snap probe can return the source FH itself.
     static Point downTeleportLanding(MapleMap map, Point origin) {
-        Point best = null;
-        Point probe = GCMovement.groundPointBelow(map, origin.x, origin.y + 1);
-        int guard = 0;
-        while (probe != null && probe.y > origin.y && probe.y - origin.y <= TELEPORT_RANGE_PX && guard++ < 12) {
-            best = probe;
-            probe = GCMovement.groundPointBelow(map, origin.x, probe.y + 1);
-        }
-        return best;
+        return BotPhysicsEngine.deepestGroundBelow(map, origin, origin.y + TELEPORT_RANGE_PX);
     }
 
     // The executor's blink-down landing: the deepest platform in range may be a basin floor the bot
@@ -271,11 +283,7 @@ final class GCMovementSkills {
                                      BotMovementCapabilities capabilities) {
         Point best = downTeleportLanding(map, origin);
         while (best != null && !DeadPitGuard.isLivableLanding(map, best, profile, capabilities)) {
-            Point above = GCMovement.groundPointBelow(map, origin.x, best.y - 1);
-            if (above == null || above.y >= best.y || above.y - origin.y > TELEPORT_RANGE_PX) {
-                return null;
-            }
-            best = above;
+            best = BotPhysicsEngine.deepestGroundBelow(map, origin, best.y - 1);
         }
         return best;
     }

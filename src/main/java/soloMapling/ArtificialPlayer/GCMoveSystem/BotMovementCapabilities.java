@@ -2,6 +2,8 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
 import org.gms.client.Job;
+import org.gms.client.Mount;
+import soloMapling.ArtificialPlayer.BotMountSystem.BotMount;
 
 /*
  * The movement-skill abilities a bot's class grants, as far as the dead-pit verdict needs them: a
@@ -12,7 +14,7 @@ import org.gms.client.Job;
  * The job tables mirror FlashJumpTiers (dash tiers) and reuse the movement profile's own teleport
  * predicate — one table, because the graph bakes TELEPORT edges from that same predicate.
  */
-record BotMovementCapabilities(boolean teleport, float flashJumpScale) {
+record BotMovementCapabilities(boolean teleport, float flashJumpScale, boolean extendedDownJump) {
 
     static final BotMovementCapabilities NONE = new BotMovementCapabilities(false, 0f);
     static final BotMovementCapabilities TELEPORT_ONLY = new BotMovementCapabilities(true, 0f);
@@ -22,15 +24,32 @@ record BotMovementCapabilities(boolean teleport, float flashJumpScale) {
     private static final int NIGHT_LORD = 412;
     private static final int HERMIT_MAXED_LEVEL = 100;
     private static final float HERMIT_DEVELOPING_SCALE = 0.75f;
+    private static final int EXTENDED_DOWN_JUMP_MOUNT = 1932016;
+
+    BotMovementCapabilities(boolean teleport, float flashJumpScale) {
+        this(teleport, flashJumpScale, false);
+    }
 
     static BotMovementCapabilities of(Character bot) {
-        if (bot == null || bot.getJob() == null) {
+        if (bot == null) {
             return NONE;
         }
-        int jobId = bot.getJob().getId();
-        if (isTeleportMage(jobId)) return TELEPORT_ONLY;
-        float dash = flashJumpScale(jobId, bot.getLevel());
-        return dash == 0f ? NONE : new BotMovementCapabilities(false, dash);
+        var job = bot.getJob();
+        int jobId = job == null ? 0 : job.getId();
+        boolean extended = hasExtendedDownJump(bot);
+        if (isTeleportMage(jobId)) {
+            return extended ? new BotMovementCapabilities(true, 0f, true) : TELEPORT_ONLY;
+        }
+        float dash = job == null ? 0f : flashJumpScale(jobId, bot.getLevel());
+        return dash == 0f && !extended ? NONE : new BotMovementCapabilities(false, dash, extended);
+    }
+
+    static boolean hasExtendedDownJump(Character bot) {
+        if (!BotMount.isRiding(bot)) {
+            return false;
+        }
+        Mount mount = bot.getMapleMount();
+        return mount != null && mount.getItemId() == EXTENDED_DOWN_JUMP_MOUNT;
     }
 
     /**

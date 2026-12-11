@@ -2,7 +2,6 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.gms.server.maps.FieldLimit;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapManager;
 import org.gms.server.maps.MapleMap;
@@ -63,22 +62,15 @@ final class BotNavigationGraphProvider {
     // 83: reject portal entries on floors beyond the host's portal-use range.
     // 84: retain physical descents onto platforms whose only other entrance is a class-skill blink.
     // 85: keep straight down-jump alternatives to jumps and walk-offs onto isolated shelves.
-    private static final int GRAPH_VERSION = 85;
+    // 86: v95 down-jump windows, source-only pass-through, and mage descents on no-down-jump maps.
+    // 88: coalesce adjacent down-jump windows that land in the same walk region.
+    private static final int GRAPH_VERSION = 88;
     // 74: a walk-off (DROP) edge whose live walk returns null is no longer fallback-baked when the walk stalled ON SOLID GROUND instead of at a real ledge - BotPhysicsEngine.classifyWalkOffStall walks the direction to its furthest walkable pixel and asks the executor own wall predicate there (a stall pixel itself is momentum-dependent and can sit outside the wall band). Two shapes, one failure: 药店 220000002 f1 pins against the map VR side bound, 玩具塔 1层 221020000 floors pin against the end of the authored footholds (x=+-265, well inside VR +-400). Both baked an unexecutable drop, so the bot walked to the edge, stalled, the rescue hop landed it back and the route re-chose the same edge forever. Verified across 20 maps / 78 stalled ends: 0 executable edges removed, 0 unreachable ground pairs added, remaining false-keeps 3 (211000000 overlapping-foothold layer ambiguity, conservative). Edge sets change, so caches must rebuild.  73: the nav graph is CLASS-NEUTRAL again - TELEPORT edges are baked for every profile and filtered per body at query time, so one map is ONE cache file (72 parked a per-class file next to it: `-tp0`/`-tp1`, which doubled the cold-start bakes). Key and filename therefore lose the blink dimension, and old files must not be reused. 72: TELEPORT edges - a 2nd-job+ mage's graph now carries the 快速移动 blinks it can really perform (upward steps only: down is DROP, sideways is WALK), keyed on the profile's blink flag so a warrior's graph never contains them. Baked edge sets change, so caches must rebuild. 71: insetJumpLaunchWindow keeps an INTERIOR thin window's whole validated span instead of collapsing it to the centre pixel (only an edge-pressed window still collapses) - a one-pixel takeoff is stepped straight over by a full-speed bot, which then paces in front of the point (LPQ stage 8's dense stairs: fh210->fh251 has a 4px valid span and the bot swayed at x=41..43 until the rescue hop). Edge.launchMinX/Max are serialized, so the window change must invalidate caches. 70: directional walk-off (DROP) edges are gated on the LIVE walk-off simulation, not on a ballistic fall fired from the authored ledge pixel - where the ledge gap is inside one walk step (LPQ stage 8 crates, 922010800: 8px gap vs a 6px step) the bot walks across instead of falling, so the baked descent was unexecutable and its route ping-ponged between two rows (the crate-stair sway). A dropped edge also re-validates the landing against the ledge it leaves. Landing/walk-off sets change, so caches must rebuild. 69: resolveAirCollision breaks a LAND/WALL progress TIE toward the LAND when that floor spans the wall's clamp pixel (the bot's own side) - a fall crossing a floor row at the wall's exact column used to clamp onto the wall face at (or past) the row's height and then fall through the row (LPQ stage 3's wall column x=-265 over the y=242 pit); a tie landing beyond the wall face still stops at the wall. Landing predictions change, so caches must rebuild. 68: JUMP edges carry the PRE-INSET validated launch span; the executor's ±walkStep launch phase is clamped to it (collapsed windows' phase band used to re-reach pixels the builder rejected — arcs landed two floors down, the LPQ stage-1 shelf chase fell and looped: "追怪但不跳上平台打"); 67: one-way-island repair - shelves with no inbound edge (the LPQ stage-1 tower's -2288/-1924 mob rows: >DOWN_JUMP_MAX_DROP_PX from above, jump-gap unsimulable, no rope) get an escapable-landing-gated straight-drop edge from the row above, so mobs on them stay pathable and the chase never degrades to pacing the floor above; 66: flight bound clamped to the standable foothold AABB (was max(VR, tree bounds)) - arcs that crossed the platform edge into a map's full-height no-foothold VR margin (Eos Tower 920010100's x=220..359 band) free-fell forever; the tightened boundary invalidates baked arcs that reached past the standable extent (old v65 caches parked in dead v65/); 65: dead-region arc prune - DROP/JUMP arcs landing in regions the bot can never leave are cut to a fixpoint (the escape-hatch deep drop must not land the bot in a one-way pit: LPQ stage 3's y-242 pit under a forbidFallDown stage row); 64: escape-hatch deep-drop edge (a region with no capped descent edge gets one full-descent straight drop to its deepest landing, dead ends like the 玩具塔 floor-1 R5 vanish); 51: kinetic slippery model + snowshoes; 52: brake-to-stop landings; 53: glide-unless-edge stop policy (slipperyStopDir); 56: uncap straight-drop launch windows (full droppable span, no +/-20 fragmentation); 57: remove the (empirically wrong) 300px down-jump drop cap - down-jumps fall until landing; 58: rope-grab reach counts descent below the ledge (mid-rope jump-grabs from adjacent platforms); 59: fall-sim caps to map height not 1500ms - long single-fall descents (tall shafts: Ellinia tree, Perion) now generate DROP/JUMP/ROPE edges; 60: re-cap drops for organic descent - walk-offs capped at MAX_DROP_PX, down-jumps at the tighter DOWN_JUMP_MAX_DROP_PX, and down-jumps carry DOWN_JUMP_COST_PENALTY_MS so the pathfinder prefers ropes/walk-offs over plummeting an entire vertical map; 61: widened rope top-exit probe (BotPhysicsEngine.findTopExitLanding) - accept a step-off foothold slightly above/below the rope top and a few px off-axis, so uneven/slanted ladder heads mint a clean CLIMB step-off edge instead of only ballistic top jump-offs; 62: cache filename now encodes snowShoes (the 4th key dimension) - old three-dimension filenames are unreadable by design, and the bump parks them in a dead v61/ directory that can be deleted wholesale; 63: inset every JUMP launch window by one walk step before stamping it on the edge - an edge-pressed window let the executor's +/-walkStep launch phase overfly a small platform and the bot fall to the bottom
 
-    // Drop caps for organic descent (re-added; v57 had removed the old single cap). A bot must
-    // never plummet down a whole vertical map. Two distinct downward moves, treated differently:
-    //   - walk-off-a-cliff (directional drop, launchStepX != 0): organic, capped at MAX_DROP_PX.
-    //   - down-jump-through-platform (straight drop, launchStepX == 0): the "new MapleStory" crouch
-    //     drop that real players rarely chain. Kept only as a SHORT fallback for one-way platforms
-    //     with no other way down - capped tighter (DOWN_JUMP_MAX_DROP_PX) and cost-penalized
-    //     (DOWN_JUMP_COST_PENALTY_MS) so Dijkstra takes a rope or walk-off whenever one reaches the
-    //     same place.
+    // Walk-offs keep their own distance policy. Legal down-jumps are always considered but
+    // carry an extra routing cost, especially when they would skip a long climb.
     private static final int MAX_DROP_PX = 300;
-    // Ours: package-visible so the warmup fallback's down-jump gate (BotFallbackMovementManager)
-    // enforces the SAME bounded-drop rule the graph bakes - a cap the fallback dodging would
-    // let bots dive into unjumpable basins (LPQ-tower dead pits) during warmup.
-    static final int DOWN_JUMP_MAX_DROP_PX = 200;
+    private static final int LONG_DOWN_JUMP_PX = 200;
     private static final int DOWN_JUMP_COST_PENALTY_MS = 2000;
     private static final int ENDPOINT_ANCHOR_SPACING_PX = 10;
     private static final int SAME_SOLID_NEST_GAP_PX = 8;
@@ -392,7 +384,6 @@ final class BotNavigationGraphProvider {
         // region re-derives one answer thousands of times: map 922000000 (one 7087px, 81-segment
         // region) ran 4.6M probes for 29k distinct flight sims, 99.4% of its jump phase wasted.
         private final Map<JumpVerdictKey, Boolean> verdicts = new HashMap<>();
-        private final Map<DownJumpVerdictKey, Boolean> downJumpVerdicts = new HashMap<>();
     }
 
     private record JumpVerdictKey(int regionId, int launchX, int launchStepX, int targetRegionId) {
@@ -850,9 +841,13 @@ final class BotNavigationGraphProvider {
             // Every drop edge lands in a different ground region, so a single region needs no probes.
             if (groundRegions.size() > 1) {
                 for (BotNavigationGraph.Region region : groundRegions) {
-                    addDropEdges(region, map, regionsById, regionIdByFootholdId,
-                            anchorsByRegionId.getOrDefault(region.id, List.of()), outgoing, edgeKeys,
-                            jumpLandingCache, movementProfile);
+                    addDirectionalDropEdge(region, map, regionsById, regionIdByFootholdId,
+                            -1, outgoing, edgeKeys, movementProfile);
+                    addDirectionalDropEdge(region, map, regionsById, regionIdByFootholdId,
+                            1, outgoing, edgeKeys, movementProfile);
+                    if (BotPhysicsEngine.mapAllowsDownJump(map) && !map.isSwim()) {
+                        addDownJumpEdges(region, map, footholdsById, regionIdByFootholdId, outgoing);
+                    }
                 }
             }
             buildProfile.buildDropEdgesNs = System.nanoTime() - phaseStartedAt;
@@ -871,8 +866,10 @@ final class BotNavigationGraphProvider {
             // re-baking costs 1041ms, so doubling the bakes is hours on a large fleet. Who may
             // actually fire a blink is decided per bot when the plan is made and executed
             // (BotNavigationManager.runSearch(..., canBlink) and tryExecuteTeleport).
-            for (BotNavigationGraph.Region region : groundRegions) {
-                addTeleportEdges(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
+            if (GCMovementSkills.mapAllowsTeleport(map)) {
+                for (BotNavigationGraph.Region region : groundRegions) {
+                    addTeleportEdges(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
+                }
             }
 
             phaseStartedAt = System.nanoTime();
@@ -892,10 +889,7 @@ final class BotNavigationGraphProvider {
             for (Portal portal : map.getPortals()) {
                 addPortalEdges(portal, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
             }
-            // Read the completed edge set: a rope or portal can be the shelf's only exit.
-            addFallbackDropEdges(map, groundRegions, regionIdByFootholdId, outgoing, edgeKeys);
-            // A dead-region arc prune rides the portal phase: it must run after EVERY edge phase
-            // (its verdict is global), and its cost is a small O(E) fixpoint sweep.
+            // A rope or portal can be the landing region's only way out.
             pruneDeadRegionArcEdges(regions, outgoing);
             buildProfile.buildPortalEdgesNs = System.nanoTime() - phaseStartedAt;
 
@@ -1232,261 +1226,66 @@ final class BotNavigationGraphProvider {
         addEdge(to.id, from.id, BotNavigationGraph.EdgeType.WALK, end, start, 0, 0, cost, outgoing, edgeKeys);
     }
 
-    private static void addDropEdges(BotNavigationGraph.Region from,
-                                     MapleMap map,
-                                     Map<Integer, BotNavigationGraph.Region> regionsById,
-                                     Map<Integer, Integer> regionIdByFootholdId,
-                                     List<Point> anchors,
-                                     Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
-                                     Set<String> edgeKeys,
-                                     JumpLandingCache jumpLandingCache,
-                                     BotMovementProfile movementProfile) {
-        addDirectionalDropEdge(from, map, regionsById, regionIdByFootholdId, -1, outgoing, edgeKeys, movementProfile);
-        addDirectionalDropEdge(from, map, regionsById, regionIdByFootholdId, 1, outgoing, edgeKeys, movementProfile);
-
-        // Escape-hatch bookkeeping: record every region a regular (capped) descent edge from
-        // `from` actually reaches. A region that ends up with NO way down at all strands its bot
-        // forever (the map's own geometry promises a floor), so those get the deep-drop edge
-        // below as a last resort.
-        Set<Integer> canReachBelow = new HashSet<>();
-
-        for (Point anchor : anchors) {
-            if (dropLaunchStep(from, map, anchor, movementProfile) != 0) {
-                continue;
-            }
-
-            JumpLaunchWindow launchWindow = expandDownJumpLaunchWindow(
-                    from, map, regionIdByFootholdId, anchor.x, movementProfile, jumpLandingCache);
-            if (launchWindow == null) {
-                continue;
-            }
-
-            int toRegionId = findRegionIdBelow(map, regionIdByFootholdId, launchWindow.endPoint());
-            BotNavigationGraph.Region below = regionsById.get(toRegionId);
-            if (below == null || below.id == from.id) {
-                continue;
-            }
-
-            // Penalize the crouch-drop so ropes/walk-offs win whenever they reach the same region;
-            // the down-jump is only chosen when it's effectively the only way down.
-            addEdge(from.id, below.id, BotNavigationGraph.EdgeType.DROP,
-                    launchWindow.startPoint(), launchWindow.endPoint(),
-                    launchWindow.minX(), launchWindow.maxX(),
-                    0, 0, launchWindow.landingTimeMs() + DOWN_JUMP_COST_PENALTY_MS, outgoing, edgeKeys);
-            canReachBelow.add(below.id);
-        }
-
-        if (canReachBelow.isEmpty()) {
-            addDeepDescentDropEdge(from, map, regionIdByFootholdId, outgoing, edgeKeys, movementProfile);
-        }
-    }
-
-    private static void addFallbackDropEdges(MapleMap map, List<BotNavigationGraph.Region> groundRegions,
-                                             Map<Integer, Integer> regionIdByFootholdId,
-                                             Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
-                                             Set<String> edgeKeys) {
-        Set<Integer> withStableEntrance = new HashSet<>();
-        Set<Integer> withBallisticEntrance = new HashSet<>();
-        for (List<BotNavigationGraph.Edge> edges : outgoing.values()) {
-            for (BotNavigationGraph.Edge edge : edges) {
-                if (edge.toRegionId == edge.fromRegionId) continue;
-                switch (edge.type) {
-                    case WALK, CLIMB, PORTAL -> withStableEntrance.add(edge.toRegionId);
-                    case JUMP -> withBallisticEntrance.add(edge.toRegionId);
-                    case DROP -> (edge.launchStepX == 0 ? withStableEntrance : withBallisticEntrance)
-                            .add(edge.toRegionId);
-                    case TELEPORT -> { /* class-specific; still needs an ordinary entrance */ }
+    private static void addDownJumpEdges(BotNavigationGraph.Region from, MapleMap map,
+                                         Map<Integer, Foothold> footholdsById,
+                                         Map<Integer, Integer> regionIdByFootholdId,
+                                         Map<Integer, List<BotNavigationGraph.Edge>> outgoing) {
+        // A region may have stacked treads at the same X. Scan each actual foothold once, and
+        // only join adjacent columns that can reach the same destination with the same capability.
+        for (BotNavigationGraph.Segment segment : from.segments) {
+            Foothold source = footholdsById.get(segment.footholdId);
+            if (source.isForbidFallDown() || source.getX1() >= source.getX2()) continue;
+            // The drop simulation starts on the foothold. It cannot tell whether ground motion
+            // can get to the endpoint when the last step from inside the segment hits a wall.
+            int lo = segment.minX;
+            int hi = segment.maxX;
+            if (BotPhysicsEngine.isFootholdEndpointBlocked(map, source, lo, 1)) lo++;
+            if (BotPhysicsEngine.isFootholdEndpointBlocked(map, source, hi, -1)) hi--;
+            BotPhysicsEngine.DownJumpLanding previous = null;
+            int runStart = lo;
+            for (int x = lo; x <= hi; x++) {
+                Point feet = new Point(x, BotPhysicsEngine.downJumpFootholdY(source, x));
+                BotPhysicsEngine.DownJumpLanding next = BotPhysicsEngine.planDownJump(map, feet, source);
+                if (next != null) {
+                    int to = regionIdByFootholdId.getOrDefault(next.landing().foothold().getId(), -1);
+                    if (to < 0 || to == from.id) next = null;
                 }
+                // The executor validates the destination by REGION, not by the representative
+                // foothold stored on the edge. Adjacent floors joined into one walk region can
+                // therefore share a window; keeping them separate multiplied A* edge checks on
+                // tall maps without adding an executable distinction.
+                int nextRegion = next == null ? -1
+                        : regionIdByFootholdId.getOrDefault(next.landing().foothold().getId(), -1);
+                int previousRegion = previous == null ? -1
+                        : regionIdByFootholdId.getOrDefault(previous.landing().foothold().getId(), -1);
+                if (previous != null && (next == null || nextRegion != previousRegion
+                        || next.requiresExtendedRange() != previous.requiresExtendedRange())) {
+                    addDownJumpWindow(from, source, map, regionIdByFootholdId, outgoing, runStart, x - 1);
+                    previous = null;
+                }
+                if (previous == null) runStart = x;
+                previous = next;
             }
-        }
-
-        boolean downJumpAllowed = !FieldLimit.CANNOTJUMPDOWN.check(map.getFieldLimit());
-        for (BotNavigationGraph.Region island : groundRegions) {
-            if (withStableEntrance.contains(island.id) || !outgoing.containsKey(island.id)) continue;
-            // A shelf with only a jump or walk-off (Orbis scar1) still needs a nearby straight
-            // alternative. Keep deep falls for shelves with no ordinary entrance at all.
-            boolean hasBallisticEntrance = withBallisticEntrance.contains(island.id);
-            if (hasBallisticEntrance && !downJumpAllowed) continue;
-            int maxDrop = hasBallisticEntrance ? MAX_DROP_PX : Integer.MAX_VALUE;
-            for (BotNavigationGraph.Region from : groundRegions) {
-                if (from.id == island.id || from.minY > island.minY || island.minY - from.maxY > maxDrop) continue;
-                launchPerRegion(from, island, map, regionIdByFootholdId, outgoing, edgeKeys, maxDrop);
+            if (previous != null) {
+                addDownJumpWindow(from, source, map, regionIdByFootholdId, outgoing, runStart, hi);
             }
         }
     }
 
-    private static void launchPerRegion(BotNavigationGraph.Region from,
-                                        BotNavigationGraph.Region island,
-                                        MapleMap map,
-                                        Map<Integer, Integer> regionIdByFootholdId,
-                                        Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
-                                        Set<String> edgeKeys,
-                                        int maxDrop) {
-        // Longest contiguous run of launch columns whose straight drop lands on the island.
-        // A straight drop keeps its X, so only the two regions' overlapping columns can land.
-        int left = Math.max(from.minX, island.minX);
-        int right = Math.min(from.maxX, island.maxX);
-        int bestLo = 0;
-        int bestHi = -1;
-        Point bestLanding = null;
-        int runLo = Integer.MIN_VALUE;
-        for (int x = left; x <= right + 1; x++) {
-            boolean good = x <= right
-                    && columnStandsOn(from, x)
-                    && dropLandsOnRegion(from, map, regionIdByFootholdId, x, island.id, maxDrop);
-            if (good) {
-                if (runLo == Integer.MIN_VALUE) {
-                    runLo = x;
-                }
-            } else if (runLo != Integer.MIN_VALUE) {
-                if (x - 1 - runLo > bestHi - bestLo) {
-                    bestLo = runLo;
-                    bestHi = x - 1;
-                    bestLanding = landingAt(from, map, (runLo + x - 1) / 2);
-                }
-                runLo = Integer.MIN_VALUE;
-            }
-        }
-        if (bestLanding == null) {
-            return;
-        }
-        int launchX = (bestLo + bestHi) / 2;
-        addEdge(from.id, island.id, BotNavigationGraph.EdgeType.DROP,
-                from.pointAt(launchX), bestLanding,
-                bestLo, bestHi,
-                0, 0, DOWN_JUMP_COST_PENALTY_MS * 2, outgoing, edgeKeys);
-    }
-
-    /**
-     * Whether column {@code x} stands on {@code region} itself: the region has a segment whose
-     * x span contains x (pointAt would otherwise clamp to a distant segment and "stand" the
-     * launch off the platform's own floor).
-     */
-    private static boolean columnStandsOn(BotNavigationGraph.Region region, int x) {
-        for (BotNavigationGraph.Segment segment : region.segments) {
-            if (segment.containsX(x)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean dropLandsOnRegion(BotNavigationGraph.Region from,
-                                             MapleMap map,
-                                             Map<Integer, Integer> regionIdByFootholdId,
-                                             int x,
-                                             int landingRegionId,
-                                             int maxDrop) {
-        Point launch = from.pointAt(x);
-        Foothold contact = BotPhysicsEngine.findGroundFoothold(map, launch);
-        // Two treads can overlap at a launch pixel. A fall from the other tread isn't this edge.
-        if (contact == null || regionIdByFootholdId.getOrDefault(contact.getId(), -1) != from.id) return false;
-        BotPhysicsEngine.JumpLanding sim = BotPhysicsEngine.simulateDownJumpLanding(map, launch, contact);
-        return sim != null && sim.point().y - launch.y <= maxDrop
-                && regionIdByFootholdId.getOrDefault(sim.foothold().getId(), -1) == landingRegionId;
-    }
-
-    private static Point landingAt(BotNavigationGraph.Region from, MapleMap map, int x) {
-        BotPhysicsEngine.JumpLanding sim = BotPhysicsEngine.simulateDownJumpLanding(map, from.pointAt(x));
-        return sim != null ? sim.point() : from.pointAt(x);
-    }
-
-    /*
-     * Escape hatch for dead-end descents: the per-column sims capped at DOWN_JUMP_MAX_DROP_PX
-     * minted no way down from `from`, yet somewhere far below there is a wide landing and — by
-     * the column rule — nothing above it to graze (the 玩具塔 floor 1 "drop off the mid ledge
-     * and fall straight to the bottom" shape). The bot stands on a dead-end region with no edge
-     * out; travel aborts (no-path) and the stuck watchdog teleports it, instead of the one
-     * physics-legal crouch drop that real players make there. Bake exactly one straight-drop
-     * edge to the DEEPEST landing region found across the region: correct by construction (a
-     * real simulated landing, and the target region has no obstacle above by the same column
-     * rule the caps enforce), just expensive (a heavy penalty on top of the full descent) so
-     * the pathfinder only ever picks it when nothing else gets down.
-     *
-     * The launch window is a CONTIGUOUS RUN of columns that all land on that region — never a
-     * padded span around one good column. A straight drop has stepX 0, so the per-column sim IS
-     * the flight prediction (same integrator the executor runs), and the executor's straight-drop
-     * window test has no ±walkStep phase (unlike JUMP): a window of only-good columns is both
-     * always-hittable and always-lands-on-target (a ±step pad would re-introduce exactly the
-     * boundary-column hazard the v63 JUMP window inset removed).
-     */
-    private static void addDeepDescentDropEdge(BotNavigationGraph.Region from,
-                                               MapleMap map,
-                                               Map<Integer, Integer> regionIdByFootholdId,
-                                               Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
-                                               Set<String> edgeKeys,
-                                               BotMovementProfile movementProfile) {
-        // Deepest landing region reachable by a straight drop from this region.
-        int deepestY = Integer.MIN_VALUE;
-        int targetRegionId = -1;
-        for (int x = from.minX; x <= from.maxX; x++) {
-            BotPhysicsEngine.JumpLanding landing = BotPhysicsEngine.simulateDownJumpLanding(map, from.pointAt(x));
-            if (landing == null) {
-                continue;
-            }
-            int regionId = regionIdByFootholdId.getOrDefault(landing.foothold().getId(), -1);
-            if (regionId < 0 || regionId == from.id) {
-                continue;
-            }
-            if (landing.point().y > deepestY) {
-                deepestY = landing.point().y;
-                targetRegionId = regionId;
-            }
-        }
-        if (targetRegionId < 0) {
-            return;
-        }
-
-        // Widest contiguous run of columns whose own drop lands on that region. The landing is
-        // tracked per column: with stepX 0 the landing x equals the launch x, so the edge's
-        // endPoint must come from the same column as its startPoint (they are one trajectory).
-        // Run tracking uses an explicit flag, NOT an int sentinel: map x coordinates are
-        // routinely negative (left half of the map), so -1/"is x negative" collides with real
-        // columns.
-        boolean inRun = false;
-        int runLo = 0;
-        int runHi = 0;
-        Point runLanding = null;
-        int bestLo = 0;
-        int bestHi = -1;
-        Point bestLanding = null;
-        for (int x = from.minX; x <= from.maxX + 1; x++) {
-            boolean onTarget = false;
-            Point landing = null;
-            if (x <= from.maxX) {
-                BotPhysicsEngine.JumpLanding sim = BotPhysicsEngine.simulateDownJumpLanding(map, from.pointAt(x));
-                if (sim != null && regionIdByFootholdId.getOrDefault(sim.foothold().getId(), -1) == targetRegionId) {
-                    onTarget = true;
-                    landing = sim.point();
-                }
-            }
-            if (onTarget) {
-                if (!inRun) {
-                    inRun = true;
-                    runLo = x;
-                }
-                runHi = x;
-                runLanding = landing;
-            } else if (inRun) {
-                if (runHi - runLo > bestHi - bestLo) {
-                    bestLo = runLo;
-                    bestHi = runHi;
-                    bestLanding = runLanding;
-                }
-                inRun = false;
-            }
-        }
-        if (bestLanding == null) {
-            return;
-        }
-
-        int launchX = (bestLo + bestHi) / 2;
-        debugprint("Deep-descent escape edge: map {} region R{} -> R{} launch window [{}..{}] landing {}",
-                map.getId(), from.id, targetRegionId, bestLo, bestHi, bestLanding);
-        addEdge(from.id, targetRegionId, BotNavigationGraph.EdgeType.DROP,
-                from.pointAt(launchX), bestLanding,
-                bestLo, bestHi,
-                0, 0, DOWN_JUMP_COST_PENALTY_MS * 2, outgoing, edgeKeys);
+    private static void addDownJumpWindow(BotNavigationGraph.Region from, Foothold source, MapleMap map,
+                                          Map<Integer, Integer> regionIdByFootholdId,
+                                          Map<Integer, List<BotNavigationGraph.Edge>> outgoing, int lo, int hi) {
+        int x = lo + (hi - lo) / 2;
+        Point feet = new Point(x, BotPhysicsEngine.downJumpFootholdY(source, x));
+        BotPhysicsEngine.DownJumpLanding plan = BotPhysicsEngine.planDownJump(map, feet, source);
+        BotPhysicsEngine.JumpLanding landing = plan.landing();
+        int to = regionIdByFootholdId.get(landing.foothold().getId());
+        int extraDepth = Math.max(0, landing.point().y - feet.y - LONG_DOWN_JUMP_PX);
+        int cost = landing.timeMs() + DOWN_JUMP_COST_PENALTY_MS + extraDepth * 5;
+        outgoing.computeIfAbsent(from.id, ignored -> new ArrayList<>()).add(BotNavigationGraph.Edge.downJump(
+                from.id, to, feet, landing.point(), lo, hi, source.getId(), plan.requiresExtendedRange(), cost));
+        BuildProfileBuilder profile = ACTIVE_BUILD_PROFILE.get();
+        if (profile != null) profile.recordEdge(BotNavigationGraph.EdgeType.DROP);
     }
 
     /**
@@ -1681,8 +1480,20 @@ final class BotNavigationGraphProvider {
             // sample the middle instead of nothing.
             first = last = from.minX + from.width() / 2;
         }
+        boolean allowDownwardBlink = GCMovementSkills.needsDownwardTeleportEdges(map);
         for (int x = first; x <= last; x += TELEPORT_ANCHOR_STRIDE_PX) {
             Point anchor = from.pointAt(x);
+            if (allowDownwardBlink) {
+                Point below = GCMovementSkills.downTeleportLanding(map, anchor);
+                if (below != null) {
+                    Foothold footing = BotPhysicsEngine.findGroundFoothold(map, below);
+                    int to = footing == null ? -1 : regionIdByFootholdId.getOrDefault(footing.getId(), -1);
+                    if (to >= 0 && to != from.id) {
+                        addEdge(from.id, to, BotNavigationGraph.EdgeType.TELEPORT, anchor, below, 0, 0,
+                                BotNavigationManager.TELEPORT_USE_COOLDOWN_MS, outgoing, edgeKeys);
+                    }
+                }
+            }
             Point above = BotPhysicsEngine.findGroundPointAbove(map, anchor,
                     GCMovementSkills.TELEPORT_RANGE_PX);
             if (above == null) {
@@ -1973,38 +1784,6 @@ final class BotNavigationGraphProvider {
         return new int[]{left, right};
     }
 
-    private static JumpLaunchWindow expandDownJumpLaunchWindow(BotNavigationGraph.Region from,
-                                                               MapleMap map,
-                                                               Map<Integer, Integer> regionIdByFootholdId,
-                                                               int anchorX,
-                                                               BotMovementProfile movementProfile,
-                                                               JumpLandingCache cache) {
-        BotPhysicsEngine.JumpLanding anchorLanding = validateDownJumpLaunchX(
-                from, map, regionIdByFootholdId, anchorX, movementProfile);
-        if (anchorLanding == null) {
-            return null;
-        }
-
-        int targetRegionId = regionIdByFootholdId.getOrDefault(anchorLanding.foothold().getId(), -1);
-        if (targetRegionId < 0) {
-            return null;
-        }
-
-        int minX = findDownJumpBoundary(from, map, regionIdByFootholdId, anchorX, targetRegionId, true, movementProfile, cache);
-        int maxX = findDownJumpBoundary(from, map, regionIdByFootholdId, anchorX, targetRegionId, false, movementProfile, cache);
-
-        int representativeX = (minX + maxX) / 2;
-        Point representativeStart = from.pointAt(representativeX);
-        BotPhysicsEngine.JumpLanding representativeLanding = validateDownJumpLaunchX(
-                from, map, regionIdByFootholdId, representativeX, movementProfile, targetRegionId);
-        if (representativeLanding == null) {
-            return null;
-        }
-
-        return new JumpLaunchWindow(minX, maxX, minX, maxX, representativeStart,
-                representativeLanding.point(), representativeLanding.timeMs());
-    }
-
     private static int findJumpBoundary(BotNavigationGraph.Region from,
                                         MapleMap map,
                                         Map<Integer, Integer> regionIdByFootholdId,
@@ -2045,56 +1824,6 @@ final class BotNavigationGraphProvider {
             int probeX = (validX + invalidX) / 2;
             if (isValidJumpLaunchX(from, map, regionIdByFootholdId, probeX,
                     launchStepX, targetRegionId, stats, jumpLandingCache, movementProfile)) {
-                validX = probeX;
-            } else {
-                invalidX = probeX;
-            }
-        }
-        return validX;
-    }
-
-    private static int findDownJumpBoundary(BotNavigationGraph.Region from,
-                                            MapleMap map,
-                                            Map<Integer, Integer> regionIdByFootholdId,
-                                            int startX,
-                                            int targetRegionId,
-                                            boolean searchLeft,
-                                            BotMovementProfile movementProfile,
-                                            JumpLandingCache cache) {
-        // A straight down-jump has NO horizontal launch precision (you press down+jump and fall
-        // in place), so the window is the whole contiguous span of the source region that drops
-        // into the same target - bounded only by the region edges, exactly like findJumpBoundary.
-        // Capping it at +/-20px fragmented one droppable platform into many partial 40px edges
-        // whose union didn't even cover the platform, stranding bots just outside a chosen edge
-        // (El Nath r54->r56, pathlog-Leroy-2026-06-12T141517: 14 edges, none covering x=1287).
-        int limitX = searchLeft ? from.minX : from.maxX;
-        int validX = startX;
-        int invalidX = startX;
-        int step = 1;
-
-        while (true) {
-            int probeX = searchLeft
-                    ? Math.max(limitX, startX - step)
-                    : Math.min(limitX, startX + step);
-            if (probeX == validX) {
-                break;
-            }
-
-            if (!isValidDownJumpLaunchX(from, map, regionIdByFootholdId, probeX, movementProfile, targetRegionId, cache)) {
-                invalidX = probeX;
-                break;
-            }
-
-            validX = probeX;
-            if (probeX == limitX) {
-                return probeX;
-            }
-            step *= 2;
-        }
-
-        while (Math.abs(validX - invalidX) > 1) {
-            int probeX = (validX + invalidX) / 2;
-            if (isValidDownJumpLaunchX(from, map, regionIdByFootholdId, probeX, movementProfile, targetRegionId, cache)) {
                 validX = probeX;
             } else {
                 invalidX = probeX;
@@ -2231,76 +1960,6 @@ final class BotNavigationGraphProvider {
             return false;
         }
         return regionIdByFootholdId.getOrDefault(landing.foothold().getId(), -1) == targetRegionId;
-    }
-
-    private static BotPhysicsEngine.JumpLanding validateDownJumpLaunchX(BotNavigationGraph.Region from,
-                                                                         MapleMap map,
-                                                                         Map<Integer, Integer> regionIdByFootholdId,
-                                                                         int launchX,
-                                                                         BotMovementProfile movementProfile) {
-        return validateDownJumpLaunchX(from, map, regionIdByFootholdId, launchX, movementProfile, Integer.MIN_VALUE);
-    }
-
-    private static boolean isValidDownJumpLaunchX(BotNavigationGraph.Region from,
-                                                  MapleMap map,
-                                                  Map<Integer, Integer> regionIdByFootholdId,
-                                                  int launchX,
-                                                  BotMovementProfile movementProfile,
-                                                  int targetRegionId,
-                                                  JumpLandingCache cache) {
-        // Same square as the jump path: every anchor runs its own boundary search over the same
-        // columns, and each probe re-simulates a full down-jump. One entry per (region, column,
-        // target) collapses it. Measured on 925040000: 5.5M findBelow probes for 35 regions.
-        DownJumpVerdictKey key = new DownJumpVerdictKey(from.id, launchX, targetRegionId);
-        Boolean cached = cache.downJumpVerdicts.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        boolean valid = validateDownJumpLaunchX(from, map, regionIdByFootholdId, launchX, movementProfile,
-                targetRegionId) != null;
-        cache.downJumpVerdicts.put(key, valid);
-        return valid;
-    }
-
-    private record DownJumpVerdictKey(int regionId, int launchX, int targetRegionId) {
-    }
-
-    private static BotPhysicsEngine.JumpLanding validateDownJumpLaunchX(BotNavigationGraph.Region from,
-                                                                         MapleMap map,
-                                                                         Map<Integer, Integer> regionIdByFootholdId,
-                                                                         int launchX,
-                                                                         BotMovementProfile movementProfile,
-                                                                         int requiredTargetRegionId) {
-        if (from == null || from.isRopeRegion || map == null) {
-            return null;
-        }
-        Point launchPoint = from.pointAt(launchX);
-        if (isBlockedWallBoundaryLaunch(map, launchPoint)) {
-            return null;
-        }
-        if (!BotPhysicsEngine.canStartDownJump(map, launchPoint)
-                || from.isForbidFallDownAt(launchX)
-                || dropLaunchStep(from, map, launchPoint, movementProfile) != 0) {
-            return null;
-        }
-
-        BotPhysicsEngine.JumpLanding landing = BotPhysicsEngine.simulateDownJumpLanding(map, launchPoint);
-        if (landing == null || landing.point().y <= launchPoint.y + 4) {
-            return null;
-        }
-        // Short-fallback cap: don't crouch-drop down a tall shaft - that's what ropes are for.
-        if (landing.point().y - launchPoint.y > DOWN_JUMP_MAX_DROP_PX) {
-            return null;
-        }
-
-        int landingRegionId = regionIdByFootholdId.getOrDefault(landing.foothold().getId(), -1);
-        if (landingRegionId < 0 || landingRegionId == from.id) {
-            return null;
-        }
-        if (requiredTargetRegionId != Integer.MIN_VALUE && landingRegionId != requiredTargetRegionId) {
-            return null;
-        }
-        return landing;
     }
 
     private static boolean isApproachableJumpLaunchX(BotNavigationGraph.Region from, MapleMap map, int launchX) {
@@ -2487,9 +2146,9 @@ final class BotNavigationGraphProvider {
                 }
 
                 if (canTopStep) {
-                    Point ropeGrab = BotPhysicsEngine.simulateDownJumpRopeGrab(map, anchor, rope);
+                    Point ropeGrab = BotPhysicsEngine.simulateTopRopeEntryGrab(map, anchor, rope);
                     if (ropeGrab != null) {
-                        int cost = BotPhysicsEngine.estimateDownJumpRopeGrabTimeMs(map, anchor, rope);
+                        int cost = BotPhysicsEngine.estimateTopRopeEntryGrabTimeMs(map, anchor, rope);
                         addEdge(ground.id, ropeRegion.id, BotNavigationGraph.EdgeType.CLIMB,
                                 anchor, ropeGrab, 0, 0, cost, outgoing, edgeKeys);
                     }
@@ -3068,20 +2727,6 @@ final class BotNavigationGraphProvider {
 
     private static int estimateHorizontalTravelTimeMs(int dx, BotMovementProfile movementProfile) {
         return Math.max(0, (int) Math.round((dx * 1000.0) / Math.max(1.0, movementProfile.walkVelocityPxs())));
-    }
-
-    private static int dropLaunchStep(BotNavigationGraph.Region region, MapleMap map, Point anchor, BotMovementProfile movementProfile) {
-        Point left = region.leftPoint();
-        if (Math.abs(anchor.x - left.x) <= ENDPOINT_ANCHOR_SPACING_PX && Math.abs(anchor.y - left.y) <= 12) {
-            return -BotMovementManager.walkStep(map, movementProfile);
-        }
-
-        Point right = region.rightPoint();
-        if (Math.abs(anchor.x - right.x) <= ENDPOINT_ANCHOR_SPACING_PX && Math.abs(anchor.y - right.y) <= 12) {
-            return BotMovementManager.walkStep(map, movementProfile);
-        }
-
-        return 0;
     }
 
     private record EndpointConnection(Point from, Point to) {

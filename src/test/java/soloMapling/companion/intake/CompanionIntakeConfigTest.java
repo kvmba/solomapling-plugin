@@ -31,7 +31,7 @@ class CompanionIntakeConfigTest {
         assertTrue(config.worldId() >= 0, "world-id must not be negative");
         assertEquals("Asia/Shanghai", config.timezone(),
                 "the default zone is the one its sessions read against");
-        assertTrue(config.source().contains(CompanionIntakeConfig.RESOURCE_PATH),
+        assertTrue(config.source().replace('\\', '/').contains(CompanionIntakeConfig.RESOURCE_PATH),
                 "source should name the file it read: " + config.source());
     }
 

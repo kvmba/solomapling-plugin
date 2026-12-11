@@ -451,7 +451,7 @@ final class BotContactDamage {
 
     private static boolean safeKnockbackLanding(BotMovementState entry, MapleMap map, Point from, float vVel,
                                                 int hVel, BotMovementCapabilities capabilities) {
-        var landing = BotPhysicsEngine.simulateLanding(map, from, vVel, hVel, entry.downJumpGracePeriodMS);
+        var landing = BotPhysicsEngine.simulateLanding(map, from, vVel, hVel, entry.downJumpSource);
         return landing != null && DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile, capabilities);
     }
 

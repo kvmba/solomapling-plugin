@@ -32,7 +32,7 @@ import static org.mockito.Mockito.withSettings;
 
 /**
  * The bounded-drop rule must hold in the warmup fallback exactly as it does in the baked graph:
- * a straight down-jump whose landing is deeper than DOWN_JUMP_MAX_DROP_PX (200px) lands in a
+ * a straight down-jump permitted by the client's FH search can still land in a
  * basin a base-stat bot (jump apex 77px) can never leave - the LPQ-tower dead-pit shape
  * (stage 2: rim y=129, pit floor y=542, 413px). shouldUseDownJump must refuse the drop there
  * even though a landing foothold exists, and must still allow a shallow drop onto a mid
@@ -130,7 +130,7 @@ public class FallbackDeadPitGuardTest {
     }
 
     @Test
-    void aDeeperThanCapPitIsNeverDownJumped() {
+    void aClientLegalDropIntoADeadPitIsNeverQueued() {
         MapleMap map = pitGeometry(922010191);
         // Standing on the LEFT rim at x=-70: no terrace under this column, so the straight
         // down-jump passes the rim and lands on the pit floor at y=413 (413px deep).
@@ -143,16 +143,14 @@ public class FallbackDeadPitGuardTest {
     }
 
     @Test
-    void aShallowTerraceDropWithinTheCapIsStillAllowed() {
+    void aDropOntoTheFirstSafeTerraceIsAllowed() {
         MapleMap map = pitGeometry(922010192);
-        // Standing on the LEFT rim at x=-160: the terrace (y=150) sits directly below this
-        // column, 150px down - within DOWN_JUMP_MAX_DROP_PX, so the graph would bake this
-        // edge and the fallback must stay allowed to take it.
+        // The first collision is the y=20 stair, which is a safe first step towards y=150.
         BotMovementState entry = entryAt(map, -160, 0);
         Point terraceTarget = new Point(-160, 150);
 
         boolean acted = BotFallbackMovementManager.tryImmediateAction(entry, new Point(-160, 0), terraceTarget);
-        assertTrue(acted, "a 150px drop onto a terrace must stay allowed (graph caps at 200px)");
+        assertTrue(acted, "the fallback may descend towards the terrace one floor at a time");
         assertTrue(entry.downJumpPending, "the fallback must queue the crouch for a legal drop");
     }
 
@@ -257,9 +255,4 @@ public class FallbackDeadPitGuardTest {
                 () -> "Stuck at the lip: " + start + " -> " + target + ", stopped at " + stopped);
     }
 
-    @Test
-    void theCapMatchesTheGraphBuilderConstant() {
-        // Parity by construction: one constant, two gates.
-        org.junit.jupiter.api.Assertions.assertEquals(200, BotNavigationGraphProvider.DOWN_JUMP_MAX_DROP_PX);
-    }
 }

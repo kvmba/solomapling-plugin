@@ -1,5 +1,6 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
+import org.gms.client.Job;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
@@ -24,10 +25,9 @@ import static org.mockito.Mockito.*;
  * {@link LpqStage1ExecutionSimTest}.
  *
  * <p>The room's WZ shape (verified by dumping 922010501): the party enters at the top row
- * (y=-3510, out00), the four pass boxes sit on the -3378 island and the -2350/-2132/-1914
- * rows, and everything below the -2461 row chains DOWNWARD only — the middle rope's bottom
- * (y=-2500) hangs 39px above the -2461 row, so no row below can climb back. The room's
- * second exit out01 (y=-262) is the way out from the deep rows.
+ * (y=-3510, out00), and the four pass boxes sit on the -3378 island and the -2350/-2132/-1914
+ * rows. WZ forbids Down+Jump in this room. The assigned mage reaches the boxes by blinking
+ * between shelves and climbing the ropes, then leaves from out01 (y=-262).
  */
 public class TowerMazeExecutionSimTest {
 
@@ -105,7 +105,11 @@ public class TowerMazeExecutionSimTest {
 
         AtomicReference<Point> pos = new AtomicReference<>(new Point(spawnX, spawnY));
         CharacterDouble bot = new CharacterDouble(777, map, pos::get,
-                point -> pos.set(new Point(point)));
+                point -> pos.set(new Point(point))) {
+            @Override public Job getJob() {
+                return mapId == 922010501 ? Job.CLERIC : super.getJob();
+            }
+        };
 
         BotMovementState st = new BotMovementState(bot, null);
         st.movementProfile = profile;
@@ -223,10 +227,28 @@ public class TowerMazeExecutionSimTest {
                 "the mage's way up is the blink it can actually cast");
     }
 
+    @Test
+    void theIslandDescentUsesTheMageSkillOnTheNoDownJumpMap() {
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(922010501);
+        BotNavigationGraph graph = BotNavigationGraphProvider.getGraph(map, new BotMovementProfile(105, 110));
+        org.junit.jupiter.api.Assertions.assertFalse(BotPhysicsEngine.mapAllowsDownJump(map));
+        org.junit.jupiter.api.Assertions.assertTrue(graph.outgoingByRegionId.values().stream().flatMap(List::stream)
+                .noneMatch(edge -> edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0));
+
+        Point start = new Point(-194, -3510);
+        Point island = new Point(-106, -3378);
+        int from = graph.findRegionId(map, start);
+        int to = graph.findRegionId(map, island);
+        org.junit.jupiter.api.Assertions.assertNull(BotNavigationManager.findPath(graph, map, start, from, to, island, false));
+        var mageRoute = BotNavigationManager.findPath(graph, map, start, from, to, island, true);
+        org.junit.jupiter.api.Assertions.assertNotNull(mageRoute);
+        org.junit.jupiter.api.Assertions.assertTrue(mageRoute.stream().anyMatch(edge ->
+                edge.type == BotNavigationGraph.EdgeType.TELEPORT && edge.endPoint.y > edge.startPoint.y));
+    }
+
     /**
      * From the deep rows, the bot CAN path down to the bottom exit row (out01 at y=-262).
-     * Every row-to-row down-jump on the descent chain executes: the pre-fix rescue-hop bounce
-     * (cadence-hold treated as a wedge) is what broke these.
+     * Every row-to-row downward blink on the mage's descent chain executes.
      */
     @Test
     void sim501PerRowDescents() {
@@ -276,7 +298,7 @@ public class TowerMazeExecutionSimTest {
 
     /**
      * The island leg down to the first deep box row: rope x=15 down to -2500, step off to the
-     * -2461 row, down-jump to -2350.
+     * -2461 row, blink to -2350.
      */
     @Test
     void sim501IslandToFirstDeepBoxRow() {

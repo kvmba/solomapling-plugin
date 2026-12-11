@@ -262,7 +262,17 @@ final class BotNavigationGraph implements Serializable {
 
         /** Follow the walk joins to the actual launch tread, steering as far as the first turn. */
         Point jumpApproach(Point feet, int launchX) {
-            Segment destination = findBestSegment(launchX);
+            return jumpApproach(feet, launchX, findBestSegment(launchX));
+        }
+
+        Segment segmentByFootholdId(int footholdId) {
+            for (Segment segment : segments) {
+                if (segment.footholdId == footholdId) return segment;
+            }
+            return null;
+        }
+
+        Point jumpApproach(Point feet, int launchX, Segment destination) {
             Point launch = destination.pointAt(launchX);
             if (!hasOverlappingTreads()) return launch;
             Segment standing = segmentAt(feet.x, feet.y);
@@ -421,6 +431,9 @@ final class BotNavigationGraph implements Serializable {
         final int ropeTopY;
         final int ropeBottomY;
         final int cost;
+        final int downJumpSourceId;
+        final boolean requiresExtendedDownJump;
+        static final int NO_DOWN_JUMP_SOURCE = -1;
 
         Edge(int fromRegionId,
              int toRegionId,
@@ -440,6 +453,16 @@ final class BotNavigationGraph implements Serializable {
                     ropeX, ropeTopY, ropeBottomY, cost);
         }
 
+        static Edge downJump(int fromRegionId, int toRegionId, Point startPoint, Point endPoint,
+                             int launchMinX, int launchMaxX, int sourceId, boolean extended, int cost) {
+            return new Edge(fromRegionId, toRegionId, EdgeType.DROP, startPoint, endPoint, launchMinX, launchMaxX,
+                    launchMinX, launchMaxX, 0, 0, 0, 0, 0, cost, sourceId, extended);
+        }
+
+        boolean isDownwardTeleport() {
+            return type == EdgeType.TELEPORT && endPoint.y > startPoint.y;
+        }
+
         Edge(int fromRegionId,
              int toRegionId,
              EdgeType type,
@@ -455,6 +478,15 @@ final class BotNavigationGraph implements Serializable {
              int ropeTopY,
              int ropeBottomY,
              int cost) {
+            this(fromRegionId, toRegionId, type, startPoint, endPoint, launchMinX, launchMaxX,
+                    launchValidMinX, launchValidMaxX, launchStepX, portalId, ropeX, ropeTopY, ropeBottomY, cost,
+                    NO_DOWN_JUMP_SOURCE, false);
+        }
+
+        private Edge(int fromRegionId, int toRegionId, EdgeType type, Point startPoint, Point endPoint,
+                     int launchMinX, int launchMaxX, int launchValidMinX, int launchValidMaxX,
+                     int launchStepX, int portalId, int ropeX, int ropeTopY, int ropeBottomY, int cost,
+                     int downJumpSourceId, boolean requiresExtendedDownJump) {
             this.fromRegionId = fromRegionId;
             this.toRegionId = toRegionId;
             this.type = type;
@@ -486,6 +518,8 @@ final class BotNavigationGraph implements Serializable {
             this.ropeTopY = ropeTopY;
             this.ropeBottomY = ropeBottomY;
             this.cost = cost;
+            this.downJumpSourceId = downJumpSourceId;
+            this.requiresExtendedDownJump = requiresExtendedDownJump;
         }
 
         Edge(int fromRegionId,

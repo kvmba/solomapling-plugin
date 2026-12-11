@@ -408,14 +408,12 @@ final class BotFallbackMovementManager {
         return new Point(best.x, targetPos.y);
     }
 
-    /* Swim-map down-jump eligibility, factored out of shouldUseDownJump: a swim drop enters
-     * open water (the water floor clamps), so the land-map livability probe and the bounded-
-     * drop rule never apply — pinned by the swim exception in DeadPitInvariantTest. */
+    /* Swim physics owns the flight, but Down+Jump still requires a valid FH candidate. */
     static boolean swimDownJumpAllowed(BotMovementState entry, Point botPos, Point targetPos) {
         MapleMap map = entry.bot.getMap();
-        return BotPhysicsEngine.canStartDownJump(map, botPos)
-                && Math.abs(targetPos.x - botPos.x) <= Math.max(BotMovementManager.cfg.FOLLOW_DIST,
-                BotPhysicsEngine.walkStep(map, entry.movementProfile) * 4);
+        return withinDownJumpApproach(entry, map, botPos, targetPos)
+                && BotPhysicsEngine.canStartDownJump(map, botPos, BotPhysicsEngine.standingFoothold(entry, botPos),
+                        BotMovementCapabilities.hasExtendedDownJump(entry.bot));
     }
 
     private static boolean shouldUseDownJump(BotMovementState entry, Point botPos, Point targetPos, Rope rope) {
@@ -428,33 +426,31 @@ final class BotFallbackMovementManager {
             return false;
         }
         MapleMap map = entry.bot.getMap();
-        if (!shouldConsiderFallbackDrop(entry, map, botPos, targetPos)) {
+        if (map == null || targetPos.y <= botPos.y) {
             return false;
         }
-        // Ground maps need the full landing sim (bounded-drop rule included); in swim maps
-        // the bot drops into open water — no landing foothold exists or is required.
-        if (map != null && map.isSwim()) {
-            return swimDownJumpAllowed(entry, botPos, targetPos);
+        if (map.isSwim()) {
+            // Keep the swim fallback's distinction between walking off a nearby lip and
+            // pressing Down+Jump to reach a deeper target.
+            return shouldConsiderFallbackDrop(entry, map, botPos, targetPos)
+                    && swimDownJumpAllowed(entry, botPos, targetPos);
         }
-        BotPhysicsEngine.JumpLanding landing = BotPhysicsEngine.simulateDownJumpLanding(map, botPos);
-        if (landing == null) {
+        if (!withinDownJumpApproach(entry, map, botPos, targetPos)) {
             return false;
         }
-        // Bounded-drop rule, mirroring the graph builder's DOWN_JUMP_MAX_DROP_PX cap
-        // (validateDownJumpLaunchX): a straight down-jump deeper than the cap lands in a
-        // basin the bot can never jump back out of (base-stat jump apex is 77px) - the
-        // warmup fallback must not dive into LPQ-tower-style dead pits either.
-        if (landing.point().y - botPos.y > BotNavigationGraphProvider.DOWN_JUMP_MAX_DROP_PX) {
+        Foothold contact = BotPhysicsEngine.standingFoothold(entry, botPos);
+        Foothold target = BotPhysicsEngine.findGroundFoothold(map, targetPos);
+        if (contact == null || target != null && target.getId() == contact.getId()) {
             return false;
         }
-        // Dead-pit guard: the cap alone trusts DOWN_JUMP_MAX_DROP_PX to catch every
-        // unescapable basin. It doesn't - a 150px drop can land on a surface whose only
-        // exits are jumps the WZ flags (or their absence) allow on paper but no path
-        // actually serves. Refuse any landing the livability probe cannot clear.
-        if (!DeadPitGuard.isLivableLanding(map, landing.point(), entry.movementProfile,
-                BotMovementCapabilities.of(entry.bot))) {
-            return false;
-        }
+        BotMovementCapabilities capabilities = BotMovementCapabilities.of(entry.bot);
+        BotPhysicsEngine.JumpLanding landing = BotPhysicsEngine.simulateDownJumpLanding(map, botPos, contact,
+                capabilities.extendedDownJump());
+        return landing != null && landing.point().y <= targetPos.y + BotPhysicsEngine.GROUND_LINE_SLACK_PX
+                && DeadPitGuard.isLivableSurface(map, landing.foothold(), entry.movementProfile, capabilities);
+    }
+
+    private static boolean withinDownJumpApproach(BotMovementState entry, MapleMap map, Point botPos, Point targetPos) {
         return Math.abs(targetPos.x - botPos.x) <= Math.max(BotMovementManager.cfg.FOLLOW_DIST,
                 BotPhysicsEngine.walkStep(map, entry.movementProfile) * 4);
     }

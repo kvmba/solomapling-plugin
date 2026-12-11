@@ -31,14 +31,16 @@ final class MovementPlan {
     final List<BotNavigationGraph.Edge> edges;
     private final long[] cumStartMs; // cumStartMs[i] = elapsed time at the START of edge i
     final long totalTimeMs;
+    final boolean requiresExtendedDownJump;
 
     private MovementPlan(Kind kind, int mapId, List<BotNavigationGraph.Edge> edges,
-                         long[] cumStartMs, long totalTimeMs) {
+                         long[] cumStartMs, long totalTimeMs, boolean requiresExtendedDownJump) {
         this.kind = kind;
         this.mapId = mapId;
         this.edges = edges;
         this.cumStartMs = cumStartMs;
         this.totalTimeMs = totalTimeMs;
+        this.requiresExtendedDownJump = requiresExtendedDownJump;
     }
 
     /*
@@ -51,11 +53,14 @@ final class MovementPlan {
         }
         long[] cumStart = new long[edges.size()];
         long acc = 0;
+        boolean requiresExtendedDownJump = false;
         for (int i = 0; i < edges.size(); i++) {
+            BotNavigationGraph.Edge edge = edges.get(i);
             cumStart[i] = acc;
-            acc += Math.max(0, edges.get(i).cost); // baked traversal time (ms); clamp defensive
+            acc += Math.max(0, edge.cost); // baked traversal time (ms); clamp defensive
+            requiresExtendedDownJump |= edge.requiresExtendedDownJump;
         }
-        return new MovementPlan(Kind.IN_MAP, mapId, List.copyOf(edges), cumStart, acc);
+        return new MovementPlan(Kind.IN_MAP, mapId, List.copyOf(edges), cumStart, acc, requiresExtendedDownJump);
     }
 
     /*
