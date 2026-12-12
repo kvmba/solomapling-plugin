@@ -31,6 +31,7 @@ public final class FameMerchantBot extends TownWandererBot {
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
     private static final long TRADE_TIMEOUT_MS = 60_000;
     private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
+    static final int ADVERTISEMENT_VARIANTS = 50;
 
     private final Clock clock;
     // Generated merchants have no persistent character row for the host's famelog.
@@ -113,11 +114,10 @@ public final class FameMerchantBot extends TownWandererBot {
 
         long now = clock.millis();
         if (now >= nextAdvertisementAt) {
-            ThreadLocalRandom random = ThreadLocalRandom.current();
+            int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
             String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
             String stateKey = now < nextSaleAt ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
-            SocialCommands.BotFullChat(seller,
-                    BotMessages.get(stateKey + random.nextInt(1, 4), shorthand));
+            SocialCommands.BotFullChat(seller, BotMessages.get(stateKey + variant, shorthand));
             now = clock.millis();
             nextAdvertisementAt = now + ADVERTISEMENT_INTERVAL_MS;
         }

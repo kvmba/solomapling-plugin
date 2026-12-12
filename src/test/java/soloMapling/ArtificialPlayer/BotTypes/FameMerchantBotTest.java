@@ -394,7 +394,7 @@ class FameMerchantBotTest {
 
     private static boolean isAdvertisement(String message, String keyPrefix, int price) {
         String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
-        return IntStream.rangeClosed(1, 3)
+        return IntStream.rangeClosed(1, FameMerchantBot.ADVERTISEMENT_VARIANTS)
                 .mapToObj(n -> BotMessages.get(keyPrefix + n, shorthand))
                 .anyMatch(line -> line.equals(message));
     }
