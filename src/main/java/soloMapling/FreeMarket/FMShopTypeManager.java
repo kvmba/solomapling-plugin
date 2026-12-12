@@ -28,6 +28,7 @@ public class FMShopTypeManager {
         shopTypeWeights.put(Chair, 3);
         shopTypeWeights.put(Mastery, 4); // 4%
         shopTypeWeights.put(QuestMaterials, 5);
+        shopTypeWeights.put(MakerMaterials, 5);
     }
 
     // Define items with their weights
@@ -53,7 +54,8 @@ public class FMShopTypeManager {
             Map.entry(ETC, 1),
             Map.entry(Chair, 1),
             Map.entry(Mastery, 1),
-            Map.entry(QuestMaterials, 3)
+            Map.entry(QuestMaterials, 3),
+            Map.entry(MakerMaterials, 3)
     );
 
     public static HiredMerchantArtificial.shopTypes selectHotRoomShopType() {

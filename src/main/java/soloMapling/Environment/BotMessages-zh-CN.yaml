@@ -159,6 +159,7 @@ fame_merchant.refunded: "咦，你刚好满了，没点上。钱退你啦！"
 fame_merchant.success: "点上啦，谢啦～"
 
 fm.quest_materials: "任务材料专卖"
+fm.maker_materials: "锻造材料专卖"
 
 # ---------------------------------------------------------------------------
 # Tutorial bot

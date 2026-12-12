@@ -3,6 +3,7 @@ package soloMapling.FreeMarket;
 import org.gms.client.Job;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.constants.id.ItemId;
 import org.gms.provider.Data;
 import org.gms.provider.DataProviderFactory;
 import org.gms.provider.wz.WZFiles;
@@ -292,7 +293,7 @@ public class ArtificialShopGenerator {
         return itemList;
     }
 
-    private record QuestMaterial(int itemId, int stock, int unitPrice, int npcSellPrice, int priceMultiplier) {}
+    private record Material(int itemId, int stock, int unitPrice, int npcSellPrice, int priceMultiplier) {}
 
     private static final Map<Integer, Integer> NPC_BOUNDED_PRICE_MULTIPLIERS = Map.of(
             4000031, 1,
@@ -301,16 +302,19 @@ public class ArtificialShopGenerator {
             4000188, 1,
             4000194, 10);
 
-    private static QuestMaterial priceQuestMaterial(int itemId, int stock, int monsterLevel, int dropsPerMillionKills) {
+    private static int farmingPrice(int monsterLevel, int dropsPerMillionKills) {
         // Estimate the effort per piece at 1x drop rate. Higher-level mobs cost more per kill.
         double killsPerItem = 1_000_000.0 / dropsPerMillionKills;
         int mesosPerKill = 100 + 8 * monsterLevel;
-        int unitPrice = (int) Math.round(killsPerItem * mesosPerKill / 50) * 50;
-        return new QuestMaterial(itemId, stock, unitPrice, 0, 1);
+        return (int) Math.round(killsPerItem * mesosPerKill / 50) * 50;
+    }
+
+    private static Material priceQuestMaterial(int itemId, int stock, int monsterLevel, int dropsPerMillionKills) {
+        return new Material(itemId, stock, farmingPrice(monsterLevel, dropsPerMillionKills), 0, 1);
     }
 
     // Reference farming sources from v83 Mob.wz and the drop table; no boss or quest-gated drops.
-    private static final List<QuestMaterial> QUEST_MATERIALS = List.of(
+    private static final List<Material> QUEST_MATERIALS = List.of(
             // Bulk turn-ins (100 or more in one stage).
             priceQuestMaterial(4000002, 120, 10, 600_000), // Pig's Ribbon (Ribbon Pig)
             priceQuestMaterial(4000007, 160, 27, 600_000), // Evil Eye Tail (Evil Eye)
@@ -348,43 +352,74 @@ public class ArtificialShopGenerator {
             priceQuestMaterial(4001006, 2, 1, 10_000) // Flaming Feather (global drop, including Snails)
     );
 
-    private static final class StockableQuestMaterials {
-        private static final List<QuestMaterial> ITEMS = load();
+    private static final class StockableMaterials {
+        private static final List<Material> QUEST;
+        private static final List<Material> MAKER;
 
-        private static List<QuestMaterial> load() {
-            // Read the ETC group once instead of mutating the host's item caches from shop workers.
-            Data etc = DataProviderFactory.getDataProvider(WZFiles.ITEM).getData("Etc/0400.img");
-            if (etc == null) {
-                return List.of();
-            }
-            List<QuestMaterial> items = new ArrayList<>();
-            for (QuestMaterial material : QUEST_MATERIALS) {
-                Data info = etc.getChildByPath("0" + material.itemId() + "/info");
-                if (info != null && getIntConvert("quest", info, 0) != 1
-                        && getIntConvert("pquest", info, 0) != 1
-                        && getIntConvert("tradeBlock", info, 0) != 1
-                        && getIntConvert("accountSharable", info, 0) != 1
-                        && getIntConvert("only", info, 0) != 1) {
+        static {
+            // Read each ETC group once instead of mutating the host's item caches from shop workers.
+            var provider = DataProviderFactory.getDataProvider(WZFiles.ITEM);
+            Data etc = provider.getData("Etc/0400.img");
+            QUEST = loadQuestMaterials(etc);
+            MAKER = loadMakerMaterials(etc, provider.getData("Etc/0426.img"));
+        }
+
+        private static Data tradableInfo(Data group, int itemId) {
+            Data info = group == null ? null : group.getChildByPath("0" + itemId + "/info");
+            return info != null && getIntConvert("quest", info, 0) != 1
+                    && getIntConvert("pquest", info, 0) != 1
+                    && getIntConvert("tradeBlock", info, 0) != 1
+                    && getIntConvert("accountSharable", info, 0) != 1
+                    && getIntConvert("only", info, 0) != 1 ? info : null;
+        }
+
+        private static List<Material> loadQuestMaterials(Data etc) {
+            List<Material> items = new ArrayList<>();
+            for (Material material : QUEST_MATERIALS) {
+                Data info = tradableInfo(etc, material.itemId());
+                if (info != null) {
                     Integer multiplier = NPC_BOUNDED_PRICE_MULTIPLIERS.get(material.itemId());
                     if (multiplier == null) {
                         items.add(material);
                     } else {
                         // ETC items use info/price as the NPC sell-back price per piece.
                         int npcSellPrice = getIntConvert("price", info, 0);
-                        items.add(new QuestMaterial(material.itemId(), material.stock(), material.unitPrice(),
+                        items.add(new Material(material.itemId(), material.stock(), material.unitPrice(),
                                 npcSellPrice, multiplier));
                     }
                 }
             }
             return List.copyOf(items);
         }
+
+        private static List<Material> loadMakerMaterials(Data etc, Data crystals) {
+            List<Material> items = new ArrayList<>();
+            // One monster crystal takes 100 leftovers at a typical 60% drop rate.
+            for (int id = ItemId.BASIC_MONSTER_CRYSTAL_1; id <= ItemId.ADVANCED_MONSTER_CRYSTAL_3; id++) {
+                Data info = tradableInfo(crystals, id);
+                int level = info == null ? 0 : getIntConvert("lvMin", info, 0);
+                if (level > 0) {
+                    int price = farmingPrice(level, 600_000 / 100);
+                    items.add(new Material(id, 40, price, 0, 1));
+                }
+            }
+            // All eight magic powders drop at 1%, starting around level 30.
+            int powderPrice = farmingPrice(30, 10_000);
+            for (int id = 4007000; id <= 4007007; id++) {
+                if (tradableInfo(etc, id) != null) {
+                    items.add(new Material(id, 16, powderPrice, 0, 1));
+                }
+            }
+            return List.copyOf(items);
+        }
     }
 
-    static boolean stockQuestMaterials(HiredMerchantArtificial merchant) {
-        List<QuestMaterial> materials = new ArrayList<>(StockableQuestMaterials.ITEMS);
+    static boolean stockMaterials(HiredMerchantArtificial merchant, HiredMerchantArtificial.shopTypes type) {
+        List<Material> materials = new ArrayList<>(type == MakerMaterials
+                ? StockableMaterials.MAKER : StockableMaterials.QUEST);
         Collections.shuffle(materials, random);
         int stocked = 0;
-        for (QuestMaterial material : materials) {
+        for (Material material : materials) {
             if (addUseableToShop(merchant, material.itemId(), material.stock(), material.unitPrice(),
                     material.npcSellPrice(), material.priceMultiplier())
                     && ++stocked == 8) {

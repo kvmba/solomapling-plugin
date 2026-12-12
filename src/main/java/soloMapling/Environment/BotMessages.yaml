@@ -135,6 +135,7 @@ fame_merchant.refunded: "oh, you just hit the fame cap! sent your mesos back"
 fame_merchant.success: "there you go, famed! ty :)"
 
 fm.quest_materials: "Quest Materials"
+fm.maker_materials: "Maker Materials"
 
 # ---------------------------------------------------------------------------
 # Tutorial bot

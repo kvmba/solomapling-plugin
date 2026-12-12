@@ -21,7 +21,8 @@ public class HiredMerchantArtificial extends HiredMerchant {
         Chair,
         ETC,
         Stars,
-        QuestMaterials
+        QuestMaterials,
+        MakerMaterials
     }
 
     private String tier = "";

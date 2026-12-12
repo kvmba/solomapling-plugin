@@ -34,7 +34,7 @@ import static soloMapling.FreeMarket.ArtificialShopGenerator.buyoutSomeItems;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.setOneMesoShop;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.generateShop;
 import static soloMapling.FreeMarket.ArtificialShopGenerator.generateSecondaryShop;
-import static soloMapling.FreeMarket.ArtificialShopGenerator.stockQuestMaterials;
+import static soloMapling.FreeMarket.ArtificialShopGenerator.stockMaterials;
 
 import static soloMapling.FreeMarket.FMEconomyManager.getTierForRoom;
 import static soloMapling.FreeMarket.FMEconomyManager.isHotRoom;
@@ -177,11 +177,12 @@ public class ArtificialFreeMarket {
         HiredMerchantArtificial.shopTypes primaryShopType = hotRoom
                 ? selectHotRoomShopType()
                 : selectShopTypeWeightedProbability();
-        if (primaryShopType == QuestMaterials) {
-            if (stockQuestMaterials(newMerch)) {
+        if (primaryShopType == QuestMaterials || primaryShopType == MakerMaterials) {
+            if (stockMaterials(newMerch, primaryShopType)) {
                 // A dedicated materials shop keeps its premium prices and limited stock.
-                newMerch.setPrimary(QuestMaterials);
-                setMerchantDescription(newMerch, BotMessages.get("fm.quest_materials"));
+                newMerch.setPrimary(primaryShopType);
+                String title = primaryShopType == MakerMaterials ? "fm.maker_materials" : "fm.quest_materials";
+                setMerchantDescription(newMerch, BotMessages.get(title));
                 appendRoomNumber(newMerch);
                 return;
             }
