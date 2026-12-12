@@ -34,7 +34,7 @@ public final class CombatSpacing {
             return null;
         }
         MapleMap map = bot.getMap();
-        Monster threat = SpotFinder.nearestHostileCrossLedge(map, pos, KITE_MIN_PX, GrindBrain.APPROACH_Y);
+        Monster threat = SpotFinder.nearestThreat(map, pos, KITE_MIN_PX, GrindBrain.APPROACH_Y);
         if (threat == null) {
             return null;
         }

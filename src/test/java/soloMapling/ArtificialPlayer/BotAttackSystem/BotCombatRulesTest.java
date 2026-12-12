@@ -43,6 +43,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MobHitboxIndex;
+import soloMapling.ArtificialPlayer.BotGrindSystem.RestSpotFinder;
+import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.server.BotTiming;
@@ -59,6 +64,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -95,6 +101,80 @@ class BotCombatRulesTest {
             assertEquals(Magician.MAGIC_CLAW, attacks.single().skillId);
         }
         assertEquals(Ranger.STRAFE, BotAttackConfig.resolve(Job.BOWMASTER, WeaponType.BOW, 120).single().skillId);
+    }
+
+    @Test
+    void chaseAndAreaAttacksSkipProtectedBossesUntilTheReactorWeakensThem() {
+        Monster bamboo = placeBot(Job.WARRIOR, 29, 3);
+        Monster witch = (Monster) map.getMapObject(2);
+        Monster dodo = (Monster) map.getMapObject(3);
+        when(bamboo.getId()).thenReturn(6090002);
+        when(witch.getId()).thenReturn(6090001);
+        when(dodo.getId()).thenReturn(8220004); // Also banishes, but needs no reactor.
+        var bosses = List.of(bamboo, witch, dodo);
+        for (Monster boss : bosses) when(boss.isBoss()).thenReturn(true);
+        when(map.getAllMonsters()).thenReturn(bosses);
+        assertSame(dodo, SpotFinder.nearestHostileCrossLedge(map, bot.getPosition(), 150, 50));
+
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, Warrior.SLASH_BLAST, 20, effect(130, 1, 6));
+            assertTrue(BotAttackDriver.forceAoe(bot).hit());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot),
+                    argThat(hits -> hits.size() == 1 && hits.containsKey(dodo)),
+                    eq(Warrior.SLASH_BLAST), anyInt(), anyInt(), anyInt(), anyInt(), anyShort(), any()));
+            when(dodo.isAlive()).thenReturn(false);
+            assertFalse(BotAttackDriver.forceSingle(bot).hit());
+
+            when(witch.isBuffed(MonsterStatus.SEAL_SKILL)).thenReturn(true);
+            when(witch.isBuffed(MonsterStatus.AVOID)).thenReturn(true);
+            assertSame(witch, SpotFinder.nearestHostileCrossLedge(map, bot.getPosition(), 150, 50));
+            assertTrue(BotAttackDriver.canReach(bot, witch));
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+        }
+    }
+
+    @Test
+    void aProtectedBossStillBlocksRestAndMakesASealedBotRetreat() {
+        Monster boss = placeBot(Job.WARRIOR, 29, 1);
+        when(boss.getId()).thenReturn(6090001);
+        when(map.getId()).thenReturn(-BOT_ID); // Keep the cached rest radius local to this test map.
+        when(map.getAllMonsters()).thenReturn(List.of(boss));
+        try (var movement = mockStatic(GCMovement.class);
+             var spawns = mockStatic(MapMobIndex.class);
+             var hitboxes = mockStatic(MobHitboxIndex.class)) {
+            movement.when(() -> GCMovement.isMapObserved(map)).thenReturn(true);
+            assertTrue(RestSpotFinder.isSpotMobOccupied(bot, boss.getPosition()));
+
+            movement.when(() -> GCMovement.isSettled(bot)).thenReturn(true);
+            movement.when(() -> GCMovement.peekLedgeAt(map, 0, 0))
+                    .thenReturn(new GCMovement.Ledge(1, -300, 300, 0, 0));
+            Point away = new Point(-110, 0);
+            movement.when(() -> GCMovement.peekGroundPointInRegion(eq(map), eq(1), intThat(x -> x < 0)))
+                    .thenReturn(away);
+            assertSame(away, CombatSpacing.sealedRetreatGoal(bot, bot.getPosition()));
+        }
+    }
+
+    @Test
+    void contactAndSummonHitsRequireTheFullAreaBossWeakeningAtImpact() {
+        Monster boss = placeBot(Job.MARAUDER, 80, 1);
+        when(boss.getId()).thenReturn(6090002);
+        when(boss.isBuffed(MonsterStatus.SEAL_SKILL)).thenReturn(true);
+        BotAttackEffects.bodyStrike(bot, boss, 200);
+        verify(map, never()).broadcastMessage(eq(bot), any(Packet.class), eq(false));
+
+        when(boss.isBuffed(MonsterStatus.AVOID)).thenReturn(true);
+        BotAttackEffects.bodyStrike(bot, boss, 200);
+        BotAttackEffects.applySummonHit(bot, boss, 300);
+        verify(boss).damage(bot, 200, false);
+        verify(boss).damage(bot, 300, false);
+
+        when(boss.isBuffed(MonsterStatus.SEAL_SKILL)).thenReturn(false);
+        BotAttackEffects.applySummonHit(bot, boss, 400);
+        verify(boss, never()).damage(eq(bot), eq(400), anyBoolean());
     }
 
     @Test

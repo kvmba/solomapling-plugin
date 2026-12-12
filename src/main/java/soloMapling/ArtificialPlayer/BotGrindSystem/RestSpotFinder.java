@@ -211,7 +211,7 @@ public class RestSpotFinder {
     private static boolean mobWithin(MapleMap map, Point spot, double radius) {
         double r2 = radius * radius;
         for (Monster m : map.getAllMonsters()) {
-            if (!SpotFinder.isHostile(m) || m.getPosition() == null) {
+            if (!SpotFinder.isLiveThreat(m) || m.getPosition() == null) {
                 continue;
             }
             if (m.getPosition().distanceSq(spot) <= r2) {

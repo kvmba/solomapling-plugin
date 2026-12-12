@@ -30,6 +30,7 @@ import org.gms.server.life.MonsterInformationProvider;
 import org.gms.server.maps.MapleMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
@@ -317,7 +318,8 @@ public final class BotAttackEffects {
      * Returns true when the hit killed the mob.
      */
     public static boolean bodyStrike(Character bot, Monster mob, int damage) {
-        if (bot == null || bot.getMap() == null || mob == null || !mob.isAlive() || damage <= 0) {
+        if (bot == null || bot.getMap() == null || mob == null || !mob.isAlive() || damage <= 0
+                || SpotFinder.isProtectedAreaBoss(mob)) {
             return false;
         }
         // Level 0 (the skill somehow gone) still yields a well-formed packet: no skill is written.
@@ -382,7 +384,8 @@ public final class BotAttackEffects {
                                                    short hitDelay, int skillId) {
         boolean backspin = skillId == Brawler.BACK_SPIN_BLOW;
         int mapId = map.getId();
-        if (PyramidPqData.isForbidden(target.getId()) && PyramidPqData.isPyramidMap(mapId)) {
+        if (SpotFinder.isProtectedAreaBoss(target)
+                || (PyramidPqData.isForbidden(target.getId()) && PyramidPqData.isPyramidMap(mapId))) {
             return StrikeResult.REJECTED;
         }
         boolean purification = mapId == EllinPqData.FROG_ROOM;

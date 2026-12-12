@@ -28,6 +28,7 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MovementStyle;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MovementStylePolicy;
+import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
@@ -2845,7 +2846,7 @@ public final class PqActions {
      */
     public static boolean huntFilterAdmits(Character bot, Monster m) {
         var stats = m.getStats();
-        if (stats != null && stats.isFriendly()) return false;
+        if ((stats != null && stats.isFriendly()) || SpotFinder.isProtectedAreaBoss(m)) return false;
         int mapId = bot.getMapId();
         if (AriantPqData.isArena(mapId) && !AriantPqData.canWeaken(m)) return false;
         if (mapId == EllinPqData.FROG_ROOM && !EllinPqData.canWeaken(m)) return false;

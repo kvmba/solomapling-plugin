@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.BotGrindSystem;
 
 import org.gms.client.Character;
+import org.gms.client.status.MonsterStatus;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotSpotClaims;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 
 // Stateless spot math for the grind strategies (CampStrategy/RoamStrategy via GrindBrain). Two jobs:
 //  - profile(map): cluster the map's static spawn points into candidate Spots (cluster-sized radii) and
@@ -600,13 +602,22 @@ public final class SpotFinder {
     // (no stack adjacency -> the tight rangeY still gates). p null = plain horizontal-first behavior.
     public static Monster nearestHostileCrossLedge(MapleMap map, Point from, int rangeX, int rangeY,
                                                    MapGrindProfile p, int stackRangeY) {
+        return nearestCrossLedge(map, from, rangeX, rangeY, p, stackRangeY, SpotFinder::isHostile);
+    }
+
+    static Monster nearestThreat(MapleMap map, Point from, int rangeX, int rangeY) {
+        return nearestCrossLedge(map, from, rangeX, rangeY, null, rangeY, SpotFinder::isLiveThreat);
+    }
+
+    private static Monster nearestCrossLedge(MapleMap map, Point from, int rangeX, int rangeY,
+                                             MapGrindProfile p, int stackRangeY, Predicate<Monster> accept) {
         if (map == null || from == null) {
             return null;
         }
         Monster best = null;
         double bestSq = Double.MAX_VALUE;
         for (Monster m : map.getAllMonsters()) {
-            if (!isHostile(m)) {
+            if (!accept.test(m)) {
                 continue;
             }
             Point mp = m.getPosition();
@@ -862,11 +873,25 @@ public final class SpotFinder {
         return count;
     }
 
-    // Shared hostile predicate (moved here from MobSeeker.isHostile; SpotFinder is the stateless spot/mob
-    // util, so it's the single home — GrindBrain and TrainingBot both call SpotFinder.isHostile).
+    // Grinding may chase only monsters the bot can actually attack.
     public static boolean isHostile(Monster m) {
-        return m != null && m.isAlive()
-                && (m.getStats() == null || !m.getStats().isFriendly());
+        return isLiveThreat(m) && !isProtectedAreaBoss(m);
+    }
+
+    // Protected bosses still deal contact damage, so rest and retreat must account for them.
+    static boolean isLiveThreat(Monster m) {
+        if (m == null || !m.isAlive()) return false;
+        var stats = m.getStats();
+        return stats == null || !stats.isFriendly();
+    }
+
+    // The host's weakenAreaBoss applies both effects to the current spawn for a limited time.
+    public static boolean isProtectedAreaBoss(Monster mob) {
+        return switch (mob.getId()) {
+            case 5090000, 5090001, 6090000, 6090001, 6090002, 6090003, 6090004, 7090000, 8090000 ->
+                    !mob.isBuffed(MonsterStatus.SEAL_SKILL) || !mob.isBuffed(MonsterStatus.AVOID);
+            default -> false;
+        };
     }
 
     private static int clamp(int v, int lo, int hi) {
