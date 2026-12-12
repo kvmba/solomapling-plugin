@@ -1,5 +1,7 @@
 package soloMapling.ArtificialPlayer.BotTypes.Pyramid;
 
+import org.gms.constants.id.MobId;
+
 /**
  * Nett's Pyramid (Duarte's challenge) as its own classes define it.
  *
@@ -55,27 +57,9 @@ public final class PyramidPqData {
     /** The four difficulties, in the order Duarte lists them. */
     public static final String[] MODES = {"EASY", "NORMAL", "HARD", "HELL"};
 
-    /**
-     * The monster Duarte warns against attacking - the Pharaoh Jr. Yeti that carries the "Missed
-     * Mark". The briefing prints the mark as an item icon ({@code #v04032424#}), which is why the
-     * ITEM id {@code 4032424} appears there; the forbidden MONSTERS are these two ids.
-     *
-     * <p>{@code 9700019} is the decoy in the ordinary bonus rooms and {@code 9700029} is the
-     * variant two of them use ({@code killing_BonusSetting.js}: maps 926010013 / 926010070); both
-     * are named "Pharaoh Jr. Yeti". Keeping the two apart matters because the old check compared a
-     * monster id against the mark's item id, which can never be equal - so the guard silently did
-     * nothing rather than holding the bot back.
-     *
-     * <p>Note that, in this server, the decoy is a {@code 1} HP mob with no special defence and the
-     * bonus rooms that spawn it sit outside the maps this bot plays, so the guard is a safety net
-     * rather than a fix for a live miss.
-     */
-    public static final int FORBIDDEN_MOB = 9700019;
-    public static final int FORBIDDEN_MOB_ALT = 9700029;
-
-    /** Whether a monster id is the forbidden Pharaoh Jr. Yeti - the one a bot must not attack. */
+    /** Avoid the Pharaoh Yeti and both transparent forms, not the bonus room's Jr. Yetis. */
     public static boolean isForbidden(int mobId) {
-        return mobId == FORBIDDEN_MOB || mobId == FORBIDDEN_MOB_ALT;
+        return mobId >= MobId.PHARAOH_YETI && mobId <= MobId.PHARAOH_YETI_DELAYED;
     }
 
     /**

@@ -3,25 +3,13 @@ package soloMapling.ArtificialPlayer.BotTypes.Pyramid;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Locks the Pyramid "forbidden monster" ids.
- *
- * <p>Duarte warns the party off the Pharaoh Jr. Yeti that carries the "Missed Mark". The trap
- * this guards against is a silent one: the briefing prints the mark as an item icon
- * ({@code #v04032424#}), so it is easy to compare a monster's id against that ITEM id - a check
- * that can never be equal, which left the guard doing nothing at all. These cases pin the real
- * MONSTER ids the spawner uses.
- */
 class PyramidForbiddenMobTest {
 
     @Test
-    void theForbiddenMonstersAreTheOnesTheSpawnerActuallyUses() {
-        // killing_BonusSetting.js spawns 9700019 in the ordinary bonus rooms and 9700029 in the
-        // two maps it special-cases (926010013 / 926010070).
-        assertTrue(PyramidPqData.isForbidden(9700019), "the decoy in the bonus rooms");
-        assertTrue(PyramidPqData.isForbidden(9700029), "the decoy variant two maps use");
+    void bonusRoomYetisAreRewardTargets() {
+        assertFalse(PyramidPqData.isForbidden(9700019));
+        assertFalse(PyramidPqData.isForbidden(9700029));
     }
 
     @Test

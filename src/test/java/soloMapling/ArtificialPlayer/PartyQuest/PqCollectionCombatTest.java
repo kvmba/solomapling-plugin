@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
@@ -137,11 +138,12 @@ class PqCollectionCombatTest {
         verify(flower, never()).damage(any(), anyInt(), eq(false));
     }
 
-    @Test
-    void pyramidIgnoresTheForbiddenMonsterWithoutBlockingOtherTargets() {
-        when(map.getId()).thenReturn(926020100);
+    @ParameterizedTest
+    @ValueSource(ints = {9700021, 9700022, 9700023})
+    void pyramidIgnoresTheForbiddenMonsterWithoutBlockingOtherTargets(int mobId) {
+        when(map.getId()).thenReturn(926020400);
         Monster yeti = mock(Monster.class);
-        when(yeti.getId()).thenReturn(9700019);
+        when(yeti.getId()).thenReturn(mobId);
         when(yeti.isAlive()).thenReturn(true);
         Monster ordinary = mock(Monster.class);
         when(ordinary.getId()).thenReturn(9700004);
