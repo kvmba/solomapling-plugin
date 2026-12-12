@@ -9,9 +9,11 @@ import soloMapling.ArtificialPlayer.BotTypes.SocialBot;
 import soloMapling.ArtificialPlayer.BotTypes.TownWandererBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCTransit;
+import soloMapling.Environment.SoloMaplingLanguageConfig;
 import soloMapling.server.BotTiming;
 
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,6 +71,8 @@ public final class BotChatter {
     // fully silent on a bad/empty edit). Ordered alternating turns A,B,A...
     private static final List<String> FALLBACK_EXCHANGE = List.of(
             "hey", "hey, how's it going?", "not bad, just hanging around");
+    private static final List<String> FALLBACK_EXCHANGE_ZH = List.of(
+            "嗨，忙什么呢？", "没忙啥，正歇会儿呢", "我也是，刚好缓一缓");
 
     // charId -> engagement deadline (now + MAX_CHATTER_MS). An entry past its deadline is stale.
     private static final Map<Integer, Long> ENGAGED = new ConcurrentHashMap<>();
@@ -119,17 +123,13 @@ public final class BotChatter {
             return false;
         }
 
-        List<String> exchange = pickExchange(me.getMapId());
-        if (exchange == null || exchange.size() < 2) {
-            return false;
-        }
         if (!engagePair(me, partner)) {
             return false; // lost the race for one of the two
         }
         // Arm cooldowns at engage time so anti-spam holds even if the chain's tail is dropped by the gate.
         armCooldown(me);
         armCooldown(partner);
-        startExchange(me, partner, exchange);
+        startExchange(me, partner, resolveExchange(me, partner));
         return true;
     }
 
@@ -145,20 +145,30 @@ public final class BotChatter {
         return n;
     }
 
-    // A random ordered exchange from TownChatterDialogue.yaml: the town section on ordinary maps, the
-    // vehicle section while a participant is aboard a vehicle (deck/cabin/car), so a crossing doesn't
-    // play a town line and a town doesn't play a crossing line. Falls back to the other section — then
-    // to the hardcoded exchange — so chatter never goes fully silent on a thin/absent section.
-    private static List<String> pickExchange(int mapId) {
-        boolean aboard = GCTransit.isVehicleMap(mapId);
-        List<String> ex = aboard
+    static List<String> pickExchange(int mapId) {
+        List<String> exchange = GCTransit.isVehicleMap(mapId)
                 ? TownChatterLines.randomVehicleExchange()
                 : TownChatterLines.randomExchange();
-        if (ex == null || ex.size() < 2) {
-            // the wanted section is empty — try the other one before the hardcoded fallback
-            ex = aboard ? TownChatterLines.randomExchange() : TownChatterLines.randomVehicleExchange();
+        return exchange == null ? fallbackExchange() : exchange;
+    }
+
+    private static List<String> resolveExchange(Character first, Character second) {
+        List<String> exchange = pickExchange(first.getMapId());
+        List<String> resolved = new ArrayList<>(exchange.size());
+        for (int i = 0; i < exchange.size(); i++) {
+            boolean firstSpeaks = (i % 2 == 0);
+            Optional<String> line = DialogueContextResolver.fill(exchange.get(i),
+                    firstSpeaks ? first : second, firstSpeaks ? second : first);
+            if (line.isEmpty()) {
+                return fallbackExchange();
+            }
+            resolved.add(line.get());
         }
-        return (ex != null && ex.size() >= 2) ? ex : FALLBACK_EXCHANGE;
+        return resolved;
+    }
+
+    private static List<String> fallbackExchange() {
+        return SoloMaplingLanguageConfig.isChinese() ? FALLBACK_EXCHANGE_ZH : FALLBACK_EXCHANGE;
     }
 
     // Nearest eligible bot on the initiator's map within CHATTER_RADIUS: a chatter participant that is
@@ -212,9 +222,8 @@ public final class BotChatter {
         }).pauseRandom(500, 1100);
         for (int i = 0; i < exchange.size(); i++) {
             final Character speaker = (i % 2 == 0) ? a : b;
-            final Character listener = (i % 2 == 0) ? b : a;
-            final String raw = exchange.get(i);
-            chain.run(() -> speakResolved(speaker, listener, raw))
+            final String line = exchange.get(i);
+            chain.run(() -> speak(speaker, line))
                     .pauseRandom(TURN_PAUSE_MIN_MS, TURN_PAUSE_MAX_MS);
         }
         chain.run(() -> {
@@ -224,21 +233,7 @@ public final class BotChatter {
         chain.start();
     }
 
-    // Speak one turn, resolving any {TOKEN}s against the speaker (and listener as the "player" subject).
-    // A line whose tokens can't resolve is dropped rather than spoken raw (same discipline as
-    // getRandomResolvedLine). An occasional friendly emote punctuates the turn.
-    private static void speakResolved(Character speaker, Character listener, String raw) {
-        if (speaker == null || raw == null) {
-            return;
-        }
-        String line = raw;
-        if (DialogueContextResolver.hasTokens(raw)) {
-            Optional<String> filled = DialogueContextResolver.fill(raw, speaker, listener);
-            if (filled.isEmpty()) {
-                return; // unresolvable - stay silent this turn
-            }
-            line = filled.get();
-        }
+    private static void speak(Character speaker, String line) {
         BotSpeakPlain(speaker, line);
         if (ThreadLocalRandom.current().nextDouble() < CHATTER_EMOTE_CHANCE) {
             BotEmote(speaker, FRIENDLY_EMOTES[ThreadLocalRandom.current().nextInt(FRIENDLY_EMOTES.length)]);

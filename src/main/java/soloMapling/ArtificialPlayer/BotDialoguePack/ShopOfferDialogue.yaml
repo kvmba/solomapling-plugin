@@ -195,7 +195,7 @@ ShopOffer:
       - "thanks but no thanks"
       - "not worth it for me at that price"
       - "u clearly haven't checked the market"
-      - "nah {price} is my floor. can't go under"
+      - "nah, I'm sticking with {listing_price} for now"
       - "if i sold for that i'd be losing mesos lol"
       - "i'd rather not sell than take that"
       - "{item} is worth more than that trust me"
@@ -220,7 +220,7 @@ ShopOffer:
       - "sorry but that just doesn't cut it"
       - "lol nah. check FM prices on {item} first"
       - "at that number? come on lol"
-      - "bro {price} is already below market. can't go lower"
+      - "that's lower than I'm willing to take"
       - "my scrolls cost more than ur offer lol"
       - "yeah no. gotta decline that"
       - "wish i could but {item} cost me way more"
@@ -253,7 +253,7 @@ ShopOffer:
       - "nah you're just testing me at this point"
       - "you trying to get a steal? not today lol"
       - "i'm not falling for the lowball lottery"
-      - {line: "bro {price} is already below market for {item}", emote: 6}
+      - {line: "can't go that low on {item}", emote: 6}
       - "sorry but you're like 5m too short"
       - "i know this game. nope."
       - "that offer made me laugh honestly lol"

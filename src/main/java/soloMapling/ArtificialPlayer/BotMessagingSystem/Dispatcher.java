@@ -147,7 +147,8 @@ public class Dispatcher implements Runnable {
             // A name call carrying a social line ("小花 你好") is answered with words, not a menu -
             // the bot just got greeted, not asked to pick an option. Types that do not opt in keep
             // the existing menu path below.
-            if (bot.handleSocialNameCall(message.getSender(), message.getContent())) {
+            String addressedContent = message.getContent().replace(bot.getChr().getName(), "").strip();
+            if (bot.handleSocialNameCall(message.getSender(), addressedContent)) {
                 return;
             }
 

@@ -67,7 +67,6 @@ public class SocialBot extends BotSM {
     private static final long TRACKER_CLEANUP_INTERVAL_MS = 120_000;
     private long lastCleanupTime = System.currentTimeMillis();
 
-    private static final double RARE_LINE_CHANCE = 0.01;
     private static final double GOODBYE_SIT_CHANCE = 0.40;
 
     // Persona: which flavour of mouth this bot talks with. Stable per character id, so the same bot
@@ -628,6 +627,7 @@ public class SocialBot extends BotSM {
         }
 
         tracker.increment();
+        socialState = SocialBotState.GREETING;
         wasSittingBeforeInteraction = getChr().getChair() > 0;
         originalChairId = wasSittingBeforeInteraction ? getChr().getChair() : 0;
 
@@ -643,17 +643,20 @@ public class SocialBot extends BotSM {
 
         switch (level) {
             case NORMAL:
-                // A clear social gesture ("哈哈" / "你好厉害" / "就这") is answered in kind, for either
-                // variant; otherwise fall back to this bot's usual opening. The reply's own ending
-                // (endReply) shows the menu for an interactive bot and ends the chat for a one-shot one.
-                String intent = SocialIntent.classifyNode(content);
-                if (intent != null) {
-                    respondWithYamlCategory(intent, player);
-                } else if (variant == SocialBotVariant.SINGLE_RESPONSE) {
-                    appendSingleResponse(chain, player);
-                } else {
-                    appendGreeting(chain, player);
+                String words = content == null ? "" : content.replace(getChr().getName(), "").strip();
+                String category = SocialIntent.classifyNode(words);
+                if (category == null) {
+                    category = words.isEmpty() ? "Greeting" : "SingleResponse";
                 }
+                BotDialogueHandler.SpokenLine line = pickSocialReply(category, player);
+                if (line != null) {
+                    chain.run(() -> sayReplyPlain(line.text()));
+                    appendLineEmote(chain, line.emote());
+                }
+                if (variant == SocialBotVariant.SINGLE_RESPONSE) {
+                    appendResit(chain);
+                }
+                chain.run(() -> endReply(player));
                 break;
             case REDUCED:
                 chain.run(() -> doReducedResponse(player))
@@ -712,8 +715,7 @@ public class SocialBot extends BotSM {
     }
 
     private void endReply(Character player) {
-        // A one-shot bot (SINGLE_RESPONSE) never presents the interactive menu; it just answers once
-        // and lets the conversation end, exactly like its scripted opening (appendSingleResponse).
+        // A one-shot bot answers once and then ends the conversation.
         if (variant == SocialBotVariant.SINGLE_RESPONSE) {
             resetConversation();
             return;
@@ -756,9 +758,7 @@ public class SocialBot extends BotSM {
             return;
         }
 
-        // No structured menu pick. With the LLM off (or absent), an unclassified line still has to
-        // answer in-character: a cheeky persona jabs, the rest keep the plain flavour-chat answer.
-        respondWithYamlCategory(cheekyOr(player, "WhatsUp"), player);
+        respondWithYamlCategory("SingleResponse", player);
     }
 
     private static boolean isGoodbyeIntent(String lower) {
@@ -816,7 +816,7 @@ public class SocialBot extends BotSM {
                 () -> {
                     if (SocialLlmConfig.fallbackToYaml()) {
                         // already RESPONDING; the YAML reply's chain restores the menu
-                        respondWithYamlCategory("WhatsUp", player);
+                        respondWithYamlCategory("SingleResponse", player);
                     } else {
                         BotTiming.chain()
                                 .stopUnless(() -> isConversationWith(player))
@@ -845,22 +845,17 @@ public class SocialBot extends BotSM {
     }
 
     private void respondWithYamlCategory(String category, Character player) {
-        if (random.nextDouble() < RARE_LINE_CHANCE) {
-            category = "Rare";
-        }
-
-        String line = getRandomLine(category, player);
-        int emote = getRandomEmote(category);
+        BotDialogueHandler.SpokenLine line = pickSocialReply(category, player);
         beginReply(player);
         BotTiming.Chain chain = BotTiming.chain()
                 .stopUnless(() -> isConversationWith(player));
         if (line != null) {
             // Beat before speaking, not before the menu repaint: with no line (missing dialogue
             // node) an unconditional pause is the bot silently staring for seconds.
-            chain.pause(BotTiming.typingPauseFor(line))
+            chain.pause(BotTiming.typingPauseFor(line.text()))
                     .run(() -> botFaceTowardsPoint(getChr(), player.getPosition()))
-                    .run(() -> sayReplyPlain(line));
-            appendLineEmote(chain, emote);
+                    .run(() -> sayReplyPlain(line.text()));
+            appendLineEmote(chain, line.emote());
         }
         chain.run(() -> endReply(player));
         chain.start();
@@ -959,38 +954,13 @@ public class SocialBot extends BotSM {
         BotTypeManager.convertBotType(chr, BotTypeManager.BotType.FOLLOWER_BOT);
     }
 
-    // --- Response types ---
-    // Lines/emotes are picked at chain-build time (a few seconds before they play);
-    // no visible difference, and it keeps the chain steps to pure packet sends.
-
-    private void appendSingleResponse(BotTiming.Chain chain, Character player) {
-        String category = pickResponseCategory(player);
-        String line = getRandomLine(category, player);
-        int emote = getRandomEmote(category);
-        if (line != null) {
-            chain.run(() -> sayReplyPlain(line))
-                    .pauseRandom(500, 1000);
-            appendLineEmote(chain, emote);
-        }
-        chain.run(() -> botFaceTowardsPoint(getChr(), player.getPosition()));
-        appendResit(chain);
-        chain.run(this::resetConversation);
-    }
-
-    /**
-     * Picks which pool the bot answers from. A cheeky persona usually jabs back ({@code Banter},
-     * or the harsh {@code SmackTalk} pool when it clearly out-levels the player); a rare flavour
-     * line, otherwise a plain {@code SingleResponse}.
-     */
-    private String pickResponseCategory(Character player) {
-        String jab = cheekyOr(player, null);
-        if (jab != null) {
-            return jab;
-        }
-        if (random.nextDouble() < RARE_LINE_CHANCE) {
-            return "Rare";
-        }
-        return "SingleResponse";
+    private BotDialogueHandler.SpokenLine pickSocialReply(String category, Character player) {
+        String preferred = "TeaseBack".equals(category) ? cheekyOr(player, category) : category;
+        BotDialogueHandler.SpokenLine line =
+                BotDialogueHandler.getRandomResolvedLineAndEmote(DIALOGUE_PATH, BOT_TYPE_KEY, preferred, getChr(), player);
+        return line == null && !preferred.equals(category)
+                ? BotDialogueHandler.getRandomResolvedLineAndEmote(DIALOGUE_PATH, BOT_TYPE_KEY, category, getChr(), player)
+                : line;
     }
 
     /**
@@ -1044,35 +1014,6 @@ public class SocialBot extends BotSM {
         return true;
     }
 
-    private void appendGreeting(BotTiming.Chain chain, Character player) {
-        String line = personaGreeting(player);
-        int emote = getRandomEmote("Greeting");
-        if (line != null) {
-            chain.run(() -> sayReplyPlain(line));
-            appendLineEmote(chain, emote);
-        }
-        chain.run(() -> {
-            showInteractiveOptions(player);
-            socialState = SocialBotState.AWAITING_CHOICE;
-        });
-    }
-
-    // An interactive bot's opening line. A cheeky persona greets, then — most of the time — follows
-    // the hello with a jab in the same breath, so the very first thing a player hears has attitude.
-    // Two separate chains would race the hello; play them in order on one chain instead.
-    private String personaGreeting(Character player) {
-        String hello = getRandomLine("Greeting", player);
-        String jabCategory = cheekyOr(player, null);
-        if (jabCategory == null) {
-            return hello;
-        }
-        String jab = getRandomLine(jabCategory, player);
-        if (jab == null) {
-            return hello;
-        }
-        return hello == null ? jab : hello + " " + jab;
-    }
-
     // Farewell beats play on their own chain so the tick isn't blocked; the
     // conversation resets immediately after. The gate tolerates that reset
     // (respondant null) but drops the tail if a NEW conversation starts.
@@ -1104,9 +1045,11 @@ public class SocialBot extends BotSM {
     }
 
     private void doNonverbalResponse(Character player) {
-        String line = getRandomLine("Nonverbal", player);
-        if (line != null) {
-            speakAfterBeat(player, line);
+        if (isSameMap(player)) {
+            int emote = getRandomEmote("Nonverbal");
+            if (emote > 0) {
+                emoteAfterLine(getChr(), emote);
+            }
         }
     }
 

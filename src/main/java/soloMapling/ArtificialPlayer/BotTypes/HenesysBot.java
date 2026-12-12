@@ -121,7 +121,6 @@ public class HenesysBot extends BotSM {
                 break;
             case EMOTE:
                 doRandomEmote();
-                doRandomChat("EmoteReaction");
                 setHenesysBotState(HenesysBotState.IDLE);
                 break;
             case CHANGE_MAP:
@@ -320,7 +319,6 @@ public class HenesysBot extends BotSM {
     }
 
     private void convertToJQBot() {
-        doRandomChat("MapTransition");
         log("[HenesysBot] " + getChr().getName() + " converting to JQ bot on Pet Park.");
         BotTypeManager.convertBotType(getChr(), BotTypeManager.BotType.HENESYS_JQ_BOT);
     }

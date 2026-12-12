@@ -389,9 +389,9 @@ public abstract class BotSM implements EventSubscriber {
     }
 
     /**
-     * Answers a player's social line (greeting / praise / joke / insult...) with this bot's own
-     * dialogue - its pack's node if it has one, else the shared social pool. The reply goes back on
-     * exactly the channel it arrived on: a directed line (whisper / party / guild / buddy) is
+     * Answers a player's social line with the shared greeting pool or a bot-specific reaction
+     * with a shared fallback. The reply goes back on exactly the channel it arrived on:
+     * a directed line (whisper / party / guild / buddy) is
      * answered there, never downgraded to a map bubble a private line's reply would leak; a null
      * {@code type} means the line came from map chat, so the bubble is correct.
      *
@@ -421,11 +421,12 @@ public abstract class BotSM implements EventSubscriber {
             socialReplyUntil.entrySet().removeIf(e -> e.getValue() <= now);
         }
 
-        // Prefer this bot's own node for the intent (e.g. a TrainingBot's own Greeting); fall back to
-        // the shared social pool when this type has no such node, so every type can answer in kind.
-        String line = BotDialogueHandler.getRandomResolvedLine(dialoguePath, botType, intent, chr, player);
+        boolean greeting = SocialIntent.GREETING.node().equals(intent);
+        String line = BotDialogueHandler.getRandomResolvedLine(
+                greeting ? SOCIAL_DIALOGUE_PATH : dialoguePath, greeting ? "SocialBot" : botType, intent, chr, player);
         if (line == null) {
-            line = BotDialogueHandler.getRandomResolvedLine(SOCIAL_DIALOGUE_PATH, "SocialBot", intent, chr, player);
+            line = BotDialogueHandler.getRandomResolvedLine(
+                    greeting ? dialoguePath : SOCIAL_DIALOGUE_PATH, greeting ? botType : "SocialBot", intent, chr, player);
         }
         if (line == null) {
             return;

@@ -494,9 +494,9 @@ TrainingBot:
       - {line: "差点掉一整级天哪", emote: 6}
       - "暂停 我回血"
       - {line: "天哪好吓人", emote: 6}
-      - {{line: "吃药吃药吃药", emote: 6}}
-      - {{line: "好我撤到安全区", emote: 0}}
-      - {{line: "那次真的真的太险", emote: 7}}
+      - {line: "赶紧喝口药", emote: 6}
+      - {line: "我先撤开加点血", emote: 0}
+      - {line: "差一点就回城了", emote: 7}
     emote:
       - 6
       - 7
@@ -597,27 +597,27 @@ TrainingBot:
       - "就待一会儿 主刷新点给你"
       - {line: "我不搞事{PLAYER_NAME} 就刷怪", emote: 0}
       - "随便找地方开刷"
-      - {{line: "{PLAYER_JOB}和我轻松分这图", emote: 2}}
+      - {line: "{PLAYER_NAME}，要不要分两边刷？", emote: 2}
       - "说实话比起单刷更喜欢有伴"
-      - {{line: "刷新点一起刷行吗{PLAYER_NAME}？", emote: 0}}
+      - {line: "{PLAYER_NAME}，我能在这儿一起刷吗？", emote: 0}
       - "不抢怪 就两个刷子各刷各的"
-      - {{line: "{PLAYER_NAME}你先来的 你要就给你", emote: 0}}
+      - {line: "{PLAYER_NAME}，你先到的话我就换一边", emote: 0}
       - "一起刷更有新鲜感 我愿意"
-      - {{line: "嘿{PLAYER_NAME} 公平分图吧", emote: 2}}
+      - {line: "{PLAYER_NAME}，要不咱俩各打一头？", emote: 2}
       - "一起刷反正比抢强"
-      - {{line: "没事{PLAYER_NAME} 够俩人", emote: 2}}
+      - {line: "没事 {PLAYER_NAME}，怪够两个人刷", emote: 2}
       - "不抢怪 够打"
-      - {{line: "{PLAYER_NAME}你需要点位我轮换走", emote: 0}}
+      - {line: "{PLAYER_NAME}，你要这块位置的话我就挪开", emote: 0}
       - "说实话这边有伴挺开心"
-      - {{line: "{PLAYER_JOB}？不错有配合", emote: 2}}
+      - {line: "{PLAYER_NAME}，你从哪边开始刷？", emote: 2}
       - "轻松刷 没火药味"
-      - {{line: "嘿{PLAYER_NAME} 你要独刷全给你", emote: 0}}
+      - {line: "{PLAYER_NAME}，你想独刷的话可以跟我说", emote: 0}
       - "刷怪氛围两个人比一个好"
-      - {{line: "{PLAYER_NAME}需要啥拿啥 我没事", emote: 2}}
+      - {line: "{PLAYER_NAME}，我在这头刷就行", emote: 2}
       - "我对这图不圈地哈哈"
-      - {{line: "嘿{PLAYER_JOB}！一起刷开心点", emote: 2}}
+      - {line: "各走一条路的话应该够刷", emote: 2}
       - "这边和平共处 ^^"
-      - {{line: "好{PLAYER_NAME}我们行吗？刷怪搭子？", emote: 2}}
+      - {line: "{PLAYER_NAME}，我如果挡着你刷了就说一声", emote: 2}
     emote:
       - 0
       - 2
@@ -709,29 +709,29 @@ TrainingBot:
       - "你整个人能量完美"
       - {line: "{PLAYER_NAME}你看着就像懂游戏", emote: 2}
       - "你走动的样子好熟练"
-      - {{line: "你{PLAYER_GEAR}搭配真的完美", emote: 2}}
+      - {line: "你这件 {PLAYER_GEAR} 搭得挺好", emote: 2}
       - "你明显知道自己在干啥"
-      - {{line: "{PLAYER_PET}看着像专业配置", emote: 2}}
+      - {line: "怎么想到给宠物取名 {PLAYER_PET} 的？挺好记的", emote: 2}
       - "你技术明显很练过"
-      - {{line: "{PLAYER_JOB}主玩氛围总是最好", emote: 2}}
+      - {line: "我也想开个 {PLAYER_JOB} 小号试试", emote: 2}
       - "你看着像真的享受游戏的人"
-      - {{line: "{PLAYER_NAME}你玩得好丝滑", emote: 2}}
+      - {line: "{PLAYER_NAME}，刚好在这儿遇见你", emote: 2}
       - "你明显在构建上下过心思"
-      - {{line: "致敬你有那样的{PLAYER_GEAR}", emote: 0}}
+      - {line: "{PLAYER_GEAR} 是你刷出来的吗？", emote: 0}
       - "你有那种老玩家样"
-      - {{line: "你有{PLAYER_WEAPON}说明很努力", emote: 2}}
+      - {line: "{PLAYER_WEAPON} 用起来怎么样？", emote: 2}
       - "说实话你刷怪风格挺激励人"
-      - {{line: "{PLAYER_NAME}你看着好轻松", emote: 2}}
+      - {line: "{PLAYER_NAME}，你这身搭配不错", emote: 2}
       - "你有范儿 看得出来"
-      - {{line: "{PLAYER_GEAR}选择看得出品味", emote: 0}}
+      - {line: "{PLAYER_GEAR} 和你这一身颜色挺搭", emote: 0}
       - "你看着像我想组队的人"
-      - {{line: "{PLAYER_WEAPON}选择 *主厨之吻*", emote: 3}}
+      - {line: "你挑的 {PLAYER_WEAPON} 还挺好看的", emote: 2}
       - "你刷怪已经成科学了"
-      - {{line: "{PLAYER_NAME}你有点吓到我哈哈", emote: 2}}
+      - {line: "{PLAYER_NAME}，这一套我一眼就记住了", emote: 2}
       - "你就是不一样"
-      - {{line: "像你这样的{PLAYER_JOB}让我想升级更快", emote: 2}}
+      - {line: "你觉得 {PLAYER_JOB} 前期好练吗？", emote: 2}
       - "你明显爱这游戏"
-      - {{line: "哇{PLAYER_GEAR}说实话是目标", emote: 4}}
+      - {line: "我下次也想找件 {PLAYER_GEAR} 看看", emote: 0}
       - "你把刷怪玩成艺术了"
     emote:
       - 2
@@ -816,15 +816,15 @@ TrainingBot:
       - "又到补药时间了"
       - {line: "又在{REGION}花光金币 哎呀", emote: 4}
       - "补货就是刷怪循环的一部分"
-      - {{line: "从{REGION}回来了 货装满", emote: 2}}
+      - {line: "从 {REGION} 回来了，药补齐了", emote: 2}
       - "药税很狠但必要"
-      - {{line: "{REGION}商店是我第二家哈哈", emote: 4}}
+      - {line: "{REGION} 的药店我走熟了，闭眼都能到", emote: 4}
       - "快没了 得找NPC"
-      - {{line: "进{REGION}买蓝药", emote: 0}}
+      - {line: "去 {REGION} 补点药", emote: 0}
       - "买药又破产 只能更猛刷吧"
-      - {{line: "{REGION}全备好了第二轮", emote: 2}}
+      - {line: "在 {REGION} 补好东西了，可以再刷一趟", emote: 2}
       - "药荒启动 往回走"
-      - {{line: "{REGION}商人把我点单背下来了", emote: 6}}
+      - {line: "这阵子来 {REGION} 买药比回家还勤", emote: 6}
       - "补货仪式启动"
     emote:
       - 0
@@ -899,19 +899,19 @@ TrainingBot:
       - {line: "一直说迟早试{MAP} 今天就是那天吧", emote: 2}
       - {line: "出发去{MAP} 这里怪不配合", emote: 0}
       - {line: "这完了。下一站{MAP}。简单。", emote: 0}
-      - {{line: "现在离开{MAP}", emote: 0}}
+      - {line: "我从 {MAP} 先撤了", emote: 0}
       - "试试新地方"
-      - {{line: "离开{MAP} 挺好玩的", emote: 0}}
+      - {line: "{MAP} 挺好刷的，下次再来", emote: 0}
       - "前进找新怪"
-      - {{line: "{MAP}刷完了 下一冒险", emote: 2}}
+      - {line: "这趟刷够了，往别处看看", emote: 2}
       - "得继续动才能领先"
-      - {{line: "收拾 以后再来{MAP}", emote: 0}}
+      - {line: "先收拾一下，改天再来 {MAP}", emote: 0}
       - "新图新能量"
-      - {{line: "{MAP}是扎实刷点 但该走了", emote: 0}}
+      - {line: "{MAP} 刷得挺稳，不过想换张图", emote: 0}
       - "轮换时间吧"
-      - {{line: "好{MAP}我跟你告别", emote: 6}}
+      - {line: "换个路线试试，老刷这里有点腻了", emote: 6}
       - "去别处找更好条件"
-      - {{line: "换区 {MAP}挺舒服但我坐不住", emote: 0}}
+      - {line: "先把这个点记下，等会儿去旁边找找", emote: 0}
       - "新腿新图新怪"
     emote:
       - 0
@@ -986,19 +986,19 @@ TrainingBot:
       - {line: "{MAP}的BGM现在肯定在我梦里放", emote: 0}
       - {line: "就是{MOB}接着{MOB}接着{MOB}…行好吧。行。", emote: 0}
       - {line: "在{MAP}太久开始给怪起名了", emote: 4}
-      - {{line: "眼睛快睁不开但{MOB}不在乎", emote: 4}}
+      - {line: "眼睛都快睁不开了，得缓一缓", emote: 4}
       - "刷怪反射几小时前就盖过理智了"
-      - {{line: "说实话刷{MOB}上次正经休息记不清了", emote: 4}}
+      - {line: "刷 {MOB} 刷得忘时间了，先歇会儿", emote: 4}
       - "图和怪糊在一起是真的"
-      - {{line: "半睡半醒还在打{MOB}", emote: 4}}
+      - {line: "半睡半醒还在打 {MOB}，得活动下手", emote: 4}
       - "麻木了 只是走流程"
-      - {{line: "{MOB}不停来 我就在这", emote: 0}}
+      - {line: "开始漏捡东西了，这圈打完就停", emote: 0}
       - "身体累了但经验条说继续"
-      - {{line: "基本确定刷{MOB}睡着也能升级", emote: 4}}
+      - {line: "这条路都快闭着眼走了，得停一下", emote: 4}
       - "一切感觉很远但刷怪继续"
-      - {{line: "{MAP}现在成发烧梦了", emote: 4}}
+      - {line: "在 {MAP} 待太久了，先站起来活动一下", emote: 4}
       - "哪儿都疼但专注砸不破"
-      - {{line: "如果{MOB}会说话它们会嫌我看着多累", emote: 4}}
+      - {line: "经验还没满，手已经累了", emote: 4}
       - "就…继续…点…"
     emote:
       - 0
@@ -1152,15 +1152,15 @@ TrainingBot:
       - "有人在挺好"
       - {line: "哦有伴 气氛变了 ^^", emote: 2}
       - "今天没想到会见到人"
-      - {{line: "嘿嘿 欢迎来我角落", emote: 2}}
+      - {line: "嘿，你也来这边歇脚？", emote: 2}
       - "你一出现单刷感觉就不一样"
-      - {{line: "哦时机好 有点闷", emote: 6}}
+      - {line: "你来得巧，我刚抬头看聊天", emote: 6}
       - "在这摸鱼 见到你挺好"
-      - {{line: "嘿{PLAYER_NAME}！总高兴见到别的刷子", emote: 2}}
+      - {line: "嘿，{PLAYER_NAME}，刷得还顺吗？", emote: 2}
       - "氛围刚变好"
-      - {{line: "哦！没想到有人 惊喜 ^^", emote: 2}}
+      - {line: "哎，没想到会在这儿碰到人", emote: 2}
       - "刷怪现在没那么孤独"
-      - {{line: "嘿嘿！欢迎跟我一起刷", emote: 2}}
+      - {line: "嗨，今天也来刷怪呀？", emote: 2}
       - "这图刚变好玩了"
       - "好好 把这弄成氛围"
     emote:
@@ -1286,31 +1286,31 @@ TrainingBot:
       - {line: "哦{PLAYER_NAME} 嘿！已经{PLAYER_LEVEL}级了？", emote: 2}
       - {line: "嘿{PLAYER_NAME} {PLAYER_JOB}总让这图更热闹", emote: 2}
       - "又一个刷怪的灵魂"
-      - {{line: "哦{PLAYER_NAME} 有你在挺好", emote: 2}}
+      - {line: "{PLAYER_NAME} 也来了啊，你好", emote: 2}
       - "图现在更有生气了"
-      - {{line: "嘿{PLAYER_JOB} 你也看着很专注 ^^", emote: 2}}
+      - {line: "嗨，这边不常碰到玩 {PLAYER_JOB} 的", emote: 2}
       - "刷怪战友情"
-      - {{line: "{PLAYER_NAME} 你在干你的我看见了", emote: 0}}
+      - {line: "{PLAYER_NAME} 从这儿路过吗？", emote: 0}
       - "一起刷即使各刷各的"
-      - {{line: "哦{PLAYER_LEVEL}级！扎实", emote: 2}}
+      - {line: "噢，今天练级练得怎么样？", emote: 2}
       - "知道还有人在外挺好"
-      - {{line: "{PLAYER_NAME} 你看着就属于这点", emote: 2}}
+      - {line: "{PLAYER_NAME}，你可以从我这边过去", emote: 2}
       - "现在这边能量不错"
-      - {{line: "哦{PLAYER_JOB}！给氛围加分", emote: 2}}
+      - {line: "嗨，今天想去哪刷？", emote: 2}
       - "他们在状态里我尊重"
-      - {{line: "{PLAYER_NAME}看着知道自己在干啥", emote: 0}}
+      - {line: "{PLAYER_NAME}，你对这图熟不熟？", emote: 0}
       - "不再孤单挺好"
-      - {{line: "哦{PLAYER_JOB}配那等级完美", emote: 2}}
+      - {line: "你好，刚没看见你过来", emote: 2}
       - "气氛刚变好"
-      - {{line: "嘿{PLAYER_NAME} 我跟你能量同频", emote: 2}}
+      - {line: "嘿，{PLAYER_NAME}，今天手感怎么样？", emote: 2}
       - "又一个旅途上的刷子"
-      - {{line: "见到{PLAYER_JOB}总是好酷", emote: 2}}
+      - {line: "嗨，出发之前先歇一下？", emote: 2}
       - "我们就俩人干喜欢的事"
-      - {{line: "{PLAYER_NAME} 你有刷子样", emote: 2}}
+      - {line: "{PLAYER_NAME}，你是来做任务的吗？", emote: 2}
       - "独处现在挺舒服"
-      - {{line: "哦你也在 {PLAYER_NAME} 不错", emote: 0}}
+      - {line: "哦，{PLAYER_NAME}，原来你也在这边", emote: 0}
       - "两个人总比一个好"
-      - {{line: "{PLAYER_LEVEL}的{PLAYER_JOB}值得尊重", emote: 2}}
+      - {line: "你好呀，祝你下一级刷得顺", emote: 2}
       - "图能量刚升一级"
       - "呀我们就在干我们的 ^^"
     emote:
@@ -1437,31 +1437,31 @@ TrainingBot:
       - {line: "在{MAP}晃消磨时间最棒", emote: 2}
       - {line: "游荡模式：开。目的地：又是{MAP}", emote: 6}
       - "就在想下一站"
-      - {{line: "{MAP}又在喊我哈哈", emote: 6}}
+      - {line: "又绕回 {MAP} 了，我都走熟了", emote: 6}
       - "探索下一局选项"
-      - {{line: "{MAP}风景说实话从不无聊", emote: 2}}
+      - {line: "{MAP} 的背景仔细看还挺有意思", emote: 2}
       - "熟悉地方慢慢走"
-      - {{line: "{MAP}就有那种感觉你懂", emote: 0}}
+      - {line: "{MAP} 还有一头我没走过", emote: 0}
       - "晃着有时会有发现"
-      - {{line: "在想要不要回{MAP}", emote: 6}}
+      - {line: "要不在 {MAP} 再转一圈", emote: 6}
       - "旅程跟目的地一样好"
-      - {{line: "{MAP}不错但也许再试{MAP}", emote: 0}}
+      - {line: "{MAP} 逛完了，也可以去下张图看看", emote: 0}
       - "让脚决定去哪"
-      - {{line: "{MAP}这个点氛围不错", emote: 2}}
+      - {line: "想听完 {MAP} 这段音乐再走", emote: 2}
       - "就漂着想事"
-      - {{line: "{MAP}每次都把我拉回来不管怎样", emote: 2}}
+      - {line: "过 {MAP} 的时候不用赶，慢慢走就好", emote: 2}
       - "刷怪前的安静时刻"
-      - {{line: "{MAP}不知为啥还感觉新鲜", emote: 0}}
+      - {line: "今天绕 {MAP} 的远路试试看", emote: 0}
       - "思考下一步"
-      - {{line: "{MAP}总是选项但还有别处", emote: 6}}
+      - {line: "看看这些传送口都通哪，不着急出发", emote: 6}
       - "享受走路"
-      - {{line: "{MAP}布局现在好熟悉", emote: 0}}
+      - {line: "{MAP} 这布局我都快背下来了", emote: 0}
       - "花时间享受世界"
-      - {{line: "{MAP}已经像家了你懂", emote: 2}}
+      - {line: "第一次来 {MAP} 我还绕迷路过", emote: 2}
       - "没目的地地晃"
-      - {{line: "{MAP}再一次还是新地方", emote: 6}}
+      - {line: "再转一圈还是现在走呢", emote: 6}
       - "找下一点的冒险"
-      - {{line: "{MAP}等着我但我不急", emote: 0}}
+      - {line: "时间还早，先逛逛再去练级", emote: 0}
       - "就吸收世界"
       - "让路决定"
     emote:
@@ -1566,26 +1566,26 @@ TrainingBot:
       - "哈哈公平"
       - {line: "那真让我笑了", emote: 2}
       - "你好搞笑哈哈"
-      - {{line: "好好这回合你赢", emote: 2}}
+      - {line: "行行，这次算你赢", emote: 2}
       - "那挺丝滑不骗你"
       - "嘿嘿行吧"
       - "好那下让我笑了"
-      - {{line: "天哪你好笑是真的", emote: 2}}
+      - {line: "哈哈，这句逗到我了", emote: 2}
       - "哈哈你抓到我了"
       - "那不错"
-      - {{line: "等等那其实有道理哈哈", emote: 2}}
+      - {line: "等下，你这么说也有道理", emote: 2}
       - "你跟你的玩笑"
       - "笑死好好吧"
-      - {{line: "不你说得对 ^^", emote: 2}}
+      - {line: "嗯，这我认同", emote: 2}
       - "那把我逗笑了"
       - "好我信了"
-      - {{line: "你差点让我忘了在刷哈哈", emote: 2}}
+      - {line: "聊得我差点忘了经验条还没满", emote: 2}
       - "那挺聪明不骗你"
-      - {{line: "好那下你该赢", emote: 2}}
+      - {line: "这句我说不过你", emote: 2}
       - ":P"
       - "你真的最棒"
       - "好那是主厨之吻"
-      - {{line: "你让我现在刷爽多了", emote: 2}}
+      - {line: "刷怪有人说两句，确实没那么闷", emote: 2}
     emote:
       - 2
       - 6

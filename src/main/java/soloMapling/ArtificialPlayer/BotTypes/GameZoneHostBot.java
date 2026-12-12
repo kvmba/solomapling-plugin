@@ -19,6 +19,7 @@ import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotCha
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotEmote;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotSpeak;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotSpeakPlain;
+import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
 import static soloMapling.BotLogger.log;
 import static soloMapling.server.SoloMaplingUtilities.random;
 
@@ -99,14 +100,16 @@ public class GameZoneHostBot extends BotSM {
 
     @Override
     public void handleEvent(GameEvent event) {
-        if (event.getType() == EventType.MAP_ENTERED) {
-            String playerName = event.getPlayerName();
-            String greetingLine = BotDialogueHandler.getRandomDialogueLine(this, "PassiveGreeting");
-            if (greetingLine == null) {
-                return; // the active dialogue pack ships no PassiveGreeting node
-            }
-            greetingLine = greetingLine.replace("%PLAYER_NAME%", playerName);
-            BotChatbubble(getChr(), greetingLine);
+        if (event.getType() != EventType.MAP_ENTERED) {
+            return;
+        }
+        Character visitor = event.getMapleCharacter();
+        if (isBot(visitor) || visitor.getMap() != event.getMap() || visitor.getMap() != getChr().getMap()) {
+            return;
+        }
+        String line = BotDialogueHandler.getRandomDialogueLine(this, "PassiveGreeting");
+        if (line != null) {
+            BotChatbubble(getChr(), line.replace("%PLAYER_NAME%", event.getPlayerName()));
             BotEmote(getChr(), 2);
         }
     }
@@ -150,7 +153,7 @@ public class GameZoneHostBot extends BotSM {
                 if (drinkAccepted) {
                     setHostBotState(HostBotState.DRINK_SELECTION);
                 } else {
-                    getDialogueHandler().executeBotDialogue("DeclineResponse", GameZoneHostBot.this);
+                    getDialogueHandler().executeBotFlavorDialogue("DeclineResponse", this);
                     setHostBotState(HostBotState.FAREWELL);
                 }
                 break;
@@ -204,7 +207,7 @@ public class GameZoneHostBot extends BotSM {
     // --- Drink offer ---
 
     private void offerDrink() {
-        getDialogueHandler().executeBotDialogue("DrinkOffer", GameZoneHostBot.this);
+        getDialogueHandler().executeBotFlavorDialogue("DrinkOffer", this);
         hint = yesNoLabels();
         displayCommands(getInteractors().getRespondant());
         startTimer(20_000);
@@ -213,7 +216,7 @@ public class GameZoneHostBot extends BotSM {
     // --- Drink selection ---
 
     private void presentDrinkOptions() {
-        getDialogueHandler().executeBotDialogue("DrinkSelection", GameZoneHostBot.this);
+        getDialogueHandler().executeBotFlavorDialogue("DrinkSelection", this);
         hint = List.of(drinkNames);
         displayCommands(getInteractors().getRespondant());
         startTimer(30_000);
@@ -222,7 +225,7 @@ public class GameZoneHostBot extends BotSM {
     // --- Serve drink ---
 
     private void serveDrink() {
-        getDialogueHandler().executeBotDialogue("ServeDrink", GameZoneHostBot.this);
+        getDialogueHandler().executeBotFlavorDialogue("ServeDrink", this);
         DropCommands.botThrowItem(getChr(), selectedDrink, getInteractors().getRespondant().getPosition());
     }
 

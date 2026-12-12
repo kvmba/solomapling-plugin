@@ -14,9 +14,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -327,7 +330,8 @@ public class FMShopDescGen {
         return topFMClans.get(randomIndex);
     }
 
-    // The name pool, held as one shuffled list. A draw may ask to avoid names that assert a
+    // The name pool, with shuffled authored names first and a shuffled reserve after them.
+    // A draw may ask to avoid names that assert a
     // conflicting job category (see BotNamePool), so the category-aware draw skips names that claim a
     // different class - it walks the list, takes the first name that is neutral or from the
     // requested category, and advances the cursor past it. Because a single cursor only moves
@@ -432,10 +436,12 @@ public class FMShopDescGen {
     private static List<String> loadAndShuffleNames() {
         String filePath = resolveFilePath("ign");
         List<String> names = new ArrayList<>();
+        Set<String> used = new HashSet<>();
         try (BufferedReader reader = new BufferedReader(PluginResources.openReader(filePath))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                if (!line.isEmpty() && line.length() <= 12) {
+                line = line.strip();
+                if (!line.isEmpty() && line.length() <= 12 && used.add(line.toLowerCase(Locale.ROOT))) {
                     names.add(line);
                 }
             }
@@ -443,6 +449,30 @@ public class FMShopDescGen {
             e.printStackTrace();
         }
         Collections.shuffle(names);
+        // Prefer the authored names. Keep a reserve for large worlds instead of recycling them
+        // as soon as the curated list runs out.
+        int reserveSize = 10_000 - names.size();
+        if (reserveSize > 0) {
+            List<String> stems = names.stream()
+                    .filter(name -> displayWidth(name) <= 10 && !Character.isDigit(name.charAt(name.length() - 1)))
+                    .toList();
+            if (!stems.isEmpty()) {
+                List<String> numbered = new ArrayList<>(reserveSize);
+                int variants = Math.min(99, Math.ceilDiv(reserveSize, stems.size()));
+                for (String stem : stems) {
+                    int limit = displayWidth(stem) <= 9 ? 999 : 99;
+                    int start = ThreadLocalRandom.current().nextInt(limit);
+                    for (int i = 0; i < variants; i++) {
+                        String name = stem + (1 + (start + i) % limit);
+                        if (used.add(name.toLowerCase(Locale.ROOT))) {
+                            numbered.add(name);
+                        }
+                    }
+                }
+                Collections.shuffle(numbered);
+                names.addAll(numbered);
+            }
+        }
         return names;
     }
 

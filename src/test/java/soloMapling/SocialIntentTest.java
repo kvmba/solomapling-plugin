@@ -73,6 +73,9 @@ class SocialIntentTest {
         assertEquals("Greeting", SocialIntent.classifyNode("你好"));
         assertEquals("Greeting", SocialIntent.classifyNode("哈喽"));
         assertEquals("Greeting", SocialIntent.classifyNode("hi"));
+        assertEquals("Greeting", SocialIntent.classifyNode("hey!"));
+        assertEquals("Greeting", SocialIntent.classifyNode("嗨～"));
+        assertEquals("Greeting", SocialIntent.classifyNode("， hi！"));
         assertEquals("Greeting", SocialIntent.classifyNode("早上好"));
         // A sharper intent on the same line still wins over the plain hello.
         assertEquals("Praise", SocialIntent.classifyNode("你好厉害"));
@@ -85,6 +88,7 @@ class SocialIntentTest {
         assertNull(SocialIntent.classifyNode("我 666 血够吗"));
         assertNull(SocialIntent.classifyNode("1888 金币"));
         assertNull(SocialIntent.classifyNode("这地图怪好多"));
+        assertNull(SocialIntent.classifyNode("刚才那个哥们去哪了"));
         assertNull(SocialIntent.classifyNode(""));
         assertNull(SocialIntent.classifyNode(null));
     }

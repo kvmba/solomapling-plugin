@@ -2,16 +2,18 @@ package soloMapling.ArtificialPlayer;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.gms.client.Character;
 import com.esotericsoftware.yamlbeans.YamlReader;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
 
-import java.util.Map;
 import java.io.IOException;
 import java.io.Reader;
 
@@ -21,18 +23,14 @@ import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.emoteA
 
 public class BotDialogueHandler {
 
-    // Local RNG: reaching into SoloMaplingUtilities.random would trigger that class's static
-    // initializer, which needs a live Server instance. Nothing here needs server state, and
-    // dialogue parsing/selection must stay unit-testable (and usable) without one.
-    private static final java.util.Random RANDOM = new java.util.Random();
-
     private Character chr;
 
     public static class DialogueConstructor {
-        private List<String> dialogue;
+        private final List<String> dialogue;
         private final List<Integer> emotes;             // node-level emote palette (random pick)
         private final List<List<Integer>> lineEmotes;   // per-line override, aligned to dialogue; entry null = use palette
         private final long duration;
+        private volatile LinePools pools;
 
         public DialogueConstructor(List<String> dialogue, List<Integer> emotes, long duration) {
             this(dialogue, emotes, null, duration);
@@ -74,12 +72,30 @@ public class BotDialogueHandler {
             return getDialogue().get(i);
         }
 
+        public String drawLine() {
+            Integer index = linePools().raw().next();
+            return index == null ? null : dialogue.get(index);
+        }
+
+        private LinePools linePools() {
+            LinePools current = pools;
+            if (current != null) {
+                return current;
+            }
+            synchronized (this) {
+                if (pools == null) {
+                    pools = LinePools.from(dialogue);
+                }
+                return pools;
+            }
+        }
+
         // Random emote from the node-level palette. Independent of which line was chosen.
         public Integer getEmote() {
-            if (emotes == null || emotes.isEmpty()) {
+            if (emotes.isEmpty()) {
                 return 0;
             }
-            return emotes.get(RANDOM.nextInt(emotes.size()));
+            return emotes.get(ThreadLocalRandom.current().nextInt(emotes.size()));
         }
 
         // Emote tied to a specific line: its tagged override (random pick if a list),
@@ -88,7 +104,7 @@ public class BotDialogueHandler {
             if (lineEmotes != null && i >= 0 && i < lineEmotes.size()) {
                 List<Integer> override = lineEmotes.get(i);
                 if (override != null && !override.isEmpty()) {
-                    return override.get(RANDOM.nextInt(override.size()));
+                    return override.get(ThreadLocalRandom.current().nextInt(override.size()));
                 }
             }
             return getEmote();
@@ -100,6 +116,38 @@ public class BotDialogueHandler {
 
         private long getDuration() {
             return this.duration;
+        }
+    }
+
+    // Build only for random draws. Ordered scripts retain their original text and indices.
+    private record LinePools(DialogueRotation<Integer> plain, DialogueRotation<Integer> context,
+                             DialogueRotation<Integer> raw) {
+        private static LinePools from(List<String> lines) {
+            Set<String> seen = new HashSet<>();
+            List<Integer> plain = new ArrayList<>();
+            List<Integer> context = new ArrayList<>();
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i).strip();
+                if (!line.isEmpty() && seen.add(line)) {
+                    (DialogueContextResolver.hasTokens(line) ? context : plain).add(i);
+                }
+            }
+            DialogueRotation<Integer> plainRotation = new DialogueRotation<>(plain);
+            DialogueRotation<Integer> contextRotation = new DialogueRotation<>(context);
+            if (context.isEmpty()) {
+                return new LinePools(plainRotation, contextRotation, plainRotation);
+            }
+            if (plain.isEmpty()) {
+                return new LinePools(plainRotation, contextRotation, contextRotation);
+            }
+            // Raw callers can use either kind of line, so they draw from one round.
+            plain.addAll(context);
+            return new LinePools(plainRotation, contextRotation, new DialogueRotation<>(plain));
+        }
+
+        private double contextShare() {
+            int total = plain.size() + context.size();
+            return total == 0 ? 0 : (double) context.size() / total;
         }
     }
 
@@ -320,10 +368,7 @@ public class BotDialogueHandler {
      */
     public static String getRandomDialogueLine(BotSM botSM, String DialogueNodeName) {
         DialogueConstructor dialog = getDialogueCon(botSM.dialoguePath, botSM.botType, DialogueNodeName);
-        if (dialog == null || dialog.getDialogue().isEmpty()) {
-            return null;
-        }
-        return dialog.getDialogue().get(RANDOM.nextInt(dialog.getDialogue().size()));
+        return dialog == null ? null : dialog.drawLine();
     }
 
     // Picks a random line from a node and resolves any {TOKEN}s against the speaking bot (self) and
@@ -351,35 +396,9 @@ public class BotDialogueHandler {
     public record SpokenLine(String text, int emote) {
     }
 
-    // Same selection policy as getRandomResolvedLine — bounded re-rolls of token-bearing lines,
-    // then a token-free fallback so a raw {TOKEN} never reaches chat — but it also returns the
-    // emote tied to the chosen line. Returns null when the node is missing/empty or nothing is
-    // speakable (caller stays silent).
     public static SpokenLine getRandomResolvedLineAndEmote(String dialoguePath, String botType, String node, Character speaker, Character player) {
         DialogueConstructor dialog = getDialogueCon(dialoguePath, botType, node);
-        if (dialog == null || dialog.getDialogue().isEmpty()) {
-            return null;
-        }
-        List<String> lines = dialog.getDialogue();
-        int n = lines.size();
-        int tries = Math.min(CONTEXT_REROLLS, n);
-        for (int attempt = 0; attempt < tries; attempt++) {
-            int idx = RANDOM.nextInt(n);
-            String raw = lines.get(idx);
-            if (!DialogueContextResolver.hasTokens(raw)) {
-                return new SpokenLine(raw, dialog.getEmoteForIndex(idx));
-            }
-            Optional<String> filled = DialogueContextResolver.fill(raw, speaker, player);
-            if (filled.isPresent()) {
-                return new SpokenLine(filled.get(), dialog.getEmoteForIndex(idx));
-            }
-        }
-        for (int i = 0; i < n; i++) {
-            if (!DialogueContextResolver.hasTokens(lines.get(i))) {
-                return new SpokenLine(lines.get(i), dialog.getEmoteForIndex(i));
-            }
-        }
-        return null;
+        return dialog == null ? null : pickResolvedLine(dialog, speaker, player, dialog.linePools().contextShare());
     }
 
     public static void runBotDialogue(Character character, DialogueConstructor dialog) {
@@ -390,12 +409,10 @@ public class BotDialogueHandler {
     }
 
     public static void runBotFlavorDialogue(Character character, DialogueConstructor dialog) {
-        if (dialog == null || dialog.getDialogue().isEmpty()) {
-            return;
+        Integer index = dialog == null ? null : dialog.linePools().raw().next();
+        if (index != null) {
+            runDialogue(character, dialog, List.of(dialog.getDialogue(index)), dialog.getEmoteForIndex(index));
         }
-        int idx = RANDOM.nextInt(dialog.getDialogue().size());
-        String randomText = dialog.getDialogue().get(idx);
-        runDialogue(character, dialog, Collections.singletonList(randomText), dialog.getEmoteForIndex(idx));
     }
 
     private static final int CONTEXT_REROLLS = 6;
@@ -404,85 +421,38 @@ public class BotDialogueHandler {
         runBotContextFlavorDialogue(character, dialog, null);
     }
 
-    // Rolls a line; if it carries {TOKEN}s, resolves them from the bot's context (and the given
-    // player, if any). Lines that can't resolve are re-rolled (bounded), then we fall back to a
-    // plain token-free line so a raw token never leaks. If nothing resolves and there is no plain
-    // line, the bot simply stays silent.
     public static void runBotContextFlavorDialogue(Character character, DialogueConstructor dialog, Character player) {
-        if (dialog == null || dialog.getDialogue().isEmpty()) {
-            return;
-        }
-        List<String> lines = dialog.getDialogue();
-        int n = lines.size();
-        int tries = Math.min(CONTEXT_REROLLS, n);
-        for (int attempt = 0; attempt < tries; attempt++) {
-            int idx = RANDOM.nextInt(n);
-            String raw = lines.get(idx);
-            if (!DialogueContextResolver.hasTokens(raw)) {
-                runDialogue(character, dialog, Collections.singletonList(raw), dialog.getEmoteForIndex(idx));
-                return;
-            }
-            Optional<String> filled = DialogueContextResolver.fill(raw, character, player);
-            if (filled.isPresent()) {
-                runDialogue(character, dialog, Collections.singletonList(filled.get()), dialog.getEmoteForIndex(idx));
-                return;
-            }
-        }
-        for (int i = 0; i < n; i++) {
-            if (!DialogueContextResolver.hasTokens(lines.get(i))) {
-                runDialogue(character, dialog, Collections.singletonList(lines.get(i)), dialog.getEmoteForIndex(i));
-                return;
-            }
+        if (dialog != null) {
+            runBotContextFlavorDialogue(character, dialog, player, dialog.linePools().contextShare());
         }
     }
 
     // Default share of chatter drawn from context ({TOKEN}) lines vs plain lines (the rest).
     public static final double CONTEXT_LINE_CHANCE = 0.20;
 
-    // Weighted variant of runBotContextFlavorDialogue: picks from the context ({TOKEN}-carrying)
-    // lines only contextChance of the time and plain lines otherwise, then falls back to the other
-    // pool if the preferred one yields nothing speakable. Same token-resolution + no-leak policy.
     public static void runBotContextFlavorDialogue(Character character, DialogueConstructor dialog, Character player, double contextChance) {
-        if (dialog == null || dialog.getDialogue().isEmpty()) {
-            return;
+        SpokenLine line = dialog == null ? null : pickResolvedLine(dialog, character, player, contextChance);
+        if (line != null) {
+            runDialogue(character, dialog, List.of(line.text()), line.emote());
         }
-        List<String> lines = dialog.getDialogue();
-        List<Integer> contextLines = new ArrayList<>();
-        List<Integer> plainLines = new ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) {
-            (DialogueContextResolver.hasTokens(lines.get(i)) ? contextLines : plainLines).add(i);
-        }
-        boolean preferContext = RANDOM.nextDouble() < contextChance;
-        List<Integer> first = preferContext ? contextLines : plainLines;
-        List<Integer> second = preferContext ? plainLines : contextLines;
-        if (emitOneFrom(character, dialog, lines, first, player)) {
-            return;
-        }
-        emitOneFrom(character, dialog, lines, second, player);
     }
 
-    // Tries (bounded re-rolls) to speak one line from the given index pool, resolving any tokens.
-    // Returns true once a line is spoken, false if the pool is empty or nothing resolved.
-    private static boolean emitOneFrom(Character character, DialogueConstructor dialog,
-                                       List<String> lines, List<Integer> pool, Character player) {
-        if (pool.isEmpty()) {
-            return false;
-        }
-        int tries = Math.min(CONTEXT_REROLLS, pool.size());
-        for (int attempt = 0; attempt < tries; attempt++) {
-            int idx = pool.get(RANDOM.nextInt(pool.size()));
-            String raw = lines.get(idx);
-            if (!DialogueContextResolver.hasTokens(raw)) {
-                runDialogue(character, dialog, Collections.singletonList(raw), dialog.getEmoteForIndex(idx));
-                return true;
-            }
-            Optional<String> filled = DialogueContextResolver.fill(raw, character, player);
-            if (filled.isPresent()) {
-                runDialogue(character, dialog, Collections.singletonList(filled.get()), dialog.getEmoteForIndex(idx));
-                return true;
+    private static SpokenLine pickResolvedLine(DialogueConstructor dialog, Character speaker, Character player,
+                                               double contextChance) {
+        LinePools pools = dialog.linePools();
+        boolean tryContext = pools.plain().size() == 0 || ThreadLocalRandom.current().nextDouble() < contextChance;
+        if (tryContext) {
+            int tries = Math.min(CONTEXT_REROLLS, pools.context().size());
+            for (int attempt = 0; attempt < tries; attempt++) {
+                int index = pools.context().next();
+                Optional<String> filled = DialogueContextResolver.fill(dialog.getDialogue(index), speaker, player);
+                if (filled.isPresent()) {
+                    return new SpokenLine(filled.get(), dialog.getEmoteForIndex(index));
+                }
             }
         }
-        return false;
+        Integer index = pools.plain().next();
+        return index == null ? null : new SpokenLine(dialog.getDialogue(index), dialog.getEmoteForIndex(index));
     }
 
     // Deliberate synchronous choreography (the canonical case): blocks for the

@@ -9,11 +9,14 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -90,6 +93,58 @@ class BotDialogueConstructorTest {
         assertEquals(2, con.getDialogue().size()); // original untouched
     }
 
+    @Test
+    void randomDrawSkipsBlanksAndDuplicatesWithoutAlteringScriptOrder() {
+        List<String> script = List.of("one", "one", "{PLAYER_NAME}", " ", "three");
+        var con = new BotDialogueHandler.DialogueConstructor(script, null, 0L);
+
+        Set<String> expected = Set.of("one", "{PLAYER_NAME}", "three");
+        String last = null;
+        for (int round = 0; round < 12; round++) {
+            var drawn = new HashSet<String>();
+            for (int i = 0; i < expected.size(); i++) {
+                String line = con.drawLine();
+                assertNotEquals(last, line);
+                assertTrue(drawn.add(line));
+                last = line;
+            }
+            assertEquals(expected, drawn);
+        }
+        assertEquals(script, con.getDialogue());
+    }
+
+    @Test
+    void bothGreetingPacksSpeakAtLeastAHundredDistinctLinesBeforeReusingOne() {
+        for (String language : List.of("zh-CN", "en-US")) {
+            SoloMaplingLanguageConfig.setLanguageTag(language);
+            BotDialogueHandler.invalidateDialogueNodes();
+            var drawn = new HashSet<String>();
+            for (int i = 0; i < 100; i++) {
+                String line = BotDialogueHandler.getRandomResolvedLine(
+                        "SocialBotDialogue.yaml", "SocialBot", "Greeting", null, null);
+                assertNotNull(line, language);
+                assertFalse(line.isBlank(), language);
+                assertFalse(line.contains("{"), line);
+                assertTrue(drawn.add(line), language + " repeated greeting: " + line);
+            }
+        }
+    }
+
+    @Test
+    void gamesAndShopsAlsoHaveDeepWelcomePools() {
+        for (String language : List.of("zh-CN", "en-US")) {
+            SoloMaplingLanguageConfig.setLanguageTag(language);
+            assertWelcomePool("GameZoneHostBotDialogue.yaml", "GameZoneHostBot", "PassiveGreeting");
+            assertWelcomePool("ShopOfferDialogue.yaml", "ShopOffer", "WelcomeResponse");
+        }
+    }
+
+    private static void assertWelcomePool(String path, String type, String node) {
+        var dialogue = BotDialogueHandler.getDialogueCon(path, type, node);
+        assertNotNull(dialogue, path);
+        assertTrue(Set.copyOf(dialogue.getDialogue()).size() >= 100, path);
+    }
+
     /** The FM node that triggered the crash must build and be fully resolvable. */
     @Test
     void purchaseItemNodeBuilds() {
@@ -127,7 +182,13 @@ class BotDialogueConstructorTest {
                     String botType = typeAndNode[0];
                     String node = typeAndNode[1];
                     try {
-                        BotDialogueHandler.getDialogueCon(pack, botType, node);
+                        var dialogue = BotDialogueHandler.getDialogueCon(pack, botType, node);
+                        String location = languageTag + " " + pack + "/" + botType + "/" + node;
+                        assertNotNull(dialogue, location);
+                        for (String line : dialogue.getDialogue()) {
+                            assertFalse(line.isBlank(), location + " contains an empty line");
+                            assertFalse(line.startsWith("- \"") || line.startsWith("- '"), location + ": " + line);
+                        }
                     } catch (RuntimeException e) {
                         throw new AssertionError(languageTag + " " + pack + "/" + botType + "/" + node
                                 + " failed to build: " + e, e);

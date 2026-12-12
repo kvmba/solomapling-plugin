@@ -2,12 +2,10 @@ package soloMapling;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import soloMapling.ArtificialPlayer.DialoguePackPaths;
+import soloMapling.ArtificialPlayer.BotChatterSystem.TownChatterLines;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
 
-import java.io.BufferedReader;
-import java.io.Reader;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,37 +45,49 @@ class TownChatterSceneTest {
     }
 
     @Test
-    void townSectionNamesNoVehicle() throws Exception {
+    void townSectionNamesNoVehicle() {
         for (String tag : new String[]{"en-US", "zh-CN"}) {
             SoloMaplingLanguageConfig.setLanguageTag(tag);
-            for (String entry : sectionEntries("exchanges")) {
-                assertNoVehicleNoun(tag, "town", entry);
+            for (List<String> exchange : TownChatterLines.exchanges()) {
+                assertNoVehicleNoun(tag, "town", String.join(" ", exchange));
             }
         }
     }
 
     @Test
-    void vehicleSectionNamesNoVehicle() throws Exception {
+    void vehicleSectionNamesNoVehicle() {
         // The aboard pool serves every ride, so it must not name one either.
         for (String tag : new String[]{"en-US", "zh-CN"}) {
             SoloMaplingLanguageConfig.setLanguageTag(tag);
-            for (String entry : sectionEntries("vehicle")) {
-                assertNoVehicleNoun(tag, "vehicle", entry);
+            for (List<String> exchange : TownChatterLines.vehicleExchanges()) {
+                assertNoVehicleNoun(tag, "vehicle", String.join(" ", exchange));
             }
         }
     }
 
     @Test
-    void bothSectionsArePopulated() throws Exception {
-        // A silently emptied section would fall back to the hardcoded English exchange (or, for the
-        // vehicle pool, to the town pool), so pin that both are actually seeded in both languages.
+    void bothSectionsArePopulated() {
         for (String tag : new String[]{"en-US", "zh-CN"}) {
             SoloMaplingLanguageConfig.setLanguageTag(tag);
-            assertTrue(sectionEntries("exchanges").size() >= 100,
+            assertTrue(TownChatterLines.exchanges().size() >= 100,
                     tag + " town section looks emptied");
-            assertTrue(sectionEntries("vehicle").size() >= 10,
+            assertTrue(TownChatterLines.vehicleExchanges().size() >= 10,
                     tag + " vehicle section looks emptied");
         }
+    }
+
+    @Test
+    void drawsRotateWholeExchangesInTheActiveLanguage() {
+        SoloMaplingLanguageConfig.setLanguageTag("en-US");
+        List<List<String>> english = TownChatterLines.reload();
+        SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
+        List<List<String>> chinese = TownChatterLines.exchanges();
+        assertFalse(chinese.equals(english));
+        var drawn = new HashSet<List<String>>();
+        for (int i = 0; i < chinese.size(); i++) {
+            assertTrue(drawn.add(TownChatterLines.randomExchange()));
+        }
+        assertTrue(drawn.containsAll(chinese));
     }
 
     private static void assertNoVehicleNoun(String tag, String section, String entry) {
@@ -89,32 +99,5 @@ class TownChatterSceneTest {
             assertFalse(entry.contains(noun),
                     tag + " " + section + " chatter names a vehicle (" + noun + "): " + entry);
         }
-    }
-
-    // The "- [..]" exchange entries under a top-level "<section>:" key (until the next top-level key).
-    // Read directly rather than via TownChatterLines: its cache is language-independent, so it would
-    // serve the first-loaded language for both tags.
-    private static List<String> sectionEntries(String section) throws Exception {
-        String key = section + ":";
-        List<String> out = new ArrayList<>();
-        boolean in = false;
-        try (Reader r = DialoguePackPaths.openDialogueReader("TownChatterDialogue.yaml");
-             BufferedReader br = new BufferedReader(r)) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                String s = line.trim();
-                if (s.startsWith(key)) {
-                    in = true;
-                    continue;
-                }
-                if (in && !line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
-                    in = false; // a new top-level key ends the section
-                }
-                if (in && s.startsWith("- [")) {
-                    out.add(s);
-                }
-            }
-        }
-        return out;
     }
 }

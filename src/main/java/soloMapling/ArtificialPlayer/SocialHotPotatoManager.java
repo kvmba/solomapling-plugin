@@ -60,55 +60,7 @@ public class SocialHotPotatoManager {
     private static final String MEGA_DIALOGUE_PATH = "MegaphoneDialogue.yaml";
     private static final String MEGA_BOT_TYPE = "MegaphoneBroadcast";
 
-    private static final String[] SOCIAL_CATEGORIES = {
-            "RealLife", "MapleInUniverse", "SocialSim", "AFK",
-            "Nostalgia", "RandomOneLiners", "Complaints", "Reactions", "FlexBrag"
-    };
-
-
-    private static final String[] MEGA_CATEGORIES = {
-            "BirthdayMessages", "ItemSales", "GuildRecruitment", "PQRecruitment",
-            "RWTSpam", "Flex", "RandomAnnouncements", "SocialMessages",
-            "BeefCallouts"
-    };
-
-    // Weights for mega category selection (must match MEGA_CATEGORIES order, sum to 100).
-    //
-    // BeefCallouts takes 12 - loud enough that server drama is visible, low enough that the
-    // feed does not read like a constant flame war. The other categories give back roughly in
-    // proportion to how much content they now hold.
-    private static final int[] MEGA_WEIGHTS = {
-            4,   // BirthdayMessages
-            6,   // ItemSales
-            6,   // GuildRecruitment
-            6,   // PQRecruitment
-            16,  // RWTSpam
-            16,  // Flex
-            16,  // RandomAnnouncements
-            18,  // SocialMessages
-            12   // BeefCallouts
-    };
-     private static final int MEGA_WEIGHT_TOTAL = 100;
-
-     // Adding a category without rebalancing the weights silently skews every draw (the total
-     // stays 100 while the arrays disagree), which shows up only as "why is everyone spamming
-     // X". Fail at class load instead of shipping a lopsided feed.
-     static {
-         int sum = 0;
-         for (int w : MEGA_WEIGHTS) {
-             sum += w;
-         }
-         if (MEGA_CATEGORIES.length != MEGA_WEIGHTS.length) {
-             throw new IllegalStateException("MEGA_CATEGORIES/MEGA_WEIGHTS length mismatch: "
-                     + MEGA_CATEGORIES.length + " vs " + MEGA_WEIGHTS.length);
-         }
-         if (sum != MEGA_WEIGHT_TOTAL) {
-             throw new IllegalStateException("MEGA_WEIGHTS must sum to " + MEGA_WEIGHT_TOTAL
-                     + " but sums to " + sum);
-         }
-     }
-
-     private SocialHotPotatoManager() {}
+    private SocialHotPotatoManager() {}
 
     public static synchronized SocialHotPotatoManager getInstance() {
         if (instance == null) {
@@ -229,14 +181,12 @@ public class SocialHotPotatoManager {
     private void executeRandomAction(Character bot) {
         int roll = random.nextInt(100);
 
-        if (roll < 45) {
+        if (roll < 60) {
             doChat(bot);
-        } else if (roll < 62) {
-            doEmote(bot);
         } else if (roll < 77) {
-            doPositionChange(bot);
+            doEmote(bot);
         } else if (roll < 92) {
-            doEmoteAndChat(bot);
+            doPositionChange(bot);
         } else {
             doChalkboard(bot);
         }
@@ -245,8 +195,7 @@ public class SocialHotPotatoManager {
     // --- Action handlers ---
 
     private void doChat(Character bot) {
-        String category = SOCIAL_CATEGORIES[random.nextInt(SOCIAL_CATEGORIES.length)];
-        String line = getRandomLine(SOCIAL_DIALOGUE_PATH, SOCIAL_BOT_TYPE, category);
+        String line = getRandomLine(SOCIAL_DIALOGUE_PATH, SOCIAL_BOT_TYPE, "MapleInUniverse");
         if (line != null) {
             BotSpeak(bot, line);
         }
@@ -279,16 +228,6 @@ public class SocialHotPotatoManager {
         }
     }
 
-    private void doEmoteAndChat(Character bot) {
-        int emoteId = 1 + random.nextInt(22);
-        BotEmote(bot, emoteId);
-        String category = SOCIAL_CATEGORIES[random.nextInt(SOCIAL_CATEGORIES.length)];
-        String line = getRandomLine(SOCIAL_DIALOGUE_PATH, SOCIAL_BOT_TYPE, category);
-        if (line != null) {
-            BotSpeakPlain(bot, line);
-        }
-    }
-
     private void doChalkboard(Character bot) {
         String line = getRandomLine(SOCIAL_DIALOGUE_PATH, SOCIAL_BOT_TYPE, "Chalkboard");
         if (line == null) return;
@@ -297,15 +236,7 @@ public class SocialHotPotatoManager {
     }
 
     private void doMegaphone(Character bot) {
-        // A category this language pack does not ship (BeefCallouts exists only in some packs) used
-        // to be a silently wasted turn: the line lookup returned null and nothing was said at all
-        // (12% of all megaphones in an English world). Redraw instead of validating the pack here -
-        // the same weighted pool stays in charge, and a pack with none of the categories still
-        // bottoms out at the bounded loop.
-        String line = null;
-        for (int attempt = 0; attempt < MEGA_CATEGORIES.length && line == null; attempt++) {
-            line = getRandomLine(MEGA_DIALOGUE_PATH, MEGA_BOT_TYPE, selectWeightedMegaCategory());
-        }
+        String line = getRandomLine(MEGA_DIALOGUE_PATH, MEGA_BOT_TYPE, "SocialMessages");
         if (line == null) {
             return;
         }
@@ -315,18 +246,6 @@ public class SocialHotPotatoManager {
         } else {
             BotAvatarMegaphone(bot, line);
         }
-    }
-
-    private String selectWeightedMegaCategory() {
-        int roll = random.nextInt(MEGA_WEIGHT_TOTAL);
-        int cumulative = 0;
-        for (int i = 0; i < MEGA_CATEGORIES.length; i++) {
-            cumulative += MEGA_WEIGHTS[i];
-            if (roll < cumulative) {
-                return MEGA_CATEGORIES[i];
-            }
-        }
-        return MEGA_CATEGORIES[MEGA_CATEGORIES.length - 1];
     }
 
     public void testNudge(Character bot) {
@@ -343,9 +262,7 @@ public class SocialHotPotatoManager {
         try {
             BotDialogueHandler.DialogueConstructor dialog =
                     BotDialogueHandler.getDialogueCon(dialoguePath, botType, category);
-            if (dialog == null || dialog.getDialogue().isEmpty()) return null;
-            List<String> lines = dialog.getDialogue();
-            return lines.get(random.nextInt(lines.size()));
+            return dialog == null ? null : dialog.drawLine();
         } catch (Exception e) {
             return null;
         }

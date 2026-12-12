@@ -3,7 +3,6 @@ package soloMapling.ArtificialPlayer.BotTypes;
 import org.gms.client.Character;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
-import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementStructures.MovementRecording;
 import java.awt.Point;
@@ -255,11 +254,9 @@ public class HenesysJQBot extends BotSM {
             Character chr = getChr();
             MethodScheduler.runAfterDelay(() -> {
                 try {
-                    BotDialogueHandler.DialogueConstructor dialog =
-                            BotDialogueHandler.getDialogueCon(dialoguePath, botType, "MidJQ");
-                    if (dialog != null && !dialog.getDialogue().isEmpty()) {
-                        List<String> lines = dialog.getDialogue();
-                        BotSpeak(chr, lines.get(random.nextInt(lines.size())));
+                    String line = getRandomDialogueLine(this, "MidJQ");
+                    if (line != null) {
+                        BotSpeak(chr, line);
                     }
                 } catch (Exception e) {
                     // dialogue load failed, skip

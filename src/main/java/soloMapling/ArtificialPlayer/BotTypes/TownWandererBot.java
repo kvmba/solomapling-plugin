@@ -98,7 +98,6 @@ public class TownWandererBot extends BotSM {
             }
             case EMOTE -> {
                 doRandomEmote();
-                doRandomChat("EmoteReaction");
                 wanderState = WanderState.IDLE;
             }
             case CHANGE_MAP -> doChangeMap();

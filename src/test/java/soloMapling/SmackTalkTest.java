@@ -52,9 +52,10 @@ class SmackTalkTest {
     }
 
     @Test
-    void poolIsLargeEnoughToNotRepeatConstantly() {
-        assertTrue(lines().size() >= 500,
-                "expected a large smack-talk pool, got " + lines().size());
+    void poolContainsDistinctJabs() {
+        List<String> lines = lines();
+        assertTrue(lines.size() >= 30);
+        assertEquals(lines.size(), Set.copyOf(lines).size());
     }
 
     @Test

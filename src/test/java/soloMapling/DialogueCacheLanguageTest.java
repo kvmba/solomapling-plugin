@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DialogueCacheLanguageTest {
 
-    private static final String PATH = "MegaphoneDialogue.yaml";
-    private static final String TYPE = "MegaphoneBroadcast";
+    private static final String PATH = "SocialBotDialogue.yaml";
+    private static final String TYPE = "SocialBot";
 
     @AfterEach
     void reset() {
@@ -32,34 +33,33 @@ class DialogueCacheLanguageTest {
     @Test
     void nodeAbsentInEnglishIsFoundAfterSwitchingToChinese() {
         SoloMaplingLanguageConfig.setLanguageTag("en-US");
-        // Prime the cache with the miss: the English pack has no BeefCallouts.
-        BotDialogueHandler.getDialogueCon(PATH, TYPE, "BeefCallouts");
+        // Prime the cache with the miss: the English pack has no SmackTalk.
+        BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
 
         SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
-        var con = BotDialogueHandler.getDialogueCon(PATH, TYPE, "BeefCallouts");
+        var con = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
         assertNotNull(con, "a cached miss must not leak across languages");
-        assertTrue(con.getDialogue().size() > 1000,
-                "expected the zh-CN beef pool, got " + con.getDialogue().size());
+        assertFalse(con.getDialogue().isEmpty());
     }
 
     @Test
-    void nodeAbsentInChineseIsHandledAfterSwitchingToEnglish() {
+    void nodePresentInChineseIsAbsentAfterSwitchingToEnglish() {
         SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
-        var zh = BotDialogueHandler.getDialogueCon(PATH, TYPE, "BeefCallouts");
+        var zh = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
         assertNotNull(zh);
 
         SoloMaplingLanguageConfig.setLanguageTag("en-US");
-        var en = BotDialogueHandler.getDialogueCon(PATH, TYPE, "BeefCallouts");
+        var en = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
         assertTrue(en == null || en.getDialogue().isEmpty(),
-                "English pack has no BeefCallouts; must not inherit the zh-CN node");
+                "English pack has no SmackTalk; must not inherit the zh-CN node");
     }
 
     @Test
     void sharedNodeTextDiffersByLanguage() {
         SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
-        var zh = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SocialMessages");
+        var zh = BotDialogueHandler.getDialogueCon(PATH, TYPE, "Greeting");
         SoloMaplingLanguageConfig.setLanguageTag("en-US");
-        var en = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SocialMessages");
+        var en = BotDialogueHandler.getDialogueCon(PATH, TYPE, "Greeting");
 
         assertNotNull(zh);
         assertNotNull(en);

@@ -95,13 +95,10 @@ public class DropGameSpectatorSystem {
 
         BotDialogueHandler.DialogueConstructor dialog =
                 BotDialogueHandler.getDialogueCon(DIALOGUE_PATH, BOT_TYPE, category);
-        if (dialog == null || dialog.getDialogue().isEmpty()) return;
+        String line = dialog == null ? null : dialog.drawLine();
+        if (line == null) return;
 
-        List<String> lines = dialog.getDialogue();
-        String line = lines.get(random.nextInt(lines.size()));
-        line = line.replace("{item}", itemName);
-
-        BotSpeakPlain(bot, line);
+        BotSpeakPlain(bot, line.replace("{item}", itemName));
 
         List<Integer> emotes = dialog.getEmotes();
         if (emotes != null && !emotes.isEmpty()) {

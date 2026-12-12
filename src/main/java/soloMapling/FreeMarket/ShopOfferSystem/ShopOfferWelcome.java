@@ -7,7 +7,6 @@ import soloMapling.server.MethodScheduler;
 
 import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -38,9 +37,9 @@ public class ShopOfferWelcome {
         int delay = 15000 + random.nextInt(5000);
         MethodScheduler.runAfterDelay(() -> {
             if (visitor.getPlayerShop() != shop) return;
-            String line = getWelcomeLine();
+            String line = getRandomLine("WelcomeResponse");
             if (line != null) {
-                shop.chat(shop.getOwner(), line);
+                shop.chat(shop.getOwner(), line.replace("{player}", visitor.getName()));
             }
         }, delay);
     }
@@ -99,15 +98,9 @@ public class ShopOfferWelcome {
         hintedPlayers.removeIf(k -> k.startsWith(ownerId + "_"));
     }
 
-    private static String getWelcomeLine() {
-        return getRandomLine("WelcomeResponse");
-    }
-
     private static String getRandomLine(String node) {
         BotDialogueHandler.DialogueConstructor dialog =
                 BotDialogueHandler.getDialogueCon(DIALOGUE_PATH, BOT_TYPE, node);
-        if (dialog == null || dialog.getDialogue().isEmpty()) return null;
-        List<String> lines = dialog.getDialogue();
-        return lines.get(random.nextInt(lines.size()));
+        return dialog == null ? null : dialog.drawLine();
     }
 }

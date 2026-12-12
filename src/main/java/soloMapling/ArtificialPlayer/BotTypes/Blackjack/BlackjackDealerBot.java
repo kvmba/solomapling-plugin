@@ -666,8 +666,10 @@ public class BlackjackDealerBot extends BotSM {
         if (dialog == null) return;
         SocialCommands.BotEmote(player.getCharacter(), dialog.getEmote());
         if (random.nextDouble() < 0.30) {
-            String line = dialog.getDialogue(random.nextInt(dialog.getDialogue().size()));
-            SocialCommands.BotSpeakPlain(player.getCharacter(), line);
+            String line = dialog.drawLine();
+            if (line != null) {
+                SocialCommands.BotSpeakPlain(player.getCharacter(), line);
+            }
         }
     }
 
@@ -677,8 +679,10 @@ public class BlackjackDealerBot extends BotSM {
         if (dialog == null) return;
         SocialCommands.BotEmote(getChr(), dialog.getEmote());
         if (random.nextDouble() < 0.55) {
-            String line = dialog.getDialogue(random.nextInt(dialog.getDialogue().size()));
-            SocialCommands.BotSpeakPlain(getChr(), line);
+            String line = dialog.drawLine();
+            if (line != null) {
+                SocialCommands.BotSpeakPlain(getChr(), line);
+            }
         }
     }
 
@@ -697,9 +701,8 @@ public class BlackjackDealerBot extends BotSM {
                 BotDialogueHandler.DialogueConstructor dialog =
                         BotDialogueHandler.getDialogueCon(dialoguePath, botType, dialogueNode);
 
-                String spokenLine = decision;
-                if (dialog != null && !dialog.getDialogue().isEmpty()) {
-                    spokenLine = dialog.getDialogue(random.nextInt(dialog.getDialogue().size()));
+                String spokenLine = dialog == null ? null : dialog.drawLine();
+                if (spokenLine != null) {
                     int emote = dialog.getEmote();
                     if (emote > 0) {
                         SocialCommands.BotEmote(botChr, emote);
@@ -707,7 +710,7 @@ public class BlackjackDealerBot extends BotSM {
                     }
                 }
 
-                SocialCommands.BotSpeakPlain(botChr, spokenLine);
+                SocialCommands.BotSpeakPlain(botChr, spokenLine == null ? decision : spokenLine);
 
                 if (decision.equals("hit")) {
                     player.setResponseStatus("RESPONDED");

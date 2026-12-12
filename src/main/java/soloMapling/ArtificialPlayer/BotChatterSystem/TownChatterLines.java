@@ -2,12 +2,15 @@ package soloMapling.ArtificialPlayer.BotChatterSystem;
 
 import com.esotericsoftware.yamlbeans.YamlReader;
 import soloMapling.ArtificialPlayer.DialoguePackPaths;
+import soloMapling.ArtificialPlayer.DialogueRotation;
+import soloMapling.Environment.SoloMaplingLanguageConfig;
 
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
+import java.util.Set;
 
 // Loads TownChatterDialogue.yaml: ordered bot-to-bot small-talk exchanges. Unlike the single-line dialogue
 // nodes served by BotDialogueHandler (one random line from a node), an exchange is an ORDERED list of
@@ -32,18 +35,10 @@ public final class TownChatterLines {
     private static final String TOWN_KEY = "exchanges";
     private static final String VEHICLE_KEY = "vehicle";
 
-    private static final Random RANDOM = new Random();
-
-    // The two parsed sections as one immutable pair, so a reader never sees one reloaded while the
-    // other is stale. null until the first load; an empty-file/missing-file parse is cached too, so a
-    // bad pack is not re-read on every call (same discipline as the original single-list cache).
-    private static final class Pack {
-        final List<List<String>> town;
-        final List<List<String>> vehicle;
-
-        Pack(List<List<String>> town, List<List<String>> vehicle) {
-            this.town = town;
-            this.vehicle = vehicle;
+    private record Pack(String language, List<List<String>> town, List<List<String>> vehicle,
+                        DialogueRotation<List<String>> townRotation, DialogueRotation<List<String>> vehicleRotation) {
+        Pack(String language, List<List<String>> town, List<List<String>> vehicle) {
+            this(language, town, vehicle, new DialogueRotation<>(town), new DialogueRotation<>(vehicle));
         }
     }
 
@@ -51,57 +46,49 @@ public final class TownChatterLines {
 
     // Town exchanges (≥ 2 turns each). Empty list on any parse/IO failure.
     public static List<List<String>> exchanges() {
-        return pack().town;
+        return pack().town();
     }
 
     // Vehicle-aboard exchanges (≥ 2 turns each). Empty list when the file has no vehicle section.
     public static List<List<String>> vehicleExchanges() {
-        return pack().vehicle;
+        return pack().vehicle();
     }
 
     // Force a re-read from disk (used by the live-tuning !env chatter command so edits apply without a restart).
-    public static List<List<String>> reload() {
-        Pack parsed = parse();
+    public static synchronized List<List<String>> reload() {
+        Pack parsed = parse(SoloMaplingLanguageConfig.languageTag());
         pack = parsed;
-        return parsed.town;
+        return parsed.town();
     }
 
     // A random town exchange (>= 2 turns), or null if none are loaded.
     public static List<String> randomExchange() {
-        return pickRandom(exchanges());
+        return pack().townRotation().next();
     }
 
     // A random vehicle-aboard exchange (>= 2 turns), or null if none are loaded.
     public static List<String> randomVehicleExchange() {
-        return pickRandom(vehicleExchanges());
+        return pack().vehicleRotation().next();
     }
 
-    private static List<String> pickRandom(List<List<String>> all) {
-        if (all.isEmpty()) {
-            return null;
-        }
-        return all.get(RANDOM.nextInt(all.size()));
-    }
-
-    // Current snapshot, parsing once on first use; a failed/empty parse is cached as an empty Pack. A
-    // losing race just rebuilds an equivalent Pack.
     private static Pack pack() {
+        String language = SoloMaplingLanguageConfig.languageTag();
         Pack current = pack;
-        if (current != null) {
+        if (current != null && current.language().equals(language)) {
             return current;
         }
         synchronized (TownChatterLines.class) {
-            if (pack == null) {
-                pack = parse();
+            if (pack == null || !pack.language().equals(language)) {
+                pack = parse(language);
             }
             return pack;
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static Pack parse() {
-        List<List<String>> town = new ArrayList<>();
-        List<List<String>> vehicle = new ArrayList<>();
+    private static Pack parse(String language) {
+        Set<List<String>> town = new LinkedHashSet<>();
+        Set<List<String>> vehicle = new LinkedHashSet<>();
         try (Reader fileReader = DialoguePackPaths.openDialogueReader(YAML_FILE)) {
             YamlReader reader = new YamlReader(fileReader);
             Map<String, Object> root = (Map<String, Object>) reader.read();
@@ -112,30 +99,27 @@ public final class TownChatterLines {
         } catch (Exception e) {
             System.out.println("[TownChatterLines] failed to load " + YAML_FILE + ": " + e.getMessage());
         }
-        return new Pack(List.copyOf(town), List.copyOf(vehicle));
+        return new Pack(language, List.copyOf(town), List.copyOf(vehicle));
     }
 
-    // One YAML section (a list of ordered exchanges) into out; entries with fewer than 2 clean turns
-    // are dropped. Tolerates a missing/non-list section (leaves out untouched).
-    private static void parseSection(Object node, List<List<String>> out) {
+    // Reject a broken exchange as a whole: dropping one turn would switch who asks and answers.
+    private static void parseSection(Object node, Set<List<String>> out) {
         if (!(node instanceof List<?> list)) {
             return;
         }
         for (Object ex : list) {
-            if (!(ex instanceof List<?> turns)) {
+            if (!(ex instanceof List<?> turns) || turns.size() < 2) {
                 continue;
             }
-            List<String> lines = new ArrayList<>();
-            for (Object t : turns) {
-                if (t != null) {
-                    String s = t.toString().trim();
-                    if (!s.isEmpty()) {
-                        lines.add(s);
-                    }
+            List<String> lines = new ArrayList<>(turns.size());
+            for (Object turn : turns) {
+                if (!(turn instanceof String text) || text.isBlank()) {
+                    break;
                 }
+                lines.add(text.strip());
             }
-            if (lines.size() >= 2) {
-                out.add(lines);
+            if (lines.size() == turns.size()) {
+                out.add(List.copyOf(lines));
             }
         }
     }

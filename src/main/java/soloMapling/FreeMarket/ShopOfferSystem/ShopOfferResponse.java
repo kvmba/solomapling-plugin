@@ -9,7 +9,6 @@ import soloMapling.server.MethodScheduler;
 import org.gms.util.PacketCreator;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -27,7 +26,7 @@ public class ShopOfferResponse {
         session.incrementAttempt();
 
         if (session.hasExceededAttempts()) {
-            String msg = getDialogueLine("KickResponse", offer, null);
+            String msg = getDialogueLine("KickResponse", offer, player);
             shopOwnerChat(shop, owner, msg);
             MethodScheduler.runAfterDelay(() -> shop.banPlayer(player.getName()), 2000);
             ShopOfferSystem.getInstance().removeSession(player.getId());
@@ -138,14 +137,15 @@ public class ShopOfferResponse {
 
     private static void acceptOffer(PlayerShop shop, Character owner, Character player,
                                      OfferParser.ParsedOffer offer, long finalPrice) {
-        String msg = getDialogueLine("AcceptResponse", offer, player);
-        shopOwnerChat(shop, owner, msg);
-
+        Map<String, String> replacements = buildReplacements(offer, player);
+        replacements.put("{price}", formatPrice(finalPrice));
+        String msg = getDialogueLineWithReplacements("AcceptResponse", replacements);
         offer.getShopItem().setPrice((int) finalPrice);
         shop.broadcast(PacketCreator.getPlayerShopItemUpdate(shop));
 
         ShopOfferSystem.getInstance().lockItem(owner.getId(), offer.getItemIndex());
         ShopOfferSystem.getInstance().removeSession(player.getId());
+        shopOwnerChat(shop, owner, msg);
 
         log("[ShopOfferSystem] Accepted: " + offer.getItemName() + " @ " + finalPrice + " for " + player.getName());
     }
@@ -163,10 +163,8 @@ public class ShopOfferResponse {
     private static String getDialogueLineWithReplacements(String node, Map<String, String> replacements) {
         BotDialogueHandler.DialogueConstructor dialog =
                 BotDialogueHandler.getDialogueCon(DIALOGUE_PATH, BOT_TYPE, node);
-        if (dialog == null || dialog.getDialogue().isEmpty()) return "";
-
-        List<String> lines = dialog.getDialogue();
-        String line = lines.get(random.nextInt(lines.size()));
+        String line = dialog == null ? null : dialog.drawLine();
+        if (line == null) return "";
 
         for (Map.Entry<String, String> entry : replacements.entrySet()) {
             line = line.replace(entry.getKey(), entry.getValue());

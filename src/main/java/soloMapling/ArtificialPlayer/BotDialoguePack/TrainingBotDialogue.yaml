@@ -495,9 +495,9 @@ TrainingBot:
       - {line: "almost lost a whole level there omg", emote: 6}
       - "time out, im getting healed up"
       - {line: "holy that was scary", emote: 6}
-      - {{line: "potting potting POTTING", emote: 6}}
-      - {{line: "ok im retreating to safety", emote: 0}}
-      - {{line: "way way too close that time", emote: 7}}
+      - {line: "need a pot, now", emote: 6}
+      - {line: "backing off to heal", emote: 0}
+      - {line: "that was way too close", emote: 7}
     emote:
       - 6
       - 7
@@ -598,27 +598,27 @@ TrainingBot:
       - "just here for a bit, u can have the main spawns"
       - {line: "no drama from me {PLAYER_NAME}, just grinding", emote: 0}
       - "feel free to set up wherever u want"
-      - {{line: "{PLAYER_JOB}s and i can share this map ez", emote: 2}}
+      - {line: "hey {PLAYER_NAME}, want to split the spawns?", emote: 2}
       - "honestly prefer company over solo grinding"
-      - {{line: "u cool with sharing spawns {PLAYER_NAME}?", emote: 0}}
+      - {line: "u cool with sharing spawns {PLAYER_NAME}?", emote: 0}
       - "no ks here, just two grinders doing their thing"
-      - {{line: "{PLAYER_NAME} u were here first if u want it", emote: 0}}
+      - {line: "{PLAYER_NAME} u were here first if u want it", emote: 0}
       - "sharing keeps it fresh, im down"
-      - {{line: "hey {PLAYER_NAME} lets just split the map fair", emote: 2}}
+      - {line: "hey {PLAYER_NAME}, we can each take a side", emote: 2}
       - "grinding together is better than competing anyway"
-      - {{line: "all good {PLAYER_NAME}, plenty for both", emote: 2}}
+      - {line: "all good {PLAYER_NAME}, plenty for both", emote: 2}
       - "not gonna fight over mobs, we got enough"
-      - {{line: "{PLAYER_NAME} if u need the spot ill rotate out", emote: 0}}
+      - {line: "{PLAYER_NAME} if u need the spot ill rotate out", emote: 0}
       - "honestly happy to have company out here"
-      - {{line: "{PLAYER_JOB}? nice we got synergy", emote: 2}}
+      - {line: "which part are you using, {PLAYER_NAME}?", emote: 2}
       - "just chill grinding, no tension"
-      - {{line: "hey {PLAYER_NAME}, all urs if u want the spot solo", emote: 0}}
+      - {line: "hey {PLAYER_NAME}, all urs if u want the spot solo", emote: 0}
       - "two is better than one for grinding vibes"
-      - {{line: "{PLAYER_NAME} take what u need, im good", emote: 2}}
+      - {line: "{PLAYER_NAME}, I can stick to this side", emote: 2}
       - "im not territorial about this map lol"
-      - {{line: "hey {PLAYER_JOB}! lets make this fun for both", emote: 2}}
+      - {line: "plenty of room if we each take a route", emote: 2}
       - "coexisting peacefully over here ^^"
-      - {{line: "ok {PLAYER_NAME} we good? grinding buddies?", emote: 2}}
+      - {line: "let me know if you want space, {PLAYER_NAME}", emote: 2}
     emote:
       - 0
       - 2
@@ -710,29 +710,29 @@ TrainingBot:
       - "ur whole energy is immaculate"
       - {line: "{PLAYER_NAME} u just look like u understand the game", emote: 2}
       - "the way u move around looks so practiced"
-      - {{line: "ur {PLAYER_GEAR} coordination is actually perfect", emote: 2}}
+      - {line: "nice fit with the {PLAYER_GEAR}", emote: 2}
       - "u clearly know what ur doing"
-      - {{line: "{PLAYER_PET} looks like a pro setup", emote: 2}}
+      - {line: "great name for a pet, {PLAYER_PET}", emote: 2}
       - "ur skills are obviously well honed"
-      - {{line: "{PLAYER_JOB} mains always have the best vibes", emote: 2}}
+      - {line: "I've been thinking about making a {PLAYER_JOB} too", emote: 2}
       - "u look like someones who enjoys the game"
-      - {{line: "{PLAYER_NAME} the way u play is so smooth", emote: 2}}
+      - {line: "nice running into you here, {PLAYER_NAME}", emote: 2}
       - "ur clearly put thought into ur build"
-      - {{line: "respect to u for having {PLAYER_GEAR} like that", emote: 0}}
+      - {line: "where'd you find the {PLAYER_GEAR}?", emote: 0}
       - "u got that veteran look"
-      - {{line: "the fact that u have {PLAYER_WEAPON} means u work hard", emote: 2}}
+      - {line: "how do you like using {PLAYER_WEAPON}?", emote: 2}
       - "ur grinding style is inspiring honestly"
-      - {{line: "{PLAYER_NAME} u make it look so easy", emote: 2}}
+      - {line: "{PLAYER_NAME} u make it look so easy", emote: 2}
       - "u got swag and it shows"
-      - {{line: "{PLAYER_GEAR} choices show taste", emote: 0}}
+      - {line: "the {PLAYER_GEAR} works well with your outfit", emote: 0}
       - "u seem like someone id want to party with"
-      - {{line: "the {PLAYER_WEAPON} choice is *chef's kiss*", emote: 3}}
+      - {line: "good pick with {PLAYER_WEAPON}", emote: 2}
       - "u got the grind down to a science"
-      - {{line: "{PLAYER_NAME} u intimidate me a little lol", emote: 2}}
+      - {line: "{PLAYER_NAME}, I like the look you've got going", emote: 2}
       - "ur just built different"
-      - {{line: "{PLAYER_JOB}s like u make me wanna level faster", emote: 2}}
+      - {line: "{PLAYER_JOB} looks like a fun job to level", emote: 2}
       - "u clearly love this game"
-      - {{line: "wow {PLAYER_GEAR} is goals honestly", emote: 4}}
+      - {line: "I should look for a {PLAYER_GEAR} sometime", emote: 0}
       - "u make grinding look like art"
     emote:
       - 2
@@ -817,15 +817,15 @@ TrainingBot:
       - "time to refill the pot stash again"
       - {line: "spent all my mesos in {REGION} again whoops", emote: 4}
       - "restocking is just part of the grind cycle"
-      - {{line: "back from {REGION}, loaded up", emote: 2}}
+      - {line: "back from {REGION}, loaded up", emote: 2}
       - "the pot tax is brutal but necessary"
-      - {{line: "{REGION} shop is my second home lol", emote: 4}}
+      - {line: "I'm at the {REGION} shop way too much", emote: 4}
       - "running low, gotta hit the npc"
-      - {{line: "popping into {REGION} for blues", emote: 0}}
+      - {line: "popping into {REGION} for pots", emote: 0}
       - "broke again from pots, grind harder i guess"
-      - {{line: "everything ready in {REGION} for round two", emote: 2}}
+      - {line: "restocked in {REGION}, ready for another run", emote: 2}
       - "pot shortage activated, heading back"
-      - {{line: "{REGION} vendor knows my order by heart", emote: 6}}
+      - {line: "I could get to this {REGION} shop in my sleep", emote: 6}
       - "restocking ritual engaged"
     emote:
       - 0
@@ -900,19 +900,19 @@ TrainingBot:
       - {line: "always said id try {MAP} eventually, today's the day i guess", emote: 2}
       - {line: "heading out to {MAP}, mobs here weren't cooperating", emote: 0}
       - {line: "done here. {MAP} next. simple.", emote: 0}
-      - {{line: "heading out from {MAP} now", emote: 0}}
+      - {line: "heading out from {MAP} now", emote: 0}
       - "time to try somewhere new"
-      - {{line: "leaving {MAP}, its been fun", emote: 0}}
+      - {line: "leaving {MAP}, it's been fun", emote: 0}
       - "onwards to fresh mobs"
-      - {{line: "{MAP} had its run, next adventure", emote: 2}}
+      - {line: "think I've done enough here for one run", emote: 2}
       - "gotta keep moving to stay ahead"
-      - {{line: "packing up, {MAP} later", emote: 0}}
+      - {line: "I'll come back to {MAP} another time", emote: 0}
       - "new map new energy"
-      - {{line: "{MAP} was a solid grind spot but time to move", emote: 0}}
+      - {line: "{MAP} was a solid grind spot but time to move", emote: 0}
       - "rotation time i guess"
-      - {{line: "ok {MAP} i bid u farewell", emote: 6}}
+      - {line: "need a different route for a while", emote: 6}
       - "looking for better conditions elsewhere"
-      - {{line: "moving zones, {MAP} was chill but im restless", emote: 0}}
+      - {line: "got comfortable here, gonna try a different map", emote: 0}
       - "fresh legs fresh map fresh mobs"
     emote:
       - 0
@@ -987,19 +987,19 @@ TrainingBot:
       - {line: "the {MAP} bgm is playing in my sleep now im pretty sure", emote: 0}
       - {line: "just {MOB} after {MOB} after {MOB}... yeah ok. yeah.", emote: 0}
       - {line: "been at {MAP} so long ive started naming the mobs", emote: 4}
-      - {{line: "my eyes are barely staying open but {MOB} dont care", emote: 4}}
+      - {line: "my eyes are barely staying open", emote: 4}
       - "the grinding reflex overtook rational thought hours ago"
-      - {{line: "honestly cant remember the last time i took a real break farming {MOB}", emote: 4}}
+      - {line: "can't remember the last break I took from {MOB}", emote: 4}
       - "the blur between maps and mobs is real"
-      - {{line: "still hitting {MOB} somehow despite being half asleep", emote: 4}}
+      - {line: "still hitting {MOB} somehow despite being half asleep", emote: 4}
       - "numbness has set in, just going through motions"
-      - {{line: "{MOB} just keep coming and im just here", emote: 0}}
+      - {line: "gonna stop after this lap, I keep missing drops", emote: 0}
       - "physical body is tired but exp bar says keep going"
-      - {{line: "pretty sure im leveling in my sleep grinding {MOB}", emote: 4}}
+      - {line: "I can do this route half asleep by now", emote: 4}
       - "everything feels distant but the grinding continues"
-      - {{line: "{MAP} has become a fever dream at this point", emote: 4}}
+      - {line: "might go stretch, been on {MAP} too long", emote: 4}
       - "the ache is everywhere but the focus is unbreakable"
-      - {{line: "if {MOB} could talk they'd judge how tired i look", emote: 4}}
+      - {line: "my fingers are done before my exp bar is", emote: 4}
       - "just... keep... clicking..."
     emote:
       - 0
@@ -1153,15 +1153,15 @@ TrainingBot:
       - "its nice when someones around"
       - {line: "oh, company, that changes the energy ^^", emote: 2}
       - "wasnt expecting to see anyone today"
-      - {{line: "hey hey, welcome to my corner", emote: 2}}
+      - {line: "hey, taking a break here too?", emote: 2}
       - "the solo grind hit different when u show up"
-      - {{line: "oh nice timing, i was getting lonely", emote: 6}}
+      - {line: "nice timing, I was just looking up from chat", emote: 6}
       - "just vibing out here, good to see u"
-      - {{line: "hey {PLAYER_NAME}! always happy to meet another grinder", emote: 2}}
+      - {line: "hey {PLAYER_NAME}, how's it going?", emote: 2}
       - "the vibe just got better"
-      - {{line: "oh! didnt expect anyone, nice surprise ^^", emote: 2}}
+      - {line: "oh! didn't expect to run into anybody", emote: 2}
       - "grind feels less lonely now"
-      - {{line: "hey hey! welcome to the grind with me", emote: 2}}
+      - {line: "hey there, out to get some exp?", emote: 2}
       - "this map just got more fun"
       - "alright alright, lets make this a vibe"
     emote:
@@ -1287,31 +1287,31 @@ TrainingBot:
       - {line: "oh {PLAYER_NAME}, hey! lvl {PLAYER_LEVEL} already?", emote: 2}
       - {line: "hey {PLAYER_NAME}, {PLAYER_JOB}s always make this map feel more lively", emote: 2}
       - "just another soul on the grind"
-      - {{line: "oh {PLAYER_NAME}, nice to have u here", emote: 2}}
+      - {line: "oh {PLAYER_NAME}, nice to have u here", emote: 2}
       - "the map feels more alive now"
-      - {{line: "hey {PLAYER_JOB}, u look focused too ^^", emote: 2}}
+      - {line: "hey, I don't see a lot of {PLAYER_JOB} players here", emote: 2}
       - "solidarity in the grind"
-      - {{line: "{PLAYER_NAME} u doing ur thing i see", emote: 0}}
+      - {line: "{PLAYER_NAME}, just passing through?", emote: 0}
       - "grinding together even if separately"
-      - {{line: "oh lvl {PLAYER_LEVEL}! thats solid", emote: 2}}
+      - {line: "oh hey, how's leveling going?", emote: 2}
       - "nice knowing someones else is out here"
-      - {{line: "{PLAYER_NAME} u look like u belong in this spot", emote: 2}}
+      - {line: "{PLAYER_NAME}, you can go past me here", emote: 2}
       - "good energy out here now"
-      - {{line: "oh a {PLAYER_JOB}! adds to the vibe", emote: 2}}
+      - {line: "yo, what's the plan for today?", emote: 2}
       - "theyre in their zone and i respect that"
-      - {{line: "{PLAYER_NAME} seems like they know what theyre doing", emote: 0}}
+      - {line: "hey {PLAYER_NAME}, know this map well?", emote: 0}
       - "not alone anymore and thats nice"
-      - {{line: "oh {PLAYER_JOB} paired with that level is perfect", emote: 2}}
+      - {line: "hi, didn't see you come up", emote: 2}
       - "the atmosphere just got better"
-      - {{line: "hey {PLAYER_NAME}, im vibing with ur energy", emote: 2}}
+      - {line: "hey {PLAYER_NAME}, how's the session so far?", emote: 2}
       - "another grinder on the journey"
-      - {{line: "{PLAYER_JOB}s are always so cool to see", emote: 2}}
+      - {line: "hey, taking a minute before the next map?", emote: 2}
       - "were just two people doing what we love"
-      - {{line: "{PLAYER_NAME} u got that grinder look", emote: 2}}
+      - {line: "{PLAYER_NAME}, are you working on a quest?", emote: 2}
       - "the solitude is comfortable now"
-      - {{line: "oh ur here too, {PLAYER_NAME}, nice", emote: 0}}
+      - {line: "oh ur here too, {PLAYER_NAME}, nice", emote: 0}
       - "two is always better than one"
-      - {{line: "{PLAYER_JOB} at {PLAYER_LEVEL} is respectable", emote: 2}}
+      - {line: "hey there, good luck with your next level", emote: 2}
       - "the map energy just leveled up"
       - "ya were just here doing our thing ^^"
     emote:
@@ -1438,31 +1438,31 @@ TrainingBot:
       - {line: "walking around {MAP} just kills time in the best way", emote: 2}
       - {line: "wander mode: on. destination: {MAP} again apparently", emote: 6}
       - "just thinking about where next"
-      - {{line: "{MAP} is calling me back again lol", emote: 6}}
+      - {line: "I always end up back at {MAP}", emote: 6}
       - "exploring options for the next session"
-      - {{line: "the {MAP} scenery is never boring honestly", emote: 2}}
+      - {line: "the {MAP} scenery is never boring honestly", emote: 2}
       - "slow walk through familiar places"
-      - {{line: "{MAP} just has that feeling u know", emote: 0}}
+      - {line: "there's a bit of {MAP} I haven't explored yet", emote: 0}
       - "wandering leads to discoveries sometimes"
-      - {{line: "thinking about whether to go back to {MAP}", emote: 6}}
+      - {line: "might stay in {MAP} and look around", emote: 6}
       - "the journey is as good as the destination"
-      - {{line: "{MAP} was good but maybe ill try {MAP}", emote: 0}}
+      - {line: "{MAP} is nice, might check the next area too", emote: 0}
       - "letting my feet decide where to go"
-      - {{line: "the {MAP} vibes are good this time of day", emote: 2}}
+      - {line: "I like the music in {MAP}", emote: 2}
       - "just drifting and thinking"
-      - {{line: "{MAP} pulls me back every time no matter what", emote: 2}}
+      - {line: "I can take my time going through {MAP}", emote: 2}
       - "peaceful moment before the grind"
-      - {{line: "{MAP} still feels fresh somehow", emote: 0}}
+      - {line: "going the long way around {MAP} today", emote: 0}
       - "contemplating next steps"
-      - {{line: "{MAP} is always an option but theres other places", emote: 6}}
+      - {line: "no rush, just checking where these portals go", emote: 6}
       - "enjoying the walk"
-      - {{line: "the {MAP} layout is so familiar now", emote: 0}}
+      - {line: "the {MAP} layout is so familiar now", emote: 0}
       - "taking time to enjoy the world"
-      - {{line: "{MAP} has become like home u know", emote: 2}}
+      - {line: "I remember getting lost on my first trip through {MAP}", emote: 2}
       - "wandering without destination"
-      - {{line: "{MAP} one more time or somewhere new", emote: 6}}
+      - {line: "another lap or move on? hmm", emote: 6}
       - "the adventure of finding ur next spot"
-      - {{line: "{MAP} waiting for me but im in no rush", emote: 0}}
+      - {line: "got time for a look around before I go back to grinding", emote: 0}
       - "just absorbing the world"
       - "letting the path decide"
     emote:
@@ -1567,26 +1567,26 @@ TrainingBot:
       - "haha fair"
       - {line: "that got a genuine laugh", emote: 2}
       - "ur hilarious lol"
-      - {{line: "ok ok u win this round", emote: 2}}
+      - {line: "ok ok u win this round", emote: 2}
       - "that was smooth ngl"
       - "hehe fair enough"
       - "ok that one made me smile"
-      - {{line: "omg ur funny like actually", emote: 2}}
+      - {line: "haha, that got me", emote: 2}
       - "lol u got me"
       - "that was good"
-      - {{line: "wait thats actually a good point lol", emote: 2}}
+      - {line: "wait thats actually a good point lol", emote: 2}
       - "u and ur jokes"
       - "lmao ok fine"
-      - {{line: "nah ur right tho ^^", emote: 2}}
+      - {line: "yeah, fair point", emote: 2}
       - "that cracked me up"
       - "ok im convinced"
-      - {{line: "u almost made me forget im grinding lol", emote: 2}}
+      - {line: "almost forgot I was grinding for a second", emote: 2}
       - "that was clever ngl"
-      - {{line: "ok u deserve a win for that one", emote: 2}}
+      - {line: "I'll give you that one", emote: 2}
       - ":P"
       - "ur actually the best"
       - "ok that was chef's kiss"
-      - {{line: "ur making my grind so much better rn", emote: 2}}
+      - {line: "nice to have someone to talk to while I grind", emote: 2}
     emote:
       - 2
       - 6
