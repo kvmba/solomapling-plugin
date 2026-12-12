@@ -301,14 +301,15 @@ class RangedShotArcTest {
         assertTrue(grindInAttackRange(undead), "the chase must hold for Heal even when the bolt's arc fails");
     }
 
-    @Test
-    void healRestoresNearbyLivingPartyMembersOncePerCastAndShowsTheEffect() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void healRestoresNearbyLivingPartyMembersOncePerCastAndShowsTheEffect(boolean botTeammate) throws Exception {
         createHealBot(749);
         map = spy(map);
         when(bot.getMap()).thenReturn(map);
         Party party = new Party(42, new PartyCharacter());
         when(bot.getParty()).thenReturn(party);
-        Character nearby = healTarget(party, 123, new Point(60, 0), true);
+        Character nearby = healTarget(party, botTeammate ? BOT_ID + 1 : 123, new Point(60, 0), true);
         Character outOfRange = healTarget(party, 124, new Point(400, 0), true);
         Character defeated = healTarget(party, 125, new Point(90, 0), false);
         Character leftMap = healTarget(party, 126, new Point(100, 0), true);
@@ -350,7 +351,7 @@ class RangedShotArcTest {
         verify(nearby).addHP(1_500);
         byte[] ownEffect = PacketCreator.showOwnBuffEffect(Cleric.HEAL, 2).getBytes();
         byte[] foreignEffect = PacketCreator.showBuffEffect(nearby.getId(), Cleric.HEAL, 2).getBytes();
-        verify(nearby).sendPacket(argThat(packet -> Arrays.equals(ownEffect, packet.getBytes())));
+        verify(nearby, times(botTeammate ? 0 : 1)).sendPacket(argThat(packet -> Arrays.equals(ownEffect, packet.getBytes())));
         verify(map).broadcastMessage(eq(nearby), argThat(packet -> Arrays.equals(foreignEffect, packet.getBytes())), eq(false));
         for (Character excluded : List.of(outOfRange, defeated, leftMap, changingChannel)) {
             verify(excluded, never()).addHP(anyInt());
@@ -405,17 +406,23 @@ class RangedShotArcTest {
 
     @ParameterizedTest
     @CsvSource({
-            "false, 60, 600, true",
-            "true, 60, 600, true",
-            "true, 400, 600, false",
-            "true, 60, 1000, false"
+            // Recovery tick, bot teammate, distance, teammate HP, should cast
+            "false, false, 60, 600, true",
+            "true, false, 60, 600, true",
+            "true, false, 400, 600, false",
+            "true, false, 60, 1000, false",
+            "false, true, 60, 600, true",
+            "true, true, 60, 600, true",
+            "true, true, 400, 600, false",
+            "true, true, 60, 750, false"
     })
     void fullHealthBotCastsHealForAHurtTeammateInRange(
-            boolean recoveryTick, int teammateX, int teammateHp, boolean expected) throws Exception {
+            boolean recoveryTick, boolean botTeammate, int teammateX, int teammateHp, boolean expected) throws Exception {
         createHealBot(1_000);
         Party party = new Party(42, new PartyCharacter());
         when(bot.getParty()).thenReturn(party);
         Character teammate = healTarget(party, 123, new Point(teammateX, 0), true);
+        when(teammate.isLoggedInWorld()).thenReturn(!botTeammate);
         when(teammate.getHp()).thenReturn(teammateHp);
         when(teammate.getCurrentMaxHp()).thenReturn(1_000);
 
@@ -426,6 +433,7 @@ class RangedShotArcTest {
             skills.when(() -> SkillFactory.getSkill(Cleric.HEAL)).thenReturn(heal);
             movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(true);
             bots.when(() -> BotHelpers.isBot(bot)).thenReturn(true);
+            bots.when(() -> BotHelpers.isBot(teammate)).thenReturn(botTeammate);
 
             if (recoveryTick) {
                 new BotPotionSim().tick(bot);

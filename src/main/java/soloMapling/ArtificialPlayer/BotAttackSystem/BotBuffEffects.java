@@ -467,14 +467,15 @@ public final class BotBuffEffects {
         int maxHp = bot.getCurrentMaxHp();
         int restoredHp = (int) (maxHp * (float) heal.getHp() / (100f * (targets.size() + 1)));
         if (restoredHp > 0 && bot.getHp() < maxHp) {
-            // Use the same client binding as BotDeath.kill so recovery cannot revive a just-killed bot.
-            BotClientBinding.runWithBoundPlayer(bot, () -> {
-                if (bot.getMap() == map && bot.isAlive()) {
-                    bot.addHP(restoredHp);
-                }
-            });
+            healBot(bot, map, null, restoredHp);
         }
         for (Character target : targets) {
+            if (BotHelpers.isBot(target)) {
+                if (healBot(target, map, party, restoredHp) && GCMovement.isMapObserved(map)) {
+                    map.broadcastMessage(target, PacketCreator.showBuffEffect(target.getId(), Cleric.HEAL, 2), false);
+                }
+                continue;
+            }
             if (!isPresentForHeal(target, map) || !party.equals(target.getParty()) || !target.isAlive()) {
                 continue;
             }
@@ -485,6 +486,16 @@ public final class BotBuffEffects {
         }
     }
 
+    private static boolean healBot(Character bot, MapleMap map, Party party, int restoredHp) {
+        // Recheck under the same client binding as BotDeath.kill so Heal cannot revive a bot.
+        return BotClientBinding.withBoundPlayer(bot, () -> {
+            if (bot.getMap() != map || map.getMapObject(bot.getId()) != bot || !bot.isAlive()
+                    || (party != null && !party.equals(bot.getParty()))) return false;
+            if (restoredHp > 0) bot.addHP(restoredHp);
+            return true;
+        });
+    }
+
     static List<Character> healTargets(Character bot, MapleMap map, StatEffect heal, Party party) {
         if (party == null) return List.of();
         Rectangle range = heal.getAttackBox(bot.getPosition(), bot.isFacingLeft());
@@ -492,9 +503,9 @@ public final class BotBuffEffects {
 
         List<Character> targets = new ArrayList<>();
         for (PartyCharacter member : party.getMembers()) {
-            // Party records can retain a character after it has left the field.
+            // Spawned bots are present on the map without completing a player login.
             if (!(map.getMapObject(member.getId()) instanceof Character target) || target == bot
-                    || BotHelpers.isBot(target) || target.getMap() != map || !target.isLoggedInWorld()
+                    || target.getMap() != map || (!target.isLoggedInWorld() && !BotHelpers.isBot(target))
                     || !party.equals(target.getParty()) || !target.isAlive() || !range.contains(target.getPosition())) {
                 continue;
             }
