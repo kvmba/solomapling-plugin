@@ -330,8 +330,9 @@ public class FMShopDescGen {
         return topFMClans.get(randomIndex);
     }
 
-    // The name pool, with shuffled authored names first and a shuffled reserve after them.
-    // A draw may ask to avoid names that assert a
+    // The name pool: the authored list, shuffled once. No numbered reserve is appended - a
+    // trailing number reads as a bot account, so an exhausted pool reshuffles the authored names
+    // instead of manufacturing variants. A draw may ask to avoid names that assert a
     // conflicting job category (see BotNamePool), so the category-aware draw skips names that claim a
     // different class - it walks the list, takes the first name that is neutral or from the
     // requested category, and advances the cursor past it. Because a single cursor only moves
@@ -449,30 +450,6 @@ public class FMShopDescGen {
             e.printStackTrace();
         }
         Collections.shuffle(names);
-        // Prefer the authored names. Keep a reserve for large worlds instead of recycling them
-        // as soon as the curated list runs out.
-        int reserveSize = 10_000 - names.size();
-        if (reserveSize > 0) {
-            List<String> stems = names.stream()
-                    .filter(name -> displayWidth(name) <= 10 && !Character.isDigit(name.charAt(name.length() - 1)))
-                    .toList();
-            if (!stems.isEmpty()) {
-                List<String> numbered = new ArrayList<>(reserveSize);
-                int variants = Math.min(99, Math.ceilDiv(reserveSize, stems.size()));
-                for (String stem : stems) {
-                    int limit = displayWidth(stem) <= 9 ? 999 : 99;
-                    int start = ThreadLocalRandom.current().nextInt(limit);
-                    for (int i = 0; i < variants; i++) {
-                        String name = stem + (1 + (start + i) % limit);
-                        if (used.add(name.toLowerCase(Locale.ROOT))) {
-                            numbered.add(name);
-                        }
-                    }
-                }
-                Collections.shuffle(numbered);
-                names.addAll(numbered);
-            }
-        }
         return names;
     }
 

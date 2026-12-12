@@ -70,7 +70,7 @@ class BotNamePoolConcurrencyTest {
         }
         int expected = threads * perThread;
         assertEquals(expected, sum, "a thread lost names under contention");
-        // The pool is ~7,900 names and we draw 960, so any duplicate means the index was
+        // The pool is 10,000 names and we draw 960, so any duplicate means the index was
         // incremented non-atomically.
         assertEquals(expected, all.size(), "the same name was handed to two threads");
     }
@@ -119,7 +119,7 @@ class BotNamePoolConcurrencyTest {
                 width += Character.UnicodeBlock.of(name.charAt(c))
                         == Character.UnicodeBlock.BASIC_LATIN ? 1 : 2;
             }
-            assertTrue(width >= 8 && width <= 12,
+            assertTrue(width >= 6 && width <= 12,
                     "drawn name '" + name + "' has display width " + width);
         }
     }

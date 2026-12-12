@@ -89,6 +89,24 @@ class BotIgnWordListTest {
         assertEquals(0, cjk, "en-US should not draw Chinese names, got: " + drawn);
     }
 
+    // The en-US fallback is a real 10,000-name pool too, not a small seed list that forces the
+    // server to manufacture numbered variants. Names are ASCII letters only: no digits, spaces,
+    // underscores, or CJK. The 8/9/10/11/12 shape mirrors how real English Maple IGNs cluster.
+    @Test
+    void englishListHasRequestedSizeAndShape() throws IOException {
+        List<String> names = read(ENGLISH);
+        assertEquals(10_000, names.size(), "the en-US IGN pool should hold 10,000 names");
+        assertEquals(2_000, names.stream().filter(n -> n.length() == 8).count());
+        assertEquals(2_800, names.stream().filter(n -> n.length() == 9).count());
+        assertEquals(2_600, names.stream().filter(n -> n.length() == 10).count());
+        assertEquals(1_700, names.stream().filter(n -> n.length() == 11).count());
+        assertEquals(900, names.stream().filter(n -> n.length() == 12).count());
+        for (String name : names) {
+            assertTrue(name.matches("[A-Za-z]{8,12}"),
+                    "English IGN '" + name + "' must be 8-12 ASCII letters");
+        }
+    }
+
     // The pool is classified by the class word each name carries, so a bot can be named to match
     // the job it will actually get (see BotNamePool / FMShopDescGen.getRandomCharacterIGN(int)).
     // These assertions pin the classification against the real list, which is where a bad entry
@@ -140,8 +158,8 @@ class BotIgnWordListTest {
         assertFalse(names.isEmpty(), "localized IGN list should not be empty");
         for (String name : names) {
             int width = displayWidth(name);
-            assertTrue(width >= 8 && width <= 12,
-                    "name '" + name + "' has display width " + width + ", expected 8-12");
+            assertTrue(width >= 6 && width <= 12,
+                    "name '" + name + "' has display width " + width + ", expected 6-12");
             // FMShopDescGen.loadAndShuffleNames() drops lines longer than 12 chars, so a name
             // that trips this would silently never be drawn.
             assertTrue(name.length() <= 12,
@@ -151,6 +169,38 @@ class BotIgnWordListTest {
             assertTrue(containsCjk(name), "name '" + name + "' has no Chinese characters");
             assertRenderable(name);
         }
+    }
+
+    // The zh-CN IGN list is deliberately pure Chinese. A numbered suffix ("半糖乌龙123") reads
+    // as a bot account, which is exactly what this pack is trying to avoid; the pool must not
+    // manufacture those variants either (see FMShopDescGen.loadAndShuffleNames).
+    @Test
+    void localizedNamesContainNoDigitsOrLatin() throws IOException {
+        for (String name : read(LOCALIZED)) {
+            for (int i = 0; i < name.length(); i++) {
+                char ch = name.charAt(i);
+                assertTrue(ch >= '\u4e00' && ch <= '\u9fa5',
+                        String.format("name '%s' contains U+%04X; the zh-CN IGN list must be pure "
+                                + "Chinese", name, (int) ch));
+            }
+        }
+    }
+
+    // The list is sized to the server's needs: 10,000 names, with the requested 3/4/5/6-char
+    // mix of 5/15/50/30%. This is the shape the zh-CN pack promises; the pool no longer pads
+    // short lists with numbered variants, so the curated names have to carry the full load.
+    @Test
+    void listHasRequestedSizeAndLengthMix() throws IOException {
+        List<String> names = read(LOCALIZED);
+        assertEquals(10_000, names.size(), "the zh-CN IGN pool should hold 10,000 names");
+        long three = names.stream().filter(n -> n.length() == 3).count();
+        long four = names.stream().filter(n -> n.length() == 4).count();
+        long five = names.stream().filter(n -> n.length() == 5).count();
+        long six = names.stream().filter(n -> n.length() == 6).count();
+        assertEquals(500, three, "3-char names should be 5% of the pool");
+        assertEquals(1_500, four, "4-char names should be 15% of the pool");
+        assertEquals(5_000, five, "5-char names should be 50% of the pool");
+        assertEquals(3_000, six, "6-char names should be 30% of the pool");
     }
 
     // Mirrors CompanionProvisioningInput.STROKE_DECORATION. These sit inside the CJK block, so a
