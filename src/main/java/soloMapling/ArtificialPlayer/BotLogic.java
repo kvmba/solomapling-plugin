@@ -17,6 +17,7 @@ import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisStages;
@@ -89,6 +90,13 @@ public class BotLogic {
                     ? room.getReactorById(EllinPqData.POND_REACTOR) : null;
             // A monster drop inside the pond is already an offering, even while the pond resets.
             return pond != null && pond.isAlive() && pond.getArea().contains(drop.getPosition());
+        }
+        if (id == HolidayPQBot.SNOW_VIGOR && item.getQuantity() == 1) {
+            MapleMap room = bot.getMap();
+            var collector = room == null ? null : room.getReactorByName(HolidayPQBot.SNOWMAN_COLLECTOR);
+            // A monster drop can trigger the snowman directly; leave it for the delayed absorption.
+            return collector != null && collector.isAlive() && collector.getReactorType() == 100
+                    && collector.getArea().contains(drop.getPosition());
         }
         if (id == OrbisPqData.STATUE_PIECE_8) {
             var room = bot.getMap();

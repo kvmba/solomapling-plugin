@@ -161,13 +161,15 @@ public final class TownPresenceConfig {
                 List<MapShare> shares = new ArrayList<>();
                 Object mapsNode = town.get("maps");
                 if (mapsNode instanceof List<?> mapList) {
+                    // A single map can seed wanderers without hosting stationed SocialBots.
+                    boolean wandererOnlyMap = wanderers > 0 && mapList.size() == 1;
                     for (Object m : mapList) {
                         if (!(m instanceof Map<?, ?> mm)) {
                             continue;
                         }
                         int mapId = toInt(mm.get("map"), -1);
-                        int count = toInt(mm.get("count"), 0);
-                        if (mapId > 0 && count > 0) {
+                        int count = toInt(mm.get("count"), -1);
+                        if (mapId > 0 && (count > 0 || count == 0 && wandererOnlyMap)) {
                             shares.add(new MapShare(mapId, count,
                                     parseOverrides(mm, sidecarPins.getOrDefault(mapId, List.of()))));
                         }

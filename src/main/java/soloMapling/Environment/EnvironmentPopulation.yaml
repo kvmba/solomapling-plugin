@@ -594,3 +594,9 @@ waves:
         gacha: 2
         maps:
           - {map: 211000000, count: 28}
+      - name: Happyville
+        level_lo: 21
+        level_hi: 50
+        wanderers: 2
+        maps:
+          - {map: 209000000, count: 0}

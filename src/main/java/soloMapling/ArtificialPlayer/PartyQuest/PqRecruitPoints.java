@@ -1,5 +1,7 @@
 package soloMapling.ArtificialPlayer.PartyQuest;
 
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -101,7 +103,10 @@ public final class PqRecruitPoints {
             // spawning from: a bot drawn at the script's floor would stand under a clock with
             // 23,000,000 HP and contribute nothing. 95-145 keeps the low-end draw in the third
             // job, with enough damage for the quest's 45-minute limit.
-            new Point("PapulatusBattle", 220080000, 95, 145, 1, 6));
+            new Point("PapulatusBattle", 220080000, 95, 145, 1, 6),
+            new Point("HolidayPQ_1", HolidayPQBot.EASY_LOBBY,   21, 30, 3, 6),
+            new Point("HolidayPQ_2", HolidayPQBot.NORMAL_LOBBY, 31, 40, 3, 6),
+            new Point("HolidayPQ_3", HolidayPQBot.HARD_LOBBY,   41, 50, 3, 6));
 
     /**
      * The Orbis point, kept apart because its bot predates this table and is spawned by its own

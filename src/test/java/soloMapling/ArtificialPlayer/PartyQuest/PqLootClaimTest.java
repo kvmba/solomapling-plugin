@@ -154,6 +154,28 @@ class PqLootClaimTest {
         }
     }
 
+    @Test
+    void holidayLeavesMonsterDropsAlreadyFeedingTheSnowman() {
+        when(room.getId()).thenReturn(889100001);
+        Character bot = botOn(FIRST_ID, 0);
+        Reactor collector = mock(Reactor.class);
+        when(collector.isAlive()).thenReturn(true);
+        when(collector.getReactorType()).thenReturn(100);
+        when(collector.getArea()).thenReturn(new Rectangle(-10, -10, 20, 20));
+        when(room.getReactorByName("snowmanCollector")).thenReturn(collector);
+        Monster monster = mock(Monster.class);
+        int vigor = 4032094;
+        MapItem offering = drop(vigor, new Point(), monster, bot);
+        MapItem looseDrop = drop(vigor, new Point(30, 0), monster, bot);
+        floor(offering, looseDrop);
+
+        try (var movement = mockStatic(GCMovement.class)) {
+            PqActions.lootSteppedOn(bot, new int[]{vigor});
+            verify(bot, never()).pickupItem(offering);
+            verify(bot).pickupItem(looseDrop);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {1, 7})
     void ellinWalksToAndPicksUpOnlyTheHumanLeadersPurifierDrop(int quantity) {

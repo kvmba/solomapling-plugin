@@ -38,6 +38,7 @@ import org.mockito.ArgumentCaptor;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
@@ -56,6 +57,7 @@ import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Horntail.HorntailPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
@@ -248,6 +250,97 @@ class PqStageTransitionTest {
             PartyQuestBot bot = new MagatiaPQBot(member);
             bot.workStage();
             actions.verify(() -> PqActions.feedReactor(member, 101, 4001132), times(needsDose ? 1 : 0));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"HolidayPQ_1,889100000,21,30", "HolidayPQ_2,889100010,31,40", "HolidayPQ_3,889100020,41,50"})
+    void holidayRecruitUsesItsOwnDifficulty(String event, int lobby, int minLevel, int maxLevel) {
+        assertEquals(new PqRecruitPoints.Point(event, lobby, minLevel, maxLevel, 3, 6), PqRecruitPoints.byName(event));
+        assertEquals(BotTypeManager.BotType.HOLIDAY_PQ_BOT, PqBotSpawner.botTypeFor(event));
+        place(member, room(lobby));
+        try (var generation = mockStatic(BotGeneration.class)) {
+            PartyQuestBot bot = new HolidayPQBot(member);
+            assertEquals(event, bot.questName);
+            assertEquals(lobby, bot.lobbyMapId());
+            assertTrue(bot.isInsideQuest(lobby + 1));
+            assertFalse(bot.isInsideQuest(lobby + 2));
+        }
+    }
+
+    @Test
+    void holidayBotOnlyCollectsRealVigorWhileTheSnowmanIsGrowing() {
+        MapleMap defenseRoom = room(889100011);
+        place(member, defenseRoom);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("statusStg1")).thenReturn(-1);
+        int vigor = 4032094;
+        Reactor collector = mock(Reactor.class);
+        Point dropOrigin = new Point(-178, 32);
+        when(collector.getPosition()).thenReturn(dropOrigin);
+        when(defenseRoom.getReactorByName("snowmanCollector")).thenReturn(collector);
+        try (var generation = mockStatic(BotGeneration.class);
+             var actions = mockStatic(PqActions.class)) {
+            PartyQuestBot bot = new HolidayPQBot(member);
+            assertFalse(bot.fightsOnSweep());
+            bot.workStage();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9105004));
+
+            when(instance.getIntProperty("statusStg1")).thenReturn(0);
+            when(instance.getIntProperty("snowmanLevel")).thenReturn(1);
+            assertTrue(bot.fightsOnSweep());
+            assertArrayEquals(new int[]{vigor}, bot.steppedOnLootIds());
+            bot.workStage();
+            actions.verify(() -> PqActions.approachRoomLoot(member, new int[]{vigor}));
+
+            actions.when(() -> PqActions.countItem(member, vigor)).thenReturn(1);
+            assertEquals(0, bot.steppedOnLootIds().length);
+            bot.workStage();
+
+            when(instance.getIntProperty("snowmanLevel")).thenReturn(5);
+            assertFalse(bot.fightsOnSweep());
+            bot.workStage();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9105004), times(2));
+
+            when(instance.getIntProperty("statusStg1")).thenReturn(1);
+            assertTrue(bot.fightsOnSweep());
+            assertEquals(0, bot.steppedOnLootIds().length);
+            bot.workStage();
+            actions.verify(() -> PqActions.feedReactorStep(member, collector, vigor, dropOrigin));
+
+            when(instance.isEventCleared()).thenReturn(true);
+            assertFalse(bot.fightsOnSweep());
+        }
+    }
+
+    @Test
+    void holidayRetriesAnAbandonedWalkToTheSnowman() {
+        MapleMap defenseRoom = room(889100011);
+        place(member, defenseRoom);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("statusStg1")).thenReturn(0);
+        when(instance.getIntProperty("snowmanLevel")).thenReturn(1);
+        int vigor = 4032094;
+        int oid = 101;
+        Reactor collector = mock(Reactor.class);
+        Point origin = new Point(-178, 32);
+        when(collector.getPosition()).thenReturn(origin);
+        when(collector.getObjectId()).thenReturn(oid);
+        when(defenseRoom.getReactorByName("snowmanCollector")).thenReturn(collector);
+        try (var generation = mockStatic(BotGeneration.class);
+             var actions = mockStatic(PqActions.class)) {
+            PartyQuestBot bot = new HolidayPQBot(member);
+            actions.when(() -> PqActions.countItem(member, vigor)).thenReturn(1);
+            actions.when(() -> PqActions.reactorApproachDeferred(member, oid)).thenReturn(false, true, false);
+            actions.when(() -> PqActions.feedReactorStep(member, collector, vigor, origin))
+                    .thenReturn(PqActions.FeedResult.STUCK, PqActions.FeedResult.WORKING);
+
+            bot.workStage();
+            actions.verify(() -> PqActions.deferReactorApproach(member, oid));
+            bot.workStage();
+            actions.verify(() -> PqActions.feedReactorStep(member, collector, vigor, origin));
+            bot.workStage();
+            actions.verify(() -> PqActions.feedReactorStep(member, collector, vigor, origin), times(2));
         }
     }
 

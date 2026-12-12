@@ -334,6 +334,7 @@ public final class PqBotSpawner {
             case "Dojo" -> BotTypeManager.BotType.DOJO_PQ_BOT;
             case "AriantPQ" -> BotTypeManager.BotType.ARIANT_PQ_BOT;
             case "PapulatusBattle" -> BotTypeManager.BotType.PAPULATUS_PQ_BOT;
+            case "HolidayPQ_1", "HolidayPQ_2", "HolidayPQ_3" -> BotTypeManager.BotType.HOLIDAY_PQ_BOT;
             default -> null;
         };
     }

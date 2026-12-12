@@ -2,6 +2,7 @@ package soloMapling.Environment;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -42,11 +43,16 @@ class EnvironmentPopulationConfigTest {
         assertTrue(plan.loadedFrom() != null && !plan.loadedFrom().isBlank());
 
         var towns = TownPresenceConfig.towns();
-        assertEquals(40, towns.size());
+        assertEquals(41, towns.size());
         int social = towns.stream().flatMap(t -> t.maps().stream()).mapToInt(m -> m.count()).sum();
         int wanderers = towns.stream().mapToInt(t -> t.wanderers()).sum();
         assertEquals(1407, social);
-        assertEquals(272, wanderers);
+        assertEquals(274, wanderers);
+
+        var happyville = towns.stream().filter(t -> t.mainMapId() == 209000000).findFirst().orElseThrow();
+        assertEquals(2, happyville.wanderers());
+        assertEquals(0, happyville.maps().getFirst().count());
+        assertEquals(0, happyville.gacha());
     }
 
     @Test
@@ -63,20 +69,39 @@ class EnvironmentPopulationConfigTest {
         }
     }
 
-    // Every town should have 1-3 GachaBots - the ones that spray junk on the floor and pick it back
-    // up. Guards both the per-town range and that the field is wired through TownEntry at all (a
-    // parse regression would silently read 0 everywhere and empty the streets of them).
+    // Towns with stationed SocialBots also have GachaBots to add street activity.
     @Test
-    void everyTownHasOneToThreeGachaBots() {
+    void everyStaffedTownHasOneToThreeGachaBots() {
         var towns = TownPresenceConfig.towns();
         assertFalse(towns.isEmpty());
         int total = 0;
         for (var t : towns) {
-            assertTrue(t.gacha() >= 1 && t.gacha() <= 3,
-                    () -> t.name() + " has " + t.gacha() + " gacha bots, expected 1-3");
+            if (t.maps().stream().anyMatch(m -> m.count() > 0)) {
+                assertTrue(t.gacha() >= 1 && t.gacha() <= 3,
+                        () -> t.name() + " has " + t.gacha() + " gacha bots, expected 1-3");
+            }
             total += t.gacha();
         }
         assertEquals(64, total);
+    }
+
+    @Test
+    void aZeroCountAnnexDoesNotTakeOverAnExistingTownsWanderers(@TempDir Path tempDir) throws Exception {
+        Path config = tempDir.resolve("environment.yaml");
+        Files.writeString(config, """
+                waves:
+                  town_presence:
+                    towns:
+                      - name: Town
+                        wanderers: 2
+                        maps:
+                          - {map: 211000001, count: 0}
+                          - {map: 211000000, count: 3}
+                """);
+        EnvironmentPopulationConfig.setConfigPath(config.toString());
+        var town = TownPresenceConfig.reload().getFirst();
+        assertEquals(211000000, town.mainMapId());
+        assertEquals(1, town.maps().size());
     }
 
     @Test

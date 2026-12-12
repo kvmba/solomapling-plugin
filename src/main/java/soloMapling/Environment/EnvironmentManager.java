@@ -508,6 +508,9 @@ public class EnvironmentManager {
     // Spawn one town's ambient population: its per-map stationed SocialBots plus its roaming wanderers.
     public static void spawnTown(TownPresenceConfig.TownEntry town) {
         for (TownPresenceConfig.MapShare share : town.maps()) {
+            if (share.count() == 0) {
+                continue;
+            }
             int n = spawnSocialCohort(share.mapId(), share.count(), town.levelLo(), town.levelHi());
             debugprint(fmt("TownPresence: {} social bots on map {} ({}, lv {}..{})",
                     n, share.mapId(), town.name(), town.levelLo(), town.levelHi()));
@@ -536,7 +539,7 @@ public class EnvironmentManager {
                 HENESYS, MapId.LITH_HARBOUR, MapId.EREVE, MapId.RIEN, MapId.NEO_CITY, MapId.AMORIA);
         Set<Integer> cityMaps = new LinkedHashSet<>(standaloneTowns);
         for (TownPresenceConfig.TownEntry town : towns) {
-            if (town.mainMapId() >= 0) {
+            if (town.maps().stream().anyMatch(share -> share.count() > 0)) {
                 cityMaps.add(town.mainMapId());
             }
         }

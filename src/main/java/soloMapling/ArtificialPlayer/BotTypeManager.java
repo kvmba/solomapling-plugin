@@ -21,6 +21,7 @@ import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Horntail.HorntailPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
@@ -272,6 +273,13 @@ public class BotTypeManager {
             public void createAndSetBot(Character character) {
                 AriantPQBot arpqBot = new AriantPQBot(character);
                 CharacterStorage.addActiveBot(character.getId(), arpqBot);
+            }
+        },
+        HOLIDAY_PQ_BOT {
+            @Override
+            public void createAndSetBot(Character character) {
+                HolidayPQBot bot = new HolidayPQBot(character);
+                CharacterStorage.addActiveBot(character.getId(), bot);
             }
         },
         SOCIAL_BOT {
