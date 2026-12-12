@@ -295,6 +295,9 @@ class PqStageTransitionTest {
 
             actions.when(() -> PqActions.countItem(member, vigor)).thenReturn(1);
             assertEquals(0, bot.steppedOnLootIds().length);
+            bot.combatSweep(member);
+            actions.verify(() -> PqActions.attack(member));
+            actions.verify(() -> PqActions.seekAndAttack(eq(member), anyBoolean(), any()), never());
             bot.workStage();
 
             when(instance.getIntProperty("snowmanLevel")).thenReturn(5);
@@ -310,6 +313,59 @@ class PqStageTransitionTest {
 
             when(instance.isEventCleared()).thenReturn(true);
             assertFalse(bot.fightsOnSweep());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "true,true"})
+    void holidayFollowsTheLeaderThroughThePublicExitBeforeReturningToTheLobby(
+            boolean teammateStillInside, boolean leaderAlreadyHome) {
+        MapleMap fight = room(889100011);
+        MapleMap exit = room(889100012);
+        MapleMap lobby = room(889100010);
+        when(exit.getEventInstance()).thenReturn(null);
+        when(lobby.getEventInstance()).thenReturn(null);
+        Portal spawn = mock(Portal.class);
+        when(exit.getPortal(0)).thenReturn(spawn);
+        Portal out = door(exit, "st01", 999999999);
+        when(out.getPosition()).thenReturn(new Point(281, 151));
+        place(member, fight);
+        place(leader, fight);
+        Character teammate = mock(Character.class);
+        if (teammateStillInside) {
+            when(teammate.getId()).thenReturn(124);
+            place(teammate, fight);
+            var roster = List.of(party.getLeader(), partyEntry(teammate));
+            when(party.getMembers()).thenReturn(roster);
+        }
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.isEventCleared()).thenReturn(true);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var warps = mockStatic(WarpCommands.class);
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            warps.when(() -> WarpCommands.mapForBot(member, 889100012)).thenReturn(exit);
+            PartyQuestBot bot = new HolidayPQBot(member);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9105004));
+
+            place(leader, leaderAlreadyHome ? lobby : exit);
+            bot.tickPartyQuest();
+            movement.verify(() -> GCMovement.changeMap(member, exit, spawn));
+            place(member, exit);
+            when(member.getEventInstance()).thenReturn(null);
+            if (teammateStillInside) place(teammate, exit);
+            if (!leaderAlreadyHome) {
+                bot.tickPartyQuest();
+                actions.verify(() -> PqActions.waitAtPuzzlePost(member, out.getPosition()));
+                actions.verify(() -> PqActions.walkThroughPortal(member, out), never());
+                place(leader, lobby);
+            }
+
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.walkThroughPortal(member, out));
+            warps.verify(() -> WarpCommands.mapForBot(member, 889100010), never());
         }
     }
 

@@ -21,10 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -155,24 +157,50 @@ class PqLootClaimTest {
     }
 
     @Test
-    void holidayLeavesMonsterDropsAlreadyFeedingTheSnowman() {
+    void holidayDeliversLooseVigorEvenWhileTheSnowmanIsAbsorbingAnotherDrop() {
         when(room.getId()).thenReturn(889100001);
-        Character bot = botOn(FIRST_ID, 0);
+        when(instance.getIntProperty("snowmanLevel")).thenReturn(1);
+        Character bot = botOn(FIRST_ID, 50);
+        Point origin = new Point(-178, 32);
+        Point landing = new Point(-178, 34);
+        when(room.calcDropPos(origin, origin)).thenReturn(landing);
+        int vigor = 4032094;
         Reactor collector = mock(Reactor.class);
+        when(collector.getPosition()).thenReturn(origin);
         when(collector.isAlive()).thenReturn(true);
         when(collector.getReactorType()).thenReturn(100);
-        when(collector.getArea()).thenReturn(new Rectangle(-10, -10, 20, 20));
+        when(collector.getReactItem((byte) 0)).thenReturn(new Pair<>(vigor, 1));
+        when(collector.getArea()).thenReturn(new Rectangle(-398, 8, 440, 33));
         when(room.getReactorByName("snowmanCollector")).thenReturn(collector);
+        when(room.getReactorByOid(collector.getObjectId())).thenReturn(collector);
         Monster monster = mock(Monster.class);
-        int vigor = 4032094;
-        MapItem offering = drop(vigor, new Point(), monster, bot);
-        MapItem looseDrop = drop(vigor, new Point(30, 0), monster, bot);
-        floor(offering, looseDrop);
+        MapItem offering = drop(vigor, new Point(40, 34), monster, bot);
+        MapItem looseDrop = drop(vigor, new Point(80, 34), monster, bot);
+        MapItem fake = drop(4032095, new Point(50, 0), monster, bot);
+        floor(offering, looseDrop, fake);
+        when(room.getMapObjectsInRect(any(), anyList())).thenReturn(List.of(offering));
+        doAnswer(call -> {
+            looseDrop.setPickedUp(true);
+            when(bot.getItemQuantity(vigor, false)).thenReturn(1);
+            return null;
+        }).when(bot).pickupItem(looseDrop);
 
-        try (var movement = mockStatic(GCMovement.class)) {
-            PqActions.lootSteppedOn(bot, new int[]{vigor});
+        try (var movement = mockStatic(GCMovement.class); var generation = mockStatic(BotGeneration.class)) {
+            PartyQuestBot holiday = new HolidayPQBot(bot);
+            PqActions.lootSteppedOn(bot, holiday.steppedOnLootIds());
             verify(bot, never()).pickupItem(offering);
+            verify(bot, never()).pickupItem(fake);
             verify(bot).pickupItem(looseDrop);
+            holiday.workStage();
+            movement.verify(() -> GCMovement.move(eq(bot), eq(landing.x), eq(landing.y), any(), any()));
+
+            when(bot.getPosition()).thenReturn(landing);
+            movement.when(() -> GCMovement.isSettled(bot)).thenReturn(true);
+            movement.when(GCMovement::monotonicNowNanos).thenReturn(1_000_000_000L);
+            try (var drops = mockStatic(DropCommands.class)) {
+                holiday.workStage();
+                drops.verify(() -> DropCommands.botDropInventoryStack(bot, room, vigor, 1, origin, false));
+            }
         }
     }
 

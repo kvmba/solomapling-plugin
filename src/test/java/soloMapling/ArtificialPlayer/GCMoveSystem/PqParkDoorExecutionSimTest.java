@@ -39,6 +39,7 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningStages;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
@@ -542,6 +543,70 @@ class PqParkDoorExecutionSimTest {
             }
         }
         assertEquals(4, cloud.getState(), () -> name + ": " + GCMovement.movementStateReport(member));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {889100002, 889100012, 889100022})
+    void holidayWalksOutOfThePublicExitAfterTheLeaderLeaves(int exitId) {
+        assumeTrue(wzAvailable(exitId) && hostPortalScript("08_xmas_out"), "GMS083 WZ and scripts needed");
+        MapleMap exit = realRoom(exitId);
+        MapleMap lobby = realRoom(exitId - 2);
+        var visits = new ArrayList<PortalVisit>();
+        Sim sim = scriptSim(exit, lobby, visits);
+        exit.setEventInstance(null);
+        lobby.setEventInstance(null);
+        Character member = sim.st().bot;
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var bot = new HolidayPQBot(member);
+            bot.setRunning(true);
+            for (int beat = 0; beat < 80 && member.getMap() == exit; beat++) {
+                bot.updateState();
+                tickN(sim, 10, false);
+            }
+        }
+        assertEquals(lobby, member.getMap(), () -> GCMovement.movementStateReport(member));
+        assertEquals("st01", visits.getFirst().from());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {889100001, 889100011, 889100021})
+    void holidayDeliversVigorFromTheLowerFloorToTheSnowman(int mapId) {
+        assumeTrue(wzAvailable(mapId), "GMS083 Map.wz and Reactor.wz needed");
+        MapleMap room = spy(realRoom(mapId));
+        room.generateMapDropRangeCache();
+        var data = mapData(mapId).getChildByPath("reactor").getChildren().stream()
+                .filter(entry -> "snowmanCollector".equals(DataTool.getString("name", entry, "")))
+                .findFirst().orElseThrow();
+        int id = DataTool.getIntConvert("id", data, 0);
+        Reactor collector = new Reactor(ReactorFactory.getReactor(id), id);
+        collector.setName(DataTool.getString("name", data, ""));
+        collector.setPosition(new Point(DataTool.getInt("x", data), DataTool.getInt("y", data)));
+        room.addMapObject(collector);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.carriedQuestItems = Set.of(4032094);
+        when(room.getEventInstance().getIntProperty("snowmanLevel")).thenReturn(1);
+        BotPhysicsEngine.teleportTo(sim.st(), member, new Point(300, 154));
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+        doAnswer(call -> {
+            Item item = call.getArgument(2);
+            Point origin = call.getArgument(3);
+            assertEquals(4032094, item.getItemId());
+            assertEquals(1, item.getQuantity());
+            assertTrue(collector.getArea().contains(member.getPosition()));
+            assertTrue(collector.getArea().contains(room.calcDropPos(new Point(origin), origin)));
+            member.carriedQuestItems = Set.of();
+            return null;
+        }).when(room).spawnItemDrop(eq(member), eq(member), any(Item.class), any(Point.class), eq(true), eq(false));
+        try (var generation = mockStatic(BotGeneration.class); var inventory = mockStatic(InventoryManipulator.class)) {
+            var bot = new HolidayPQBot(member);
+            bot.setRunning(true);
+            for (int beat = 0; beat < 80 && !member.carriedQuestItems.isEmpty(); beat++) {
+                bot.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertTrue(member.carriedQuestItems.isEmpty(), () -> GCMovement.movementStateReport(member));
     }
 
     @ParameterizedTest

@@ -18,6 +18,7 @@ import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -1515,6 +1516,7 @@ public final class BotPetFollower {
     static void collectLoot(Character chr, MapleMap map, Pet[] pets, BotPetConfig config) {
         long now = System.currentTimeMillis();
         int mapId = map.getId();
+        boolean snowmanRoom = HolidayPQBot.isDefenseRoom(mapId);
         var fsm = CharacterStorage.getBotById(chr.getId());
         boolean questBot = (fsm instanceof PartyQuestBot || fsm instanceof OPQBot) && fsm.getChr() == chr;
         for (int idx = 0; idx < pets.length; idx++) {
@@ -1558,14 +1560,12 @@ public final class BotPetFollower {
                         || (mapId == KerningPqData.STAGE_5 && mapItem.getItemId() == KerningPqData.PASS)) {
                     continue;
                 }
-                if (!DropCommands.botCanLoot(chr, mapItem)) {
-                    continue;
-                }
                 boolean isMeso = mapItem.getMeso() > 0;
-                if (isMeso && !meso) {
-                    continue;
+                if (snowmanRoom && !isMeso) {
+                    int itemId = mapItem.getItemId();
+                    if (itemId == HolidayPQBot.SNOW_VIGOR || itemId == HolidayPQBot.FAKE_SNOW_VIGOR) continue;
                 }
-                if (!isMeso && !items) {
+                if ((isMeso ? !meso : !items) || !DropCommands.botCanLoot(chr, mapItem)) {
                     continue;
                 }
                 if (questBot && !isMeso) {

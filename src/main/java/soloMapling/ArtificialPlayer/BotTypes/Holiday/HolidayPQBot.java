@@ -1,7 +1,9 @@
 package soloMapling.ArtificialPlayer.BotTypes.Holiday;
 
 import org.gms.client.Character;
+import soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
@@ -11,6 +13,7 @@ public final class HolidayPQBot extends PartyQuestBot {
     public static final int NORMAL_LOBBY = 889100010;
     public static final int HARD_LOBBY = 889100020;
     public static final int SNOW_VIGOR = 4032094;
+    public static final int FAKE_SNOW_VIGOR = 4032095;
     public static final String SNOWMAN_COLLECTOR = "snowmanCollector";
 
     private static final int COORDINATOR_NPC = 9105004;
@@ -46,9 +49,58 @@ public final class HolidayPQBot extends PartyQuestBot {
         return lobbyMap;
     }
 
+    public static boolean isDefenseRoom(int mapId) {
+        return mapId == EASY_LOBBY + 1 || mapId == NORMAL_LOBBY + 1 || mapId == HARD_LOBBY + 1;
+    }
+
     @Override
     protected boolean isInsideQuest(int mapId) {
         return mapId == lobbyMap + 1;
+    }
+
+    private boolean shouldWaitForParty() {
+        Character leader = partyLeader();
+        if (leader != null && leader.getMap() != getChr().getMap()) {
+            // A quick leader can cross both maps between two bot ticks.
+            int destination = leader.getMapId();
+            if (destination == lobbyMap + 2 || destination == lobbyMap) return false;
+        }
+        return hasPlayerInRun();
+    }
+
+    @Override
+    protected boolean exitClearedRunIfReady() {
+        if (shouldWaitForParty()) return false;
+
+        // NPC 9105005 warps to the public exit. The event's changedMap unregisters each arrival.
+        Character bot = getChr();
+        var exit = WarpCommands.mapForBot(bot, lobbyMap + 2);
+        GCMovement.changeMap(bot, exit, exit.getPortal(0));
+        return true;
+    }
+
+    @Override
+    protected void tickLobby(Character bot) {
+        if (bot.getMapId() != lobbyMap + 2) {
+            super.tickLobby(bot);
+            return;
+        }
+        var portal = bot.getMap().getPortal("st01");
+        if (shouldWaitForParty()) {
+            PqActions.waitAtPuzzlePost(bot, portal.getPosition());
+        } else {
+            PqActions.walkThroughPortal(bot, portal);
+        }
+    }
+
+    @Override
+    protected void combatSweep(Character bot) {
+        // Keep defending in reach, but don't chase a monster off the post before the drop tick.
+        if (phase() == Phase.DEFENDING && PqActions.countItem(bot, SNOW_VIGOR) > 0) {
+            PqActions.attack(bot);
+        } else {
+            super.combatSweep(bot);
+        }
     }
 
     @Override
@@ -76,11 +128,10 @@ public final class HolidayPQBot extends PartyQuestBot {
         PqActions.stopObsoleteReactorFeed(bot, bot.getMap(), NO_LOOT);
         switch (phase) {
             case OUTSIDE_RUN -> returnToLobby("outside the Holiday PQ instance");
-            case WAITING -> {
+            case WAITING, CLEARED -> {
                 PqActions.stopHunting(bot);
                 PqActions.waitNearStageNpc(bot, COORDINATOR_NPC);
             }
-            case CLEARED -> settleRewardRoom(COORDINATOR_NPC);
             default -> { } // The shared combat sweep fights Scrooge.
         }
         return false;

@@ -16,6 +16,7 @@ import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
 import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -229,7 +230,8 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         if (!GCMovement.hasGraph(bot)) {
             return;
         }
-        if (clearedRunWithoutPlayers(room.getEventInstance())) {
+        EventInstanceManager instance = room.getEventInstance();
+        if (instance != null && instance.isEventCleared() && !hasPlayerInRun()) {
             PqActions.stopHunting(bot);
             return;
         }
@@ -440,8 +442,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
             return;
         }
         EventInstanceManager instance = bot.getMap().getEventInstance();
-        if (clearedRunWithoutPlayers(instance)) {
-            returnToLobby("the players left the cleared run");
+        if (instance != null && instance.isEventCleared() && exitClearedRunIfReady()) {
             return;
         }
         if (!wasInsideQuest) {
@@ -743,6 +744,10 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
             return;
         }
         int mapId = map.getId();
+        // Snowman growth and Scrooge's defeat both show CLEAR in the same room.
+        if (HolidayPQBot.isDefenseRoom(mapId) && instance.getIntProperty("statusStg1") != 1) {
+            return;
+        }
         Character speaker = PqStageChat.roomSpeaker(leader, null,
                 bot -> bot instanceof PartyQuestBot pq && pq.isInsideQuest(mapId)
                         || bot instanceof OPQBot && OrbisPqData.isOrbisRoom(mapId));
@@ -994,9 +999,11 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         return party.getLeader().getPlayer();
     }
 
-    /** Some scripts stop their only timer on clear and count bots as remaining members. */
-    private boolean clearedRunWithoutPlayers(EventInstanceManager instance) {
-        return instance != null && instance.isEventCleared() && !hasPlayerInRun();
+    /** Default to the lobby once the players leave. Some quests have a separate public exit. */
+    protected boolean exitClearedRunIfReady() {
+        if (hasPlayerInRun()) return false;
+        returnToLobby("the players left the cleared run");
+        return true;
     }
 
     /** Wait for players in this run, even if the leader has already left the prize room. */

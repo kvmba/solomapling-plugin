@@ -26,9 +26,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
+import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
@@ -263,6 +265,29 @@ class PqRearguardTest {
         Bot chosen = addBot(40, 50, room);
         clear();
         speech.verify(() -> SocialCommands.BotSpeak(chosen.character(), line));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {889100001, 889100011, 889100021})
+    void holidayReservesTheDepartureLineForScroogesDefeat(int mapId) {
+        room = room(mapId);
+        when(leader.getMap()).thenReturn(room);
+        Character member = character(50, 30, room);
+        when(member.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        try (var generation = mockStatic(BotGeneration.class)) {
+            HolidayPQBot bot = new HolidayPQBot(member);
+            bot.setRunning(true);
+            register(50, bot);
+            when(instance.getIntProperty("statusStg1")).thenReturn(0);
+            clear();
+            speech.verifyNoInteractions();
+
+            when(instance.getIntProperty("statusStg1")).thenReturn(1);
+            clear();
+            clear();
+            speech.verify(() -> SocialCommands.BotSpeak(member, line));
+            speech.verifyNoMoreInteractions();
+        }
     }
 
     @ParameterizedTest

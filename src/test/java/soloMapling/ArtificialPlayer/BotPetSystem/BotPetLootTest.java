@@ -13,14 +13,11 @@ import org.gms.service.ConfigService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
-import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -157,13 +154,14 @@ class BotPetLootTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {KerningPqData.STAGE_1, KerningPqData.STAGE_5})
-    void aPetLeavesKerningTicketsForTheMemberButStillCollectsOtherDrops(int mapId) {
+    @CsvSource({"103000800,4001007", "103000804,4001008", "889100001,4032094", "889100001,4032095",
+            "889100011,4032094", "889100011,4032095", "889100021,4032094", "889100021,4032095"})
+    void aPetLeavesTicketsAndSnowVigorForTheMemberButStillCollectsOtherDrops(int mapId, int itemId) {
         Character bot = mock(Character.class);
         MapleMap map = mock(MapleMap.class);
         Pet pet = mock(Pet.class);
         Monster monster = mock(Monster.class);
-        MapItem ticket = mock(MapItem.class);
+        MapItem questDrop = mock(MapItem.class);
         MapItem ordinaryDrop = mock(MapItem.class);
         Point pos = new Point();
         int petId = 987_641;
@@ -172,17 +170,17 @@ class BotPetLootTest {
         when(bot.isEquippedItemPouch((byte) 0)).thenReturn(true);
         when(pet.getUniqueId()).thenReturn(petId);
         when(pet.getPos()).thenReturn(pos);
-        when(ticket.getItemId()).thenReturn(mapId == KerningPqData.STAGE_1 ? KerningPqData.COUPON : KerningPqData.PASS);
-        when(ticket.getDropper()).thenReturn(monster);
+        when(questDrop.getItemId()).thenReturn(itemId);
+        when(questDrop.getDropper()).thenReturn(monster);
         when(ordinaryDrop.getItemId()).thenReturn(2000000);
         when(ordinaryDrop.getDropper()).thenReturn(monster);
         when(map.getMapObjectsInRange(eq(pos), anyDouble(), eq(List.of(MapObjectType.ITEM))))
-                .thenReturn(List.of(ticket, ordinaryDrop));
+                .thenReturn(List.of(questDrop, ordinaryDrop));
 
         try (var drops = mockStatic(DropCommands.class)) {
             drops.when(() -> DropCommands.botCanLoot(eq(bot), any(MapItem.class))).thenReturn(true);
             BotPetFollower.collectLoot(bot, map, new Pet[]{pet}, BotPetConfig.defaults());
-            verify(bot, never()).pickupItem(ticket, 0);
+            verify(bot, never()).pickupItem(questDrop, 0);
             verify(bot).pickupItem(ordinaryDrop, 0);
         } finally {
             BotPetFollower.forgetPet(petId);

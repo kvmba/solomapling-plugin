@@ -33,6 +33,7 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
@@ -1120,7 +1121,9 @@ public final class PqActions {
             var required = reactor.getReactItem(reactor.getEventState());
             if (required == null || required.getLeft() != itemId) return FeedResult.NO_ACTION;
             Rectangle area = reactor.getArea();
-            if (findReactorOffering(map, area, itemId, required.getRight()) != null) return FeedResult.WORKING;
+            // The snowman accepts each single vigor independently, including simultaneous monster drops.
+            if (itemId != HolidayPQBot.SNOW_VIGOR
+                    && findReactorOffering(map, area, itemId, required.getRight()) != null) return FeedResult.WORKING;
             if (countItem(bot, itemId) < required.getRight()) return FeedResult.NO_ACTION;
             Point at = dropOrigin == null ? reactor.getPosition() : dropOrigin;
             Approach approach;
