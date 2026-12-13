@@ -833,6 +833,75 @@ TrainingBot:
       - 2
     wait: 1
 
+  PartyTownTrip:
+    text:
+      - "hold up, grabbing some red pots in town. brb"
+      - "out of mana pots... quick town run, save my spot!"
+      - "these guys hit hard, heading to town for bigger hp pots. back soon"
+      - "bought all reds and forgot the blues lol. brb town"
+      - "almost died there, getting some power elixirs in town. brb"
+      - "give me a sec, picking up all cures in town then right back"
+      - "one antidote left, running to town for more. see you in a bit"
+      - "grabbing holy water in town in case i get sealed, hold the map for me"
+      - "takes forever to heal up, switching to white pots. brb town"
+      - "left my spare pots in storage, quick trip to town and back"
+
+      - "can't keep up with you guys, brb getting speed pills in town"
+      - "too many misses, grabbing some accuracy pills in town. back soon"
+      - "town run for takoyaki, hold on till i'm back with that atk boost"
+      - "out of defense pills, grabbing a stack in town. right back"
+      - "that ledge is killing me lol. brb getting jump pots in town"
+      - "last sip of pure water gone, heading to town for more. wait up"
+      - "brb town, getting pots that heal both so i only need one key"
+      - "pots are pricey, gonna stock up on food in town. back in a bit"
+      - "using my last town scroll to buy more town scrolls lol brb"
+      - "pet's too hungry to loot, grabbing pet food in town. brb"
+
+      - "equip tab full, gonna sell in town. save me a spot!"
+      - "can't even fit a potion in use, clearing a few slots in town. brb"
+      - "etc tab's full, can't loot mats. quick town run then i'm back"
+      - "three of the same hat lol. selling two in town, brb"
+      - "bag full of gear i can't wear, brb trading it for pots in town"
+      - "too broke for mana pots, selling loot in town. back for more exp soon"
+      - "little pots taking up half my bag, off to town to sell them. brb"
+      - "clearing out spare stars and arrows in town, back in a sec"
+      - "new shoes dropped, brb selling the old pair in town"
+      - "making room in case something good drops, quick trip to town and back"
+
+      - "putting this scroll in storage before i sell it by mistake. brb town"
+      - "stashing ores in town to refine later, brb"
+      - "gem ores take a slot each, dropping them in storage in town. brb"
+      - "saving leather for crafting, brb stashing it in town"
+      - "putting a top in storage for my alt, quick town run. wait up"
+      - "down to pocket change, getting pot money from storage in town. brb"
+      - "carrying way too many mesos, banking some in town. back soon"
+      - "brb getting a warp scroll in town for a faster run next time"
+      - "grabbing my spare weapon in town, back to test it here in a sec"
+      - "forgot my chair, brb grabbing it in town so we can sit a bit"
+
+      - "can finally use my new weapon! town run then back to try it out"
+      - "shopping for speed shoes in town, be right back to catch up with you"
+      - "need more def, swapping armor in town then back to tank these guys"
+      - "can wear my stored gloves now, brb getting them in town"
+      - "gonna grab a jump cape in town, back to climb this map in a bit"
+      - "looking for my accuracy gear in town storage, back soon"
+      - "hold up, trying a scroll in town. i'll show you if it works lol"
+      - "got enough mats to craft something, quick trip to town and back"
+      - "refining ore in town to see if i have enough for gloves, wait up"
+      - "short a few screws for crafting, brb getting them in town"
+
+      - "got the last quest item! brb handing it in back in town"
+      - "oops forgot to start the quest for this map. brb town!"
+      - "kill count done, picking up the next quest in town then back to grind"
+      - "hold on, claiming a quest reward in town. back to train with you soon"
+      - "my friend sent pots, picking up the parcel in town. brb"
+      - "mailing a scroll to a friend in town, don't change maps yet! brb"
+      - "finally got the pot money i owe, paying it back in town. wait up"
+      - "someone's waiting in town for these mats, brb dropping them off"
+      - "keep hitting the wrong skill, fixing my keys in town. brb"
+      - "parking in town while i grab a drink, back for more in a bit!"
+    wait: 0
+
   MapTransition:
     text:
       - "this spots dead, moving on"

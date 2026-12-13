@@ -17,6 +17,7 @@ import org.gms.server.maps.MapObjectType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotClientBinding;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.itemPool.EquipMetadataCache;
 
@@ -116,6 +117,7 @@ public final class CompanionGearController {
             return false;
         }
         shopRun = new ShopRun(companion.getMapId(), destination, now, false, 0);
+        BotPartyLogic.announceTownTrip(companion, destination);
         GCMovement.travel(companion, destination);
         log.info("Companion gear shop run started cid={} fromMap={} shopMap={}",
                 companion.getId(), companion.getMapId(), destination);

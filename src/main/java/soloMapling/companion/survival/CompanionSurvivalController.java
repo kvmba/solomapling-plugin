@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotClientBinding;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.util.ArrayList;
@@ -99,6 +100,7 @@ public final class CompanionSurvivalController {
             supplyRun = new SupplyRun(currentMapId, shopMapId, now, false);
             log.info("Companion supply run started cid={} fromMap={} shopMap={}",
                     companion.getId(), currentMapId, shopMapId);
+            BotPartyLogic.announceTownTrip(companion, shopMapId);
             GCMovement.travel(companion, shopMapId);
             return true;
         }

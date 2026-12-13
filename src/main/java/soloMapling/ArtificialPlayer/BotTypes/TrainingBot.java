@@ -13,6 +13,7 @@ import soloMapling.ArtificialPlayer.BotFlavorSystem.BotLevelUpNotice;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotOptionMenu;
+import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
 import soloMapling.ArtificialPlayer.BotSM;
@@ -931,7 +932,9 @@ public class TrainingBot extends BotSM implements GrindTickRegistry.Participant 
         }
 
         if (nowMs >= grindUntilMs && !recruitingNow()) { // don't walk off mid-conversation/invite window
-            sayContext("MapTransition", chr, null); // "this spot's dead, moving on" — said while still on the map
+            if (!BotPartyLogic.announceTownTrip(chr, homeMapId)) {
+                sayContext("MapTransition", chr, null);
+            }
             leaveGrind();
             enterPhase(Phase.GO_TOWN);
         }
