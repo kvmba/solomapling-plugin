@@ -87,9 +87,7 @@ public final class BotBuffDriver {
      * job lookup. Returns true if the visual was broadcast.
      */
     public static boolean castSkill(Character bot, int skillId) {
-        if (bot == null || bot.getMap() == null) return false;
-        BotBuffEffects.showBuff(bot, skillId);
-        return true;
+        return BotBuffEffects.showBuff(bot, skillId) != 0;
     }
 
     static int castDueBuffs(Character bot, boolean force, boolean silent, LongSupplier clock) {
@@ -138,7 +136,8 @@ public final class BotBuffDriver {
                                     && job.isA(Job.PALADIN)
                             || !force && skillId == Marauder.TRANSFORMATION && hasSuperTransform
                                     && prefersSuperTransform(bot, timers, castAt)) return;
-                    BotBuffEffects.castBuff(bot, skillId, silent);
+                    // A staggered cast may now be mid-jump. Leave it due for the next grounded tick.
+                    if (BotBuffEffects.castBuff(bot, skillId, silent) == 0) return;
                     timers.replace(skillId, pending, new Recast(castAt + recastDelay(bot, skillId)));
                 } finally {
                     timers.remove(skillId, pending);

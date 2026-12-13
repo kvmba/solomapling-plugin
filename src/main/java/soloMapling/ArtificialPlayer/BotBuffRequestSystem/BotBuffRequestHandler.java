@@ -225,10 +225,11 @@ public final class BotBuffRequestHandler {
 
         List<Grant> grants = grantsFor(bot);
         if (grants.isEmpty()) return;
-        boolean started = false;
+        long claim = 0;
+        boolean cast = false;
         List<Character> targets = new ArrayList<>(teammates.size());
         for (Grant grant : grants) {
-            if (!active.getAsBoolean()) return;
+            if (!active.getAsBoolean()) break;
             targets.clear();
             for (Character player : teammates) {
                 if (!grant.concept().isAppliedTo(player)) {
@@ -236,10 +237,12 @@ public final class BotBuffRequestHandler {
                 }
             }
             if (targets.isEmpty() || BotBuffEffects.durationOf(grant.skillId()) <= 0) continue;
-            if (!active.getAsBoolean() || !canAutoCast(behavior) || !isCasterPresent(bot, map, party)) return;
-            if (!started && !claimCooldown(botId, now)) return;
-            started = true;
-            BotBuffEffects.givePartySupportBuff(bot, grant.skillId(), targets, player ->
+            if (!active.getAsBoolean() || !canAutoCast(behavior) || !isCasterPresent(bot, map, party)) break;
+            if (claim == 0) {
+                claim = claimCooldown(botId, now);
+                if (claim == 0) return;
+            }
+            cast |= BotBuffEffects.givePartySupportBuff(bot, grant.skillId(), targets, player ->
                     active.getAsBoolean() && !grant.concept().isAppliedTo(player)
                             && isCasterPresent(bot, map, party)
                             && map.getMapObject(player.getId()) == player
@@ -247,6 +250,7 @@ public final class BotBuffRequestHandler {
                             && player.isLoggedInWorld() && !player.isChangingMaps()
                             && canAutoCast(behavior) && active.getAsBoolean());
         }
+        if (!cast && claim != 0) cooldownUntil.remove(botId, claim);
     }
 
     private static boolean canAutoCast(BotSM behavior) {
@@ -371,13 +375,13 @@ public final class BotBuffRequestHandler {
         return until != null && now < until;
     }
 
-    // Both triggers claim the same per-bot cooldown before casting.
-    private static boolean claimCooldown(int botId, long now) {
+    // Reserve the batch before casting. Release only our own deadline if no cast was accepted.
+    private static long claimCooldown(int botId, long now) {
         synchronized (cooldownUntil) {
-            if (isCoolingDown(botId, now)) return false;
-            long cooldown = ThreadLocalRandom.current().nextLong(COOLDOWN_MIN_MS, COOLDOWN_MAX_MS + 1);
-            cooldownUntil.put(botId, now + cooldown);
-            return true;
+            if (isCoolingDown(botId, now)) return 0;
+            long until = now + ThreadLocalRandom.current().nextLong(COOLDOWN_MIN_MS, COOLDOWN_MAX_MS + 1);
+            cooldownUntil.put(botId, until);
+            return until;
         }
     }
 
@@ -393,7 +397,9 @@ public final class BotBuffRequestHandler {
         if (bot != null && bot.getState() == BotSM.BotState.TRADING) return;
 
         List<Grant> grants = grantsFor(chr);
-        if (grants.isEmpty() || !claimCooldown(chr.getId(), System.currentTimeMillis())) return;
+        if (grants.isEmpty()) return;
+        long claim = claimCooldown(chr.getId(), System.currentTimeMillis());
+        if (claim == 0) return;
 
         MovementCommands.botFaceTowardsPoint(chr, pos);
         SocialCommands.BotEmote(chr, REACT_EMOTES[ThreadLocalRandom.current().nextInt(REACT_EMOTES.length)]);
@@ -402,12 +408,14 @@ public final class BotBuffRequestHandler {
             SocialCommands.BotChatbubble(chr, reactLine());
         }
         List<Character> targets = List.of(player);
+        boolean cast = false;
         for (Grant grant : grants) {
             int durationMs = BotBuffEffects.durationOf(grant.skillId(), chr);
             if (durationMs > 0) {
-                BotBuffEffects.giveExtendedBuff(chr, grant.skillId(), targets, durationMs);
+                cast |= BotBuffEffects.giveExtendedBuff(chr, grant.skillId(), targets, durationMs);
             }
         }
+        if (!cast) cooldownUntil.remove(chr.getId(), claim);
     }
 
     // Reply pools. The generic "got it" lines are deliberately buff-agnostic, so the whole bundle

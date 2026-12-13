@@ -26,6 +26,7 @@ import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMountSystem.BotMount;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
@@ -70,12 +71,12 @@ public final class BotBuffEffects {
      * itself up mid-session is normal and reads as organic.
      */
     public static int showBuff(Character bot, int skillId, boolean silent) {
-        if (bot == null || bot.getMap() == null) return 0;
+        StatEffect effect = displayBuff(bot, skillId, silent);
+        return effect == null ? 0 : effect.getDuration();
+    }
 
-        // Casting a skill is never done from the saddle - drop the mount first so the
-        // riding model doesn't fight the cast pose. Cheap no-op for an unmounted bot.
-        soloMapling.ArtificialPlayer.BotMountSystem.BotMount.cancelForAction(bot);
-
+    private static StatEffect displayBuff(Character bot, int skillId, boolean silent) {
+        if (bot == null || bot.getMap() == null) return null;
         // Gate on the skill existing in Skill.wz BEFORE broadcasting: the client looks the id up
         // to play the cast animation, and an id that isn't there is a client crash for everyone
         // watching. Ids reach here straight from !bot castbuff/givebuff, so they are not trusted.
@@ -83,26 +84,29 @@ public final class BotBuffEffects {
         // This is only an existence check - the cast animation is still fired for a skill with no
         // resolvable StatEffect, so a legitimate buff's visual is never skipped.
         Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) return 0;
+        if (skill == null) return null;
 
-        // Fire the cast animation for every resolvable skill, BEFORE the effect lookup: an id that
-        // exists in Skill.wz but has no StatEffect at max level should still play its cast (the aura
-        // below is the only part that needs the stat list). Skipped only for the silent on-arrival show.
+        int holdMs = silent ? 0 : BotAttackData.stationaryCastMs(skillId);
+        if (holdMs == 0) BotMount.cancelForAction(bot);
         if (!silent) {
-            bot.getMap().broadcastMessage(bot,
-                    PacketCreator.showBuffEffect(bot.getId(), skillId, CAST_EFFECT_ID), false);
+            Packet cast = PacketCreator.showBuffEffect(bot.getId(), skillId, CAST_EFFECT_ID);
+            if (holdMs == 0) {
+                bot.getMap().broadcastMessage(bot, cast, false);
+            } else if (!GCMovement.broadcastStationaryCast(bot, cast, holdMs)) {
+                return null;
+            }
         }
 
         // The persistent aura needs the buff's stat list (cheap memoized lookup,
         // no applyTo). Skip silently if the skill has no stat ups.
         StatEffect effect = skillId == Hermit.SHADOW_PARTNER ? BotDamageModel.effectFor(skill, bot.getLevel())
                 : skill.getEffect(skill.getMaxLevel());
-        if (effect == null) return 0;
+        if (effect == null) return null;
 
         BotAuraState.onAuraShown(bot, skillId);
         broadcastAura(bot, skillId, effect);
 
-        return effect.getDuration();
+        return effect;
     }
 
     static boolean prepareDarkSight(Character bot, MapleMap map, int castMs, long durationMs) {
@@ -442,11 +446,7 @@ public final class BotBuffEffects {
     /* As {@link #castBuff(Character, int)} but with the silent on-arrival re-show semantics of
      * {@link #showBuff(Character, int, boolean)}: no cast animation, only the aura (+ party spread). */
     public static int castBuff(Character bot, int skillId, boolean silent) {
-        showBuff(bot, skillId, silent);
-
-        Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) return 0;
-        StatEffect effect = skill.getEffect(skill.getMaxLevel());
+        StatEffect effect = displayBuff(bot, skillId, silent);
         if (effect == null) return 0;
 
         if (effect.isPartyBuff()) {
@@ -525,22 +525,26 @@ public final class BotBuffEffects {
      * Used by the !bot givebuff command.
      */
     public static void givePartyBuff(Character bot, int skillId, Collection<Character> targets) {
-        showBuff(bot, skillId);
-        if (targets == null || targets.isEmpty()) return;
-
-        Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) return;
-        StatEffect effect = skill.getEffect(skill.getMaxLevel());
-        if (effect == null) return;
+        StatEffect effect = displayBuff(bot, skillId, false);
+        if (effect == null || targets == null || targets.isEmpty()) return;
 
         applyToTargets(bot, effect, skillId, targets);
+    }
+
+    // Party members receive the effect, not the caster's body action or movement hold.
+    private static void receiveBotBuff(Character target, int skillId, StatEffect effect) {
+        MapleMap map = target.getMap();
+        if (map == null) return;
+        map.broadcastMessage(target, PacketCreator.showBuffEffect(target.getId(), skillId, 2), false);
+        BotAuraState.onAuraShown(target, skillId);
+        broadcastAura(target, skillId, effect);
     }
 
     private static void applyToTargets(Character bot, StatEffect effect, int skillId, Collection<Character> targets) {
         for (Character target : targets) {
             if (target == null || target == bot) continue;
             if (BotHelpers.isBot(target)) {
-                showBuff(target, skillId);            // party-member bots stay cosmetic
+                receiveBotBuff(target, skillId, effect);
             } else {
                 effect.applyToTarget(bot, target);    // real player gets the working buff
                 showReceivedBuff(target, skillId, target.getMap());
@@ -552,14 +556,14 @@ public final class BotBuffEffects {
      * Pure stat buffs need the host's effect bookkeeping, but not its HP/MP update path.
      * Even a zero HP change in applyToTarget enqueues work on the map's stat update list.
      */
-    public static void givePartySupportBuff(Character bot, int skillId, Collection<Character> targets,
-                                            Predicate<Character> canReceive) {
+    public static boolean givePartySupportBuff(Character bot, int skillId, Collection<Character> targets,
+                                               Predicate<Character> canReceive) {
         Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) return;
+        if (skill == null) return false;
         StatEffect effect = skill.getEffect(skill.getMaxLevel());
-        if (effect == null || effect.getStatups().isEmpty()) return;
+        if (effect == null || effect.getStatups().isEmpty()) return false;
 
-        showBuff(bot, skillId);
+        if (displayBuff(bot, skillId, false) == null) return false;
         int durationMs = effect.getBuffLocalDuration();
         for (Character target : targets) {
             if (!canReceive.test(target)) continue;
@@ -573,6 +577,7 @@ public final class BotBuffEffects {
                 showReceivedBuff(target, skillId, map);
             }
         }
+        return true;
     }
 
     /*
@@ -593,23 +598,19 @@ public final class BotBuffEffects {
      * real buff given to player targets, instead of the WZ duration. Bots stay
      * cosmetic. Useful for extending key party buffs (Holy Symbol, Maple Warrior, ...).
      */
-    public static void giveExtendedBuff(Character bot, int skillId, Collection<Character> targets, int durationMs) {
-        showBuff(bot, skillId);
-        if (targets == null || targets.isEmpty()) return;
-
-        Skill skill = SkillFactory.getSkill(skillId);
-        if (skill == null) return;
-        StatEffect effect = skill.getEffect(skill.getMaxLevel());
-        if (effect == null) return;
+    public static boolean giveExtendedBuff(Character bot, int skillId, Collection<Character> targets, int durationMs) {
+        StatEffect effect = displayBuff(bot, skillId, false);
+        if (effect == null || targets == null || targets.isEmpty()) return false;
 
         for (Character target : targets) {
             if (target == null || target == bot) continue;
             if (BotHelpers.isBot(target)) {
-                showBuff(target, skillId);                       // party-member bots stay cosmetic
+                receiveBotBuff(target, skillId, effect);
             } else {
                 applyBuffWithDuration(target, effect, skillId, durationMs);
             }
         }
+        return true;
     }
 
     /*

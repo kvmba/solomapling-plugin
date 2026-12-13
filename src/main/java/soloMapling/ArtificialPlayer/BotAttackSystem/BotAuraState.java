@@ -557,7 +557,11 @@ public final class BotAuraState {
             List<Integer> kit = BotBuffConfig.buffsForJob(bot.getJob());
             int hide = kit.contains(Rogue.DARK_SIGHT) ? Rogue.DARK_SIGHT
                     : kit.contains(Brawler.OAK_BARREL) ? Brawler.OAK_BARREL : 0;
-            if (hide != 0 && BotBuffEffects.showBuff(bot, hide) > 0) GUARD_HIDES.add(id);
+            if (hide == 0) return;
+            // A jump or rope crossing still needs the guard aura before this tick's contact check.
+            int duration = GCMovement.isGrounded(bot) ? BotBuffEffects.showBuff(bot, hide)
+                    : BotBuffEffects.showBuff(bot, hide, true);
+            if (duration > 0) GUARD_HIDES.add(id);
         }
     }
 

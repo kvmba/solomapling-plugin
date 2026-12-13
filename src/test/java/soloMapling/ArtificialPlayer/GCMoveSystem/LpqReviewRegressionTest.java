@@ -10,9 +10,12 @@ import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
 import org.gms.client.status.MonsterStatusEffect;
 import org.gms.constants.game.CharacterStance;
+import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Brawler;
+import org.gms.constants.skills.ChiefBandit;
 import org.gms.constants.skills.Fighter;
 import org.gms.constants.skills.Hunter;
+import org.gms.constants.skills.Rogue;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
@@ -672,6 +675,111 @@ class LpqReviewRegressionTest {
         var order = inOrder(map);
         order.verify(map).broadcastMessage(eq(bot), argThat(packet -> packet != attack), eq(false));
         order.verify(map).broadcastMessage(bot, attack, false);
+    }
+
+    @Test
+    void chakraStopsBeforeItsCastAndResumesTheSameWalkAfterTheBodyAnimation() throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.CHIEFBANDIT);
+        GCMovement.move(bot, 600, 0);
+        tick();
+        assertTrue(state.movementVelX > 0);
+        Point stopped = new Point(bot.getPosition());
+        clearInvocations(map);
+
+        assertEquals(1_000, castBuff(ChiefBandit.CHAKRA, false));
+        assertEquals(0, state.movementVelX);
+        var packets = ArgumentCaptor.forClass(Packet.class);
+        verify(map, times(2)).broadcastMessage(eq(bot), packets.capture(), eq(false));
+        assertArrayEquals(org.gms.util.PacketCreator.showBuffEffect(BOT_ID, ChiefBandit.CHAKRA, 1).getBytes(),
+                packets.getValue().getBytes(), "the stop must precede the cast");
+        assertFalse(GCMovement.teleport(bot, 150, 0));
+        GCMovement.jumpToward(bot, 1);
+        assertFalse(state.inAir);
+
+        // Chakra's alert pose lasts 1500 ms, longer than both its effect and its 1s buff timer.
+        MovementClock.advance(1_650);
+        tick();
+        assertEquals(stopped, bot.getPosition());
+        tick();
+        assertTrue(bot.getPosition().x > stopped.x);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4201003, 800", "4201002, 800", "4211005, 1100", "4221000, 1700", "21001001, 0", "4221008, 0"})
+    void buffMovementFollowsTheBodyPoseIncludingWalkAliases(int skillId, int holdMs) throws Exception {
+        createBot(attackMap(), new Point(0, 0), Job.SHADOWER);
+        castBuff(skillId, true);
+        assertFalse(GCMovement.isAttacking(bot), "silent aura refresh");
+        castBuff(skillId, false);
+        assertEquals(holdMs, Math.max(0, state.attackMovementLockUntilMs - MovementClock.nowMs()));
+    }
+
+    @Test
+    void aDelayedStationaryCastCannotInterruptAJump() throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.CHIEFBANDIT);
+        BotPhysicsEngine.beginGroundJump(state, bot, 1);
+        clearInvocations(map);
+        assertEquals(0, castBuff(ChiefBandit.CHAKRA, false));
+        verify(map, never()).broadcastMessage(eq(bot), any(Packet.class), eq(false));
+        assertFalse(GCMovement.isAttacking(bot));
+        tick();
+        assertTrue(bot.getPosition().y < 0);
+    }
+
+    @Test
+    void anAirborneGuardCrossingKeepsDarkSightWithoutAStandingCast() throws Exception {
+        MapleMap map = map(922010506);
+        floor(map, 1, -200, 0, 200);
+        createBot(map, new Point(0, 0), Job.THIEF);
+        inject(map, monster(9300013, 99131, new Point(0, 0)));
+        BotPhysicsEngine.beginGroundJump(state, bot, 1);
+        Skill hide = buffSkill(Rogue.DARK_SIGHT);
+        try (var skills = mockStatic(SkillFactory.class)) {
+            skills.when(() -> SkillFactory.getSkill(Rogue.DARK_SIGHT)).thenReturn(hide);
+            BotAuraState.updateGuardHide(bot);
+        }
+        assertTrue(BotAuraState.isMonsterImmune(bot));
+        assertFalse(GCMovement.isAttacking(bot));
+        assertTrue(state.inAir);
+    }
+
+    @Test
+    void receivingHasteDoesNotInterruptTheRecipientsWalk() throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.BANDIT);
+        GCMovement.move(bot, 600, 0);
+        tick();
+        int x = bot.getPosition().x;
+        Character caster = mock(Character.class);
+        when(caster.getMap()).thenReturn(map);
+        when(caster.getId()).thenReturn(999);
+        Skill haste = buffSkill(Bandit.HASTE);
+        try (var skills = mockStatic(SkillFactory.class)) {
+            skills.when(() -> SkillFactory.getSkill(Bandit.HASTE)).thenReturn(haste);
+            BotBuffEffects.givePartyBuff(caster, Bandit.HASTE, List.of(bot));
+        }
+        assertTrue(GCMovement.isAttacking(caster));
+        assertFalse(GCMovement.isAttacking(bot));
+        tick();
+        assertTrue(bot.getPosition().x > x);
+    }
+
+    private static Skill buffSkill(int skillId) {
+        var skill = new Skill(skillId);
+        var effect = mock(StatEffect.class);
+        when(effect.getDuration()).thenReturn(1_000);
+        skill.addLevelEffect(effect);
+        return skill;
+    }
+
+    private int castBuff(int skillId, boolean silent) {
+        Skill skill = buffSkill(skillId);
+        try (var skills = mockStatic(SkillFactory.class)) {
+            skills.when(() -> SkillFactory.getSkill(skillId)).thenReturn(skill);
+            return BotBuffEffects.castBuff(bot, skillId, silent);
+        }
     }
 
     @Test

@@ -145,11 +145,14 @@ class BotBuffRequestHandlerTest {
             effects.verifyNoMoreInteractions();
 
             effects.when(() -> BotBuffEffects.durationOf(skillId)).thenReturn(200_000);
-            BotBuffRequestHandler.tryAutoBuff(bot, party, now, isBot, active::get);
-            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 5_000, isBot, () -> true);
+            effects.when(() -> BotBuffEffects.givePartySupportBuff(eq(bot), eq(skillId), any(), any()))
+                    .thenReturn(false, true); // airborne on the first sweep, grounded on the second
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now, isBot, () -> true);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 5_000, isBot, active::get);
+            BotBuffRequestHandler.tryAutoBuff(bot, party, now + 10_000, isBot, () -> true);
             ArgumentCaptor<Predicate<Character>> canReceive = ArgumentCaptor.captor();
             effects.verify(() -> BotBuffEffects.givePartySupportBuff(
-                    eq(bot), eq(skillId), eq(List.of(first, second)), canReceive.capture()));
+                    eq(bot), eq(skillId), eq(List.of(first, second)), canReceive.capture()), times(2));
             assertTrue(canReceive.getValue().test(first));
             when(first.isChangingMaps()).thenReturn(true);
             assertFalse(canReceive.getValue().test(first));
@@ -194,9 +197,13 @@ class BotBuffRequestHandlerTest {
                 return null;
             });
             effects.when(() -> BotBuffEffects.durationOf(Assassin.HASTE, bot)).thenReturn(200_000);
+            effects.when(() -> BotBuffEffects.giveExtendedBuff(bot, Assassin.HASTE, List.of(player), 200_000))
+                    .thenReturn(false, true);
             BotBuffRequestHandler.tryHandle(player, "+++");
             delayed.get().run();
-            effects.verify(() -> BotBuffEffects.giveExtendedBuff(bot, Assassin.HASTE, List.of(player), 200_000));
+            delayed.get().run();
+            delayed.get().run();
+            effects.verify(() -> BotBuffEffects.giveExtendedBuff(bot, Assassin.HASTE, List.of(player), 200_000), times(2));
         } finally {
             BotBuffRequestHandler.clearBot(bot.getId());
         }

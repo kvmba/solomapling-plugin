@@ -9,6 +9,7 @@ import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
 import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Buccaneer;
+import org.gms.constants.skills.ChiefBandit;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.FPArchMage;
@@ -369,12 +370,31 @@ class BotCombatRulesTest {
     }
 
     @Test
+    void aRejectedBuffStaysDueWithoutReplayingItsSuccessfulNeighbours() {
+        placeBot(Job.CHIEFBANDIT, 80, 1);
+        try (var effects = mockStatic(BotBuffEffects.class);
+             var scheduler = mockStatic(MethodScheduler.class)) {
+            effects.when(() -> BotBuffEffects.castBuff(eq(bot), anyInt(), eq(false))).thenReturn(1_000);
+            effects.when(() -> BotBuffEffects.castBuff(bot, ChiefBandit.CHAKRA, false)).thenReturn(0, 1_000);
+            scheduler.when(() -> MethodScheduler.runAfterDelay(any(Runnable.class), anyLong())).thenAnswer(inv -> {
+                inv.<Runnable>getArgument(0).run();
+                return null;
+            });
+            assertTrue(BotBuffDriver.castDueBuffs(bot, false, false, () -> 100_000L) > 1);
+            assertEquals(1, BotBuffDriver.castDueBuffs(bot, false, false, () -> 101_000L));
+            assertEquals(0, BotBuffDriver.castDueBuffs(bot, false, false, () -> 102_000L));
+            effects.verify(() -> BotBuffEffects.castBuff(bot, ChiefBandit.CHAKRA, false), times(2));
+        }
+    }
+
+    @Test
     void battleshipRefreshesBeforeTheOtherBuffsAndSkipsStaleMapCasts() {
         placeBot(Job.CORSAIR, 120, 1);
         var clock = new AtomicLong(100_000);
         try (var skills = mockStatic(SkillFactory.class);
              var effects = mockStatic(BotBuffEffects.class);
              var scheduler = mockStatic(MethodScheduler.class)) {
+            effects.when(() -> BotBuffEffects.castBuff(eq(bot), anyInt(), eq(false))).thenReturn(200_000);
             effects.when(() -> BotBuffEffects.durationOf(anyInt(), eq(bot))).thenReturn(200_000);
             effects.when(() -> BotBuffEffects.durationOf(Corsair.BATTLE_SHIP, bot)).thenReturn(30_000);
             StatEffect ship = effect(100, 1, 1);

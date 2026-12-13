@@ -754,6 +754,15 @@ public final class GCMovement {
 
     /** Commit an active attack under the physics lock; passive contact retaliation bypasses this path. */
     public static boolean broadcastActiveAttack(Character bot, Packet packet, int durationMs) {
+        return broadcastAction(bot, packet, durationMs, false);
+    }
+
+    /** A standing cast must start on the ground, but is not an attack that breaks stealth. */
+    public static boolean broadcastStationaryCast(Character bot, Packet packet, int durationMs) {
+        return broadcastAction(bot, packet, durationMs, true);
+    }
+
+    private static boolean broadcastAction(Character bot, Packet packet, int durationMs, boolean stationaryCast) {
         if (bot == null) return false;
         BotMovementState st = stateOf(bot);
         ReentrantLock lock = st != null ? st.lock : MovementCommands.movementStateLock(bot);
@@ -761,18 +770,30 @@ public final class GCMovement {
         lock.lock();
         try {
             if (bot.isAwayFromWorld() || bot.getMap() == null) return false;
-            if (st != null ? st.tickStopped || st.climbing : CharacterStance.isClimbing(bot.getStance())) return false;
+            if (st != null) {
+                if (st.tickStopped || st.climbing) return false;
+                if (stationaryCast && (!isGrounded(st) || st.portalDropAtMs != 0L || st.lastMap != bot.getMap())) return false;
+            } else {
+                int stance = bot.getStance();
+                if (CharacterStance.isClimbing(stance) || stationaryCast && (CharacterStance.isJumping(stance)
+                        || CharacterStance.isSwimming(stance) || CharacterStance.isWalking(stance))) return false;
+            }
             long until = MovementClock.nowMs() + durationMs;
             if (st == null && !MovementCommands.tryStartAttack(bot, until)) return false;
             BotMount.cancelForAction(bot);
-            BotAuraState.cancelHidesForAction(bot);
+            if (!stationaryCast) BotAuraState.cancelHidesForAction(bot);
             if (st != null) {
                 st.attackMovementLockUntilMs = Math.max(st.attackMovementLockUntilMs, until);
                 clearCoarsePlan(st);
-                BotContactDamage.markAlerted(st);
+                if (stationaryCast) {
+                    // Mages can blink through an attack, but not through a stationary buff.
+                    st.teleportUseCooldownUntilMs = Math.max(st.teleportUseCooldownUntilMs, until);
+                } else {
+                    BotContactDamage.markAlerted(st);
+                }
                 if (isGrounded(st) && st.portalDropAtMs == 0L) {
                     BotPhysicsEngine.idleOnGround(st, bot);
-                    BotMovementManager.broadcastMovement(st); // stop frame must precede the attack
+                    BotMovementManager.broadcastMovement(st); // stop frame must precede the action
                 }
             }
             bot.getMap().broadcastMessage(bot, packet, false);
@@ -850,7 +871,8 @@ public final class GCMovement {
         if (st == null) return false;
         st.lock.lock();
         try {
-            return !st.tickStopped && GCMovementSkills.execTeleport(st, bot, targetX, targetY);
+            return !st.tickStopped && MovementClock.nowMs() >= st.teleportUseCooldownUntilMs
+                    && GCMovementSkills.execTeleport(st, bot, targetX, targetY);
         } finally {
             st.lock.unlock();
         }

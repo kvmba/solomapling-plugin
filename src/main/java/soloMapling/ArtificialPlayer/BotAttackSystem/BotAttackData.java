@@ -30,8 +30,10 @@ import org.gms.provider.DataProviderFactory;
 import org.gms.provider.DataTool;
 import org.gms.provider.wz.WZFiles;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /*
@@ -201,17 +203,68 @@ public final class BotAttackData {
         return override != null ? override : randomActionFor(weaponType);
     }
 
+    private static final int ACTION_PADDING_MS = 200;
+
     /** Hold for the transmitted body action's raw WZ frame duration plus 200 ms. */
     public static int animationDurationMs(int bodyActionId) {
-        return AnimationDurations.MS[bodyActionId] + 200;
+        return AnimationDurations.MS[bodyActionId] + ACTION_PADDING_MS;
+    }
+
+    /** Buff packets carry the skill id, not a body action byte. Effect frames are only particles. */
+    static int stationaryCastMs(int skillId) {
+        return AnimationDurations.CASTS_BY_JOB.computeIfAbsent(skillId / 10000, AnimationDurations::loadCasts)
+                .getOrDefault(skillId, 0);
     }
 
     private static final class AnimationDurations {
-        private static final int[] MS = load();
+        private record BodyAction(int ms, boolean stationary) {}
 
-        private static int[] load() {
+        private static final Map<String, BodyAction> BODY = loadBody();
+        private static final int[] MS = load();
+        private static final Map<Integer, Map<Integer, Integer>> CASTS_BY_JOB = new ConcurrentHashMap<>();
+
+        private static Map<String, BodyAction> loadBody() {
             Data body = DataProviderFactory.getDataProvider(WZFiles.CHARACTER).getData("00002000.img");
             if (body == null) throw new IllegalStateException("Missing Character.wz/00002000.img");
+            Map<String, BodyAction> actions = new HashMap<>();
+            for (Data action : body) {
+                int ms = 0;
+                boolean stationary = !movementPose(action.getName());
+                for (Data frame : action) {
+                    ms += Math.abs(DataTool.getInt("delay", frame, 100));
+                    // Aliases matter: alert2 uses alert frames, combatStep uses walk2.
+                    if (movementPose(DataTool.getString("action", frame, ""))) stationary = false;
+                }
+                actions.put(action.getName(), new BodyAction(ms, stationary));
+            }
+            return actions;
+        }
+
+        private static boolean movementPose(String name) {
+            return switch (name) {
+                case "walk1", "walk2", "jump", "fly", "ladder", "rope" -> true;
+                default -> false;
+            };
+        }
+
+        // Skill.getAction() omits boosters and does not expose the pose. Parse each job file once.
+        private static Map<Integer, Integer> loadCasts(int job) {
+            String file = (job < 10 ? "00" : job < 100 ? "0" : "") + job + ".img";
+            Data root = DataProviderFactory.getDataProvider(WZFiles.SKILL).getData(file);
+            if (root == null) return Map.of();
+            Map<Integer, Integer> holds = new HashMap<>();
+            for (Data skill : root.getChildByPath("skill")) {
+                String name = DataTool.getString("action/0", skill, null);
+                if (name == null) name = DataTool.getString("prepare/action", skill, null);
+                BodyAction action = BODY.get(name);
+                if (action != null && action.stationary()) {
+                    holds.put(Integer.parseInt(skill.getName()), action.ms() + ACTION_PADDING_MS);
+                }
+            }
+            return holds;
+        }
+
+        private static int[] load() {
             int[] durations = new int[160];
             for (int id = 0; id < durations.length; id++) {
                 String name = switch (id) {
@@ -271,11 +324,9 @@ public final class BotAttackData {
                     default -> null;
                 };
                 if (name == null) continue;
-                Data action = body.getChildByPath(name);
+                BodyAction action = BODY.get(name);
                 if (action == null) throw new IllegalStateException("Missing body action " + name);
-                for (Data frame : action) {
-                    durations[id] += Math.abs(DataTool.getInt("delay", frame, 100));
-                }
+                durations[id] = action.ms();
             }
             return durations;
         }

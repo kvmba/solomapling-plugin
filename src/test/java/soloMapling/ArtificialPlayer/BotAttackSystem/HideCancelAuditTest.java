@@ -40,7 +40,7 @@ class HideCancelAuditTest {
     /** Methods that broadcast a bot attack packet (the swing sites), keyed by the file holding them. */
     private static final List<SwingSite> SWING_SITES = List.of(
             // Active attacks cancel only after the movement layer accepts the swing.
-            new SwingSite("soloMapling/ArtificialPlayer/GCMoveSystem/GCMovement.java", "broadcastActiveAttack("),
+            new SwingSite("soloMapling/ArtificialPlayer/GCMoveSystem/GCMovement.java", "private static boolean broadcastAction("),
             new SwingSite("soloMapling/ArtificialPlayer/BotCommandsPack/BotAttack.java", "basicSwing"),
             new SwingSite("soloMapling/ArtificialPlayer/BotCommandsPack/BotAttack.java", "skillSwing"),
             new SwingSite("soloMapling/ArtificialPlayer/BotCommandsPack/BotAttack.java", "rangedSwing"),
