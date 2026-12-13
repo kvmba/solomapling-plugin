@@ -351,9 +351,9 @@ waves:
         wanderers: 6
         gacha: 2
         maps:
-          - {map: 230000000, count: 17}
+          - {map: 230000000, count: 27}
           - {map: 230000001, count: 10}
-          - {map: 230000002, count: 27}
+          - {map: 230000002, count: 17}
       # 神木村是 lv70-130 的顶级大陆，练级队列 119 个却只有 15 个驻点——玩家满级
       # 后回到城里会看到一座空城。容量 242，35 只占 14%，远未站满。
       - name: Leafre
@@ -384,8 +384,8 @@ waves:
         wanderers: 11
         gacha: 2
         maps:
-          - {map: 260000000, count: 15}
-          - {map: 260000200, count: 29}
+          - {map: 260000000, count: 29}
+          - {map: 260000200, count: 15}
           - {map: 260000303, count: 6}
       - name: Magatia
         level_lo: 30
@@ -502,7 +502,7 @@ waves:
         wanderers: 5
         gacha: 2
         maps:
-          - {map: 801000000, count: 10}
+          - {map: 801000000, count: 17}
       - name: Trend Zone
         level_lo: 30
         level_hi: 90
@@ -537,7 +537,7 @@ waves:
         wanderers: 4
         gacha: 1
         maps:
-          - {map: 801000300, count: 17}
+          - {map: 801000300, count: 10}
       - name: El Nath Chief Hall
         level_lo: 50
         level_hi: 85

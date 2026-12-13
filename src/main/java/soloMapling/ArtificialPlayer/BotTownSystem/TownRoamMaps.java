@@ -1,7 +1,19 @@
 package soloMapling.ArtificialPlayer.BotTownSystem;
 
-import java.util.Set;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
+import soloMapling.ArtificialPlayer.BotTravelSystem.BotScriptedWarp;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.random.RandomGenerator;
+
+// SocialBots share a town's residents across its mutually reachable streets and interiors.
+//
 // Maps that pass the town test (WZ `town=1`, no mobs, one portal hop from a real town) but are actually
 // vertical shafts a community bot must never make its destination: the whole map is one rope/ladder the
 // full height of the shaft, with the only floor at the bottom - so a bot that enters spends its life
@@ -21,7 +33,12 @@ import java.util.Set;
 // of which exactly these two were selectable; the rest sit in instance/maze sub-maps no town reaches.
 public final class TownRoamMaps {
 
-    private TownRoamMaps() {
+    private static final double ONE_WAY_STROLL_CHANCE = 0.35;
+    private final Map<Integer, Integer> residents;
+    private final Map<Integer, Street> streets = new ConcurrentHashMap<>();
+
+    TownRoamMaps(Map<Integer, Integer> residents) {
+        this.residents = residents;
     }
 
     // 222000001 童话村[井口]: a well whose only floor is 977px below the exit portal; the single rope
@@ -36,5 +53,86 @@ public final class TownRoamMaps {
     /** True when mapId is a shaft-shaped town map a roaming/stationed bot must not pick as a destination. */
     public static boolean isBanned(int mapId) {
         return BANNED.contains(mapId);
+    }
+
+    public record Stroll(int destination, int settleOn) {}
+
+    private static final class Street {
+        final int id;
+        final List<Street> exits = new ArrayList<>();
+        double flow;
+
+        Street(int id) {
+            this.id = id;
+        }
+    }
+
+    // Pick one town exit uniformly. A rejected proposal spends this outing at home; rerolling
+    // until one succeeds would send every bot on a dead-end street through its only exit.
+    public Stroll pickStroll(int home, RandomGenerator random) {
+        Street from = streets.get(home);
+        if (from == null) from = discover(home);
+        if (from.exits.isEmpty()) return null;
+        Street to = from.exits.get(random.nextInt(from.exits.size()));
+        if (from.flow > to.flow && random.nextDouble() * from.flow >= to.flow) return null;
+        return new Stroll(to.id, random.nextDouble() < ONE_WAY_STROLL_CHANCE ? to.id : home);
+    }
+
+    // Cache one connected town per population plan. Only reciprocal local links allow a resident
+    // to leave again; some (e.g. Leafre dock -> ticket hall) use a scripted portal on one side.
+    private synchronized Street discover(int home) {
+        Street known = streets.get(home);
+        if (known != null) return known;
+        Street start = new Street(home);
+        if (isBanned(home) || !MapMobIndex.isTown(home)) return start;
+        Map<Integer, Street> family = new HashMap<>();
+        List<Street> queue = new ArrayList<>();
+        family.put(home, start);
+        queue.add(start);
+        int total = 0;
+        for (int i = 0; i < queue.size(); i++) {
+            Street from = queue.get(i);
+            total += residents.getOrDefault(from.id, 0);
+            for (int id : localExits(from.id)) {
+                if (isBanned(id) || !MapMobIndex.isTown(id)) continue;
+                Street to = family.get(id);
+                if (to == null) {
+                    to = new Street(id);
+                    family.put(id, to);
+                    queue.add(to);
+                }
+                from.exits.add(to);
+            }
+        }
+        if (start.exits.isEmpty()) return start; // the world graph may not be ready yet
+
+        // Give an unseeded room the town-wide mean weight (including the empty rooms).
+        // E.g. 54 residents and one airport -> weights 54:27 -> 36 in town and 18 at the airport.
+        double roomWeight = total > 0 ? (double) total / family.size() : 1;
+        for (Street street : queue) {
+            int count = residents.getOrDefault(street.id, 0);
+            street.flow = (count > 0 ? count : roomWeight) / street.exits.size();
+        }
+        streets.putAll(family);
+        return start;
+    }
+
+    private static List<Integer> localExits(int mapId) {
+        List<Integer> exits = new ArrayList<>();
+        for (int dest : GCMovement.walkableNeighbors(mapId)) {
+            if (hasPortal(dest, mapId) || BotScriptedWarp.edge(dest, mapId) != null) exits.add(dest);
+        }
+        // A script may complete a walking route, not open a transit route (e.g. the dragon flight).
+        for (var script : BotScriptedWarp.from(mapId)) {
+            if (hasPortal(script.toMapId(), mapId)) exits.add(script.toMapId());
+        }
+        return exits;
+    }
+
+    private static boolean hasPortal(int mapId, int home) {
+        for (int exit : GCMovement.walkableNeighbors(mapId)) {
+            if (exit == home) return true;
+        }
+        return false;
     }
 }

@@ -45,32 +45,39 @@ public final class TownPresenceConfig {
         }
     }
 
-    private static volatile List<TownEntry> cached;
+    // Publish placement overrides and the matching stroll weights together on reload.
+    private record Plan(List<TownEntry> towns, Map<Integer, TownOverrides> overrides, TownRoamMaps roamMaps) {}
 
-    // mapId -> its curation overrides. Built lazily alongside `cached` because
-    // overridesFor() is called per bot relocation tick; without an index every
-    // call walked all towns x all maps (and re-read the pins sidecar on a miss).
-    private static volatile Map<Integer, TownOverrides> overridesByMap;
+    private static volatile Plan cached;
+    private static Map<Integer, Integer> earlierResidents = Map.of();
+
+    public static synchronized void setEarlierResidents(Map<Integer, Integer> counts) {
+        earlierResidents = Map.copyOf(counts);
+        cached = null;
+    }
 
     /** Drop cached towns so the next {@link #towns()} re-parses (called from population reload). */
     public static void invalidate() {
         cached = null;
-        overridesByMap = null;
     }
 
     // Parsed town entries (cached after first load). Returns an empty list on any parse/IO failure so a
     // bad edit degrades to "no town presence" rather than crashing world startup.
     public static List<TownEntry> towns() {
-        List<TownEntry> local = cached;
+        return plan().towns();
+    }
+
+    public static TownRoamMaps roamMaps() {
+        return plan().roamMaps();
+    }
+
+    private static Plan plan() {
+        Plan local = cached;
         if (local == null) {
             synchronized (TownPresenceConfig.class) {
                 local = cached;
                 if (local == null) {
-                    local = load();
-                    // Publish towns AND its overrides index under one lock so a
-                    // concurrent reader can never observe new towns with a stale
-                    // index (or vice versa).
-                    overridesByMap = buildOverridesIndex(local);
+                    local = index(load());
                     cached = local;
                 }
             }
@@ -83,8 +90,7 @@ public final class TownPresenceConfig {
         EnvironmentPopulationConfig.reload();
         synchronized (TownPresenceConfig.class) {
             List<TownEntry> fresh = loadFromRaw(EnvironmentPopulationConfig.rawTownsList());
-            overridesByMap = buildOverridesIndex(fresh);
-            cached = fresh;
+            cached = index(fresh);
             return fresh;
         }
     }
@@ -113,35 +119,16 @@ public final class TownPresenceConfig {
         return loadFromRaw(raw);
     }
 
-    private static Map<Integer, TownOverrides> buildOverridesIndex(List<TownEntry> towns) {
+    private static Plan index(List<TownEntry> towns) {
         Map<Integer, TownOverrides> byMap = new HashMap<>();
+        Map<Integer, Integer> residents = new HashMap<>(earlierResidents);
         for (TownEntry t : towns) {
             for (MapShare m : t.maps()) {
                 byMap.putIfAbsent(m.mapId(), m.overrides());
+                residents.merge(m.mapId(), m.count(), Integer::sum);
             }
         }
-        return Map.copyOf(byMap);
-    }
-
-    /**
-     * Index of the towns currently published in {@link #cached}, built on demand.
-     *
-     * <p>{@link #towns()} and {@link #reload()} both populate this under the same
-     * lock as the towns list, so this fallback only fires when the index is
-     * explicitly dropped (e.g. someone clears it) while {@code cached} survives.
-     */
-    private static Map<Integer, TownOverrides> overridesIndex() {
-        Map<Integer, TownOverrides> local = overridesByMap;
-        if (local == null) {
-            synchronized (TownPresenceConfig.class) {
-                local = overridesByMap;
-                if (local == null) {
-                    local = buildOverridesIndex(towns());
-                    overridesByMap = local;
-                }
-            }
-        }
-        return local;
+        return new Plan(towns, Map.copyOf(byMap), new TownRoamMaps(residents));
     }
 
     @SuppressWarnings("unchecked")
@@ -191,7 +178,7 @@ public final class TownPresenceConfig {
     // on any map still honor marked pins). Merges YAML ban/boost/pins with the sidecar's marked pins.
     // Hot path: called per bot relocation tick, so the town scan is an O(1) index lookup.
     public static TownOverrides overridesFor(int mapId) {
-        TownOverrides listed = overridesIndex().get(mapId);
+        TownOverrides listed = plan().overrides().get(mapId);
         if (listed != null) {
             return listed;
         }

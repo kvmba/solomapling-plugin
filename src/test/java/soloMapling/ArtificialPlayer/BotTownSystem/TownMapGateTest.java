@@ -1,15 +1,22 @@
 package soloMapling.ArtificialPlayer.BotTownSystem;
 
 import org.junit.jupiter.api.Test;
+import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mockStatic;
 
 /**
  * The ambient town bots (SocialBot's strolls, TownWandererBot's map family) gate their cross-map
@@ -27,8 +34,6 @@ class TownMapGateTest {
 
     private static final Path INDEX = Paths.get(
             "src/main/java/soloMapling/ArtificialPlayer/BotGrindSystem/MapMobIndex.java");
-    private static final Path SOCIAL = Paths.get(
-            "src/main/java/soloMapling/ArtificialPlayer/BotTypes/SocialBot.java");
     private static final Path WANDERER = Paths.get(
             "src/main/java/soloMapling/ArtificialPlayer/BotTypes/TownWandererBot.java");
 
@@ -47,12 +52,23 @@ class TownMapGateTest {
     }
 
     @Test
-    void socialBotStrollsUseIsTownNotTheAllSpawnsLevel() throws IOException {
-        String code = code(read(SOCIAL));
-        assertTrue(code.contains("MapMobIndex.isTown(neighbor)"),
-                "SocialBot.maybeStroll must gate its stroll destination on MapMobIndex.isTown");
-        assertFalse(code.contains("MapMobIndex.level(neighbor)"),
-                "SocialBot must not gate walks on the all-spawns level() that counts caged zoo animals");
+    void socialStrollsAdmitTheZooButNotAHuntableTownFlaggedField() {
+        int town = 230_000_000, zoo = 230_000_003, field = 251_010_000;
+        try (var movement = mockStatic(GCMovement.class); var mobs = mockStatic(MapMobIndex.class)) {
+            movement.when(() -> GCMovement.walkableNeighbors(town)).thenReturn(new int[]{field, zoo});
+            movement.when(() -> GCMovement.walkableNeighbors(field)).thenReturn(new int[]{town});
+            movement.when(() -> GCMovement.walkableNeighbors(zoo)).thenReturn(new int[]{town});
+            mobs.when(() -> MapMobIndex.isTown(anyInt())).thenCallRealMethod();
+            mobs.when(() -> MapMobIndex.info(town)).thenReturn(
+                    new MapMobIndex.MapMobInfo(-1, 0, -1, 0, true, List.of(), List.of(), 0));
+            mobs.when(() -> MapMobIndex.info(zoo)).thenReturn(
+                    new MapMobIndex.MapMobInfo(58, 3, -1, 0, true, List.of(), List.of(), 0));
+            mobs.when(() -> MapMobIndex.info(field)).thenReturn(
+                    new MapMobIndex.MapMobInfo(47, 3, 47, 3, true, List.of(), List.of(), 1));
+
+            var streets = new TownRoamMaps(Map.of(town, 27));
+            assertEquals(zoo, streets.pickStroll(town, () -> 0L).destination());
+        }
     }
 
     @Test

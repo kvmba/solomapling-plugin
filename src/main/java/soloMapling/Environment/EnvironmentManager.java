@@ -23,6 +23,7 @@ import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceConfig;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceSampler;
 import soloMapling.ArtificialPlayer.BotTypes.Blackjack.BlackjackDealerBot;
 import soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot;
+import soloMapling.ArtificialPlayer.BotTypes.SocialBot;
 import soloMapling.ArtificialPlayer.ConversationManager;
 import soloMapling.ArtificialPlayer.SocialHotPotatoManager;
 import soloMapling.Casino.CasinoChipConfig;
@@ -36,6 +37,7 @@ import org.gms.constants.id.NpcId;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -306,6 +308,14 @@ public class EnvironmentManager {
             }
             runWave(7, "Late arrivals", tasks);
         }
+
+        // Henesys seeds its own streets before town_presence. On !env loadenv, count existing
+        // residents at their original station, not in whichever shop they happen to be visiting.
+        var residents = new HashMap<Integer, Integer>();
+        for (BotSM bot : CharacterStorage.getAllBots().values()) {
+            if (bot instanceof SocialBot social) residents.merge(social.getSpawnMapId(), 1, Integer::sum);
+        }
+        TownPresenceConfig.setEarlierResidents(residents);
 
         // Training grinders: cohorts from YAML. Each cohort spawns at a hub map; bots discover nearby
         // level-appropriate field maps via TrainingMapFinder and fan out. Deep hubs (Ant Tunnel Park,

@@ -7,7 +7,6 @@ import soloMapling.ArtificialPlayer.ConversationManager;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotFlavorSystem.BotFlavor;
 import soloMapling.ArtificialPlayer.BotFlavorSystem.LevelUpCongrats;
-import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
 import soloMapling.ArtificialPlayer.LlmSystem.SocialChatSessionStore;
 import soloMapling.ArtificialPlayer.LlmSystem.SocialLlmConfig;
 import soloMapling.ArtificialPlayer.LlmSystem.SocialLlmService;
@@ -22,7 +21,6 @@ import soloMapling.ArtificialPlayer.SocialPersonaConfig;
 import soloMapling.ArtificialPlayer.BotTownSystem.BotPortalClearance;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceConfig;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceSampler;
-import soloMapling.ArtificialPlayer.BotTownSystem.TownRoamMaps;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownStation;
 import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -34,7 +32,6 @@ import org.gms.util.PacketCreator;
 import soloMapling.Environment.BotMessages;
 
 import java.awt.Point;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,6 +55,7 @@ public class SocialBot extends BotSM {
     // Written from Dispatcher/chain virtual threads, read on the tick — keep volatile.
     private volatile SocialBotState socialState = SocialBotState.IDLE_AMBIENT;
     private final SocialBotVariant variant;
+    private final int spawnMapId;
     private final Map<Integer, InteractionTracker> interactionTrackers = new ConcurrentHashMap<>();
 
     private static final long CONVERSATION_TIMEOUT_MS = 35_000;
@@ -123,9 +121,6 @@ public class SocialBot extends BotSM {
     // stroll short would also leave a wedged bot frozen for that long. A grace short enough to outlast
     // a nav-edge handover, plus "not moving", catches only the abandoned ones.
     private static final long RELOCATE_RECLAIM_GRACE_MS = 15_000;
-    // Chance a cross-map stroll becomes a one-way move: the bot settles on the new map instead of coming
-    // home, so a town's crowd slowly redistributes instead of every bot always returning to its street.
-    private static final double ONE_WAY_STROLL_CHANCE = 0.35;
 
     // Doorway clear: a bot that arrived through a portal stands at that map's entry pixel, and a stream of
     // arrivals piles up there as a clump of statues on the doorway. The moment a stationed bot finds itself
@@ -158,6 +153,7 @@ public class SocialBot extends BotSM {
 
     public SocialBot(Character character) {
         super(character);
+        spawnMapId = character.getMapId();
         dialoguePath = DIALOGUE_PATH;
         botType = "SocialBot";
         this.variant = random.nextDouble() < 0.30 ? SocialBotVariant.INTERACTIVE : SocialBotVariant.SINGLE_RESPONSE;
@@ -174,6 +170,10 @@ public class SocialBot extends BotSM {
 
     public SocialBotVariant getVariant() {
         return variant;
+    }
+
+    public int getSpawnMapId() {
+        return spawnMapId;
     }
 
     @Override
@@ -304,7 +304,7 @@ public class SocialBot extends BotSM {
         nextChairActionMs = now + (long) (random.nextDouble() * IDLE_CHAIR_COOLDOWN_MAX_MS);
         nextRelocateAtMs = now + RELOCATE_MIN_MS + (long) (random.nextDouble() * (RELOCATE_MAX_MS - RELOCATE_MIN_MS));
         // Same desync for the first stroll, so a freshly-spawned cohort doesn't all walk out at once.
-        nextStrollAtMs = now + STROLL_MIN_MS + (long) (random.nextDouble() * (STROLL_MAX_MS - STROLL_MIN_MS));
+        nextStrollAtMs = now + strollCooldownMs();
         townClaimed = true;
     }
 
@@ -484,38 +484,24 @@ public class SocialBot extends BotSM {
         if (now < nextStrollAtMs) {
             return;
         }
-        List<Integer> options = new ArrayList<>();
-        for (int neighbor : GCMovement.walkableNeighbors(chr.getMapId())) {
-            // Town maps only (see MapMobIndex.isTown: a WZ town, or a mobless connector - so the Aquarium
-            // zoo, a town that happens to list non-combat display animals, is strollable); a shaft-shaped
-            // town map (a full-height rope/ladder with the only floor at the bottom) is somewhere a
-            // stationed bot would read as stuck (see TownRoamMaps). Empty until the world graph exists
-            // (never forces its build).
-            if (MapMobIndex.isTown(neighbor) && !TownRoamMaps.isBanned(neighbor)) {
-                options.add(neighbor);
-            }
-        }
-        if (options.isEmpty()) {
-            nextStrollAtMs = now + STROLL_MIN_MS; // nowhere to go (or graph not built yet) - try later
+        int home = chr.getMapId();
+        var stroll = TownPresenceConfig.roamMaps().pickStroll(home, random);
+        if (stroll == null) {
+            nextStrollAtMs = now + strollDwellMs() + strollCooldownMs();
             return;
         }
-        int dest = options.get(random.nextInt(options.size()));
-        int home = chr.getMapId();
-        // Most outings come home; sometimes the bot just stays where it wandered to and settles there, so
-        // a town's crowd slowly redistributes across its maps instead of everyone always returning.
-        int settleOn = random.nextDouble() < ONE_WAY_STROLL_CHANCE ? dest : home;
         strolling = true;
         strollHomeMapId = home;
         if (chr.getChair() > 0) {
             botCancelChair(chr); // can't walk out of a chair
         }
         TownStation.releaseSpot(chr); // free the ledge for the duration, don't hold it from another town
-        GCMovement.travel(chr, dest, ok -> {
+        GCMovement.travel(chr, stroll.destination(), ok -> {
             if (!Boolean.TRUE.equals(ok)) {
                 strollHome(chr, home);
                 return;
             }
-            MethodScheduler.runAfterDelay(() -> strollHome(chr, settleOn), strollDwellMs());
+            MethodScheduler.runAfterDelay(() -> strollHome(chr, stroll.settleOn()), strollDwellMs());
         });
     }
 
@@ -536,9 +522,12 @@ public class SocialBot extends BotSM {
             // bots walk with the old engine; unlike TrainingBot they do not stay under GC control
             // between trips.
             settleAfterMove(chr);
-            nextStrollAtMs = System.currentTimeMillis() + STROLL_MIN_MS
-                    + (long) (random.nextDouble() * (STROLL_MAX_MS - STROLL_MIN_MS));
+            nextStrollAtMs = System.currentTimeMillis() + strollCooldownMs();
         });
+    }
+
+    private long strollCooldownMs() {
+        return random.nextLong(STROLL_MIN_MS, STROLL_MAX_MS);
     }
 
     private long strollDwellMs() {
