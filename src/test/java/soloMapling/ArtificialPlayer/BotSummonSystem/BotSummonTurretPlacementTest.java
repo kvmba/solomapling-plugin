@@ -92,6 +92,26 @@ class BotSummonTurretPlacementTest {
     }
 
     @Test
+    void turretPrefersTheOwnersWoundedTargetOverANearerMob() throws Exception {
+        BotSummonSpawnIfAbsentTest.stubHost();
+        Character bot = mock(Character.class);
+        MapleMap map = mock(MapleMap.class);
+        Monster near = mock(Monster.class);
+        Monster wounded = mock(Monster.class);
+        when(near.isAlive()).thenReturn(true);
+        when(near.getPosition()).thenReturn(new Point(10, 0));
+        when(wounded.isAlive()).thenReturn(true);
+        when(wounded.getPosition()).thenReturn(new Point(80, 0));
+        when(wounded.getMaxHp()).thenReturn(100);
+        when(wounded.getHp()).thenReturn(10);
+        when(wounded.isAttackedBy(bot)).thenReturn(true);
+        Point owner = new Point();
+        when(map.getMapObjectsInRange(eq(owner), anyDouble(), eq(List.of(MapObjectType.MONSTER))))
+                .thenReturn(List.of(near, wounded));
+        assertEquals(wounded.getPosition(), BotSummonFollower.turretAnchor(bot, owner, map, BotSummonConfig.defaults()));
+    }
+
+    @Test
     void placementDefaultsOnAndRadiusIsALocalSearch() throws Exception {
         // Defaults: placement at mobs ON, the search a LOCAL window around the bot (wider than
         // the turret's own attack range but still a neighbourhood, not the whole map).

@@ -231,7 +231,7 @@ public final class BotMesoBomb {
      * own settled bags inside the skill's WZ box reach the threshold, fire the bomb. Returns null
      * when nothing is worth blowing up (the caller swings normally).
      */
-    public static Blast tryDetonate(Character bot, boolean facingLeft) {
+    public static Blast tryDetonate(Character bot, boolean facingLeft, Monster focus) {
         if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot) || !bot.getJob().isA(Job.CHIEFBANDIT)
                 || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(ChiefBandit.MESO_EXPLOSION)) {
             return null;
@@ -267,16 +267,14 @@ public final class BotMesoBomb {
         if (bags.size() < MIN_BAGS_TO_DETONATE) {
             return null;
         }
-        List<Monster> mobs = mobsInBox(bot, box, effect.getMobCount());
-        if (mobs.isEmpty()) {
-            return null; // nothing in the blast - let the regular swing handle targeting
-        }
-
-        // Deal every bag to a mob, nearest-mob round-robin; the packet renders one damage line
-        // per bag on its mob (the WZ attackCount caps the fuses, mobCount the targets).
+        // Each bag hits one mob. Only targets that receive a bag can replace the planned swing.
         int bagCap = Math.max(1, effect.getAttackCount());
         if (bags.size() > bagCap) {
             bags = bags.subList(0, bagCap);
+        }
+        List<Monster> mobs = mobsInBox(bot, box, Math.min(effect.getMobCount(), bags.size()));
+        if (!BotAttackDriver.canReplaceSwing(bot, focus, mobs)) {
+            return null;
         }
         // Meso Explosion stores its WZ per-bag damage percentage in x, not damage.
         int perBag = BotDamageModel.rollLine(bot.getJob().getJobTier(), bot.getLevel(), effect.getX());
@@ -349,7 +347,7 @@ public final class BotMesoBomb {
         return bags;
     }
 
-    /** Alive mobs whose centre sits in the blast box, nearest first, capped at the WZ mobCount. */
+    /** Alive mobs whose centre sits in the blast box, capped at the WZ mobCount. */
     private static List<Monster> mobsInBox(Character bot, Rectangle box, int mobCount) {
         MapleMap map = bot.getMap();
         Point pos = bot.getPosition();
@@ -364,7 +362,7 @@ public final class BotMesoBomb {
                 mobs.add(m);
             }
         }
-        mobs.sort((a, b) -> Double.compare(pos.distanceSq(a.getPosition()), pos.distanceSq(b.getPosition())));
+        BotAttackDriver.orderTargets(bot, pos, mobs);
         return mobs.size() <= mobCount ? mobs : mobs.subList(0, mobCount);
     }
 

@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.client.status.MonsterStatus;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapleMap;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotSpotClaims;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
@@ -593,28 +594,28 @@ public final class SpotFinder {
     // them). The mover paths across ledges (walk / arced jump / rope / blink) to reach it. Cross-ledge is the
     // whole point here, so there is no onDifferentLedge filter.
     public static Monster nearestHostileCrossLedge(MapleMap map, Point from, int rangeX, int rangeY) {
-        return nearestHostileCrossLedge(map, from, rangeX, rangeY, null, rangeY);
+        return nearestCrossLedge(map, from, rangeX, rangeY, null, rangeY, SpotFinder::isHostile, null);
     }
 
     // As above, plus the roam "Phase-3-lite" vertical unlock: a mob beyond rangeY (up to stackRangeY) is
     // still admitted when it stands on a ledge in the SAME detected stack as the bot — a validated
     // blink/hop pair — so slime-tree / subway verticality works without re-opening open-descent plunges
     // (no stack adjacency -> the tight rangeY still gates). p null = plain horizontal-first behavior.
-    public static Monster nearestHostileCrossLedge(MapleMap map, Point from, int rangeX, int rangeY,
-                                                   MapGrindProfile p, int stackRangeY) {
-        return nearestCrossLedge(map, from, rangeX, rangeY, p, stackRangeY, SpotFinder::isHostile);
+    public static Monster bestRoamHostile(Character bot, Point from, int rangeX, int rangeY, MapGrindProfile p, int stackRangeY) {
+        return nearestCrossLedge(bot.getMap(), from, rangeX, rangeY, p, stackRangeY, SpotFinder::isHostile, bot);
     }
 
     static Monster nearestThreat(MapleMap map, Point from, int rangeX, int rangeY) {
-        return nearestCrossLedge(map, from, rangeX, rangeY, null, rangeY, SpotFinder::isLiveThreat);
+        return nearestCrossLedge(map, from, rangeX, rangeY, null, rangeY, SpotFinder::isLiveThreat, null);
     }
 
     private static Monster nearestCrossLedge(MapleMap map, Point from, int rangeX, int rangeY,
-                                             MapGrindProfile p, int stackRangeY, Predicate<Monster> accept) {
+                                             MapGrindProfile p, int stackRangeY, Predicate<Monster> accept, Character bot) {
         if (map == null || from == null) {
             return null;
         }
         Monster best = null;
+        int bestHp = Integer.MAX_VALUE;
         double bestSq = Double.MAX_VALUE;
         for (Monster m : map.getAllMonsters()) {
             if (!accept.test(m)) {
@@ -628,8 +629,10 @@ public final class SpotFinder {
             if (ady > rangeY && !(ady <= stackRangeY && sameStack(p, map, from, mp))) {
                 continue;
             }
+            int hp = bot == null ? Integer.MAX_VALUE : BotAttackDriver.finishingHp(bot, m);
             double dsq = from.distanceSq(mp);
-            if (dsq < bestSq) {
+            if (hp < bestHp || (hp == bestHp && dsq < bestSq)) {
+                bestHp = hp;
                 bestSq = dsq;
                 best = m;
             }
@@ -675,9 +678,9 @@ public final class SpotFinder {
     // acquisition. members = the stack's spots; preferred non-null restricts the hunt to the bot's
     // assigned ledge (pass null to hunt the whole stack). A mob counts as "on" a member ledge via the
     // same onDifferentLedge authority the camp gate uses, so stacked bots never chase off-tether mobs.
-    public static Monster bestStackHostile(MapleMap map, List<Spot> members, Spot preferred,
-                                           int x0, int x1, int yTop, int yBottom,
-                                           Point from, int clusterRadius) {
+    public static Monster bestStackHostile(Character bot, List<Spot> members, Spot preferred,
+                                           int x0, int x1, int yTop, int yBottom, Point from, int clusterRadius) {
+        MapleMap map = bot.getMap();
         if (map == null || members == null || members.isEmpty() || from == null) {
             return null;
         }
@@ -744,7 +747,7 @@ public final class SpotFinder {
                 }
             }
         }
-        return bestClustered(band, from, clusterRadius);
+        return bestClustered(bot, band, from, clusterRadius);
     }
 
     /*
@@ -763,17 +766,11 @@ public final class SpotFinder {
         return anchorRegion < 0 || mobRegion < 0 || anchorRegion == mobRegion;
     }
 
-    // Cluster-biased target pick on the anchor's OWN ledge, within the [x0,x1] band and the coarse
-    // radius-tall Y box: favours the mob sitting in the DENSEST local pack (most same-band neighbours
-    // within clusterRadius), tie-broken by distance from `from` (the BOT's position, not the anchor —
-    // anchor-relative picks made every sharer converge on the identical mob). The same-ledge gate is what
-    // keeps a planted bot from acquiring a mob on a stacked platform and roping across to it; the Y box is
-    // a coarse pre-filter and the sole vertical bound when the nav graph isn't baked.
-    // Keeps a grinder from locking onto a lone straggler while a pack sits nearby, and feeds the AoE
-    // reposition (the cluster it targets is the cluster it centres the swing on). clusterRadius <= 0
-    // degrades to plain nearest.
-    public static Monster bestClusterHostileInBand(MapleMap map, Point anchor, int radius,
+    // The ledge and band gates apply even to wounded targets. The Y box is the sole vertical
+    // bound before the navigation graph is baked.
+    public static Monster bestClusterHostileInBand(Character bot, Point anchor, int radius,
                                                    int x0, int x1, Point from, int clusterRadius) {
+        MapleMap map = bot.getMap();
         if (map == null || anchor == null) {
             return null;
         }
@@ -792,17 +789,19 @@ public final class SpotFinder {
             }
             band.add(m);
         }
-        return bestClustered(band, ref, clusterRadius);
+        return bestClustered(bot, band, ref, clusterRadius);
     }
 
-    // Shared cluster scorer: the band member with the most same-band neighbours within clusterRadius,
-    // tie-broken by distance from `ref`. clusterRadius <= 0 degrades to plain nearest.
-    private static Monster bestClustered(List<Monster> band, Point ref, int clusterRadius) {
+    // Finish our own wounded mobs first, then prefer dense packs and proximity to the bot.
+    private static Monster bestClustered(Character bot, List<Monster> band, Point ref, int clusterRadius) {
         Monster best = null;
+        int bestHp = Integer.MAX_VALUE;
         int bestScore = Integer.MIN_VALUE;
         double bestSq = Double.MAX_VALUE;
         long crSq = (long) clusterRadius * clusterRadius;
         for (Monster m : band) {
+            int hp = BotAttackDriver.finishingHp(bot, m);
+            if (hp > bestHp) continue;
             Point mp = m.getPosition();
             int score = 0;
             if (clusterRadius > 0) {
@@ -813,7 +812,8 @@ public final class SpotFinder {
                 }
             }
             double dsq = ref.distanceSq(mp);
-            if (score > bestScore || (score == bestScore && dsq < bestSq)) {
+            if (hp < bestHp || score > bestScore || (score == bestScore && dsq < bestSq)) {
+                bestHp = hp;
                 bestScore = score;
                 bestSq = dsq;
                 best = m;

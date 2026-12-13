@@ -38,6 +38,8 @@ import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -411,27 +413,28 @@ public final class BotAttackDriver {
         // regular swing below runs as if this call never happened. A prepared Assassinate keeps its
         // swing instead of breaking Dark Sight by detonating money bags.
         if (choice == Choice.AUTO && profile != BotAttackConfig.ASSASSINATE) {
-            BotMesoBomb.Blast blast = BotMesoBomb.tryDetonate(bot, facingLeft);
+            Monster focus = targets.getFirst();
+            BotMesoBomb.Blast blast = BotMesoBomb.tryDetonate(bot, facingLeft, focus);
             if (blast != null) {
-                return AttackResult.hit(targets.get(0).getName(), blast.totalDamage(), blast.killed());
+                return AttackResult.hit(focus.getName(), blast.totalDamage(), blast.killed());
             }
             // The Hermit's coin throw: money in the wallet and a mob inside the skill's WZ box
             // turns this swing into Shadow Meso (host-ranged mirrored, projectile 0). AUTO only -
             // forced GM choices keep probing the regular slots.
-            BotMesoBomb.Blast coins = BotShadowMeso.tryThrow(bot, weapon, facingLeft);
+            BotMesoBomb.Blast coins = BotShadowMeso.tryThrow(bot, weapon, facingLeft, focus);
             if (coins != null) {
-                return AttackResult.hit(targets.get(0).getName(), coins.totalDamage(), coins.killed());
+                return AttackResult.hit(focus.getName(), coins.totalDamage(), coins.killed());
             }
             // The learned mists: a bot that spent SP on the cloud/web casts it on this beat -
             // the host's own Mist pipeline (poison scheduler) / the web's monster status. AUTO
             // only; forced GM choices keep probing the regular slots.
-            BotMesoBomb.Blast mist = BotGroundMists.tryCast(bot, facingLeft);
+            BotMesoBomb.Blast mist = BotGroundMists.tryCast(bot, facingLeft, focus);
             if (mist != null) {
-                return AttackResult.hit(targets.get(0).getName(), mist.totalDamage(), mist.killed());
+                return AttackResult.hit(focus.getName(), mist.totalDamage(), mist.killed());
             }
-            BotMesoBomb.Blast web = BotShadowWeb.tryCast(bot, facingLeft);
+            BotMesoBomb.Blast web = BotShadowWeb.tryCast(bot, facingLeft, focus);
             if (web != null) {
-                return AttackResult.hit(targets.get(0).getName(), web.totalDamage(), web.killed());
+                return AttackResult.hit(focus.getName(), web.totalDamage(), web.killed());
             }
         }
 
@@ -646,10 +649,19 @@ public final class BotAttackDriver {
                         packFacingLeft = !packFacingLeft;
                         packTargets = mobsInReach(bot, botPos, candidates, pack, weapon, packFacingLeft);
                     }
-                    if (packTargets.size() >= 2 && (pack == ultimate
+                    if (packTargets.size() < 2) continue;
+                    packTargets = cap(packTargets, limit);
+                    // Hammer leaves normal mobs at 1 HP. It cannot finish one even inside its box.
+                    boolean cannotFinish = packSkill == Paladin.HEAVENS_HAMMER && !nearest.isBoss() && nearest.getHp() == 1;
+                    if (cannotFinish || !canReplaceSwing(bot, nearest, packTargets)) {
+                        boolean facing = targetOnLeft != attacksBehind(primary.skillFor(weapon));
+                        if (inReach(bot, botPos, reachBox(botPos, primary, weapon, bot.getLevel(), facing),
+                                primary, nearest)) continue;
+                    }
+                    if (pack == ultimate
                             || worthwhilePack(bot, botPos, candidates, nearest, primary, pack, weapon,
-                                    Math.min(packTargets.size(), limit), targetOnLeft))) {
-                        return new AttackSelection(pack, cap(packTargets, limit), packFacingLeft, pack == ultimate);
+                                    packTargets.size(), targetOnLeft)) {
+                        return new AttackSelection(pack, packTargets, packFacingLeft, pack == ultimate);
                     }
                 }
                 if (weapon == WeaponType.KNUCKLE && primary.skillFor(weapon) == Buccaneer.BARRAGE
@@ -766,7 +778,45 @@ public final class BotAttackDriver {
         return out;
     }
 
-    /* Alive mobs inside the attack's reach box, nearest first. */
+    /** Only this bot's unfinished hits take priority. A fully healed mob can still have a damage record. */
+    public static int finishingHp(Character bot, Monster mob) {
+        int hp = mob.getHp();
+        if (hp <= 0 || hp >= mob.getMaxHp()) return Integer.MAX_VALUE;
+        // The host writes the monster's non-concurrent damage ledger under this lock.
+        mob.lockMonster();
+        try {
+            return mob.isAttackedBy(bot) ? hp : Integer.MAX_VALUE;
+        } finally {
+            mob.unlockMonster();
+        }
+    }
+
+    /** A special cast with a different hit box must not abandon a reachable finisher. */
+    static boolean canReplaceSwing(Character bot, Monster focus, List<Monster> targets) {
+        return !targets.isEmpty() && (targets.contains(focus) || finishingHp(bot, focus) == Integer.MAX_VALUE);
+    }
+
+    /** Rank before applying the skill cap, leaving spare hits for nearby fresh mobs. */
+    public static void orderTargets(Character bot, Point from, List<Monster> mobs) {
+        int size = mobs.size();
+        if (size < 2) return;
+        // Partition once so sorting never locks a monster or looks up the attacker in a comparator.
+        int wounded = 0;
+        for (int i = 0; i < size; i++) {
+            if (finishingHp(bot, mobs.get(i)) != Integer.MAX_VALUE) {
+                if (i != wounded) Collections.swap(mobs, i, wounded);
+                wounded++;
+            }
+        }
+        Comparator<Monster> nearest = Comparator.comparingDouble(m -> from.distanceSq(m.getPosition()));
+        if (wounded > 1) {
+            mobs.subList(0, wounded).sort(Comparator.comparingInt(Monster::getHp).thenComparing(nearest));
+        }
+        if (wounded == 0) mobs.sort(nearest);
+        else if (size - wounded > 1) mobs.subList(wounded, size).sort(nearest);
+    }
+
+    /* Alive mobs inside the attack's reach box, in hit order. */
     private static List<Monster> mobsInReach(Character bot, Point botPos, List<MapObject> candidates,
                                              BotAttackProfile profile, WeaponType weapon, boolean facingLeft) {
         List<Monster> found = new ArrayList<>();
@@ -777,7 +827,7 @@ public final class BotAttackDriver {
                 found.add(m);
             }
         }
-        found.sort((a, b) -> Double.compare(botPos.distanceSq(a.getPosition()), botPos.distanceSq(b.getPosition())));
+        orderTargets(bot, botPos, found);
         return found;
     }
 
@@ -902,11 +952,12 @@ public final class BotAttackDriver {
         }
     }
 
-    /* The closest live mob within the seek radius (any direction), or null. */
+    /* Aim at a finishable target in reach before considering distance or a fallback outside reach. */
     private static Monster nearestMob(Character bot, Point botPos, List<MapObject> candidates,
                                       BotAttackProfile profile, WeaponType weapon) {
         Monster nearest = null;
         Monster nearestInReach = null;
+        int bestHp = Integer.MAX_VALUE;
         double bestSq = Double.MAX_VALUE;
         double bestReachSq = Double.MAX_VALUE;
         boolean rearAttack = attacksBehind(profile.skillFor(weapon));
@@ -926,7 +977,10 @@ public final class BotAttackDriver {
             }
             double dsq = botPos.distanceSq(mobPos);
             boolean facingLeft = (mobPos.x < botPos.x) != rearAttack;
-            if (dsq < bestReachSq && inReach(bot, botPos, facingLeft ? leftBox : rightBox, profile, m)) {
+            int hp = finishingHp(bot, m);
+            if ((hp < bestHp || (hp == bestHp && dsq < bestReachSq))
+                    && inReach(bot, botPos, facingLeft ? leftBox : rightBox, profile, m)) {
+                bestHp = hp;
                 bestReachSq = dsq;
                 nearestInReach = m;
             }

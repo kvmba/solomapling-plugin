@@ -16,6 +16,7 @@ import org.gms.server.maps.Summon;
 import org.gms.util.PacketCreator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotDamageModel;
 import soloMapling.ArtificialPlayer.BotHelpers;
@@ -24,7 +25,6 @@ import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
 import java.awt.Point;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -853,7 +853,7 @@ public final class BotSummonFollower {
     }
 
     /**
-     * Up to {@code limit} targetable mobs within {@code range} px of the summon, nearest first.
+     * Up to {@code limit} targetable mobs within {@code range} px, sharing the owner's hit priority.
      * {@code limit} may be {@code Integer.MAX_VALUE} to mean "all of them" (the relocate probe's
      * count).
      */
@@ -869,10 +869,10 @@ public final class BotSummonFollower {
                 inRange.add(m);
             }
         }
-        inRange.sort(Comparator.comparingDouble(m -> from.distanceSq(m.getPosition())));
         if (limit == Integer.MAX_VALUE) {
             return inRange;
         }
+        BotAttackDriver.orderTargets(bot, from, inRange);
         return inRange.size() <= limit ? inRange : inRange.subList(0, limit);
     }
 }

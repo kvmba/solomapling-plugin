@@ -60,7 +60,7 @@ public final class BotGroundMists {
      * mage's next AUTO swing into the green cloud. Returns null when nothing was cast (the
      * caller swings normally) - the same contract as BotMesoBomb.tryDetonate.
      */
-    public static BotMesoBomb.Blast tryCast(Character bot, boolean facingLeft) {
+    public static BotMesoBomb.Blast tryCast(Character bot, boolean facingLeft, Monster focus) {
         if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot) || bot.getJob() == null
                 || !bot.getJob().isA(Job.FP_MAGE)
                 || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(FPMage.POISON_MIST)) {
@@ -92,8 +92,8 @@ public final class BotGroundMists {
                 ? effect.calculateBoundingBox(pos, facingLeft)
                 : new Rectangle(pos.x - 110, pos.y - 82, 220, 165);
         List<Monster> targets = mobsInBox(bot, box);
-        if (targets.isEmpty()) {
-            return null; // nothing to poison - let the regular swing handle targeting
+        if (!BotAttackDriver.canReplaceSwing(bot, focus, targets)) {
+            return null;
         }
 
         // The host's mist cast is a magic strike first; the cloud supplies the later poison ticks.

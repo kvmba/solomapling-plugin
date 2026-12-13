@@ -508,7 +508,7 @@ public final class GrindBrain {
     Point travelApproachPoint(Character chr, Spot s) {
         Point anchor = s.anchor();
         if (BotAttackDriver.nextAttackEpochMs(chr.getId()) <= now()) {
-            Monster m = SpotFinder.bestClusterHostileInBand(chr.getMap(), anchor, s.radius(),
+            Monster m = SpotFinder.bestClusterHostileInBand(chr, anchor, s.radius(),
                     anchor.x - s.radius(), anchor.x + s.radius(), chr.getPosition(), TRAVEL_CLUSTER_RADIUS_PX);
             if (m != null) {
                 Point mp = m.getPosition();

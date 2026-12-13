@@ -579,12 +579,12 @@ class LpqReviewRegressionTest {
         when(bot.getJob()).thenReturn(Job.FIGHTER);
         BotFinalAttack.maybeTrigger(bot, Fighter.FINAL_ATTACK_SWORD, 5, 0, mob);
         when(bot.getJob()).thenReturn(Job.CHIEFBANDIT);
-        assertNull(BotMesoBomb.tryDetonate(bot, false));
+        assertNull(BotMesoBomb.tryDetonate(bot, false, mob));
         when(bot.getJob()).thenReturn(Job.HERMIT);
-        assertNull(BotShadowMeso.tryThrow(bot, WeaponType.CLAW, false));
-        assertNull(BotShadowWeb.tryCast(bot, false));
+        assertNull(BotShadowMeso.tryThrow(bot, WeaponType.CLAW, false, mob));
+        assertNull(BotShadowWeb.tryCast(bot, false, mob));
         when(bot.getJob()).thenReturn(Job.FP_MAGE);
-        assertNull(BotGroundMists.tryCast(bot, false));
+        assertNull(BotGroundMists.tryCast(bot, false, mob));
         assertFalse(GCMovement.broadcastActiveAttack(bot, mock(Packet.class), 800));
 
         verify(map, never()).broadcastMessage(eq(bot), any(Packet.class), eq(false));

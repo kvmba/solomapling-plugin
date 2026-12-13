@@ -61,7 +61,7 @@ public final class BotShadowMeso {
      * next AUTO swing into a coin throw. Returns null when nothing was thrown (the caller
      * swings normally) - the same contract as BotMesoBomb.tryDetonate.
      */
-    public static BotMesoBomb.Blast tryThrow(Character bot, WeaponType weapon, boolean facingLeft) {
+    public static BotMesoBomb.Blast tryThrow(Character bot, WeaponType weapon, boolean facingLeft, Monster focus) {
         if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot) || bot.getJob() == null
                 || !bot.getJob().isA(Job.HERMIT)
                 || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Hermit.SHADOW_MESO)) {
@@ -111,12 +111,12 @@ public final class BotShadowMeso {
                 mobs.add(m);
             }
         }
-        mobs.sort((a, b) -> Double.compare(pos.distanceSq(a.getPosition()), pos.distanceSq(b.getPosition())));
+        BotAttackDriver.orderTargets(bot, pos, mobs);
         // The host's own StatEffect parse: no mobCount node in the WZ row -> default 1. One
-        // mob, one line - a real throw prices a single hit on the nearest target.
+        // mob, one line - a real throw prices a single hit on the first target.
         int mobCount = effect.getMobCount();
         List<Monster> targets = mobs.size() <= mobCount ? mobs : mobs.subList(0, mobCount);
-        if (targets.isEmpty()) {
+        if (!BotAttackDriver.canReplaceSwing(bot, focus, targets)) {
             return null; // nothing in reach - let the regular swing handle targeting
         }
         // The host's charge rules: moneyCon with a small random top-up, clamped at the

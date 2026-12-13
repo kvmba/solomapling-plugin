@@ -12,6 +12,7 @@ import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.FPArchMage;
+import org.gms.constants.skills.FPMage;
 import org.gms.constants.skills.Fighter;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Hero;
@@ -47,6 +48,7 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MobHitboxIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.RestSpotFinder;
+import soloMapling.ArtificialPlayer.BotGrindSystem.Spot;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -134,6 +136,114 @@ class BotCombatRulesTest {
             assertTrue(BotAttackDriver.canReach(bot, witch));
             assertTrue(BotAttackDriver.forceSingle(bot).hit());
         }
+    }
+
+    @Test
+    void paladinTurnsBackToFinishItsOneHpTargetInsteadOfHammeringAgain() {
+        Monster fresh = placeBot(Job.PALADIN, 160, 3);
+        Monster survivor = (Monster) map.getMapObject(3);
+        when(survivor.getPosition()).thenReturn(new Point(-70, 0));
+        woundedByBot(survivor, 1);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            StatEffect hammer = effect(100, 1, 15);
+            when(hammer.getAttackBox(any(), anyBoolean())).thenReturn(new Rectangle(-300, -100, 600, 200));
+            skill(skills, Paladin.HEAVENS_HAMMER, 30, hammer);
+            assertFalse(BotAttackDriver.canReach(bot, fresh));
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot),
+                    argThat(hits -> hits.size() == 1 && hits.containsKey(survivor)),
+                    eq(Paladin.BLAST), anyInt(), anyInt(), anyInt(), anyInt(), anyShort(), any()));
+        }
+    }
+
+    @Test
+    void areaCapKeepsOwnWoundsAndFillsSpareHitsByDistance() {
+        Monster fresh = placeBot(Job.WARRIOR, 29, 4);
+        Monster someoneElses = (Monster) map.getMapObject(2);
+        Monster wounded = (Monster) map.getMapObject(3);
+        Monster weakest = (Monster) map.getMapObject(4);
+        when(someoneElses.getMaxHp()).thenReturn(100);
+        when(someoneElses.getHp()).thenReturn(1);
+        woundedByBot(wounded, 60);
+        woundedByBot(weakest, 5);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, Warrior.SLASH_BLAST, 20, effect(130, 1, 3));
+            assertFalse(BotAttackDriver.canReach(bot, someoneElses));
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot),
+                    argThat(hits -> List.copyOf(hits.keySet()).equals(List.of(weakest, wounded, fresh))),
+                    eq(Warrior.SLASH_BLAST), anyInt(), anyInt(), anyInt(), anyInt(), anyShort(), any()));
+        }
+    }
+
+    @Test
+    void aWiderAttackCannotDisplaceThePrimaryTargetPastItsHitCap() {
+        Monster focus = placeBot(Job.WARRIOR, 29, 3);
+        woundedByBot(focus, 20);
+        // Both lie inside Slash Blast's box but beyond the primary attack's reach.
+        for (int oid = 2; oid <= 3; oid++) {
+            Monster outer = (Monster) map.getMapObject(oid);
+            when(outer.getPosition()).thenReturn(new Point(80 + 10 * oid, 0));
+            woundedByBot(outer, 5);
+        }
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class)) {
+            skill(skills, Warrior.SLASH_BLAST, 20, effect(130, 1, 2));
+            assertTrue(BotAttackDriver.canReach(bot, focus));
+        }
+    }
+
+    @Test
+    void aLocalMistCannotReplaceTheHitOnADistantWoundedTarget() {
+        placeBot(Job.FP_MAGE, 100, 2);
+        Monster wounded = (Monster) map.getMapObject(2);
+        when(wounded.getPosition()).thenReturn(new Point(300, 0));
+        woundedByBot(wounded, 5);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.WAND);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            skill(skills, FPMage.POISON_MIST, 30, effect(100, 1, 6));
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(), anyInt())).thenReturn(true);
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            strikes.verify(() -> BotAttackEffects.magicStrike(eq(bot), argThat(hits -> hits.containsKey(wounded)),
+                    anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyShort()));
+        }
+    }
+
+    @Test
+    void grindersFinishTheirOwnStragglerInsideTheHuntingBoundary() {
+        Monster fresh = placeBot(Job.WARRIOR, 29, 4);
+        Monster nearby = (Monster) map.getMapObject(2);
+        Monster wounded = (Monster) map.getMapObject(3);
+        Monster outside = (Monster) map.getMapObject(4);
+        when(wounded.getPosition()).thenReturn(new Point(180, 0));
+        when(outside.getPosition()).thenReturn(new Point(250, 0));
+        woundedByBot(wounded, 20);
+        woundedByBot(outside, 1);
+        when(map.getAllMonsters()).thenReturn(List.of(fresh, nearby, wounded, outside));
+        Point from = bot.getPosition();
+        Spot spot = new Spot(from, 0, 200, 3, 3, 400, 1);
+        try (var movement = mockStatic(GCMovement.class)) {
+            assertSame(wounded, SpotFinder.bestRoamHostile(bot, from, 200, 50, null, 50));
+            assertSame(wounded, SpotFinder.bestClusterHostileInBand(bot, from, 200, -200, 200, from, 50));
+            assertSame(wounded, SpotFinder.bestStackHostile(bot, List.of(spot), spot, -200, 200, -50, 50, from, 50));
+            when(wounded.getHp()).thenReturn(100);
+            assertSame(fresh, SpotFinder.bestClusterHostileInBand(bot, from, 200, -200, 200, from, 50));
+        }
+    }
+
+    private void woundedByBot(Monster mob, int hp) {
+        when(mob.getMaxHp()).thenReturn(100);
+        when(mob.getHp()).thenReturn(hp);
+        when(mob.isAttackedBy(bot)).thenReturn(true);
     }
 
     @Test

@@ -522,9 +522,9 @@ final class StackStrategy implements GrindStrategy {
         int yBottom = st.bottomY() + TETHER_Y_PAD;
         Spot a = assigned;
         if (a == null) {
-            return SpotFinder.bestStackHostile(chr.getMap(), members, null, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
+            return SpotFinder.bestStackHostile(chr, members, null, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
         }
-        Monster t = SpotFinder.bestStackHostile(chr.getMap(), members, a, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
+        Monster t = SpotFinder.bestStackHostile(chr, members, a, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
         if (t != null) {
             ledgeFallback = false;
             ledgeEmptySinceMs = 0L;
@@ -535,7 +535,7 @@ final class StackStrategy implements GrindStrategy {
         }
         if (ledgeFallback || now() - ledgeEmptySinceMs >= LEDGE_FALLBACK_MS) {
             ledgeFallback = true;
-            return SpotFinder.bestStackHostile(chr.getMap(), members, null, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
+            return SpotFinder.bestStackHostile(chr, members, null, x0, x1, yTop, yBottom, from, CLUSTER_RADIUS_PX);
         }
         return null; // brief floor lull — hold the level rather than instantly poach a neighbour's
     }

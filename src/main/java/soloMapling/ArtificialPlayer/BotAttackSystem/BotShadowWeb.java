@@ -57,7 +57,7 @@ public final class BotShadowWeb {
      * next AUTO swing into the burst. Returns null when nothing was cast (the caller swings
      * normally) - the same contract as BotMesoBomb.tryDetonate.
      */
-    public static BotMesoBomb.Blast tryCast(Character bot, boolean facingLeft) {
+    public static BotMesoBomb.Blast tryCast(Character bot, boolean facingLeft, Monster focus) {
         if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot) || bot.getJob() == null
                 || !bot.getJob().isA(Job.HERMIT)
                 || bot.getLevel() < BotSkillLevelGate.minLevelForSkill(Hermit.SHADOW_WEB)) {
@@ -102,12 +102,12 @@ public final class BotShadowWeb {
                 mobs.add(m);
             }
         }
-        if (mobs.isEmpty()) {
-            return null; // nothing to web - let the regular swing handle targeting
-        }
-        mobs.sort((a, b) -> Double.compare(pos.distanceSq(a.getPosition()), pos.distanceSq(b.getPosition())));
+        BotAttackDriver.orderTargets(bot, pos, mobs);
         int mobCount = effect.getMobCount();
         List<Monster> targets = mobs.size() <= mobCount ? mobs : mobs.subList(0, mobCount);
+        if (!BotAttackDriver.canReplaceSwing(bot, focus, targets)) {
+            return null;
+        }
 
         // The burst's cosmetic damage - one line per mob, bot damage like every other swing.
         Map<Integer, List<Integer>> mobDamage = new LinkedHashMap<>();
