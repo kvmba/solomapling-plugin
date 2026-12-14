@@ -5,7 +5,6 @@ import org.gms.net.packet.Packet;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.World;
 import org.gms.server.maps.MapleMap;
-import org.gms.util.PacketCreator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,7 +70,7 @@ class TownTripChatTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"zh-CN", "en-US"})
-    void multipleTeammatesHearOneMatchingLinePerChannelAndTrip(String language) {
+    void multipleTeammatesTriggerOnePartyOnlyMessagePerTrip(String language) {
         Character second = mock(Character.class);
         when(second.getMap()).thenReturn(field);
         when(second.getParty()).thenReturn(party);
@@ -88,16 +87,8 @@ class TownTripChatTest {
             SoloMaplingLanguageConfig.setLanguageTag(previous);
         }
         var lines = ArgumentCaptor.forClass(String.class);
-        var packets = ArgumentCaptor.forClass(Packet.class);
         verify(world, times(50)).partyChat(eq(party), lines.capture(), eq("Grinder"));
-        verify(field, times(50)).broadcastMessage(packets.capture());
-        List<String> partyLines = lines.getAllValues();
-        List<Packet> mapPackets = packets.getAllValues();
-        assertEquals(50, new HashSet<>(partyLines).size());
-        for (int i = 0; i < partyLines.size(); i++) {
-            String line = partyLines.get(i);
-            assertArrayEquals(PacketCreator.getChatText(bot.getId(), line, false, 0).getBytes(),
-                    mapPackets.get(i).getBytes());
-        }
+        verify(field, never()).broadcastMessage(any(Packet.class));
+        assertEquals(50, new HashSet<>(lines.getAllValues()).size());
     }
 }

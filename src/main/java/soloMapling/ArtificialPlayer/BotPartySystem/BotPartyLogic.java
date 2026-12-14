@@ -9,7 +9,7 @@ import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 public class BotPartyLogic {
 
-    /** Speak once on both channels before travel can move the bot off the hunting map. */
+    /** Notify the party once if a human teammate is still on the hunting map. */
     public static boolean announceTownTrip(Character bot, int destinationMapId) {
         Party party = bot.getParty();
         MapleMap field = bot.getMap();
@@ -27,7 +27,6 @@ public class BotPartyLogic {
                 return false;
             }
             SocialCommands.BotReplyParty(bot, line);
-            SocialCommands.BotFullChat(bot, field, line);
             return true;
         }
         return false;
