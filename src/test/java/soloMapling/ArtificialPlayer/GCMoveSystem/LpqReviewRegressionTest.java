@@ -716,6 +716,28 @@ class LpqReviewRegressionTest {
     }
 
     @Test
+    void knockbackDuringABuffCannotSinkThroughTheSeabed() throws Exception {
+        MapleMap map = realMap(230010000);
+        Point floor = new Point(219, 580); // Monster 4230200 on the bottom row (FH39).
+        createBot(map, floor, Job.BANDIT);
+        assertTrue(castBuff(Bandit.HASTE, false) > 0);
+        tick();
+        assertTrue(GCMovement.isAttacking(bot));
+        assertEquals(floor, bot.getPosition());
+
+        BotContactDamage.applyKnockbackMotion(state, -9);
+        tick();
+        assertTrue(bot.getPosition().y < floor.y, () -> "first recoil frame: " + bot.getPosition());
+        assertEquals(0, castBuff(Bandit.HASTE, false));
+        for (int i = 0; i < 40 && state.inAir; i++) {
+            tick();
+            assertTrue(bot.getPosition().y <= floor.y);
+        }
+        assertTrue(GCMovement.isGrounded(bot));
+        assertEquals(floor.y, bot.getPosition().y);
+    }
+
+    @Test
     void aDelayedStationaryCastCannotInterruptAJump() throws Exception {
         MapleMap map = attackMap();
         createBot(map, new Point(0, 0), Job.CHIEFBANDIT);

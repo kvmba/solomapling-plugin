@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.Point;
@@ -78,6 +79,30 @@ class MovementSafetyRegressionTest {
         for (int i = 0; i < 256 && state.inAir; i++) BotMovementManager.tickAirborne(state, lip);
         assertFalse(state.inAir);
         assertEquals(lip, state.bot.getPosition());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "230000000, 1689, 495, 110, 71",  // Rising slope skips a pixel between columns.
+            "230010100, -400, 555, -110, 153" // Wall stops the drift just above the floor.
+    })
+    void aSwimmerCoastingWithoutInputLandsOnTheSeabed(int mapId, int x, int y, int vx, int footholdId) {
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(mapId);
+        var state = at(map, new Point(x, y), BotMovementProfile.base());
+        state.inAir = state.swimming = true;
+        state.hspeed = vx;
+        state.velY = 140;
+        for (int i = 0; i < 6 && state.inAir; i++) BotPhysicsEngine.applySwimMotion(state);
+        assertTrue(GCMovement.isGrounded(state));
+        assertEquals(footholdId, state.groundContact.getId());
+    }
+
+    @Test
+    void driftingIntoANearlyVerticalLedgeOnLandCannotLiftTheBotToItsTop() {
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(193000000);
+        // FH11 spans just one pixel horizontally but rises from y=182 to y=-271.
+        var hit = BotPhysicsEngine.resolveAirCollision(map, new Point(-332, 0), new Point(-333, 7));
+        assertNotEquals(BotPhysicsEngine.AirCollisionType.LAND, hit.type());
     }
 
     @ParameterizedTest

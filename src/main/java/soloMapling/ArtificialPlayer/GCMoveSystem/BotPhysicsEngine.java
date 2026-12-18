@@ -1550,6 +1550,8 @@ final class BotPhysicsEngine {
         MapleMap map = bot.getMap();
         Point pos = bot.getPosition();
         double t = tickS();
+        double vx = entry.hspeed;
+        double vy = entry.velY;
 
         // First tick after entering swim mode: rebase the integrator on the bot's
         // authoritative position and discard any committed-airborne state from
@@ -1562,9 +1564,9 @@ final class BotPhysicsEngine {
             entry.fixedAirArc = false;
             entry.downJumpPending = false;
             entry.pendingDownJumpEdge = null;
-            // Preserve velY/hspeed from launch — a jump-off-platform should
-            // still arc upward under swim physics (matches wasm: NORMAL kick
-            // immediately followed by SWIMMING integration).
+            // launchAirborne uses px/tick. Without conversion, water gravity reverses
+            // a knockback before the bot has even left its foothold.
+            vy /= t;
         } else if (Math.abs(entry.physX - pos.x) > 2 || Math.abs(entry.physY - pos.y) > 2) {
             // External teleport (mob-touch knockback, !warp, position correction)
             // moved the authoritative position out from under the integrator.
@@ -1575,9 +1577,6 @@ final class BotPhysicsEngine {
             entry.physY = pos.y;
             entry.downJumpSource = null;
         }
-
-        double vx = entry.hspeed;
-        double vy = entry.velY;
 
         // --- Vertical control ---
         if (entry.swimJumpRequested) {
@@ -1648,6 +1647,8 @@ final class BotPhysicsEngine {
                 landingDeltaY = nextY - prevPt.y;
             } else if (collision.type() == AirCollisionType.WALL) {
                 nextX = collision.point().x;
+                // The floor sweep on this side ends at wall impact, not at the full tick's depth.
+                if (nextPt.y > collision.point().y) nextY = collision.point().y;
                 vx = 0.0;
             }
         }
@@ -3033,6 +3034,15 @@ final class BotPhysicsEngine {
             // a landing by one pixel; only the two constant trigonometric factors are cached.
             return signedCosAlpha == 0.0 ? y1 : y1 + (int) (signedCosAlpha * (Math.abs(x - x1) / cosBeta));
         }
+
+        boolean crossesStartRow(MapleMap map, Point start, int x, int y, boolean downJump) {
+            if (y == start.y) return true;
+            // A seabed steeper than 1:1 can skip the starting row between columns.
+            // On land a single column can instead be a cliff hundreds of pixels high.
+            if (Math.abs(signedCosAlpha) <= cosBeta || !map.isSwim()) return false;
+            int priorX = x + Integer.signum(start.x - x);
+            return coversX(priorX) && (downJump ? downJumpFootholdY(foothold, priorX) : yAt(priorX)) > start.y;
+        }
     }
 
     private record FootholdCollisionIndex(Map<Integer, Foothold> byId,
@@ -3285,7 +3295,8 @@ final class BotPhysicsEngine {
                 Foothold foothold = ground.foothold();
                 if (!ground.coversX(x) || foothold == downJumpSource) continue;
                 int y = downJumpFootholdY(foothold, x);
-                if ((y > startY || allowTangent && y == startY) && y <= yAtX && y < firstY) {
+                if (y <= yAtX && y < firstY && (y > startY
+                        || allowTangent && ground.crossesStartRow(map, previousPos, x, y, true))) {
                     first = foothold;
                     firstY = y;
                 }
@@ -3298,6 +3309,7 @@ final class BotPhysicsEngine {
         // The first floor at or below that height may instead catch a forward tangent, but never
         // a vertical drop from its own takeoff point. Both probes can share this one scan.
         Foothold tangent = null;
+        int tangentY = startY;
         for (IndexedGround ground : index.groundBucketAt(x)) {
             if (!ground.coversX(x)) continue;
             int y = ground.yAt(x);
@@ -3305,13 +3317,14 @@ final class BotPhysicsEngine {
                 if (y <= yAtX) return new AirCollision(AirCollisionType.LAND, new Point(x, y), ground.foothold(), progress);
                 break;
             }
-            if (allowTangent && y == startY) {
+            if (allowTangent && ground.crossesStartRow(map, previousPos, x, y, false)) {
                 tangent = ground.foothold();
+                tangentY = y;
                 allowTangent = false;
             }
         }
         return tangent == null ? AirCollision.none()
-                : new AirCollision(AirCollisionType.LAND, new Point(x, startY), tangent, progress);
+                : new AirCollision(AirCollisionType.LAND, new Point(x, tangentY), tangent, progress);
     }
 
     private static AirCollision landingAtUnindexedProbeY(MapleMap map, int startY, int x, int yAtX,
