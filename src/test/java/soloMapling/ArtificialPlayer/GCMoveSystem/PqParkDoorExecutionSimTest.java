@@ -610,6 +610,51 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"FIGHTER,135", "ASSASSIN,120"})
+    void fastOrbisMembersClimbTheTreasureStairsAndBreakAllBoxes(Job job, int speed) {
+        int id = OrbisPqData.TREASURE_MAP;
+        int boxId = OrbisPqData.TREASURE_BOX;
+        assumeTrue(wzAvailable(id), "GMS083 Map.wz and Reactor.wz needed");
+        MapleMap room = realRoom(id);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.job = job;
+        member.level = 70;
+        member.speedStat = speed;
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
+        BotNavigationGraphProvider.getGraph(room, sim.st().movementProfile);
+        BotPhysicsEngine.beginPortalDrop(sim.st(), member, sim.p());
+
+        for (var data : mapData(id).getChildByPath("reactor")) {
+            if (DataTool.getIntConvert("id", data, 0) != boxId) continue;
+            var box = new Reactor(ReactorFactory.getReactor(boxId), boxId);
+            box.setPosition(new Point(DataTool.getInt("x", data), DataTool.getInt("y", data)));
+            room.addMapObject(box);
+        }
+        var boxes = room.getReactorsByIdRange(boxId, boxId);
+        assertEquals(16, boxes.size());
+        try (var hits = mockStatic(CustomReactor.class)) {
+            hits.when(() -> CustomReactor.hitReactorWithScript(eq(room), anyInt(), eq(member))).thenAnswer(call -> {
+                Reactor box = room.getReactorByOid(call.getArgument(1));
+                Point target = box.getPosition();
+                assertTrue(Math.abs(sim.p().x - target.x) <= 90 && Math.abs(sim.p().y - target.y) <= 70,
+                        () -> "Strike from " + sim.p() + " to " + target);
+                box.setState(box.getStats().getNextState(box.getState(), (byte) 0));
+                return null;
+            });
+            int ticksPerBeat = (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS);
+            for (int beat = 0; beat < 1200; beat++) {
+                if (!PqActions.reactorBeatArmed(member) && !PqActions.workActiveReactors(member, boxId)) break;
+                PqActions.workReactorOnBeat(member);
+                tickN(sim, ticksPerBeat);
+            }
+        }
+        for (Reactor box : boxes) {
+            assertEquals(4, box.getState(), () -> "Box " + box.getPosition() + " " + GCMovement.movementStateReport(member));
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"920010400,2002011,-112,-134", "920010500,2002012,-162,-808",
             "920010700,2002013,-217,-1634", "920010800,2002003,-198,516"})
     void orbisReachesAndBreaksTheActualPrizeReactor(int mapId, int reactorId, int startX, int startY) {

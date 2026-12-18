@@ -44,6 +44,38 @@ class MovementSafetyRegressionTest {
     }
 
     @Test
+    void aJumpToTheLudibriumLipStaysOnItFromEveryAllowedTakeoff() {
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(220000000);
+        var profile = new BotMovementProfile(140, 123);
+        var graph = BotNavigationGraphProvider.getGraph(map, profile);
+        var from = graph.getRegion(graph.regionIdByFootholdId.get(83));
+        int lip = graph.regionIdByFootholdId.get(86);
+        int launches = 0;
+        for (var edge : graph.getOutgoing(from.id)) {
+            if (edge.type != BotNavigationGraph.EdgeType.JUMP || edge.toRegionId != lip) continue;
+            // At x=-606 the arc touches the lip but slides off. A slightly later takeoff
+            // hits the wall first and lands with no horizontal momentum.
+            for (int x = from.minX; x <= from.maxX; x++) {
+                Point start = from.pointAt(x);
+                if (!BotNavigationManager.canExecuteJumpFromCurrentPosition(graph, map, start, edge)) continue;
+                var state = at(map, start, profile);
+                BotMovementManager.initiateFixedArcJump(state, state.bot, edge.launchStepX);
+                for (int t = 0; state.inAir && t < BotPhysicsEngine.FALL_SIM_TICK_CAP; t++) {
+                    BotMovementManager.tickAirborne(state, edge.endPoint);
+                }
+                Point landed = state.bot.getPosition();
+                assertEquals(lip, BotNavigationManager.resolveCurrentRegionId(graph, state, map, landed));
+                for (int t = 0; t < 3; t++) {
+                    BotMovementManager.tickGrounded(state, landed);
+                    assertFalse(state.inAir, () -> "Slid off the lip after jumping from " + start);
+                }
+                launches++;
+            }
+        }
+        assertTrue(launches > 0, "The lip must still be reachable");
+    }
+
+    @Test
     void aWalkOffWithNoLandingAtTheActualSpeedIsRefused() {
         MapleMap map = BotNavigationMapLoader.loadMapGeometry(922010100);
         var graph = BotNavigationGraphProvider.getGraph(map);
