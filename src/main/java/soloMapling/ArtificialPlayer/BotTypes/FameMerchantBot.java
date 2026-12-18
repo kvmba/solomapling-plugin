@@ -19,6 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.HOURS;
+import static java.util.concurrent.TimeUnit.MINUTES;
 
 public final class FameMerchantBot extends TownWandererBot {
     public static final int MIN_SELLER_LEVEL = 15;
@@ -31,6 +32,7 @@ public final class FameMerchantBot extends TownWandererBot {
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
     private static final long TRADE_TIMEOUT_MS = 60_000;
     private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
+    private static final long SOLD_OUT_REMINDER_INTERVAL_MS = MINUTES.toMillis(5);
     static final int ADVERTISEMENT_VARIANTS = 50;
 
     private final Clock clock;
@@ -116,10 +118,12 @@ public final class FameMerchantBot extends TownWandererBot {
         if (now >= nextAdvertisementAt) {
             int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
             String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
-            String stateKey = now < nextSaleAt ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
+            boolean soldOut = now < nextSaleAt;
+            String stateKey = soldOut ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
             SocialCommands.BotFullChat(seller, BotMessages.get(stateKey + variant, shorthand));
             now = clock.millis();
-            nextAdvertisementAt = now + ADVERTISEMENT_INTERVAL_MS;
+            nextAdvertisementAt = soldOut ? Math.min(now + SOLD_OUT_REMINDER_INTERVAL_MS, nextSaleAt)
+                    : now + ADVERTISEMENT_INTERVAL_MS;
         }
         requestTickWithin(nextAdvertisementAt - now);
     }
@@ -225,6 +229,7 @@ public final class FameMerchantBot extends TownWandererBot {
         }
 
         nextSaleAt = now + DAILY_COOLDOWN_MS;
+        nextAdvertisementAt = now + SOLD_OUT_REMINDER_INTERVAL_MS;
         buyerCooldownUntil.values().removeIf(until -> until <= now);
         buyerCooldownUntil.put(buyer.getId(), now + BUYER_COOLDOWN_MS);
         SocialCommands.BotReplyWhisper(seller, buyer, BotMessages.get("fame_merchant.success"));

@@ -38,6 +38,7 @@ import java.util.stream.IntStream;
 
 import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.HOURS;
+import static java.util.concurrent.TimeUnit.MINUTES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -181,6 +182,7 @@ class FameMerchantBotTest {
         verify(buyer).gainFame(1, seller, 1);
 
         when(town.hasRealPlayers()).thenReturn(true);
+        when(clock.millis()).thenReturn(refreshAt + MINUTES.toMillis(5));
         bot.updateState();
         var advertisement = ArgumentCaptor.forClass(String.class);
         chat.verify(() -> SocialCommands.BotFullChat(eq(seller), advertisement.capture()));
@@ -372,7 +374,7 @@ class FameMerchantBotTest {
     }
 
     @Test
-    void switchesToTomorrowShoutsUntilTheSaleCooldownExpires() {
+    void remindsEveryFiveMinutesAfterSaleAndResumesAdvertisingAtCooldownExpiry() {
         Character buyer = buyer(7051);
         when(town.hasRealPlayers()).thenReturn(true);
         AtomicReference<String> heard = new AtomicReference<>();
@@ -382,12 +384,24 @@ class FameMerchantBotTest {
         });
         settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
 
-        when(clock.millis()).thenReturn(START + 5_000);
+        for (int minutes = 5; minutes <= 10; minutes += 5) {
+            long reminderAt = START + MINUTES.toMillis(minutes);
+            when(clock.millis()).thenReturn(reminderAt - 1);
+            bot.updateState();
+            assertNull(heard.get());
+
+            when(clock.millis()).thenReturn(reminderAt);
+            bot.updateState();
+            assertTrue(isAdvertisement(heard.getAndSet(null), "fame_merchant.tomorrow_", PRICE));
+        }
+
+        long nextSaleAt = START + DAYS.toMillis(1);
+        when(clock.millis()).thenReturn(nextSaleAt - 1);
         bot.updateState();
-        assertTrue(isAdvertisement(heard.get(), "fame_merchant.tomorrow_", PRICE));
+        assertTrue(prices().anyMatch(price -> isAdvertisement(heard.get(), "fame_merchant.tomorrow_", price)));
 
         heard.set(null);
-        when(clock.millis()).thenReturn(START + DAYS.toMillis(1));
+        when(clock.millis()).thenReturn(nextSaleAt);
         bot.updateState();
         assertTrue(prices().anyMatch(price -> isAdvertisement(heard.get(), "fame_merchant.advertise_", price)));
     }
