@@ -17,6 +17,7 @@ import org.gms.util.Pair;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static soloMapling.ArtificialPlayer.BotHelpers.isUnusableItem;
 import static soloMapling.DebugUtilities.debugprint;
@@ -169,11 +170,11 @@ public class CustomReactor {
         Spray Animation - Looks like a fountain dropping items
          */
     public static void sprayFromReactor(MapleMap map, int oid, List<ReactorDropEntry> drops, Character owner) {
-        dropFromReactorCustom(map, oid, drops, owner, true, null);
+        dropFromReactorCustom(map, oid, drops, owner, true, null, -1);
     }
 
     public static void dropFromReactor(MapleMap map, int oid, List<ReactorDropEntry> drops, Character owner) {
-        dropFromReactorCustom(map, oid, drops, owner, false, null);
+        dropFromReactorCustom(map, oid, drops, owner, false, null, -1);
     }
 
     private static void notDelayedReactorDrops(Character owner, List<ReactorDropEntry> drops, Reactor reactor, Point dropPos, int posX) {
@@ -229,12 +230,13 @@ public class CustomReactor {
 
     // Uses back-and-forth spray pattern
     private static void delayedReactorDrops(Character owner, List<ReactorDropEntry> drops, Reactor reactor,
-                                            Point dropPos, Item prize) {
-        final int worldMesoRate = (int) owner.getWorldServer().getMesoRate();
-
+                                            Point dropPos, Item prize, int publicItemIndex) {
+        MapleMap map = reactor.getMap();
+        Point origin = reactor.getPosition();
         Point center2 = dropPos;
         short delay = 0;
         int dropIndex = 0;
+        int itemIndex = 0;
         boolean prizeClaimed = false;
         for (ReactorDropEntry d : drops) {
             if (isUnusableItem(d.itemId)) {
@@ -243,8 +245,7 @@ public class CustomReactor {
             center2 = adjustCenterPositionXAxis(center2, dropIndex, dropSprayLength, dropSprayFullWidth, itemDropOffset);
             if (d.itemId == 0) {
                 int mesoDrop = getRandomMesoGachaFiller();
-                reactor.getMap().spawnMesoDrop(mesoDrop, reactor.getMap().calcDropPos(center2, reactor.getPosition()), reactor, owner,
-                        false, (byte) 2, delay);
+                map.spawnMesoDrop(mesoDrop, map.calcDropPos(center2, origin), reactor, owner, false, (byte) 2, delay);
             } else {
                 final Item drop;
                 if (prize != null && prize.getItemId() == d.itemId && !prizeClaimed) {
@@ -256,7 +257,11 @@ public class CustomReactor {
                     ItemInformationProvider ii = ItemInformationProvider.getInstance();
                     drop = (Equip) ii.getEquipById(d.itemId);
                 }
-                reactor.getMap().dropFromReactor(owner, reactor, drop, center2, (short) d.questid, delay);
+                if (itemIndex++ == publicItemIndex) {
+                    map.spawnItemDrop(reactor, owner, drop, map.calcDropPos(center2, origin), true, false);
+                } else {
+                    map.dropFromReactor(owner, reactor, drop, center2, (short) d.questid, delay);
+                }
             }
             delay += 200;
             dropIndex++;
@@ -294,7 +299,7 @@ public class CustomReactor {
     }
 
     private static void dropFromReactorCustom(MapleMap map, int oid, List<ReactorDropEntry> drops, Character owner,
-                                              boolean delayed, Item prize) {
+                                              boolean delayed, Item prize, int publicItemIndex) {
         Reactor reactor = map.getReactorByOid(oid);
         int posX = (int) reactor.getPosition().getX();
         int posY = (int) reactor.getPosition().getY();
@@ -316,13 +321,25 @@ public class CustomReactor {
         if (!delayed) {
             notDelayedReactorDrops(owner, drops, reactor, dropPos, posX);
         } else {
-            delayedReactorDrops(owner, drops, reactor, dropPos, prize);
+            delayedReactorDrops(owner, drops, reactor, dropPos, prize, publicItemIndex);
         }
         hitReactor(map, oid);
     }
 
     public static void gachaPop(Character fakechar, List<ReactorDropEntry> drops) {
         gachaPop(fakechar, drops, null);
+    }
+
+    // Roll once per box, then count individual items so repeated IDs get separate chances.
+    private static int rollPublicItemIndex(List<ReactorDropEntry> drops) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (random.nextInt(4) != 0) return -1;
+
+        int count = 0;
+        for (ReactorDropEntry drop : drops) {
+            if (drop.itemId != 0 && !isUnusableItem(drop.itemId)) count++;
+        }
+        return count == 0 ? -1 : random.nextInt(count);
     }
 
     /**
@@ -337,7 +354,7 @@ public class CustomReactor {
     public static void gachaPop(Character fakechar, List<ReactorDropEntry> drops, Item prize) {
         int reactorOid = spawnReactor(fakechar);
         threeHitReactor(fakechar.getMap(), reactorOid);
-        dropFromReactorCustom(fakechar.getMap(), reactorOid, drops, fakechar, true, prize);
+        dropFromReactorCustom(fakechar.getMap(), reactorOid, drops, fakechar, true, prize, rollPublicItemIndex(drops));
         // The synthetic box never removes itself (see scheduleReactorCleanup) - each round
         // otherwise leaks one more reactor onto the map.
         scheduleReactorCleanup(fakechar.getMap(), reactorOid);
