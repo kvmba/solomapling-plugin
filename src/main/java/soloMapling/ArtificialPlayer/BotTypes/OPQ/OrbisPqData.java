@@ -89,6 +89,11 @@ public final class OrbisPqData {
     static final int STATUE_FRAGMENT_FIRST    = 4001044; // the six finished pieces for scar1..6
     static final int STATUE_FRAGMENT_LAST     = 4001049;
 
+    /** Minerva binds one of each page for the player at the end of the run. */
+    public static boolean isDiaryPage(int itemId) {
+        return itemId >= 4001064 && itemId <= 4001073;
+    }
+
     // =========================================================================
     // Stage 0 - clouds
     // =========================================================================

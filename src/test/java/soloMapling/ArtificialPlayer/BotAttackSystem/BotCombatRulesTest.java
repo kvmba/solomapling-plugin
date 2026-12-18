@@ -5,8 +5,10 @@ import org.gms.client.Character;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
+import org.gms.client.inventory.Item;
 import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
+import org.gms.config.GameConfig;
 import org.gms.constants.skills.Bandit;
 import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.ChiefBandit;
@@ -30,12 +32,17 @@ import org.gms.constants.skills.Sniper;
 import org.gms.constants.skills.Warrior;
 import org.gms.constants.skills.WhiteKnight;
 import org.gms.net.packet.Packet;
+import org.gms.net.server.world.Party;
 import org.gms.net.server.world.World;
+import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
+import org.gms.server.life.MonsterDropEntry;
+import org.gms.server.life.MonsterInformationProvider;
 import org.gms.server.life.MonsterStats;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapleMap;
+import org.gms.util.DatabaseConnection;
 import org.gms.util.Pair;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -286,6 +293,36 @@ class BotCombatRulesTest {
         when(boss.isBuffed(MonsterStatus.SEAL_SKILL)).thenReturn(false);
         BotAttackEffects.applySummonHit(bot, boss, 400);
         verify(boss, never()).damage(eq(bot), eq(400), anyBoolean());
+    }
+
+    @Test
+    void aBotKillLeavesDiaryPagesForThePartyButSkipsOtherQuestItems() {
+        Monster mob = placeBot(Job.BEGINNER, 60, 1);
+        when(map.getId()).thenReturn(920011000);
+        when(mob.getId()).thenReturn(9300051);
+        when(mob.damage(bot, 150, false)).thenReturn(true);
+        when(bot.getParty()).thenReturn(mock(Party.class));
+        when(bot.getWorldServer().getDropRate()).thenReturn(1f);
+        when(bot.getCardRate(anyInt())).thenReturn(1f);
+
+        var drops = mock(MonsterInformationProvider.class);
+        when(drops.retrieveEffectiveDrop(9300051)).thenReturn(List.of(
+                new MonsterDropEntry(4001066, 1_000_000, 1, 1, (short) 0),
+                new MonsterDropEntry(4001072, 0, 1, 1, (short) 0),
+                new MonsterDropEntry(4031000, 1_000_000, 1, 1, (short) 1000)));
+        try (var db = mockStatic(DatabaseConnection.class, RETURNS_DEEP_STUBS);
+             var config = mockStatic(GameConfig.class);
+             var monsters = mockStatic(MonsterInformationProvider.class);
+             var info = mockStatic(ItemInformationProvider.class)) {
+            var items = mock(ItemInformationProvider.class);
+            when(items.isQuestItem(anyInt())).thenReturn(true);
+            monsters.when(MonsterInformationProvider::getInstance).thenReturn(drops);
+            info.when(ItemInformationProvider::getInstance).thenReturn(items);
+            assertTrue(BotAttackEffects.applyExternalHit(bot, mob, 150));
+        }
+        var drop = ArgumentCaptor.forClass(Item.class);
+        verify(map).spawnItemDrop(eq(mob), eq(bot), drop.capture(), any(Point.class), eq((byte) 1), eq(false));
+        assertEquals(4001066, drop.getValue().getItemId());
     }
 
     @Test

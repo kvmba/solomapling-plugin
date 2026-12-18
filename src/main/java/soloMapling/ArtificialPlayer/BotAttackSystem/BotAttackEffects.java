@@ -33,6 +33,7 @@ import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.companion.CompanionRoster;
@@ -502,7 +503,7 @@ public final class BotAttackEffects {
 
     /*
      * Roll the mob's loot the way MapleMap.dropFromMonster does, so a bot kill looks
-     * exactly like a player kill: normal -> global -> quest drops, same droptype, same
+     * like a player kill: eligible mob drops followed by global drops, same droptype, same
      * chance math, same horizontal fan-out, and the same "loot lands partway through the
      * die1 animation" timing.
      *
@@ -559,32 +560,13 @@ public final class BotAttackEffects {
         final int mobX = deathPos.x;
         final int mobY = deathPos.y;
 
-        // Bots drop normal loot only — never quest items.
-        //
-        // Vanilla splits the mob's table three ways: non-quest -> normal, quest item the
-        // killer needs -> visible, quest item it does not need -> still dropped but hidden
-        // from it. All three are dropped; only the *rendering* differs. We drop none of
-        // them, for two reasons:
-        //
-        // 1. A bot has no quests, so needQuestItem() is always false and every quest row
-        //    lands in the "otherQuest" bucket — items it can never use, that pile up in its
-        //    inventory or rot on the floor. Vanilla only tolerates this because a real
-        //    player progresses through the quest; a bot never does.
-        // 2. The drops are owner-protected to the bot (killDropType 0/1), so a quest item
-        //    spawned by a bot kill would sit untouchable for the 15s owner window and, worse,
-        //    render for everyone: vanilla's spawnDrop carries the questid into MapItem and
-        //    gates the drop packet on chr.needQuestItem(questid, itemId), but spawnDrop is
-        //    private, there is no public spawnItemDrop overload taking a questid, and MapItem
-        //    has no setter for it — so our quest items would carry questid 0, which
-        //    needQuestItem treats as "needed by everyone", making them visible map-wide.
-        //    Skipping the group sidesteps that host-API limitation instead of working around
-        //    it. A player who wants the quest item kills the mob; a bot kill is not a
-        //    quest-progression event.
+        // spawnItemDrop cannot preserve quest visibility. Orbis diary pages are available
+        // to the whole party regardless of quest progress, even if a WZ marks them as quest items.
         final List<MonsterDropEntry> normal = new ArrayList<>();
         final ItemInformationProvider ii = ItemInformationProvider.getInstance();
         if (lootEntry != null) {
             for (MonsterDropEntry mde : lootEntry) {
-                if (!ii.isQuestItem(mde.itemId)) {
+                if (!ii.isQuestItem(mde.itemId) || OrbisPqData.isDiaryPage(mde.itemId)) {
                     normal.add(mde);
                 }
             }
@@ -608,7 +590,7 @@ public final class BotAttackEffects {
         }
     }
 
-    /* Rolls one MonsterDropEntry list (the mob's non-quest rows) at chRate. */
+    /* Rolls the mob's eligible rows at chRate. */
     private static void dropEntryGroup(Character bot, Monster mob, List<MonsterDropEntry> entries,
                                        float chRate, float mesoRate, byte dropType,
                                        int mobX, int mobY, int[] index) {

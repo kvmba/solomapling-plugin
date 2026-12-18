@@ -104,7 +104,8 @@ public class BotLogic {
                 return !OrbisStages.isPapaPlanter(bot, room.getEventInstance());
             }
         }
-        return id == HenesysPqData.RICE_CAKE || id == LudiPqData.ALISHAR_TROPHY
+        return OrbisPqData.isDiaryPage(id)
+                || id == HenesysPqData.RICE_CAKE || id == LudiPqData.ALISHAR_TROPHY
                 || id == LudiPqData.STAGE7_BOX_TRIGGER
                 || id == LudiPqData.PASS && bot.getMapId() == LudiPqData.STAGE_9
                 || id == OrbisPqData.PAPA_TRAP_ITEM && bot.getMapId() == OrbisPqData.STAGE_STORAGE
