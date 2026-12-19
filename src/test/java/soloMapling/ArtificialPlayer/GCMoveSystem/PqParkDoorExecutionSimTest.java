@@ -92,6 +92,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -303,6 +304,42 @@ class PqParkDoorExecutionSimTest {
 
     private static void tickN(Sim sim, int ticks) {
         tickN(sim, ticks, true);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-113,-238,0", "-447,-199,1"}) // Neighbouring roof (FH55), then the balcony itself (FH129).
+    void yuGardenUsesTheBalconyPortalOnlyForTheBalcony(int x, int y, int visits) {
+        int mapId = 701_000_200;
+        assumeTrue(wzAvailable(mapId), "GMS083 WZ needed");
+        Sim sim = sim(mapId, new Point(-289, -18)); // f001
+        Character bot = sim.st().bot;
+        GCMovement.wanderTo(bot, x, y);
+        tickN(sim, 240);
+
+        assertTrue(sim.p().distanceSq(x, y) <= 12 * 12, () -> "stopped at " + sim.p());
+        verify(bot, times(visits)).changeMap(sim.map(), sim.map().getPortal("f002"));
+        verify(bot, never()).changeMap(sim.map(), sim.map().getPortal("f001"));
+    }
+
+    @Test
+    void yuGardenDetourDoesNotRetryTheFailedJumpAfterUsingThePortal() {
+        int mapId = 701_000_200;
+        assumeTrue(wzAvailable(mapId), "GMS083 WZ needed");
+        Sim sim = sim(mapId, new Point(52, -53)); // c001
+        Character bot = sim.st().bot;
+        Point goal = new Point(238, -127);
+        GCMovement.wanderTo(bot, goal.x, goal.y);
+        BotNavigationManager.resolveTarget(sim.st(), goal, true);
+
+        // Reject the direct jump. The detour via the roof must survive replanning at c002.
+        assertEquals(BotNavigationGraph.EdgeType.JUMP, sim.st().navEdge.type);
+        var footing = BotPhysicsEngine.standingFoothold(sim.st(), sim.p());
+        assertTrue(BotNavigationManager.rerouteFailedGroundEdge(sim.st(), footing, null));
+        tickN(sim, 180);
+
+        assertTrue(sim.p().distanceSq(goal) <= 12 * 12, () -> "stopped at " + sim.p());
+        verify(bot).changeMap(sim.map(), sim.map().getPortal("c002"));
+        verify(bot, never()).changeMap(sim.map(), sim.map().getPortal("c001"));
     }
 
     @ParameterizedTest

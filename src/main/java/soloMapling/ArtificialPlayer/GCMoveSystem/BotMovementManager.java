@@ -176,11 +176,15 @@ class BotMovementManager {
     }
 
     static void resetEntryState(BotMovementState entry) {
+        // Portals and blinks continue the same route. Keep failed launches excluded
+        // until resolveTarget sees a different goal or graph.
         BotPhysicsEngine.resetMotion(entry, entry.bot.getPosition());
         clearTransientState(entry);
     }
 
     static void resetEntryStateAfterTeleport(BotMovementState entry) {
+        entry.navRejectedEdges = null;
+        entry.navRejectedGoal = null;
         clearTransientState(entry);
     }
 
@@ -196,8 +200,6 @@ class BotMovementManager {
         // walked through everything in between - LPQ's stage-5 guards one-shot a thief out of its
         // hide that way, from a ledge the bot never left.
         entry.lastMobTouchCheckPos = null;
-        entry.navRejectedEdges = null;
-        entry.navRejectedGoal = null;
         clearNavigationState(entry);
         entry.movementBroadcastValid = false;
     }

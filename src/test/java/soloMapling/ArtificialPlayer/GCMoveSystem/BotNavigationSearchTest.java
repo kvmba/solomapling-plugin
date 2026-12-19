@@ -109,6 +109,26 @@ class BotNavigationSearchTest {
     }
 
     @Test
+    void aRoundTripThroughTheSameDoorCannotMakeTheApproachWalkCheaper() {
+        MapleMap map = mock(MapleMap.class);
+        Portal door = mock(Portal.class);
+        when(map.getPortal(1)).thenReturn(door);
+        when(map.getPortal(2)).thenReturn(door);
+        when(door.getPortalStatus()).thenReturn(true);
+        Point upstairs = new Point(ANCHOR.x, ANCHOR.y - 300);
+        Point start = new Point(ANCHOR.x - 500, ANCHOR.y);
+        Point end = new Point(ANCHOR.x + 200, ANCHOR.y);
+        var up = new BotNavigationGraph.Edge(1, 2, PORTAL, ANCHOR, upstairs, 0, 1, 0, 0, 0, 0);
+        var down = new BotNavigationGraph.Edge(2, 1, PORTAL, upstairs, ANCHOR, 0, 2, 0, 0, 0, 0);
+        var exit = new BotNavigationGraph.Edge(1, 3, WALK, end, end, 0, 0, 0, 0, 0, 10);
+        var graph = graph(Map.of(1, List.of(up, exit), 2, List.of(down)));
+
+        // This seed prefers the portal edge, but both routes walk the same 700 pixels.
+        var route = BotNavigationManager.runSearch(graph, map, start, 1, 3, end, null, false, false, 2L);
+        assertEquals(List.of(exit), route.path());
+    }
+
+    @Test
     void aReentrantSearchCannotOverwritePendingStates() throws Exception {
         var sameKey = walk(1, 2, 999);
         var nestedGraph = graph(Map.of(1, List.of(sameKey)));

@@ -347,6 +347,7 @@ final class BotNavigationManager {
     private static final class SearchRegion {
         static final SearchState BLOCKED = new SearchState();
         final boolean onRope;
+        final boolean hasPortal;
         final List<BotNavigationGraph.Edge> outgoing;
         // Indexed by outgoing edge: null means no cached arrival, BLOCKED means it cannot improve the route.
         final SearchState[] arrivals;
@@ -354,6 +355,7 @@ final class BotNavigationManager {
         SearchRegion(BotNavigationGraph graph, int regionId) {
             var region = graph.getRegion(regionId);
             onRope = region != null && region.isRopeRegion;
+            hasPortal = graph.portalRegions.contains(regionId);
             outgoing = graph.getOutgoing(regionId);
             arrivals = new SearchState[outgoing.size()];
         }
@@ -1205,7 +1207,6 @@ final class BotNavigationManager {
         }
 
         entry.portalUseCooldownUntilMs = MovementClock.nowMs() + PORTAL_USE_COOLDOWN_MS;
-        clearNavigation(entry);
         BotMovementManager.resetEntryState(entry);
         return new NavigationDirective(rawTargetPos, true);
     }
@@ -1790,13 +1791,11 @@ final class BotNavigationManager {
                     int approachX = straightDrop ? edge.nearestLaunchX(state.x) : edge.startPoint.x;
                     int landingX = straightDrop ? approachX : edge.endPoint.x;
                     int stepCost = travel.withinRegion(region.onRope, state, approachX, edge.startPoint.y) + edgeCost;
-                    // Per-bot positive jitter, stable per (bot, edge): different bots perceive
-                    // different edges as slightly costlier and fan out onto distinct routes, while
-                    // a single bot re-plans the same route every tick (no fluttering). Positive-only
-                    // so reported cost never under-states true cost (keeps portal/direct-walk
-                    // comparisons conservative).
                     if (randomized) {
-                        stepCost += (int) Math.round(stepCost * JITTER_FRAC * hashFrac(routeSeed, edgeKey(edge)));
+                        // On a portal's floor, price the approach consistently across all exits.
+                        // Otherwise a round trip can make the very same walk appear cheaper.
+                        int jitterBase = region.hasPortal ? edgeCost : stepCost;
+                        stepCost += (int) Math.round(jitterBase * JITTER_FRAC * hashFrac(routeSeed, edgeKey(edge)));
                     }
                     if (bounded && stepCost >= stepBudget) continue;
                     int tentativeCost = currentCost + stepCost;

@@ -578,6 +578,7 @@ final class BotNavigationGraph implements Serializable {
     final Map<Integer, Region> regionsById;
     final Map<Integer, Integer> regionIdByFootholdId;
     final Map<Integer, List<Edge>> outgoingByRegionId;
+    final Set<Integer> portalRegions = new HashSet<>();
     final java.util.Set<Integer> collidableWallIds;
     final java.util.Set<Integer> collidableFromBelowIds;
     private transient volatile CoarsePathBounds coarsePathBounds;
@@ -638,6 +639,12 @@ final class BotNavigationGraph implements Serializable {
         this.outgoingByRegionId = new HashMap<>();
         for (Map.Entry<Integer, List<Edge>> entry : outgoingByRegionId.entrySet()) {
             this.outgoingByRegionId.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            for (Edge edge : entry.getValue()) {
+                if (edge.type == EdgeType.PORTAL) {
+                    portalRegions.add(entry.getKey());
+                    break;
+                }
+            }
         }
         this.collidableWallIds = new java.util.HashSet<>(collidableWallIds);
         this.collidableFromBelowIds = new java.util.HashSet<>(collidableFromBelowIds);

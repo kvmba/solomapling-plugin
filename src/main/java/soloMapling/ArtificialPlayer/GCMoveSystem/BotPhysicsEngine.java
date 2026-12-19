@@ -539,10 +539,16 @@ final class BotPhysicsEngine {
         return false;
     }
 
+    // Match IndexedGround.coversX and the host's findBelow. A right-to-left outline
+    // can close a platform, but the bot cannot stand on it or launch a jump from it.
+    static boolean isWalkableFoothold(Foothold foothold) {
+        return foothold != null && foothold.getX1() < foothold.getX2();
+    }
+
     // Canonical walk-connectivity rule shared by graph region merging and runtime ground traversal.
     // If two foothold endpoints form a walkable local step, they must be in the same walk region.
     static boolean canWalkAcrossFootholds(MapleMap map, Foothold first, Foothold second) {
-        if (first == null || second == null || first.isWall() || second.isWall()) {
+        if (!isWalkableFoothold(first) || !isWalkableFoothold(second)) {
             return false;
         }
 
