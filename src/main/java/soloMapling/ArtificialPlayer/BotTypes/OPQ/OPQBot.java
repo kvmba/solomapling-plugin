@@ -69,6 +69,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     private static final Set<Reactor> PENDING_CLOUD_REDROPS = ConcurrentHashMap.newKeySet();
 
     private final BotPotionSim potionSim = new BotPotionSim();
+    private final PqStageChat stageChat = new PqStageChat();
 
     // The combat sweep reads the phase while the macro tick advances it.
     private volatile OPQBotState opqBotState = OPQBotState.RESET;
@@ -341,6 +342,13 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
         MapleMap map = getChr().getMap();
         if (map == null) return;
+        tickRoom(map);
+        if (OrbisPqData.isOrbisRoom(map.getId())) {
+            PqActions.idleWhileWaiting(this, map, stageChat);
+        }
+    }
+
+    private void tickRoom(MapleMap map) {
         if (map.getId() != OrbisPqData.STAGE_UP) upwardPassage.stopWalking(getChr());
         var instance = map.getEventInstance();
         if (map.getId() == OPQConstants.OPQ_LOBBY) {
@@ -631,6 +639,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 transitionTo(OPQBotState.STAGE_1_RETURN,
                         "all cloud reactors are broken");
                 handleStage1Return();
+            } else {
+                PqActions.waitForReactor(getChr());
             }
             return;
         }
@@ -695,9 +705,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private void handleStage1DropItems(MapleMap room) {
         if (offerClouds(room, false) == CloudOffering.WAITING) return;
-        sharedContext.markTaskComplete(getChr().getId());
-        startStageWaitTimer();
-        transitionTo(OPQBotState.STAGE_1_WAIT,
+        startStageWait(OPQBotState.STAGE_1_WAIT,
                 "all cloud reactors broken, waiting for stage-1 clear");
     }
 
@@ -847,6 +855,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             transitionTo(OPQBotState.LOOP_CHECK,
                     "stage-1 wait timed out after "
                             + OPQConstants.STAGE_WAIT_TIMEOUT_MS + "ms");
+        } else {
+            PqActions.waitForReactor(getChr());
         }
     }
 
@@ -945,6 +955,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         transitionTo(OPQBotState.MIDDLE_STAGE, "waiting for the statue prize from room " + prize.mapId);
         if (!orchestrator.assignStatuePrize(this, prize)) {
             stopRoomWork();
+            PqActions.waitForReactor(bot);
             return;
         }
         if (map.getId() != prize.mapId) {
@@ -980,6 +991,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         PqActions.stopObsoleteReactorFeed(bot, room, NO_OFFERINGS);
         if (!OrbisStages.isPapaPlanter(bot, instance) || bot.getHp() <= 0 || status().isFrozen()) {
             stopRoomWork();
+            if (!cleared) PqActions.waitForReactor(bot);
             return;
         }
         if (!cleared) {
@@ -1047,6 +1059,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     }
 
     private void resetRoomProgress() {
+        PqActions.releaseWaitClaims(getChr().getId());
+        stageChat.reset();
         lounge.reset();
         leavingLoungeRoom = null;
         upwardPassage.reset(getChr());
@@ -1206,9 +1220,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 transitionTo(OPQBotState.STAGE_2_RETURN,
                         "no boxes left, returning to drop looted item");
             } else {
-                sharedContext.markTaskComplete(getChr().getId());
-                startStageWaitTimer();
-                transitionTo(OPQBotState.STAGE_2_WAIT,
+                startStageWait(OPQBotState.STAGE_2_WAIT,
                         "no boxes left and nothing to drop — waiting for stage clear");
             }
             return;
@@ -1216,6 +1228,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
         if (reactorOid == null) {
             debugLogf("Stage2Navigate: no assignment yet, waiting for one to free up");
+            PqActions.waitForReactor(getChr());
             return;
         }
 
@@ -1328,9 +1341,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             transitionTo(OPQBotState.STAGE_2_NAVIGATE,
                     "more boxes remaining, looping back for another");
         } else {
-            sharedContext.markTaskComplete(bot.getId());
-            startStageWaitTimer();
-            transitionTo(OPQBotState.STAGE_2_WAIT,
+            startStageWait(OPQBotState.STAGE_2_WAIT,
                     "all boxes broken, waiting for stage-2 clear");
         }
     }
@@ -1368,6 +1379,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             transitionTo(OPQBotState.LOOP_CHECK,
                     "stage-2 wait timed out after "
                             + OPQConstants.STAGE_WAIT_TIMEOUT_MS + "ms");
+        } else {
+            PqActions.waitForReactor(getChr());
         }
     }
 
@@ -1628,8 +1641,11 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
     }
 
-    private void startStageWaitTimer() {
+    private void startStageWait(OPQBotState state, String reason) {
+        sharedContext.markTaskComplete(getChr().getId());
         stageWaitStartTime = System.currentTimeMillis();
+        transitionTo(state, reason);
+        PqActions.waitForReactor(getChr());
     }
 
     private boolean waitTimedOut() {

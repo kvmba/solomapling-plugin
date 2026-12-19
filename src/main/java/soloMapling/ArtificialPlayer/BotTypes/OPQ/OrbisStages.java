@@ -373,7 +373,11 @@ public final class OrbisStages {
     /** Fit carried pieces first; recover misplaced pieces from the leader or the final piece's planter. */
     static void fitStatuePieces(Character bot, MapleMap tower, boolean finalPiece) {
         var instance = tower.getEventInstance();
-        if (bot.getMap() != tower || (finalPiece && !isPapaPlanter(bot, instance))) return;
+        if (bot.getMap() != tower) return;
+        if (finalPiece && !isPapaPlanter(bot, instance)) {
+            PqActions.waitForReactor(bot);
+            return;
+        }
         int first = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_FIRST;
         int last = finalPiece ? OrbisPqData.STATUE_BASE_REACTOR : OrbisPqData.SCAR_LAST;
         var missing = new HashMap<Integer, Point>();
@@ -394,9 +398,11 @@ public final class OrbisStages {
         }
         if (missing.isEmpty() || bot.getMap() != tower || (!finalPiece && carriesStatuePiece(bot))) return;
         Character dropper = finalPiece ? bot : (instance == null ? null : instance.getLeader());
-        if (dropper != null && PqActions.collectMisplacedOfferings(bot, missing, dropper)
-                == PqActions.LootBeat.PICKED_UP) {
+        var loot = dropper == null ? PqActions.LootBeat.NONE : PqActions.collectMisplacedOfferings(bot, missing, dropper);
+        if (loot == PqActions.LootBeat.PICKED_UP) {
             SocialCommands.BotSpeak(bot, BotMessages.get("opq.statue_piece_recovered"));
+        } else if (loot == PqActions.LootBeat.NONE) {
+            PqActions.waitForReactor(bot);
         }
     }
 

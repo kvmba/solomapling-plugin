@@ -40,7 +40,27 @@ import java.util.function.Predicate;
  */
 public final class PqStageChat {
 
-    private PqStageChat() {
+    private long nextChatAtMs;
+
+    public void reset() {
+        nextChatAtMs = 0;
+    }
+
+    /** One quiet period for all ambient lines, including a failed roll. */
+    boolean roll(double chance) {
+        long now = GCMovement.movementNowMs();
+        if (now < nextChatAtMs) return false;
+        var random = ThreadLocalRandom.current();
+        nextChatAtMs = now + random.nextLong(20_000, 30_000);
+        return random.nextDouble() < chance;
+    }
+
+    void maybeWaitLine(BotSM bot, MapleMap room, String pool) {
+        if (!roll(0.5) || !isRoomSpeaker(bot)) return;
+        String line = poolLine(pool);
+        if (line != null && bot.getChr().getMap() == room) {
+            SocialCommands.BotFullChat(bot.getChr(), room, line);
+        }
     }
 
     public static boolean isRoomSpeaker(BotSM bot) {
@@ -136,8 +156,12 @@ public final class PqStageChat {
     }
 
     static String orbisAdvanceLine() {
+        return poolLine("pq.chat.OrbisPQ.advance");
+    }
+
+    private static String poolLine(String pool) {
         List<String> lines = new ArrayList<>();
-        collectPool(lines, "pq.chat.OrbisPQ.advance");
+        collectPool(lines, pool);
         return pickLine(lines);
     }
 

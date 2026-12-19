@@ -111,7 +111,9 @@ public final class LudiStages {
         // 4001156 up (a picked-up item can never arm the box - the trigger matches a live drop
         // inside the trigger box).
         if (stage == 7) {
-            if (stage7LedgeMobAlive(bot) || stage7PassStillWanted(bot)) {
+            boolean hunting = stage7LedgeMobAlive(bot) || killableMobPresent(bot);
+            if (hunting || stage7PassStillWanted(bot)) {
+                if (!hunting) PqActions.waitForReactor(bot);
                 // Reach the shot, not the inaccessible mob floor: the chase can select a
                 // walkable firing ledge for ranged/magic and leaves impossible melee shots alone.
                 PqActions.seekAndAttack(bot, true, new int[]{LudiPqData.PASS});
@@ -156,8 +158,7 @@ public final class LudiStages {
     }
 
     /**
-     * Whether stage 7 still owes passes: a Rombard is up and not yet killed, or a box is still
-     * ARMED but unfired.
+     * Whether a quiet stage 7 still owes passes: a box is ARMED but unfired.
      *
      * <p>"Armed" is {@code getReactorType() == 100} - the engine's own test for an
      * item-triggered reactor waiting for its item. It must NOT be {@code isActive()}: 2201002
@@ -166,9 +167,6 @@ public final class LudiStages {
      * spent state (type 999) and this answers "no more passes from here".
      */
     private static boolean stage7PassStillWanted(Character bot) {
-        if (killableMobPresent(bot)) {
-            return true; // a Rombard (or anything else killable) is still standing
-        }
         for (var reactor : bot.getMap().getAllReactors()) {
             if (reactor.getId() == LudiPqData.BOX_STAGE7
                     && reactor.isAlive()

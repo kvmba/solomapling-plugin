@@ -38,7 +38,10 @@ public final class HenesysStages {
         // Let seed pickup or planting take the wheel even if a leaf is still active.
         PqActions.armReactorBeat(bot, -1);
         Reactor flower = claimFlower(bot);
-        if (flower == null) return;
+        if (flower == null) {
+            PqActions.waitForReactor(bot);
+            return;
+        }
         int index = flower.getId() - HenesysPqData.FLOWER_FIRST;
         int seed = HenesysPqData.seedForFlower(index);
         int oid = flower.getObjectId();

@@ -287,6 +287,8 @@ public final class GCMovement {
         }
     }
 
+    private static final String WANDER_SOURCE = "wander";
+
     /** Deck strolls belong to the current voyage; unlike a new command they must not cancel it. */
     public static void wanderTo(Character bot, int x, int y) {
         wanderTo(bot, x, y, () -> true);
@@ -301,6 +303,7 @@ public final class GCMovement {
             if (st.tickStopped || !stillWandering.getAsBoolean()) return;
             if (GCTravel.isWaitingForTransit(bot)) moveForTravel(bot, x, y);
             else move(bot, x, y);
+            st.moveTargetSource = WANDER_SOURCE;
         } finally {
             st.lock.unlock();
         }
@@ -323,8 +326,8 @@ public final class GCMovement {
             GCFollow.cancel(bot);
             GCTravel.cancel(bot);
             Point current = st.moveTarget;
-            if (current == null || st.moveTargetMap != bot.getMap() || Math.abs(current.x - x) >= epsilonPx
-                    || Math.abs(current.y - y) >= epsilonPx) {
+            if (current == null || st.moveTargetMap != bot.getMap() || WANDER_SOURCE.equals(st.moveTargetSource)
+                    || Math.abs(current.x - x) >= epsilonPx || Math.abs(current.y - y) >= epsilonPx) {
                 setMoveTarget(st, x, y, onArrival);
             }
         } finally {
@@ -383,6 +386,15 @@ public final class GCMovement {
      * @return true when this call was the one that released the order
      */
     public static boolean stopIfTarget(Character bot, Point goal) {
+        return stopIfTarget(bot, goal, false);
+    }
+
+    /** A real order can take over the very same pixel while a wander is in flight. */
+    public static boolean stopWanderIfTarget(Character bot, Point goal) {
+        return stopIfTarget(bot, goal, true);
+    }
+
+    private static boolean stopIfTarget(Character bot, Point goal, boolean wanderOnly) {
         if (bot == null || goal == null) {
             return false;
         }
@@ -393,6 +405,7 @@ public final class GCMovement {
         st.lock.lock();
         try {
             if (st.tickStopped || st.moveTarget == null || st.moveTargetMap != bot.getMap()
+                    || (wanderOnly && !WANDER_SOURCE.equals(st.moveTargetSource))
                     || Math.abs(st.moveTarget.x - goal.x) > 1
                     || Math.abs(st.moveTarget.y - goal.y) > 1) {
                 return false; // a pickup / park / follow replaced our order - leave it alone

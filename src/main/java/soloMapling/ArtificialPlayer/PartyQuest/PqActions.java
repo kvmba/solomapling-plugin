@@ -219,6 +219,8 @@ public final class PqActions {
         java.util.concurrent.CountDownLatch arrived;
         StageWalkShield shield;
         synchronized (control) {
+            // A gate already underfoot won't issue a move to replace a pending idle step.
+            control.endWait(bot);
             Point here = bot.getPosition();
             if (withinWalkReach(here, target, portalWalk)) {
                 if (portalWalk) {
@@ -1124,7 +1126,10 @@ public final class PqActions {
             Rectangle area = reactor.getArea();
             // The snowman accepts each single vigor independently, including simultaneous monster drops.
             if (itemId != HolidayPQBot.SNOW_VIGOR
-                    && findReactorOffering(map, area, itemId, required.getRight()) != null) return FeedResult.WORKING;
+                    && findReactorOffering(map, area, itemId, required.getRight()) != null) {
+                waitForReactor(bot);
+                return FeedResult.WORKING;
+            }
             if (countItem(bot, itemId) < required.getRight()) return FeedResult.NO_ACTION;
             Point at = dropOrigin == null ? reactor.getPosition() : dropOrigin;
             Approach approach;
@@ -1138,8 +1143,11 @@ public final class PqActions {
             return switch (approach) {
                 case TRAVELLING -> FeedResult.WORKING;
                 case STUCK -> FeedResult.STUCK;
-                case IN_POSITION -> dropStack(bot, map, itemId, required.getRight(), at, false) == DropBeat.UNAVAILABLE
-                        ? FeedResult.NO_ACTION : FeedResult.WORKING;
+                case IN_POSITION -> {
+                    DropBeat drop = dropStack(bot, map, itemId, required.getRight(), at, false);
+                    if (drop == DropBeat.DROPPED) waitForReactor(bot);
+                    yield drop == DropBeat.UNAVAILABLE ? FeedResult.NO_ACTION : FeedResult.WORKING;
+                }
             };
         }
     }
@@ -1618,6 +1626,10 @@ public final class PqActions {
         MapleMap map;
         ApproachAttempt approach;
         ReactorWork reactorWork;
+        boolean quietHunt;
+        PqWait.Reason stageWait;
+        int waitNpcX;
+        PqWait idle;
         int targetOid = -1;
         Point anchorFloor;
         int drift;
@@ -1641,6 +1653,12 @@ public final class PqActions {
         /** When set, the chase never falls back to an unreachable mob (see seekAndAttack). */
         boolean reachableOnly;
         final Map<Integer, PathabilityVerdict> pathability = new java.util.HashMap<>();
+
+        void endWait(Character bot) {
+            if (idle == null) return;
+            idle.stopStep(bot);
+            idle = null;
+        }
 
         void clearProgress() {
             bestDist = Integer.MAX_VALUE;
@@ -1727,6 +1745,7 @@ public final class PqActions {
             if (seekStates.get(botId) != state) {
                 return; // teardown removed this episode while this beat waited
             }
+            state.quietHunt = false;
             if (state.map != bot.getMap()) {
                 state.map = bot.getMap();
                 state.targetOid = -1;
@@ -2546,6 +2565,7 @@ public final class PqActions {
         SeekState state = seekStates.get(bot.getId());
         if (state == null) return;
         synchronized (state) {
+            state.quietHunt = false;
             stopOwnChaseGoal(bot, state);
             state.targetOid = -1;
             state.clearGoal();
@@ -2685,10 +2705,12 @@ public final class PqActions {
         double nearestSq = Double.MAX_VALUE;
         Monster nearestPathable = null;
         double nearestPathableSq = Double.MAX_VALUE;
+        boolean quiet = true;
         for (Monster m : bot.getMap().getAllMonsters()) {
             if (!isHuntTarget(bot, m, pos)) {
                 continue;
             }
+            quiet = false; // an unreachable target is not a lull between waves
             Point mp = m.getPosition();
             // A monster standing somewhere this kit may not walk (stage 5's golem floor) is not a
             // target at all: it is neither the reachable choice nor the blind-steer fallback.
@@ -2707,6 +2729,8 @@ public final class PqActions {
                 nearestPathable = m;
             }
         }
+        state.quietHunt = quiet;
+        if (!quiet) state.endWait(bot);
         Monster chosen = nearestPathable != null ? nearestPathable
                 : (state.reachableOnly ? null : nearest);
         state.targetOid = chosen != null ? chosen.getObjectId() : -1;
@@ -2947,7 +2971,7 @@ public final class PqActions {
      * to overwrite a live loot/reclaim walk issued earlier the same tick, so the pickup walk
      * never got a driver tick and the out-of-reach drop it was for stayed orphaned.
      */
-    private static final int ARRIVAL_EPS_PX = 8;
+    static final int ARRIVAL_EPS_PX = 8;
 
     /**
      * How close the bot must stand to a drop before picking it up - one reach for every
@@ -3297,6 +3321,56 @@ public final class PqActions {
     /** botId -> the map-instance key its claim sits under, so the release touches only that set. */
     private static final Map<Integer, Integer> WAIT_CLAIM_KEY_BY_BOT = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Signal a pending script or offering, never an approach or an armed strike. */
+    public static void waitForReactor(Character bot) {
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
+        synchronized (state) {
+            state.stageWait = PqWait.Reason.REACTOR;
+        }
+    }
+
+    /**
+     * Consume this stage tick's wait after all real work has had first refusal. The combat sweep
+     * only reports a quiet hunt; an explicit assignment always takes precedence over that signal.
+     */
+    public static boolean idleWhileWaiting(BotSM owner, MapleMap room, PqStageChat chat) {
+        Character bot = owner.getChr();
+        SeekState state = seekStates.get(bot.getId());
+        if (state == null) return false;
+        PqWait.Reason reason;
+        synchronized (state) {
+            reason = state.stageWait;
+            state.stageWait = null;
+            if (reason == null && state.quietHunt && state.map == room) reason = PqWait.Reason.MONSTER;
+            state.quietHunt = false;
+            PqWait idle = state.idle;
+            if (reason == null || bot.getMap() != room || !GCMovement.isMapObserved(room)
+                    || !PqStageChat.isAvailable(owner) || owner.getState() == BotSM.BotState.TRADING || owner.status().isFrozen()
+                    || (state.map == room && state.targetOid >= 0) || GCMovement.isAttacking(bot)
+                    || (reason != PqWait.Reason.POSITION && movementShielded(bot.getId()))
+                    || reactorBeatArmed(bot)
+                    || (state.lootWalk != null && liveLootTarget(bot, bot.getPosition(), state) != null)) {
+                state.endWait(bot);
+                return false;
+            }
+            if (GCMovement.isMoving(bot)) {
+                // An early wake-up during our own step must not move the anchor on the next tick.
+                if (idle != null && idle.room == room && idle.reason == reason && idle.stepping(bot)) return true;
+                state.endWait(bot);
+                return false;
+            }
+            Point here = bot.getPosition();
+            long now = movementNowMs();
+            if (idle == null || idle.room != room || idle.reason != reason || !idle.nearby(here)) {
+                state.idle = new PqWait(room, reason, here, now);
+                return true;
+            }
+            if (!idle.act(bot, here, state.waitNpcX, now)) return true;
+        }
+        if (reason.pool != null) chat.maybeWaitLine(owner, room, reason.pool);
+        return true;
+    }
+
     public static void waitNearStageNpc(Character bot) {
         waitNearStageNpc(bot, 0);
     }
@@ -3317,12 +3391,23 @@ public final class PqActions {
         }
         // Wait a few steps off the NPC rather than on its pixel: every waiter walking to one
         // point is what made a finished stage read as a single body on the turn-in NPC.
-        Point spot = parkSpot(bot, npc);
-        if (yieldsToLiveWalk(bot, spot)) {
-            return;
+        parkAndWait(bot, parkSpot(bot, npc), npc.x);
+    }
+
+    private static void parkAndWait(Character bot, Point spot, int npcX) {
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
+        boolean parked;
+        synchronized (state) {
+            PqWait idle = state.idle;
+            // Let a short step settle instead of issuing a shielded walk back to the post.
+            parked = idle != null && idle.reason == PqWait.Reason.NPC && idle.room == bot.getMap()
+                    && withinWalkReach(idle.anchor, spot, false) && idle.nearby(bot.getPosition());
         }
-        walkTo(bot, spot);
-        // No hold after arrival: the stage still decides whether to fight while parked.
+        if (!parked && (yieldsToLiveWalk(bot, spot) || !walkTo(bot, spot))) return;
+        synchronized (state) {
+            state.stageWait = PqWait.Reason.NPC;
+            state.waitNpcX = npcX;
+        }
     }
 
     /** Gather on the judge's ledge when the puzzle has no work for this bot. */
@@ -3357,6 +3442,8 @@ public final class PqActions {
                 GCMovement.moveIfTargetChanged(bot, spot.x, spot.y, 1, fsm == null ? null : () -> {
                     if (atPuzzlePosition(bot.getPosition(), spot, area)) fsm.requestTickWithin(0);
                 });
+            } else {
+                control.stageWait = PqWait.Reason.POSITION;
             }
         }
     }
@@ -3470,12 +3557,7 @@ public final class PqActions {
         if (npc == null) {
             return; // no stage NPC and no next00 to gather by - nothing to spread around
         }
-        Point target = claimNear(bot, npc);
-        if (yieldsToLiveWalk(bot, target)) {
-            return;
-        }
-        walkTo(bot, target);
-        // No shield: the ring is a park, not a puzzle hold (see waitNearStageNpc).
+        parkAndWait(bot, claimNear(bot, npc), npc.x);
     }
 
     /**
@@ -3634,8 +3716,16 @@ public final class PqActions {
         return null;
     }
 
-    /** Give up a wait-spot claim when the bot leaves the room or the run ends. */
+    /** Drop the wait and its room reference, even for a waiter without a reserved spot. */
     public static void releaseWaitClaims(int botId) {
+        SeekState state = seekStates.get(botId);
+        if (state != null) {
+            synchronized (state) {
+                state.idle = null;
+                state.stageWait = null;
+                state.quietHunt = false;
+            }
+        }
         Point mine = WAIT_CLAIM_BY_BOT.remove(botId);
         if (mine == null) {
             return;

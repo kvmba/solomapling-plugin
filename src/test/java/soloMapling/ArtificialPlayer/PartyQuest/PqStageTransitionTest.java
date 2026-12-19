@@ -189,6 +189,80 @@ class PqStageTransitionTest {
     }
 
     @Test
+    void aQuietHuntYieldsToOtherWalksAndToMonstersEvenWhenTheyAreOutOfReach() {
+        MapleMap room = room(KERNING_1);
+        place(member, room);
+        when(member.getPosition()).thenReturn(new Point());
+        PartyQuestBot bot = shell();
+        bot.setRunning(true);
+        var chat = spy(new PqStageChat());
+        try (var movement = mockStatic(GCMovement.class); var attacks = mockStatic(BotAttackDriver.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            movement.when(() -> GCMovement.isMapObserved(room)).thenReturn(true);
+            PqActions.seekAndAttack(member, true);
+            assertTrue(PqActions.idleWhileWaiting(bot, room, chat));
+            movement.verify(() -> GCMovement.turnAround(member), never());
+
+            movement.when(GCMovement::movementNowMs).thenReturn(6_000L);
+            PqActions.seekAndAttack(member, true);
+            assertTrue(PqActions.idleWhileWaiting(bot, room, chat));
+            movement.verify(() -> GCMovement.turnAround(member)); // no ledge to walk on
+            verify(chat).maybeWaitLine(bot, room, "pq.wait.monster");
+
+            movement.when(GCMovement::movementNowMs).thenReturn(25_999L);
+            assertFalse(chat.roll(1), "the waiting line also quiets ordinary quest chatter");
+            movement.when(GCMovement::movementNowMs).thenReturn(36_000L);
+            assertTrue(chat.roll(1));
+
+            movement.when(() -> GCMovement.isMoving(member)).thenReturn(true);
+            PqActions.seekAndAttack(member, true);
+            assertFalse(PqActions.idleWhileWaiting(bot, room, chat));
+            movement.when(() -> GCMovement.isMoving(member)).thenReturn(false);
+            Monster mob = mock(Monster.class);
+            when(mob.isAlive()).thenReturn(true);
+            when(mob.getPosition()).thenReturn(new Point(0, -500));
+            when(room.getAllMonsters()).thenReturn(List.of(mob));
+            PqActions.seekAndAttack(member, true);
+            assertFalse(PqActions.idleWhileWaiting(bot, room, chat));
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    @Test
+    void orbisWaitsForTheMusicBoxButResumesWorkAsSoonAsABoxIsAvailable() {
+        MapleMap music = room(OrbisPqData.STAGE_MUSIC);
+        place(member, music);
+        place(leader, music);
+        when(member.getPosition()).thenReturn(new Point());
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("statusStg3")).thenReturn(-1);
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            movement.when(() -> GCMovement.isMapObserved(music)).thenReturn(true);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.setStateForDebug(OPQBot.OPQBotState.STAGE_2_WAIT);
+            bot.updateState();
+            movement.when(GCMovement::movementNowMs).thenReturn(6_000L);
+            bot.updateState();
+            movement.verify(() -> GCMovement.turnAround(member));
+
+            when(run.hasUnclaimedLiveBoxReactor(music, BOT_ID)).thenReturn(true);
+            movement.when(GCMovement::movementNowMs).thenReturn(20_000L);
+            bot.updateState();
+            assertEquals(OPQBot.OPQBotState.STAGE_2_NAVIGATE, bot.getOPQBotState());
+            movement.verify(() -> GCMovement.turnAround(member), times(1));
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    @Test
     void walkingToTheDoorOwnsTheTickButAScriptRefusalReturnsItToStageWork() {
         MapleMap here = room(KERNING_1);
         place(member, here);

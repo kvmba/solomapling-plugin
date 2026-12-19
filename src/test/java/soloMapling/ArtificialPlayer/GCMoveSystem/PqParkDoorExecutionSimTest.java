@@ -53,6 +53,7 @@ import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.ArtificialPlayer.PartyQuest.PqRecruitPoints;
+import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTickService;
 
@@ -320,6 +321,100 @@ class PqParkDoorExecutionSimTest {
                 .map(edge -> edge.startPoint + " -> " + edge.endPoint)
                 .toList();
         assertEquals(expected, !edges.isEmpty(), () -> portalName + " edges from FH " + foothold + ": " + edges);
+    }
+
+    private static Sim waitOnLedge() {
+        int mapId = 993_900_091;
+        MapleMap room = new MapleMap(mapId, 0, 0, mapId, 0f);
+        room.setMapLineBoundings(-100, 300, -300, 300);
+        FootholdTree tree = new FootholdTree(new Point(-300, -100), new Point(300, 300));
+        tree.insert(new Foothold(new Point(-200, 0), new Point(60, 0), 1));
+        tree.insert(new Foothold(new Point(70, 0), new Point(240, 0), 2));
+        room.setFootholds(tree);
+        var npc = new org.gms.server.life.NPC(2040036, new org.gms.server.life.NPCStats("judge"));
+        npc.setPosition(new Point());
+        room.addMapObject(npc);
+        return sim(room, new Point(-80, 0));
+    }
+
+    private static BotSM waitingBot(Character member) {
+        var owner = mock(BotSM.class, RETURNS_DEEP_STUBS);
+        when(owner.getChr()).thenReturn(member);
+        when(owner.getRunning()).thenReturn(true);
+        return owner;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aDoorUnderfootCancelsTheIdleStepButNotAReplacementWalk(boolean replaced) {
+        Sim sim = waitOnLedge();
+        Character member = sim.st().bot;
+        BotSM owner = waitingBot(member);
+        PqStageChat chat = mock(PqStageChat.class);
+        for (int i = 0; i < 2; i++) {
+            MovementClock.advance(6_000);
+            ObserverTracker.markObservedNow(sim.map());
+            PqActions.waitForReactor(member);
+            assertTrue(PqActions.idleWhileWaiting(owner, sim.map(), chat));
+        }
+        Point step = GCMovement.moveTargetOf(member);
+        assertNotNull(step);
+        if (replaced) GCMovement.moveIfTargetChanged(member, step.x, step.y, 1);
+        Portal gate = mock(Portal.class);
+        when(gate.getPortalStatus()).thenReturn(true);
+        when(gate.getPosition()).thenReturn(sim.p());
+        assertTrue(PqActions.walkToPortal(member, gate));
+        assertEquals(replaced, GCMovement.hasMoveTarget(member));
+    }
+
+    @Test
+    void aLongNpcWaitStaysOnItsLedgeAndYieldsToAnExactPuzzleAssignment() {
+        Sim sim = waitOnLedge();
+        MapleMap room = sim.map();
+        var npc = room.getNPCById(2040036);
+        Character member = sim.st().bot;
+        BotSM owner = waitingBot(member);
+        PqStageChat chat = mock(PqStageChat.class);
+        PqActions.waitNearStageNpc(member, npc.getId());
+        tickN(sim, 60);
+        Point anchor = sim.p();
+        PqActions.waitNearStageNpc(member, npc.getId());
+        assertTrue(PqActions.idleWhileWaiting(owner, room, chat));
+        assertFalse(GCMovement.hasMoveTarget(member));
+        for (int i = 0; i < 12; i++) {
+            MovementClock.advance(12_000);
+            ObserverTracker.markObservedNow(room);
+            PqActions.waitNearStageNpc(member, npc.getId());
+            assertFalse(GCMovement.hasMoveTarget(member), "the post must not pull a waiter back after every step");
+            int facing = sim.st().facingDir;
+            assertTrue(PqActions.idleWhileWaiting(owner, room, chat));
+            Point goal = GCMovement.moveTargetOf(member);
+            if (i == 0) assertNotNull(goal, "the waiter has room for a first step");
+            if (goal == null) {
+                assertEquals(-facing, sim.st().facingDir);
+            } else {
+                assertTrue(goal.x >= 16 && goal.x <= 48 && Math.abs(goal.x - anchor.x) <= 32, goal::toString);
+                PqActions.waitNearStageNpc(member, npc.getId());
+                assertTrue(PqActions.idleWhileWaiting(owner, room, chat));
+                assertEquals(goal, GCMovement.moveTargetOf(member), "a second tick must let the step finish");
+                assertFalse(PqActions.movementShielded(BOT_ID));
+                tickN(sim, 20);
+                assertEquals(0, sim.p().y);
+                assertTrue(Math.abs(sim.p().x - anchor.x) <= 40);
+            }
+        }
+
+        Point spot = sim.p();
+        Rectangle area = new Rectangle(spot.x, spot.y, 1, 1);
+        PqActions.holdPuzzleSpot(member, spot, area);
+        assertTrue(PqActions.idleWhileWaiting(owner, room, chat));
+        MovementClock.advance(6_000);
+        ObserverTracker.markObservedNow(room);
+        PqActions.holdPuzzleSpot(member, spot, area);
+        int facing = sim.st().facingDir;
+        assertTrue(PqActions.idleWhileWaiting(owner, room, chat));
+        assertEquals(-facing, sim.st().facingDir);
+        assertFalse(GCMovement.hasMoveTarget(member));
     }
 
     @Test

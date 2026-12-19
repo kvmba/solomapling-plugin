@@ -67,14 +67,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
     /** When this bot next strolls; re-armed after each stroll. */
     private long nextLobbyStrollAtMs;
 
-    /** Quiet-until between two in-quest lines, so one beat never lands right after another. */
-    private static final long QUEST_CHAT_GAP_MS = 20_000L;
-
-    /** Jitter on the gap so a cohort in one room does not talk over each other in lockstep. */
-    private static final long QUEST_CHAT_GAP_JITTER_MS = 10_000L;
-
-    /** When this bot may say its next line inside the quest; 0 means the first beat is free. */
-    private long nextQuestChatAtMs;
+    private final PqStageChat stageChat = new PqStageChat();
 
     /** Whether the previous tick saw this bot inside the quest - the run-start edge. */
     private boolean wasInsideQuest;
@@ -476,14 +469,15 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
             return; // moved rooms; work resumes from the new one next tick
         }
 
-        if (instance == null || !instance.isEventCleared()) {
-            maybeQuestChat(Beat.WORKING);
-        }
-
+        MapleMap room = bot.getMap();
         if (workStage()) {
             maybeQuestChat(Beat.CLEAR);
             returnToLobby("stage work reports the run is over");
             return;
+        }
+        if (!PqActions.idleWhileWaiting(this, room, stageChat) && bot.getMap() == room
+                && (instance == null || !instance.isEventCleared())) {
+            maybeQuestChat(Beat.WORKING);
         }
     }
 
@@ -525,7 +519,6 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
     protected void releaseRoomState() {
         wasInsideQuest = false;
         celebratedClearKey = Integer.MIN_VALUE;
-        nextQuestChatAtMs = 0;
         lastCheckedBonusRoom = null;
         PqActions.releaseWaitClaims(getChr().getId());
     }
@@ -669,12 +662,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         if (bot == null || bot.getMap() == null) {
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now < nextQuestChatAtMs) {
-            return;
-        }
-        nextQuestChatAtMs = now + QUEST_CHAT_GAP_MS + jitter(QUEST_CHAT_GAP_JITTER_MS);
-        if (ThreadLocalRandom.current().nextDouble() >= beat.chance) {
+        if (!stageChat.roll(beat.chance)) {
             return;
         }
         if (!GCMovement.isMapObserved(bot.getMap())) {
@@ -726,6 +714,7 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
      * still gathering itself in the entry room.
      */
     private void noteEnteredQuest() {
+        stageChat.reset();
         maybeQuestChat(Beat.START);
     }
 

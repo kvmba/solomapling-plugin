@@ -58,6 +58,12 @@ class PqStageChatTest {
             int n = poolSize(base);
             sizes.put(base, n);
         }
+        for (PqWait.Reason reason : PqWait.Reason.values()) {
+            if (reason.pool == null) continue;
+            int count = poolSize(reason.pool);
+            assertTrue(count > 0, reason.pool);
+            sizes.put(reason.pool, count);
+        }
         return sizes;
     }
 
@@ -123,7 +129,7 @@ class PqStageChatTest {
         for (String key : english.keySet()) {
             assertEquals(english.get(key), chinese.get(key),
                     key + " has different pool sizes per language");
-            if (key.split("\\.").length > 4) {
+            if (key.startsWith("pq.wait.") || key.split("\\.").length > 4) {
                 for (int i = 1; i <= english.get(key); i++) {
                     String line = BotMessages.get(key + "." + i);
                     assertTrue(line.matches(".*\\p{IsHan}.*"), key + " is missing Chinese text: " + line);
