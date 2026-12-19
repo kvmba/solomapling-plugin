@@ -6,6 +6,7 @@ import org.gms.server.maps.Reactor;
 import org.gms.scripting.event.EventInstanceManager;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext.OPQPhase;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.server.ExecutorServiceManager;
 
@@ -23,7 +24,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-import static soloMapling.ArtificialPlayer.BotGeneration.warpBotToLocation;
 import static soloMapling.ArtificialPlayer.BotLogic.isNpcPresent;
 import static soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants.CHAMBERLAIN_EAK;
 import static soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants.STAGE_1_COMPLETE_TP;
@@ -479,7 +479,7 @@ public class OPQOrchestrator {
                 && fakechar.getEventInstance() != leader.getEventInstance()) return;
 
         try {
-            warpBotToLocation(fakechar, pt, leader.getMap());
+            GCMovement.placeOnMap(fakechar, pt, leader.getMap());
         } catch (Exception e) {
             opqLog("Warp failed for " + fakechar.getName() + ": " + e.getMessage());
             e.printStackTrace();

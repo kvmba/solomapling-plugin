@@ -867,6 +867,7 @@ public final class PqActions {
         if (isStrikeable(reactor)) return true;
         if (beatBoxByBot.remove(bot.getId(), box)) {
             nextReactorSwingAtByBot.remove(bot.getId());
+            if (bot.getMap() == box.map()) requestStageTick(bot, STAGE_TICK_NUDGE_MS);
         }
         return false;
     }
@@ -920,8 +921,7 @@ public final class PqActions {
                     + ThreadLocalRandom.current().nextLong(REACTOR_SWING_JITTER_MS));
         }
         if (bot.getMap() != box.map() || !isStrikeable(box.map().getReactorByOid(box.oid()))) {
-            beatBoxByBot.remove(bot.getId(), box);
-            nudgeStageTick(bot);
+            finishReactorBeat(bot, box);
         }
     }
 
@@ -955,13 +955,13 @@ public final class PqActions {
         int oid = box.oid();
         var reactor = box.map().getReactorByOid(oid);
         if (!isStrikeable(reactor)) {
-            beatBoxByBot.remove(bot.getId()); // broken or no longer a hit-reactor
+            finishReactorBeat(bot, box);
             return false;
         }
         Point target = reactor.getPosition();
         Approach outcome = approachPlannedReactor(bot, box, target);
         if (outcome == Approach.STUCK) {
-            beatBoxByBot.remove(bot.getId()); // the stage's next tick rotates the target
+            finishReactorBeat(bot, box);
             return false;
         }
         if (outcome == Approach.IN_POSITION) {
@@ -982,6 +982,10 @@ public final class PqActions {
         return outcome == Approach.TRAVELLING;
     }
 
+    private static void finishReactorBeat(Character bot, BeatBox box) {
+        if (beatBoxByBot.remove(bot.getId(), box)) requestStageTick(bot, STAGE_TICK_NUDGE_MS);
+    }
+
     /** Floor between two reactor swings: a player's repeat rate, not a machine-gun burst. */
     private static final long REACTOR_SWING_MIN_MS = 600;
     /** Jitter on that floor so a cohort does not swing in lockstep. */
@@ -993,8 +997,7 @@ public final class PqActions {
     /**
      * Pull this bot's next macro tick forward so stage work (walk a portal/exit's follow-up,
      * rotate to the next box, loot, hand off) resumes promptly after the event it waits on:
-     * a walk's arrival or a beat-driven box break. The pull is the only bridge from the
-     * movement/beat layers back into stage logic. Use an action deadline rather than a social
+     * a walk's arrival or a beat-driven box break. Use an action deadline rather than a social
      * nudge: two distinct arrivals can happen inside the social debounce window, and missing
      * the second leaves a bot idle until its next regular tick.
      *
@@ -1002,16 +1005,15 @@ public final class PqActions {
      * before the movement monitor, so an arrival must not acquire them in the reverse order.
      */
     private static void nudgeStageTick(Character bot) {
-        final int botId = bot.getId();
-        ExecutorServiceManager.runAsync(() -> {
-            BotSM nudgeable = CharacterStorage.getBotById(botId);
-            if (nudgeable != null && nudgeable.getRunning()) {
-                BotSM.BotState state = nudgeable.getState();
-                if (state != BotSM.BotState.TRADING && state != BotSM.BotState.FINISHED) {
-                    nudgeable.requestTickWithin(STAGE_TICK_NUDGE_MS);
-                }
-            }
-        });
+        ExecutorServiceManager.runAsync(() -> requestStageTick(bot, STAGE_TICK_NUDGE_MS));
+    }
+
+    /** Combat and pickups can coalesce deadlines on the wheel without dispatching a task per item. */
+    private static void requestStageTick(Character bot, long delayMs) {
+        BotSM owner = CharacterStorage.getBotById(bot.getId());
+        if (owner == null || owner.getChr() != bot || !owner.getRunning()) return;
+        BotSM.BotState state = owner.getState();
+        if (state != BotSM.BotState.TRADING && state != BotSM.BotState.FINISHED) owner.requestTickWithin(delayMs);
     }
 
     /**
@@ -1022,7 +1024,7 @@ public final class PqActions {
      * the macro tick.
      */
     public static void boxFinishedPullTick(Character bot) {
-        nudgeStageTick(bot);
+        requestStageTick(bot, STAGE_TICK_NUDGE_MS);
     }
 
     // =========================================================================
@@ -2218,6 +2220,8 @@ public final class PqActions {
     }
 
     private static int pickUpQuestDrop(Character bot, MapleMap room, MapItem drop, int petIndex) {
+        // Pets also collect ordinary loot. Check the quest quota before the pickup changes it.
+        boolean questLoot = petIndex < 0 || bot.getParty() != null && wantsQuestDrop(CharacterStorage.getBotById(bot.getId()), drop);
         var pickups = questPickups(bot);
         synchronized (pickups) {
             if (bot.getMap() != room) return 0;
@@ -2237,6 +2241,7 @@ public final class PqActions {
             long now = GCMovement.monotonicNowNanos();
             pickups.values().removeIf(readyAt -> readyAt - now <= 0);
             pickups.put(itemId, now + PICKUP_TO_DROP_GAP_NANOS);
+            if (questLoot) requestStageTick(bot, TimeUnit.NANOSECONDS.toMillis(PICKUP_TO_DROP_GAP_NANOS));
             return pickedUp;
         }
     }
@@ -2731,6 +2736,7 @@ public final class PqActions {
         }
         state.quietHunt = quiet;
         if (!quiet) state.endWait(bot);
+        else if (sticky >= 0) requestStageTick(bot, STAGE_TICK_NUDGE_MS);
         Monster chosen = nearestPathable != null ? nearestPathable
                 : (state.reachableOnly ? null : nearest);
         state.targetOid = chosen != null ? chosen.getObjectId() : -1;
@@ -3335,8 +3341,7 @@ public final class PqActions {
      */
     public static boolean idleWhileWaiting(BotSM owner, MapleMap room, PqStageChat chat) {
         Character bot = owner.getChr();
-        SeekState state = seekStates.get(bot.getId());
-        if (state == null) return false;
+        SeekState state = seekStates.computeIfAbsent(bot.getId(), ignored -> new SeekState());
         PqWait.Reason reason;
         synchronized (state) {
             reason = state.stageWait;
@@ -3344,7 +3349,7 @@ public final class PqActions {
             if (reason == null && state.quietHunt && state.map == room) reason = PqWait.Reason.MONSTER;
             state.quietHunt = false;
             PqWait idle = state.idle;
-            if (reason == null || bot.getMap() != room || !GCMovement.isMapObserved(room)
+            if (bot.getMap() != room || !GCMovement.isMapObserved(room)
                     || !PqStageChat.isAvailable(owner) || owner.getState() == BotSM.BotState.TRADING || owner.status().isFrozen()
                     || (state.map == room && state.targetOid >= 0) || GCMovement.isAttacking(bot)
                     || (reason != PqWait.Reason.POSITION && movementShielded(bot.getId()))
@@ -3353,9 +3358,15 @@ public final class PqActions {
                 state.endWait(bot);
                 return false;
             }
-            if (GCMovement.isMoving(bot)) {
-                // An early wake-up during our own step must not move the anchor on the next tick.
-                if (idle != null && idle.room == room && idle.reason == reason && idle.stepping(bot)) return true;
+            // A portal landing or an idle step can look like movement without owning a task.
+            boolean stepping = idle != null && idle.room == room && idle.stepping(bot);
+            if (!stepping && GCMovement.hasMoveTarget(bot)) {
+                state.endWait(bot);
+                return false;
+            }
+            owner.requestTickWithin(ThreadLocalRandom.current().nextLong(1_000, 1_701));
+            if (stepping && idle.reason == reason) return true; // keep the anchor during our own step
+            if (reason == null || GCMovement.isMoving(bot)) {
                 state.endWait(bot);
                 return false;
             }

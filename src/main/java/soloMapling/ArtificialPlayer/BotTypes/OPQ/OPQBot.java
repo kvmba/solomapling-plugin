@@ -467,7 +467,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 handleStage2DropItems(map);
                 break;
             case STAGE_2_WAIT:
-                handleStage2Wait();
+                handleStage2Wait(map);
                 break;
             case EXIT_DETECT:
                 handleExitDetect();
@@ -600,17 +600,10 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
 
-        // Refresh leader id every tick — covers leader change / re-invite.
-//        orchestrator.noteLeaderFromBot(this);
-        // The orchestrator's tick polls leader.getMapId() and warps us into
-        // Stage 1 server-side once the leader enters. detectPhaseFromMap() at
-        // the top of updateState() then flips us into STAGE_1_NAVIGATE.
-
-        if (partyLeaderMapId() == OPQConstants.OPQ_STAGE_1) {
+        // An instanced run registers each member in the lobby and warps them via playerEntry.
+        Character leader = PqActions.partyLeader(getChr());
+        if (leader != null && leader.getMapId() == OPQConstants.OPQ_STAGE_1 && leader.getEventInstance() == null) {
             lootedRecordItemId = -1;
-            // deliberate synchronous warp: warpBotToLocation blocks through the
-            // arrival choreography (up to ~7s) and nothing may overlap it
-            blockingSleep(3000);
             orchestrator.followLeaderWarp(getChr(), STAGE_1_ENTRY_TP);
             transitionTo(OPQBotState.STAGE_1_NAVIGATE, "Warp to Stage 1 with Leader");
         }
@@ -841,6 +834,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
         if (orchestrator.hasUnclaimedLiveCloudReactor(room, getChr().getId())) {
             transitionTo(OPQBotState.STAGE_1_NAVIGATE, "a cloud reactor is available again");
+            handleStage1Navigate(room);
             return;
         }
         // The last reactor can finish its break before its drop appears on the map.
@@ -1332,7 +1326,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             }
         }
         lootedRecordItemId = -1;
-        waitFor(1_000);
 
         // Check if more boxes remain — loop back if so
         if (bot.getMap() != room) return;
@@ -1346,35 +1339,13 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
     }
 
-    private void handleStage2Wait() {
-        long waitedMs = stageWaitStartTime > 0
-                ? (System.currentTimeMillis() - stageWaitStartTime) : 0;
-        debugLogf("handleStage2Wait: waited=" + waitedMs + "ms"
-                + " stage2Complete=" + sharedContext.isStage2Complete());
-
-        // Detect leader leaving Stage 2 (via NPC exit or fast-exit through lobby)
-        int leaderMap = partyLeaderMapId();
-        if (leaderMap == OPQConstants.OPQ_EXIT_LOBBY) {
-            blockingSleep(1000); // deliberate: blocking follow-warp below
-            orchestrator.followLeaderWarp(getChr(), new Point(-161, 323));
-            transitionTo(OPQBotState.EXIT_LOBBY, "followed leader to exit lobby");
+    private void handleStage2Wait(MapleMap room) {
+        // Finishing every assignment doesn't clear the room. tickRoom checks the music box and leader exits.
+        if (orchestrator.hasUnclaimedLiveBoxReactor(room, getChr().getId())) {
+            handleStage2Navigate(room); // also checks for a loose record before claiming a box
             return;
         }
-        if (leaderMap == OPQConstants.OPQ_LOBBY) {
-            returnToLobby();
-            return;
-        }
-
-        if (collectMissingRecord(wantedRecord(getChr().getMap()))) return;
-        if (sharedContext.isStage2Complete()) {
-            transitionTo(OPQBotState.EXIT_DETECT,
-                    "stage2Complete flag flipped by orchestrator");
-            return;
-        }
-        if (orchestrator.hasUnclaimedLiveBoxReactor(getChr().getMap(), getChr().getId())) {
-            transitionTo(OPQBotState.STAGE_2_NAVIGATE, "a record box is available again");
-            return;
-        }
+        if (collectMissingRecord(wantedRecord(room))) return;
         if (waitTimedOut()) {
             transitionTo(OPQBotState.LOOP_CHECK,
                     "stage-2 wait timed out after "
@@ -1495,7 +1466,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         // Actively follow leader to exit lobby or recruitment lobby
         int leaderMap = partyLeaderMapId();
         if (leaderMap == OPQConstants.OPQ_EXIT_LOBBY) {
-            blockingSleep(1000); // deliberate: blocking follow-warp below
             orchestrator.followLeaderWarp(getChr(), new Point(-161, 323));
             transitionTo(OPQBotState.EXIT_LOBBY, "followed leader to exit lobby");
         } else if (leaderMap == OPQConstants.OPQ_LOBBY) {
@@ -1632,7 +1602,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
     private void followLeaderOut() {
         int leaderMap = partyLeaderMapId();
-        blockingSleep(1000); // deliberate: blocking follow-warps below
         if (leaderMap == OPQConstants.OPQ_EXIT_LOBBY) {
             orchestrator.followLeaderWarp(getChr(), new Point(-161, 323));
             transitionTo(OPQBotState.EXIT_LOBBY, "leader already left stage 2 — following to exit lobby");

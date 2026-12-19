@@ -37,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
@@ -230,33 +231,66 @@ class PqStageTransitionTest {
     }
 
     @Test
-    void orbisWaitsForTheMusicBoxButResumesWorkAsSoonAsABoxIsAvailable() {
+    void orbisWaitsForTheMusicBoxButResumesWorkAsSoonAsABoxIsAvailable() throws Exception {
         MapleMap music = room(OrbisPqData.STAGE_MUSIC);
         place(member, music);
         place(leader, music);
         when(member.getPosition()).thenReturn(new Point());
         when(member.getEventInstance()).thenReturn(instance);
         when(instance.getIntProperty("statusStg3")).thenReturn(-1);
-        OPQOrchestrator run = mock(OPQOrchestrator.class);
-        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        OPQOrchestrator run = orbisRun();
+        var context = mock(OPQSharedContext.class, org.mockito.AdditionalAnswers.delegatesTo(run.getSharedContext()));
+        doReturn(context).when(run).getSharedContext();
         try (var generation = mockStatic(BotGeneration.class);
-             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var coordinator = mockStatic(OPQOrchestrator.class, call ->
+                     "bind".equals(call.getMethod().getName()) ? run : call.callRealMethod());
              var movement = mockStatic(GCMovement.class);
+             var ticks = mockStatic(BotTickService.class);
              var speech = mockStatic(SocialCommands.class)) {
             movement.when(() -> GCMovement.isMapObserved(music)).thenReturn(true);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(OPQBot.OPQBotState.STAGE_2_WAIT);
             bot.updateState();
+            ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), longThat(ms -> ms >= 1_000 && ms <= 2_000)));
+            // Every bot can finish its assignment before the music box accepts a record.
+            when(context.isStage2Complete()).thenReturn(true);
             movement.when(GCMovement::movementNowMs).thenReturn(6_000L);
             bot.updateState();
+            assertEquals(OPQBot.OPQBotState.STAGE_2_WAIT, bot.getOPQBotState());
             movement.verify(() -> GCMovement.turnAround(member));
 
-            when(run.hasUnclaimedLiveBoxReactor(music, BOT_ID)).thenReturn(true);
-            movement.when(GCMovement::movementNowMs).thenReturn(20_000L);
+            Reactor box = orbisReactor(music, 2002004, 101, 300);
+            when(music.getAllReactors()).thenReturn(List.of(box));
+            movement.when(GCMovement::movementNowMs).thenReturn(7_700L);
             bot.updateState();
-            assertEquals(OPQBot.OPQBotState.STAGE_2_NAVIGATE, bot.getOPQBotState());
+            assertEquals(OPQBot.OPQBotState.STAGE_2_HIT_BOX, bot.getOPQBotState());
+            movement.verify(() -> GCMovement.move(eq(member), eq(300), eq(0), any(), any()));
             movement.verify(() -> GCMovement.turnAround(member), times(1));
+        } finally {
+            PqActions.clearReactorBeat(BOT_ID);
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    @Test
+    void anIdleRoomWithoutAGestureRechecksForWorkButLeavesAnActiveWalkAlone() {
+        MapleMap room = room(KERNING_1);
+        place(member, room);
+        PartyQuestBot bot = shell();
+        bot.setRunning(true);
+        try (var movement = mockStatic(GCMovement.class); var ticks = mockStatic(BotTickService.class)) {
+            bot.tickPartyQuest();
+            ticks.verifyNoInteractions(); // unobserved rooms keep their normal cadence
+            movement.when(() -> GCMovement.isMapObserved(room)).thenReturn(true);
+            bot.tickPartyQuest();
+            ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), longThat(ms -> ms >= 1_000 && ms <= 2_000)));
+
+            ticks.clearInvocations();
+            movement.when(() -> GCMovement.isMoving(member)).thenReturn(true);
+            movement.when(() -> GCMovement.hasMoveTarget(member)).thenReturn(true);
+            bot.tickPartyQuest();
+            ticks.verifyNoInteractions();
         } finally {
             PqActions.clearSeekState(BOT_ID);
         }
@@ -908,19 +942,46 @@ class PqStageTransitionTest {
 
     @Test
     void consecutiveQuestActionsEachRequestAShortDeadline() {
+        MapleMap room = room(OrbisPqData.STAGE_MUSIC);
+        place(member, room);
+        Reactor box = orbisReactor(room, 2002004, 101, 300);
         PartyQuestBot bot = shell();
         bot.setRunning(true);
-        try (var storage = mockStatic(CharacterStorage.class);
-             var executor = mockStatic(ExecutorServiceManager.class);
-             var ticks = mockStatic(BotTickService.class)) {
+        try (var storage = mockStatic(CharacterStorage.class); var ticks = mockStatic(BotTickService.class)) {
             storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(bot);
-            executor.when(() -> ExecutorServiceManager.runAsync(any(Runnable.class))).thenAnswer(call -> {
-                call.getArgument(0, Runnable.class).run();
-                return null;
-            });
             PqActions.boxFinishedPullTick(member);
-            PqActions.boxFinishedPullTick(member);
+            PqActions.armReactorBeat(member, 101);
+            when(box.isActive()).thenReturn(false); // a teammate broke the next box first
+            assertFalse(PqActions.reactorBeatArmed(member));
+            assertFalse(PqActions.reactorBeatArmed(member));
             ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), eq(500L)), times(2));
+        } finally {
+            PqActions.clearReactorBeat(BOT_ID);
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2000000, 4001132})
+    void onlyTheBeakerIngredientWakesTheStageAfterAPetPickup(int itemId) {
+        MapleMap room = room(MagatiaPqData.BEAKER_ROOM_A);
+        place(member, room);
+        MapItem drop = mock(MapItem.class);
+        when(drop.getItemId()).thenReturn(itemId);
+        when(member.getItemQuantity(itemId, false)).thenReturn(0, 1);
+        try (var generation = mockStatic(BotGeneration.class);
+             var storage = mockStatic(CharacterStorage.class);
+             var ticks = mockStatic(BotTickService.class)) {
+            PartyQuestBot bot = bot("magatia");
+            bot.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(bot);
+            PqActions.pickUpPetDrop(member, room, drop, 0);
+            verify(member).pickupItem(drop, 0);
+            if (itemId == 4001132) {
+                ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), eq(1_000L)));
+            } else {
+                ticks.verifyNoInteractions();
+            }
         }
     }
 
@@ -1156,8 +1217,6 @@ class PqStageTransitionTest {
             assertNull(cloud ? assignments.getMyCloudAssignment(BOT_ID) : assignments.getMyBoxAssignment(BOT_ID));
 
             bot.setStateForDebug(waiting);
-            bot.updateState();
-            assertEquals(navigate, bot.getOPQBotState());
             bot.updateState();
             assertEquals(102, cloud ? assignments.getMyCloudAssignment(BOT_ID) : assignments.getMyBoxAssignment(BOT_ID));
 
@@ -1665,6 +1724,27 @@ class PqStageTransitionTest {
                 first.stopScheduledTask();
                 second.stopScheduledTask();
             }
+        }
+    }
+
+    @Test
+    void enteringTheNextRunRightAfterTheLobbyStillWakesTheBot() {
+        PartyQuestBot bot = shell();
+        bot.setRunning(true);
+        try (var storage = mockStatic(CharacterStorage.class);
+             var executor = mockStatic(ExecutorServiceManager.class);
+             var movement = mockStatic(GCMovement.class);
+             var ticks = mockStatic(BotTickService.class)) {
+            storage.when(CharacterStorage::getAllBots).thenReturn(java.util.Map.of(BOT_ID, bot));
+            executor.when(() -> ExecutorServiceManager.runAsync(any(Runnable.class))).thenAnswer(call -> {
+                call.getArgument(0, Runnable.class).run();
+                return null;
+            });
+            place(member, room(bot.lobbyMapId()));
+            BotMapEntryResponder.onBotArrivedObserved(member);
+            place(member, room(KERNING_1));
+            BotMapEntryResponder.onBotArrivedObserved(member);
+            ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), longThat(ms -> ms <= 700)), times(2));
         }
     }
 
@@ -3067,6 +3147,8 @@ class PqStageTransitionTest {
         when(lobby.getId()).thenReturn(OrbisPqData.LOBBY_MAP);
         place(member, lobby);
         when(member.getEventInstance()).thenReturn(instance);
+        place(leader, room(OrbisPqData.STAGE_CLOUDS));
+        when(leader.getEventInstance()).thenReturn(instance);
         var orchestrator = mock(OPQOrchestrator.class);
         when(orchestrator.getSharedContext()).thenReturn(new OPQSharedContext());
         try (var generation = mockStatic(BotGeneration.class);
@@ -3078,6 +3160,8 @@ class PqStageTransitionTest {
             bot.updateState();
 
             assertEquals(OPQBot.OPQBotState.IN_PARTY_IDLE, bot.getOPQBotState());
+            bot.updateState();
+            verify(orchestrator, never()).followLeaderWarp(eq(member), any());
             verify(instance, never()).unregisterPlayer(member);
         }
     }

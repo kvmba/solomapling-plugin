@@ -6,6 +6,7 @@ import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffEffects;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.server.BotTiming;
@@ -154,7 +155,7 @@ public final class BotMapEntryResponder implements EventSubscriber {
         try {
             for (Character chr : map.getAllPlayers()) { // snapshot copy - safe to iterate off-thread
                 if (chr != null && isBot(chr)) {
-                    nudge(chr);
+                    nudge(chr, entering);
                 }
             }
             if (entering != null) {
@@ -176,7 +177,7 @@ public final class BotMapEntryResponder implements EventSubscriber {
         if (map == null) return;
         try {
             ExecutorServiceManager.runAsync(() -> {
-                INSTANCE.nudge(bot);
+                INSTANCE.nudge(bot, bot);
                 var auras = BotAuraState.visibleAurasFor(bot);
                 if (auras.isEmpty()) return;
                 // A bot spawn has no host buff holders. Restore its look after placement without
@@ -194,13 +195,25 @@ public final class BotMapEntryResponder implements EventSubscriber {
         }
     }
 
-    private void nudge(Character botChr) {
+    private void nudge(Character botChr, Character entering) {
         GCMovement.wake(botChr);
         BotSM bot = CharacterStorage.getAllBots().get(botChr.getId());
-        if (bot == null || !bot.getRunning()) {
+        if (bot == null || bot.getChr() != botChr || !bot.getRunning()) {
             return;
         }
         long jitter = ThreadLocalRandom.current().nextLong(NUDGE_MIN_MS, NUDGE_MAX_MS + 1);
+        if ((bot instanceof PartyQuestBot || bot instanceof OPQBot) && entering != null) {
+            var party = botChr.getParty();
+            if (party != null && (entering == botChr || entering.getPartyId() == party.getId())) {
+                // A room change or a new run can land inside the previous entry's social debounce.
+                var state = bot.getState();
+                if (state != BotSM.BotState.TRADING && state != BotSM.BotState.FINISHED
+                        && state != BotSM.BotState.PAUSE && !bot.death().isCorpse()) {
+                    bot.requestTickWithin(jitter);
+                }
+                return;
+            }
+        }
         bot.nudgeSoon(jitter);
     }
 }
