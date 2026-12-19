@@ -1008,6 +1008,17 @@ public final class PqActions {
         ExecutorServiceManager.runAsync(() -> requestStageTick(bot, STAGE_TICK_NUDGE_MS));
     }
 
+    public static void wakeRoomBots(MapleMap room, List<Character> members, long delayMs) {
+        for (Character member : members) {
+            if (member.getMap() != room) continue;
+            BotSM bot = CharacterStorage.getBotById(member.getId());
+            if ((bot instanceof PartyQuestBot || bot instanceof OPQBot) && bot.getChr() == member
+                    && PqStageChat.isAvailable(bot)) {
+                bot.requestTickWithin(delayMs);
+            }
+        }
+    }
+
     /** Combat and pickups can coalesce deadlines on the wheel without dispatching a task per item. */
     private static void requestStageTick(Character bot, long delayMs) {
         BotSM owner = CharacterStorage.getBotById(bot.getId());
@@ -3459,11 +3470,15 @@ public final class PqActions {
         }
     }
 
-    /** Let the combat sweep take over when the puzzle itself spawns a wave. */
+    /** Release the puzzle's standing order, preserving any portal walk that replaced it. */
     public static void releasePuzzleHold(Character bot) {
+        releasePuzzleHold(bot, null);
+    }
+
+    public static void releasePuzzleHold(Character bot, Portal portal) {
         int id = bot.getId();
         var shield = stageWalkShieldUntilByBot.get(id);
-        if (shield != null && shield.bot() == bot && shield.map() == bot.getMap() && shield.portal() == null) {
+        if (shield != null && shield.bot() == bot && shield.map() == bot.getMap() && shield.portal() == portal) {
             stageWalkShieldUntilByBot.remove(id, shield);
         }
     }

@@ -35,6 +35,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
@@ -1660,6 +1661,97 @@ class PqStageTransitionTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"920010400,3,2002011,false", "920010500,4,2002012,false",
+            "920010700,6,2002013,false", "920010700,6,2002013,true"})
+    void orbisHeadsForTheRevealedBoxOnTheFirstTickAfterClear(int mapId, int stage, int boxId, boolean stairRuledOut) {
+        MapleMap room = room(mapId);
+        place(member, room);
+        place(leader, room);
+        when(member.getClient()).thenReturn(mock(Client.class));
+        when(member.getEventInstance()).thenReturn(instance);
+        when(member.getPosition()).thenReturn(new Point());
+        when(instance.getPlayers()).thenReturn(List.of(member, leader));
+        Reactor box = orbisReactor(room, boxId, 42, 300);
+        when(room.getReactorById(boxId)).thenReturn(box);
+
+        try (var generation = mockStatic(BotGeneration.class);
+             var executors = mockStatic(ExecutorServiceManager.class);
+             var movement = mockStatic(GCMovement.class)) {
+            executors.when(ExecutorServiceManager::getScheduledExecutorService)
+                    .thenReturn(mock(ScheduledExecutorService.class));
+            movement.when(() -> GCMovement.hasGraph(any(Character.class))).thenReturn(true);
+            movement.when(GCMovement::isVirtualClock).thenReturn(true);
+            movement.when(() -> GCMovement.isMoving(member)).thenReturn(true);
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            try {
+                if (stage == 3) {
+                    PqActions.walkTo(member, new Point(-200, 0)); // still walking to Eak
+                } else if (stage == 4) {
+                    PqActions.holdPuzzleSpot(member, new Point(), new Rectangle(-5, -5, 10, 10));
+                } else {
+                    // A teammate finishes the levers while this bot is still walking to the first stair.
+                    for (int i = 1; i <= 5; i++) when(instance.getIntProperty("statusStg" + i)).thenReturn(1);
+                    for (int id = 4001045; id <= 4001047; id++) when(leader.getItemQuantity(id, false)).thenReturn(1);
+                    when(instance.getProperty("stage6_c")).thenReturn("11000");
+                    Reactor lever = orbisReactor(room, OrbisPqData.LEVER_REACTOR, 43, -100);
+                    when(room.getReactorByName("1")).thenReturn(lever);
+                    Portal stair = door(room, "rp011", mapId);
+                    Point at = new Point(-200, 0);
+                    when(stair.getPosition()).thenReturn(at);
+                    when(room.getPortal(24)).thenReturn(stair);
+                    movement.when(() -> GCMovement.isSettled(any(Character.class))).thenReturn(true);
+                    movement.when(() -> GCMovement.portalApproachPoint(room, stair)).thenReturn(at);
+                    movement.when(() -> GCMovement.canPathTo(any(Character.class), eq(at.x), eq(at.y))).thenReturn(true);
+                    bot.updateState();
+                }
+                assertTrue(PqActions.movementShielded(BOT_ID));
+                if (stairRuledOut) arriveAfterTeammateFalls(bot, room, movement);
+                when(instance.getIntProperty("statusStg" + stage)).thenReturn(1);
+                bot.updateState();
+                assertTrue(PqActions.reactorBeatArmed(member));
+                movement.verify(() -> GCMovement.move(eq(member), eq(300), eq(0), any(), any()));
+            } finally {
+                bot.stopScheduledTask();
+            }
+        }
+    }
+
+    private void arriveAfterTeammateFalls(OPQBot bot, MapleMap room, MockedStatic<GCMovement> movement) {
+        Portal stair = room.getPortal(24);
+        Point at = stair.getPosition();
+        Point below = new Point(0, 300);
+        Portal fallback = mock(Portal.class);
+        when(fallback.getPosition()).thenReturn(below);
+        when(room.getPortal(5)).thenReturn(fallback);
+        when(member.getPosition()).thenReturn(at);
+        when(leader.getPosition()).thenReturn(at);
+        when(leader.getClient()).thenReturn(mock(Client.class));
+        when(leader.getEventInstance()).thenReturn(instance);
+        when(leader.getHp()).thenReturn(100);
+        when(leader.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        movement.when(() -> GCMovement.withinArrivalBox(any(), any())).thenCallRealMethod();
+        movement.when(() -> GCMovement.enterPortal(leader, stair)).thenAnswer(call -> {
+            when(leader.getPosition()).thenReturn(below);
+            return null;
+        });
+        OPQBot teammate = new OPQBot(leader);
+        teammate.setRunning(true);
+        try {
+            // The other bot tries the stair between our arrival and the shared puzzle check.
+            movement.when(() -> GCMovement.stopIfTarget(member, at)).thenAnswer(call -> {
+                teammate.updateState();
+                return true;
+            });
+            bot.updateState();
+            movement.verify(() -> GCMovement.enterPortal(leader, stair));
+            movement.verify(() -> GCMovement.enterPortal(member, stair), never());
+        } finally {
+            teammate.stopScheduledTask();
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"920010300,2,1,-1,4001045", "920010400,3,2,2002011,4001046",
             "920010500,4,1,2002012,4001047", "920010700,6,1,2002013,4001049"})
     void orbisAssignsOneEmptyBotToCollectThePrizeAndWaitsForItsPickup(
@@ -1676,8 +1768,9 @@ class PqStageTransitionTest {
         when(teammate.getParty()).thenReturn(party);
         when(teammate.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
         when(instance.getPlayers()).thenReturn(List.of(member, teammate));
+        when(tower.getSpawnedMonstersOnMap()).thenReturn(1);
         for (Character participant : List.of(member, teammate)) {
-            place(participant, rewardRoom);
+            place(participant, tower);
             when(participant.getEventInstance()).thenReturn(instance);
             when(participant.getPosition()).thenReturn(new Point());
             when(participant.getClient()).thenReturn(mock(Client.class));
@@ -1690,6 +1783,7 @@ class PqStageTransitionTest {
         try (var generation = mockStatic(BotGeneration.class);
              var executors = mockStatic(ExecutorServiceManager.class);
              var movement = mockStatic(GCMovement.class);
+             var ticks = mockStatic(BotTickService.class);
              var actions = mockStatic(PqActions.class)) {
             executors.when(ExecutorServiceManager::getScheduledExecutorService)
                     .thenReturn(mock(ScheduledExecutorService.class));
@@ -1709,7 +1803,15 @@ class PqStageTransitionTest {
             first.setRunning(true);
             second.setRunning(true);
             try {
+                // Both are registered before the first bot sees CLEAR and assigns the collector.
                 first.updateState();
+                second.updateState();
+                place(member, rewardRoom);
+                place(teammate, rewardRoom);
+                first.updateState();
+                if (!firstCanCollect) {
+                    ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID + 1), any(), eq(0L)));
+                }
                 second.updateState();
                 actions.verify(() -> PqActions.approachReactor(eq(waiter), any(), anyInt(), anyBoolean(), anyBoolean()), never());
                 actions.verify(() -> PqActions.collectReactorLoot(collector, new int[]{piece}));

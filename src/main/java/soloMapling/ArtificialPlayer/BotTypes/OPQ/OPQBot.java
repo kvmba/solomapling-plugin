@@ -945,6 +945,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         Character bot = getChr();
         if (bot.getMap() != map) return;
         transitionTo(OPQBotState.MIDDLE_STAGE, "waiting for the statue prize from room " + prize.mapId);
+        // The old platform or NPC post must yield before the loot and reactor checks.
+        if (map.getId() == prize.mapId && prize.reactorId >= 0) PqActions.releasePuzzleHold(bot);
         if (!orchestrator.assignStatuePrize(this, prize)) {
             stopRoomWork();
             PqActions.waitForReactor(bot);

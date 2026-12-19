@@ -55,7 +55,12 @@ final class OrbisUpwardPassage {
         synchronized boolean enter(Character bot, MapleMap room, StairWalk attempt) {
             int row = attempt.row;
             int bit = 1 << attempt.column;
-            if (bot.getMap() != room || (choices[row] & bit) == 0) return true;
+            if (bot.getMap() != room) return true;
+            if ((choices[row] & bit) == 0) {
+                // A teammate ruled it out during our walk, so enterPortal won't release the shield.
+                PqActions.releasePuzzleHold(bot, attempt.portal);
+                return true;
+            }
 
             PqActions.enterPortal(bot, attempt.portal);
             if (bot.getMap() != room) return true;
@@ -99,7 +104,10 @@ final class OrbisUpwardPassage {
 
     void stopWalking(Character bot) {
         if (bot.getMapId() == OrbisPqData.STAGE_UP) {
-            if (walk != null) GCMovement.stopIfTarget(bot, walk.approach);
+            if (walk != null) {
+                GCMovement.stopIfTarget(bot, walk.approach);
+                PqActions.releasePuzzleHold(bot, walk.portal);
+            }
             if (leverFloor != null) GCMovement.stopIfTarget(bot, leverFloor);
         }
         walk = null;

@@ -1,11 +1,13 @@
 package soloMapling.ArtificialPlayer.BotTypes.OPQ;
 
 import org.gms.client.Character;
+import org.gms.extension.event.PartyQuestStageClearedEvent;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.PartyQuest.PositionCombination;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.Environment.BotMessages;
@@ -115,6 +117,17 @@ public final class OrbisStages {
             new StatuePrize(3, OrbisPqData.STAGE_MUSIC, OrbisPqData.MUSIC_STONE_REACTOR, 4001046, 2008000),
             new StatuePrize(4, OrbisPqData.STAGE_SEALED, OrbisPqData.SEALED_STONE_REACTOR, 4001047, 2008002),
             new StatuePrize(6, OrbisPqData.STAGE_UP, OrbisPqData.LEVER_STONE_REACTOR, 4001049, 2008001));
+
+    /** Eak reveals the box before CLEAR. Leave assignment and movement on the bots' own ticks. */
+    public static void onStageCleared(PartyQuestStageClearedEvent event) {
+        MapleMap room = event.map();
+        for (var prize : STATUE_PRIZES) {
+            if (prize.mapId == room.getId() && prize.reactorId >= 0 && room.getEventInstance() == event.instance()) {
+                PqActions.wakeRoomBots(room, event.instance().getPlayers(), GrindTickRegistry.TICK_MS);
+                return;
+            }
+        }
+    }
 
     static final class StatuePrize {
         final int stage;

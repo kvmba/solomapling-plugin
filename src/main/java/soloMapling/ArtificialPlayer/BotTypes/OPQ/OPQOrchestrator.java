@@ -154,6 +154,7 @@ public class OPQOrchestrator {
             }
         }
         prizeAssignment = collector == null ? null : new PrizeAssignment(prize, collector);
+        if (collector != null && collector != bot) collector.requestTickWithin(0);
         return collector == bot;
     }
 

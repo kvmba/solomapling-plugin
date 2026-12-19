@@ -318,6 +318,24 @@ class PqRearguardTest {
         speech.verifyNoMoreInteractions();
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {OrbisPqData.STAGE_MUSIC, OrbisPqData.STAGE_SEALED, OrbisPqData.STAGE_UP})
+    void revealingAStatueBoxWakesOnlyBotsInTheClearedRoom(int mapId) {
+        Character member = addOrbisBot(mapId);
+        BotSM bot = CharacterStorage.getBotById(member.getId());
+        Bot elsewhere = addBot(60, 80, room(mapId));
+        when(instance.getPlayers()).thenReturn(List.of(leader, member, elsewhere.character()));
+        when(room.getEventInstance()).thenReturn(instance);
+
+        var stale = instance();
+        when(stale.getPlayers()).thenReturn(List.of(member));
+        events.publish(new PartyQuestStageClearedEvent(stale, room));
+        verify(bot, never()).requestTickWithin(anyLong());
+        clear();
+        verify(bot).requestTickWithin(longThat(ms -> ms >= 0 && ms <= 500));
+        verify(elsewhere.bot(), never()).requestTickWithin(anyLong());
+    }
+
     private Character addOrbisBot(int mapId) {
         room = room(mapId);
         when(leader.getMap()).thenReturn(room);

@@ -6,7 +6,6 @@ import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
-import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
@@ -287,17 +286,7 @@ public final class PositionCombination {
         } finally {
             ledger.lock.unlock();
         }
-        wakeRoomBots(room, members, chatDelay);
-    }
-
-    private static void wakeRoomBots(MapleMap room, List<Character> members, long delay) {
-        for (Character member : members) {
-            if (member.getMap() != room) continue;
-            BotSM bot = CharacterStorage.getBotById(member.getId());
-            if ((bot instanceof PartyQuestBot || bot instanceof OPQBot) && PqStageChat.isAvailable(bot)) {
-                bot.requestTickWithin(delay);
-            }
-        }
+        PqActions.wakeRoomBots(room, members, chatDelay);
     }
 
     static void resetSearch(Ledger ledger) {
@@ -341,7 +330,7 @@ public final class PositionCombination {
                 ledger.retryMoveAt = movementNowMs() + moveDelay;
                 ledger.retryChatAt = 0;
                 ledger.announced = true;
-                wakeRoomBots(room, instance.getPlayers(), moveDelay);
+                PqActions.wakeRoomBots(room, instance.getPlayers(), moveDelay);
                 return;
             }
         } finally {
