@@ -1736,11 +1736,24 @@ public final class GCMovement {
 
     /* The set of region ids reachable from the ledge under (fromX,fromY) (empty if it's on none). */
     public static java.util.Set<Integer> reachableRegions(MapleMap map, int fromX, int fromY) {
-        BotNavigationGraph g = BotNavigationGraphProvider.getGraph(map);
+        return reachableRegions(BotNavigationGraphProvider.getGraph(map), map, new Point(fromX, fromY),
+                BotMovementCapabilities.TELEPORT_ONLY);
+    }
+
+    /** Check a batch of targets with one traversal of this bot's exact movement graph. */
+    public static java.util.function.Predicate<Point> reachableFrom(Character bot) {
+        MapleMap map = bot.getMap();
+        BotNavigationGraph graph = BotNavigationGraphProvider.getGraph(map, BotMovementProfile.fromCharacter(bot));
+        var regions = reachableRegions(graph, map, bot.getPosition(), BotMovementCapabilities.of(bot));
+        return point -> regions.contains(graph.findRegionId(map, point));
+    }
+
+    private static java.util.Set<Integer> reachableRegions(BotNavigationGraph g, MapleMap map, Point from,
+                                                            BotMovementCapabilities capabilities) {
         if (g == null) {
             return java.util.Set.of();
         }
-        int start = g.findRegionId(map, new Point(fromX, fromY));
+        int start = g.findRegionId(map, from);
         if (start < 0) {
             return java.util.Set.of();
         }
@@ -1752,7 +1765,7 @@ public final class GCMovement {
             int rid = queue.poll();
             for (BotNavigationGraph.Edge e : g.getOutgoing(rid)) {
                 if (!seen.contains(e.toRegionId)
-                        && BotNavigationManager.isEdgeUsable(g, map, e, BotMovementCapabilities.TELEPORT_ONLY)) {
+                        && BotNavigationManager.isEdgeUsable(g, map, e, capabilities)) {
                     seen.add(e.toRegionId);
                     queue.add(e.toRegionId);
                 }

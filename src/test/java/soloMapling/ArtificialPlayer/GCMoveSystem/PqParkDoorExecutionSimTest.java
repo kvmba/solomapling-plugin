@@ -757,6 +757,42 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"FIGHTER,2002004", "CLERIC,2002007"})
+    void orbisClaimsARecordBoxItCanClimbToFromTheEntrance(Job job, int expectedBox) throws Exception {
+        int id = OrbisPqData.STAGE_MUSIC;
+        assumeTrue(wzAvailable(id), "GMS083 Map.wz and Reactor.wz needed");
+        MapleMap room = realRoom(id);
+        for (var data : mapData(id).getChildByPath("reactor")) {
+            int boxId = DataTool.getIntConvert("id", data, 0);
+            if (boxId < OrbisPqData.MUSIC_BOX_FIRST || boxId > OrbisPqData.MUSIC_BOX_LAST) continue;
+            var box = new Reactor(ReactorFactory.getReactor(boxId), boxId);
+            box.setPosition(new Point(DataTool.getInt("x", data), DataTool.getInt("y", data)));
+            room.addMapObject(box);
+        }
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        member.job = job;
+        member.level = PqRecruitPoints.ORBIS.minLevel();
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
+        BotPhysicsEngine.beginPortalDrop(sim.st(), member, room.getPortal(8).getPosition());
+
+        var constructor = OPQOrchestrator.class.getDeclaredConstructors()[0];
+        constructor.setAccessible(true);
+        var run = (OPQOrchestrator) constructor.newInstance((Object) null);
+        OPQBot bot = mock(OPQBot.class);
+        when(bot.getChr()).thenReturn(member);
+        int oid = run.assignBoxReactor(bot);
+        assertEquals(expectedBox, room.getReactorByOid(oid).getId());
+
+        int ticksPerBeat = (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS);
+        for (int beat = 0; beat < 160; beat++) {
+            if (PqActions.approachReactor(member, room, oid, false, true) == PqActions.Approach.IN_POSITION) return;
+            tickN(sim, ticksPerBeat);
+        }
+        fail(GCMovement.movementStateReport(member));
+    }
+
+    @ParameterizedTest
     @CsvSource({"FIGHTER,135", "ASSASSIN,120"})
     void fastOrbisMembersClimbTheTreasureStairsAndBreakAllBoxes(Job job, int speed) {
         int id = OrbisPqData.TREASURE_MAP;

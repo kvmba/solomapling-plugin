@@ -452,6 +452,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 handleMiddleStage();
                 break;
             case STAGE_2_NAVIGATE:
+            case STAGE_2_WAIT:
                 handleStage2Navigate(map);
                 break;
             case STAGE_2_HIT_BOX:
@@ -465,9 +466,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                 break;
             case STAGE_2_DROP_ITEMS:
                 handleStage2DropItems(map);
-                break;
-            case STAGE_2_WAIT:
-                handleStage2Wait(map);
                 break;
             case EXIT_DETECT:
                 handleExitDetect();
@@ -1205,24 +1203,18 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         if (collectMissingRecord(wantedRecord(room))) return;
 
         Integer reactorOid = orchestrator.assignBoxReactor(this);
-        debugLogf("handleStage2Navigate: reactorOid=" + reactorOid
-                + " pos=" + getChr().getPosition());
-
-        if (reactorOid == null && !orchestrator.hasUnclaimedLiveBoxReactor(room, getChr().getId())) {
-            // All boxes broken or claimed — if we have an item, go drop it first
+        if (getChr().getMap() != room) return; // A warp during graph warmup is not a completed assignment.
+        if (reactorOid == null) {
             if (lootedRecordItemId > 0) {
                 transitionTo(OPQBotState.STAGE_2_RETURN,
-                        "no boxes left, returning to drop looted item");
+                        "returning to drop looted record");
+            } else if (opqBotState != OPQBotState.STAGE_2_WAIT) {
+                startStageWait(OPQBotState.STAGE_2_WAIT, "no reachable record box available");
+            } else if (waitTimedOut()) {
+                transitionTo(OPQBotState.LOOP_CHECK, "stage-2 wait timed out");
             } else {
-                startStageWait(OPQBotState.STAGE_2_WAIT,
-                        "no boxes left and nothing to drop — waiting for stage clear");
+                PqActions.waitForReactor(getChr());
             }
-            return;
-        }
-
-        if (reactorOid == null) {
-            debugLogf("Stage2Navigate: no assignment yet, waiting for one to free up");
-            PqActions.waitForReactor(getChr());
             return;
         }
 
@@ -1326,32 +1318,8 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             }
         }
         lootedRecordItemId = -1;
-
-        // Check if more boxes remain — loop back if so
-        if (bot.getMap() != room) return;
-        boolean moreBoxes = orchestrator.hasUnclaimedLiveBoxReactor(room, bot.getId());
-        if (moreBoxes) {
-            transitionTo(OPQBotState.STAGE_2_NAVIGATE,
-                    "more boxes remaining, looping back for another");
-        } else {
-            startStageWait(OPQBotState.STAGE_2_WAIT,
-                    "all boxes broken, waiting for stage-2 clear");
-        }
-    }
-
-    private void handleStage2Wait(MapleMap room) {
-        // Finishing every assignment doesn't clear the room. tickRoom checks the music box and leader exits.
-        if (orchestrator.hasUnclaimedLiveBoxReactor(room, getChr().getId())) {
-            handleStage2Navigate(room); // also checks for a loose record before claiming a box
-            return;
-        }
-        if (collectMissingRecord(wantedRecord(room))) return;
-        if (waitTimedOut()) {
-            transitionTo(OPQBotState.LOOP_CHECK,
-                    "stage-2 wait timed out after "
-                            + OPQConstants.STAGE_WAIT_TIMEOUT_MS + "ms");
-        } else {
-            PqActions.waitForReactor(getChr());
+        if (bot.getMap() == room) {
+            startStageWait(OPQBotState.STAGE_2_WAIT, "waiting for the music box to accept the record");
         }
     }
 

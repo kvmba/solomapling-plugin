@@ -252,76 +252,39 @@ public class OPQOrchestrator {
         return false;
     }
 
-    /**
-     * Reserve a unique box reactor for this bot and return its oid.
-     * Picks the closest live box reactor not claimed by another bot, including abandoned partial boxes.
-     */
-    public synchronized Integer assignBoxReactor(OPQBot bot) {
+    /** Keep a reachable claim or reserve the nearest free record box this bot can climb to. */
+    public Integer assignBoxReactor(OPQBot bot) {
         Character chr = bot.getChr();
-        int id = chr.getId();
         MapleMap map = chr.getMap();
         if (map == null) return null;
 
-        buildBoxSortedIndex(map);
-
-        Integer existing = context.getMyBoxAssignment(id);
-        if (existing != null) {
-            Reactor r = map.getReactorByOid(existing);
-            if (PqActions.isStrikeable(r)) {
-                return existing;
+        // A different jump profile can require a graph build. Keep it outside the run lock.
+        var reachable = GCMovement.reachableFrom(chr);
+        synchronized (this) {
+            if (chr.getMap() != map) return null;
+            buildBoxSortedIndex(map);
+            int id = chr.getId();
+            Integer existing = context.getMyBoxAssignment(id);
+            Collection<Integer> taken = context.getBoxAssignmentsView().values();
+            Point botPos = chr.getPosition();
+            Integer best = null;
+            double bestDistSq = Double.MAX_VALUE;
+            for (Reactor r : map.getAllReactors()) {
+                if (!isBoxReactor(r) || !PqActions.isStrikeable(r)) continue;
+                int oid = r.getObjectId();
+                boolean mine = existing != null && existing == oid;
+                if ((!mine && taken.contains(oid)) || PqActions.reactorApproachDeferred(chr, oid)) continue;
+                Point target = r.getPosition();
+                double distSq = botPos.distanceSq(target);
+                if (!mine && distSq >= bestDistSq) continue;
+                if (!reachable.test(target)) continue;
+                if (mine) return existing;
+                best = oid;
+                bestDistSq = distSq;
             }
-            opqLog("Dropping stale box assignment oid=" + existing + " for " + chr.getName());
-            context.putBoxAssignment(id, null);
+            context.putBoxAssignment(id, best);
+            return best;
         }
-
-        Collection<Integer> taken = context.getBoxAssignmentsView().values();
-        Reactor best = null;
-        double bestDist = Double.MAX_VALUE;
-        Point botPos = chr.getPosition();
-        for (Reactor r : map.getAllReactors()) {
-            if (!isBoxReactor(r)) continue;
-            if (!PqActions.isStrikeable(r)) continue;
-            int oid = r.getObjectId();
-            if (taken.contains(oid) || PqActions.reactorApproachDeferred(chr, oid)) continue;
-            double d = botPos.distance(r.getPosition());
-            if (d < bestDist) {
-                bestDist = d;
-                best = r;
-            }
-        }
-        if (best == null) {
-            opqLog("No free box reactor for " + chr.getName()
-                    + " (alive on map=" + map.getAllReactors().size() + ", taken=" + taken.size() + ")");
-            return null;
-        }
-        int pickedOid = best.getObjectId();
-        context.putBoxAssignment(id, pickedOid);
-        String ordinal = getBoxOrdinal(best.getId());
-//        opqLog("Assigned box reactor oid=" + pickedOid + " (" + ordinal
-//                + " box, id=" + best.getId() + " pos=" + best.getPosition()
-//                + ") -> " + chr.getName());
-        return pickedOid;
-    }
-
-    /**
-     * Whether the given map still has at least one box reactor that is alive,
-     * and not claimed by another bot.
-     *
-     * <p>Synchronized, matching {@link #assignBoxReactor}: same compound-read-over-a-concurrent-map
-     * shape, same mid-write observation hazard. mySealedSlot was already fixed this way; these two
-     * were the rest of the family.
-     */
-    public synchronized boolean hasUnclaimedLiveBoxReactor(MapleMap map, int askingBotId) {
-        if (map == null) return false;
-        Collection<Integer> taken = context.getBoxAssignmentsView().values();
-        for (Reactor r : map.getAllReactors()) {
-            if (!isBoxReactor(r)) continue;
-            if (!PqActions.isStrikeable(r)) continue;
-            int oid = r.getObjectId();
-            if (taken.contains(oid)) continue;
-            return true;
-        }
-        return false;
     }
 
     /**

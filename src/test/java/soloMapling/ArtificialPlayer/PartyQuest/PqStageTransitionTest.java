@@ -94,6 +94,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -248,10 +249,15 @@ class PqStageTransitionTest {
              var ticks = mockStatic(BotTickService.class);
              var speech = mockStatic(SocialCommands.class)) {
             movement.when(() -> GCMovement.isMapObserved(music)).thenReturn(true);
+            Reactor blocked = orbisReactor(music, 2002007, 100, 150);
+            when(music.getAllReactors()).thenReturn(List.of(blocked));
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(member)).thenReturn(point -> point.x == 300);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
-            bot.setStateForDebug(OPQBot.OPQBotState.STAGE_2_WAIT);
+            bot.setStateForDebug(OPQBot.OPQBotState.STAGE_2_NAVIGATE);
             bot.updateState();
+            assertEquals(OPQBot.OPQBotState.STAGE_2_WAIT, bot.getOPQBotState());
+            assertNull(context.getMyBoxAssignment(BOT_ID));
             ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), longThat(ms -> ms >= 1_000 && ms <= 2_000)));
             // Every bot can finish its assignment before the music box accepts a record.
             when(context.isStage2Complete()).thenReturn(true);
@@ -261,7 +267,7 @@ class PqStageTransitionTest {
             movement.verify(() -> GCMovement.turnAround(member));
 
             Reactor box = orbisReactor(music, 2002004, 101, 300);
-            when(music.getAllReactors()).thenReturn(List.of(box));
+            when(music.getAllReactors()).thenReturn(List.of(blocked, box));
             movement.when(GCMovement::movementNowMs).thenReturn(7_700L);
             bot.updateState();
             assertEquals(OPQBot.OPQBotState.STAGE_2_HIT_BOX, bot.getOPQBotState());
@@ -1046,6 +1052,7 @@ class PqStageTransitionTest {
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
             movement.when(() -> GCMovement.groundPointBelow(map, target.x, target.y)).thenReturn(floor);
             movement.when(() -> GCMovement.nearestReachableGround(eq(member), any())).thenReturn(floor);
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(member)).thenReturn(point -> true);
             movement.when(() -> GCMovement.peekRegionIdAt(eq(map), anyInt(), anyInt())).thenReturn(1);
             movement.when(GCMovement::movementNowMs).thenAnswer(call -> now.get());
             swings.when(() -> BotAttack.basicSwing(member)).thenReturn(true);
@@ -1088,35 +1095,48 @@ class PqStageTransitionTest {
         }
     }
 
-    @Test
-    void orbisDoesNotArmTheSameReactorOidInAnotherInstanceDuringGraphWarmup() throws Exception {
-        MapleMap map = room(OrbisPqData.STAGE_CLOUDS);
-        MapleMap replacement = room(OrbisPqData.STAGE_CLOUDS);
+    @ParameterizedTest
+    @ValueSource(ints = {OrbisPqData.STAGE_CLOUDS, OrbisPqData.STAGE_MUSIC})
+    void orbisDoesNotArmTheSameReactorOidInAnotherInstanceDuringGraphWarmup(int mapId) throws Exception {
+        MapleMap map = room(mapId);
+        MapleMap replacement = room(mapId);
         EventInstanceManager nextRun = mock(EventInstanceManager.class);
         when(replacement.getEventInstance()).thenReturn(nextRun);
         place(member, map);
         place(leader, map);
         when(member.getPosition()).thenReturn(new Point());
-        int oid = 101, cloud = 2002001;
-        Reactor reactor = orbisReactor(map, cloud, oid, 150);
+        boolean music = mapId == OrbisPqData.STAGE_MUSIC;
+        if (music) when(instance.getIntProperty("statusStg3")).thenReturn(-1);
+        int oid = 101, reactorId = music ? OrbisPqData.MUSIC_BOX_FIRST : 2002001;
+        Reactor reactor = orbisReactor(map, reactorId, oid, 150);
         when(map.getAllReactors()).thenReturn(List.of(reactor));
-        orbisReactor(replacement, cloud, oid, 250);
+        orbisReactor(replacement, reactorId, oid, 250);
 
         OPQOrchestrator run = orbisRun();
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call ->
                      "bind".equals(call.getMethod().getName()) ? run : call.callRealMethod());
              var movement = mockStatic(GCMovement.class)) {
-            movement.when(() -> GCMovement.ensureGraph(member)).thenAnswer(call -> {
-                place(member, replacement);
-                return true;
-            });
+            if (music) {
+                movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+                movement.when(() -> GCMovement.reachableFrom(member)).thenAnswer(call -> {
+                    place(member, replacement);
+                    return (Predicate<Point>) point -> true;
+                });
+            } else {
+                movement.when(() -> GCMovement.ensureGraph(member)).thenAnswer(call -> {
+                    place(member, replacement);
+                    return true;
+                });
+            }
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.updateState();
 
             assertSame(replacement, member.getMap());
             assertFalse(PqActions.reactorBeatArmed(member));
+            assertFalse(run.getSharedContext().isMyTaskComplete(BOT_ID));
+            assertNull(run.getSharedContext().getMyBoxAssignment(BOT_ID));
             movement.verify(() -> GCMovement.move(eq(member), anyInt(), anyInt(), any(), any()), never());
         } finally {
             PqActions.clearSeekState(BOT_ID);
@@ -1209,6 +1229,7 @@ class PqStageTransitionTest {
                  }
                  return call.callRealMethod();
              }); var chat = mockStatic(SocialCommands.class); var movement = mockStatic(GCMovement.class)) {
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(any())).thenReturn(point -> true);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(navigate);
@@ -1251,7 +1272,6 @@ class PqStageTransitionTest {
 
             assertEquals(OPQBot.OPQBotState.STAGE_2_WAIT, bot.getOPQBotState());
             verify(run, never()).assignBoxReactor(any());
-            verify(run, never()).hasUnclaimedLiveBoxReactor(any(), anyInt());
             chat.verifyNoInteractions();
         } finally {
             PqActions.clearSeekState(BOT_ID);
