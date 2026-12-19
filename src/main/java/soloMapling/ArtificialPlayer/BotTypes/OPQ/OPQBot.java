@@ -1414,13 +1414,15 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         int mapId = here.getId();
         var door = switch (mapId) {
             case OrbisPqData.TOWER_MAP -> OrbisPqData.isJailRoom(to) ? here.getPortal("hiden00")
-                    : to == OrbisPqData.STAGE_PRIZE ? here.getPortal("in06") : null;
+                    : (to == mapId || to == OrbisPqData.STAGE_PRIZE) ? here.getPortal("in06") : null;
             case OrbisPqData.STAGE_JAIL -> OrbisPqData.isJailRoom(to) && to != mapId
                     ? here.getPortal("in0" + (to - mapId) / 10) : null;
             default -> null;
         };
         if (door != null) {
-            PqActions.walkThroughPortal(getChr(), door);
+            // The post-boss storage room is optional. Wait at its door until the leader enters.
+            if (to == mapId) PqActions.walkToPortal(getChr(), door);
+            else PqActions.walkThroughPortal(getChr(), door);
         } else if (mapId == OrbisPqData.TOWER_MAP) {
             PqActions.waitNearStageNpc(getChr(), OrbisPqData.MINERVA);
         } else if (mapId == OrbisPqData.STAGE_JAIL && to == OrbisPqData.TOWER_MAP) {

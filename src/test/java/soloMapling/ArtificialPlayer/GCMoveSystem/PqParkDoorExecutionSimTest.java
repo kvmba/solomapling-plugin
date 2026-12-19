@@ -73,6 +73,7 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -607,6 +608,57 @@ class PqParkDoorExecutionSimTest {
             }
         }
         assertTrue(member.carriedQuestItems.isEmpty(), () -> GCMovement.movementStateReport(member));
+    }
+
+    @Test
+    void orbisWaitsAtTheStorageDoorUntilTheLeaderEnters() {
+        assumeTrue(wzAvailable(OrbisPqData.TOWER_MAP) && wzAvailable(OrbisPqData.STAGE_PRIZE)
+                && hostPortalScript("party3_room8"), "GMS083 WZ and scripts needed");
+        MapleMap tower = realRoom(OrbisPqData.TOWER_MAP);
+        MapleMap hidden = realRoom(OrbisPqData.STAGE_PRIZE);
+        Sim sim = scriptSim(tower, hidden, new ArrayList<>());
+        Character member = sim.st().bot;
+        BotNavigationGraphProvider.getGraph(tower, sim.st().movementProfile);
+        var instance = tower.getEventInstance();
+        when(instance.getIntProperty(any())).thenReturn(1);
+        when(instance.getIntProperty("statusStg7")).thenReturn(-1);
+        when(instance.getIntProperty("statusStg8")).thenReturn(-1);
+        when(instance.getProperty(org.mockito.ArgumentMatchers.startsWith("solomapling.opq.collected."))).thenReturn("true");
+        Character leader = mock(Character.class);
+        when(leader.getMap()).thenReturn(tower);
+        when(instance.getLeader()).thenReturn(leader);
+        PartyCharacter captain = mock(PartyCharacter.class);
+        when(captain.getId()).thenReturn(123);
+        when(captain.getPlayer()).thenReturn(leader);
+        when(member.getParty().getLeader()).thenReturn(captain);
+        when(member.getParty().getLeaderId()).thenReturn(123);
+        when(member.getParty().getMembers()).thenReturn(List.of(captain));
+
+        var coordinator = mock(OPQOrchestrator.class);
+        when(coordinator.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator)) {
+            var bot = new OPQBot(member);
+            bot.setRunning(true);
+            Point door = GCMovement.portalApproachPoint(tower, tower.getPortal("in06"));
+            bot.updateState();
+            assertNotEquals(door, GCMovement.moveTargetOf(member), "Storage is locked before Papa Pixie");
+
+            when(instance.getIntProperty("statusStg7")).thenReturn(1);
+            when(instance.getIntProperty("statusStg8")).thenReturn(1);
+            when(instance.isEventCleared()).thenReturn(true);
+            for (int beat = 0; beat < 80 && !GCMovement.withinArrivalBox(sim.p(), door); beat++) {
+                bot.updateState();
+                tickN(sim, 10);
+            }
+            bot.updateState();
+            assertEquals(tower, member.getMap());
+            assertTrue(GCMovement.withinArrivalBox(sim.p(), door), () -> GCMovement.movementStateReport(member));
+
+            when(leader.getMap()).thenReturn(hidden);
+            bot.updateState();
+            assertEquals(hidden, member.getMap());
+        }
     }
 
     @ParameterizedTest
