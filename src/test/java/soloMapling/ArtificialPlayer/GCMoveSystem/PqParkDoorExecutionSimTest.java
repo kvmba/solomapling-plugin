@@ -3,6 +3,7 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.Job;
+import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.config.GameConfig;
@@ -13,7 +14,11 @@ import org.gms.net.server.world.PartyCharacter;
 import org.gms.property.ServiceProperty;
 import org.gms.provider.DataTool;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.scripting.npc.NPCScriptManager;
 import org.gms.server.life.Monster;
+import org.gms.server.life.MonsterStats;
+import org.gms.server.life.NPC;
+import org.gms.server.life.NPCStats;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
 import org.gms.server.maps.GenericPortal;
@@ -32,10 +37,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
-import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotMovementSystem.PlayerReaction;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
@@ -56,6 +64,7 @@ import soloMapling.ArtificialPlayer.PartyQuest.PqRecruitPoints;
 import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTickService;
+import soloMapling.server.ExecutorServiceManager;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -65,6 +74,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -84,6 +94,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -1093,6 +1104,256 @@ class PqParkDoorExecutionSimTest {
             assertEquals(levers.charAt(i) - '0', room.getReactorByName(Integer.toString(i + 1)).getState());
         }
         assertTrue(sim.p().distance(eak) < 55, () -> GCMovement.movementStateReport(member));
+    }
+
+    private static Character partyLeaderIn(Character bot, MapleMap room) {
+        Character leader = mock(Character.class);
+        when(leader.getMap()).thenReturn(room);
+        when(leader.getId()).thenReturn(123);
+        PartyCharacter captain = mock(PartyCharacter.class);
+        when(captain.getId()).thenReturn(123);
+        when(captain.getPlayer()).thenReturn(leader);
+        when(bot.getParty().getLeader()).thenReturn(captain);
+        when(bot.getParty().getLeaderId()).thenReturn(123);
+        when(bot.getParty().getMembers()).thenReturn(List.of(captain));
+        when(bot.getEventInstance().getPlayers()).thenReturn(List.of(bot, leader));
+        when(bot.getEventInstance().getLeader()).thenReturn(leader);
+        return leader;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926100000,2112007,4001131,rnj1_pt00", "926110000,2112013,4001130,jnr1_pt00"})
+    void magatiaCanInspectEveryBookEvenWhenTheSwitchComesFirst(int mapId, int npcId, int letter, String script) {
+        assumeTrue(wzAvailable(mapId) && hostPortalScript(script), "GMS083 WZ and portal scripts needed");
+        MapleMap room = realRoom(mapId);
+        MapleMap hall = realRoom(mapId + 1);
+        Sim sim = scriptSim(room, hall, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        partyLeaderIn(bot, hall);
+        var searched = new HashSet<String>();
+        when(bot.getEventInstance().getIntProperty(any())).thenAnswer(call -> {
+            String key = call.getArgument(0);
+            if (key.equals("statusStg1")) return 1;
+            return searched.contains(key) ? -1 : 0;
+        });
+        var manager = mock(NPCScriptManager.class);
+        when(manager.start(eq(bot.getClient()), eq(npcId), anyInt(), isNull(Character.class)))
+                .thenReturn(true) // The host also returns true on cooldown, without running the script.
+                .thenAnswer(call -> {
+                    int oid = call.getArgument(2);
+                    assertTrue(sim.p().distance(room.getMapObject(oid).getPosition()) < 100);
+                    assertTrue(searched.add("stg1_b" + oid % 26), "A consumed book was clicked again");
+                    if (searched.size() == 26) bot.carriedQuestItems = Set.of(letter);
+                    return true;
+                });
+        try (var generation = mockStatic(BotGeneration.class); var scripts = mockStatic(NPCScriptManager.class)) {
+            scripts.when(NPCScriptManager::getInstance).thenReturn(manager);
+            var member = new MagatiaPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 400 && bot.getMap() == room; beat++) {
+                member.updateState();
+                tickN(sim, 10);
+            }
+        }
+        assertEquals(26, searched.size(), () -> searched + " " + GCMovement.movementStateReport(bot));
+        assertEquals(hall, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110201,FIGHTER", "926100201,CLERIC", "926110202,FIGHTER",
+            "926110202,CLERIC", "926100202,CLERIC", "926100202,HERMIT"})
+    void magatiaDocumentRoomsRequireARoundTripToEveryShuffledBoxPosition(int mapId, Job job) {
+        assumeTrue(wzAvailable(mapId), "Map.wz needed");
+        MapleMap room = realRoom(mapId);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        assertTrue(GCMovement.ensureGraph(bot));
+        tickN(sim, 30);
+        Point exit = GCMovement.portalApproachPoint(room, room.getPortal("out00"));
+        boolean reachable = mapId % 10_000 == 201 || job == Job.CLERIC;
+        for (var data : mapData(mapId).getChildByPath("reactor")) {
+            if (DataTool.getIntConvert("id", data, 0) > 2612004) continue;
+            Point p = new Point(DataTool.getInt("x", data), DataTool.getInt("y", data));
+            assertEquals(reachable, GCMovement.canPathTo(bot, p.x, p.y), () -> job + " to " + p);
+            if (reachable) assertTrue(GCMovement.canPathBetween(bot, p, exit), () -> job + " from " + p);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110201,FIGHTER,2612002,82,-326,jnr_201_0,jnr31_out,4001134",
+            "926100202,CLERIC,2612001,490,-404,rnj_202,rnj32_out,4001135"})
+    void magatiaBreaksTheFarDocumentBoxAndCarriesItsContentsThroughTheExit(
+            int mapId, Job job, int boxId, int x, int y, String script, String exitName, int document) {
+        assumeTrue(wzAvailable(mapId) && hostPortalScript(script), "GMS083 WZ and portal scripts needed");
+        MapleMap room = realRoom(mapId);
+        MapleMap lab = realRoom(mapId / 100 * 100);
+        Sim sim = scriptSim(room, lab, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        partyLeaderIn(bot, lab);
+        Reactor box = new Reactor(ReactorFactory.getReactor(boxId), boxId);
+        box.setName("box");
+        box.setPosition(new Point(x, y));
+        room.addMapObject(box);
+        int gateId = mapId % 100 == 1 ? 2618003 : 2618004;
+        Reactor gate = new Reactor(ReactorFactory.getReactor(gateId), gateId);
+        gate.setName(exitName);
+        gate.setState((byte) 1);
+        room.addMapObject(gate);
+        MapItem drop = new MapItem(new Item(document, (short) 0, (short) 1), box.getPosition(), box,
+                bot, bot.getClient(), (byte) 2, false);
+        try (var generation = mockStatic(BotGeneration.class); var attacks = mockStatic(BotAttackDriver.class);
+             var swings = mockStatic(BotAttack.class); var hits = mockStatic(CustomReactor.class);
+             var loot = mockStatic(DropCommands.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+            swings.when(() -> BotAttack.basicSwing(bot)).thenReturn(true);
+            hits.when(() -> CustomReactor.hitReactorWithScript(room, box.getObjectId(), bot)).thenAnswer(call -> {
+                assertTrue(sim.p().distance(box.getPosition()) < 100);
+                box.setState(box.getStats().getNextState(box.getState(), (byte) 0));
+                if (!box.isActive()) room.addMapObject(drop);
+                return null;
+            });
+            loot.when(() -> DropCommands.botLootSingleDrop(eq(bot), eq(drop))).thenAnswer(call -> {
+                assertTrue(sim.p().distance(drop.getPosition()) < 100);
+                drop.setPickedUp(true);
+                room.removeMapObject(drop);
+                bot.carriedQuestItems = Set.of(document);
+                return null;
+            });
+            var member = new MagatiaPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 360 && bot.getMap() == room; beat++) {
+                if (beat % 4 == 0) member.updateState();
+                member.grindTick();
+                tickN(sim, (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS));
+            }
+        }
+        assertEquals(1, bot.getItemQuantity(document, false), () -> GCMovement.movementStateReport(bot));
+        assertEquals(lab, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110203,2112010,4001130,jnr3_out", "926100203,2112000,4001131,rnj3_out"})
+    void magatiaDeliversTheLetterAndReachesYuleteInTimeButWaitsForThePartyToStandClear(
+            int mapId, int id, int letter, String script) {
+        assumeTrue(wzAvailable(mapId) && hostPortalScript(script)
+                && (Files.isRegularFile(Path.of("scripts/npc", id + ".js"))
+                || Files.isRegularFile(Path.of("scripts-zh-CN/npc", id + ".js"))));
+        MapleMap lab = realRoom(mapId - 3);
+        Reactor gate = new Reactor(ReactorFactory.getReactor(2618007), 2618007);
+        gate.setName(script + "3");
+        gate.setState((byte) 1);
+        lab.addMapObject(gate);
+        MapleMap room = realRoom(mapId);
+        NPC npc = new NPC(id, new NPCStats("Yulete"));
+        npc.setPosition(new Point(252, 243));
+        room.addMapObject(npc);
+        Sim sim = scriptSim(lab, room, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.carriedQuestItems = Set.of(letter);
+        Character leader = partyLeaderIn(bot, room);
+        when(leader.getType()).thenReturn(MapObjectType.PLAYER);
+        when(leader.getPosition()).thenReturn(new Point(-57, 243));
+        room.addMapObject(leader);
+        Client client = bot.getClient();
+        when(client.canClickNPC()).thenReturn(true);
+        var instance = bot.getEventInstance();
+        var flags = new HashMap<String, Integer>();
+        when(instance.getIntProperty(any())).thenAnswer(call -> flags.getOrDefault(call.getArgument(0), 0));
+        doAnswer(call -> flags.put(call.getArgument(0), call.getArgument(1))).when(instance).setIntProperty(any(), anyInt());
+        flags.put("statusStg4", 1);
+        long deadline = MovementClock.nowMs() + 10_000;
+        var nextTick = new AtomicLong();
+        try (var generation = mockStatic(BotGeneration.class); var inventory = mockStatic(InventoryManipulator.class);
+             var storage = mockStatic(CharacterStorage.class); var wheel = mockStatic(BotTickService.class);
+             var executor = mockStatic(ExecutorServiceManager.class); var greeting = mockStatic(PlayerReaction.class)) {
+            var member = new MagatiaPQBot(bot);
+            member.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(member);
+            greeting.when(() -> PlayerReaction.rollReaction(anyInt(), anyInt(), anyInt()))
+                    .thenReturn(PlayerReaction.ReactionType.STOP_REACT);
+            executor.when(() -> ExecutorServiceManager.runAsync(any())).thenAnswer(call -> {
+                call.<Runnable>getArgument(0).run();
+                return null;
+            });
+            wheel.when(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), anyLong())).thenAnswer(call -> {
+                nextTick.accumulateAndGet(MovementClock.nowMs() + call.<Long>getArgument(2), Math::min);
+                return null;
+            });
+            while (MovementClock.nowMs() < deadline && !flags.containsKey("yuleteTalked")) {
+                long now = MovementClock.nowMs();
+                if (now >= nextTick.get()) {
+                    nextTick.set(now + 6_000); // slowest normal cadence, shortened only by actual wakeups
+                    member.updateState();
+                    if (bot.getMap() == room && sim.p().distance(npc.getPosition()) < 390
+                            && leader.getPosition().x == -57) {
+                        verify(client).setClickedNPC(); // Only the letter: the leader is still 309 px from Yulete.
+                        when(leader.getPosition()).thenReturn(new Point(-58, 243));
+                    }
+                }
+                tickN(sim, 1);
+            }
+            inventory.verify(() -> InventoryManipulator.removeById(client, InventoryType.ETC, letter, 1, true, false));
+            verify(instance).setIntProperty("npcShocked", 1);
+            assertTrue(sim.p().distance(npc.getPosition()) >= 310);
+            assertEquals(1, flags.get("yuleteTalked"), () -> GCMovement.movementStateReport(bot));
+            flags.put("yuleteTalked", -1);
+            member.updateState();
+            verify(client, times(2)).setClickedNPC();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110401,9300138,-126,2112010,9300151", "926100401,9300137,-116,2112000,9300139"})
+    void magatiaSoloBotSummonsProtectsTheCaptiveAndRejoinsTheFight(
+            int mapId, int captiveId, int y, int npcId, int bossId) {
+        assumeTrue(wzAvailable(mapId), "Map.wz needed");
+        MapleMap room = realRoom(mapId);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        Character bot = sim.st().bot;
+        partyLeaderIn(bot, room);
+        NPC npc = new NPC(npcId, new NPCStats("Yulete"));
+        npc.setPosition(new Point(200, 100));
+        room.addMapObject(npc);
+        var stats = new MonsterStats();
+        stats.setHp(30_000);
+        stats.setFriendly(true);
+        Monster captive = new Monster(captiveId, stats);
+        captive.setPosition(new Point(-414, y));
+        room.addMapObject(captive);
+        stats.setFriendly(false);
+        Monster attacker = new Monster(9300150, stats);
+        attacker.setPosition(new Point(-278, y));
+        room.addMapObject(attacker);
+        Monster boss = new Monster(bossId, stats);
+        boss.setPosition(new Point(250, 150));
+        var manager = mock(NPCScriptManager.class);
+        when(manager.start(bot.getClient(), npcId, npc.getObjectId(), (Character) null)).thenAnswer(call -> {
+            assertTrue(sim.p().distance(npc.getPosition()) < 100);
+            room.addMapObject(boss);
+            when(bot.getEventInstance().getIntProperty("statusStg7")).thenReturn(1);
+            return true;
+        });
+        try (var generation = mockStatic(BotGeneration.class); var attacks = mockStatic(BotAttackDriver.class);
+             var scripts = mockStatic(NPCScriptManager.class)) {
+            scripts.when(NPCScriptManager::getInstance).thenReturn(manager);
+            var member = new MagatiaPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 80 && sim.p().distance(attacker.getPosition()) > 80; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertTrue(sim.p().distance(attacker.getPosition()) <= 80, () -> GCMovement.movementStateReport(bot));
+            room.removeMapObject(attacker);
+            for (int beat = 0; beat < 50 && sim.p().distance(boss.getPosition()) > 80; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertTrue(sim.p().distance(boss.getPosition()) <= 80, () -> GCMovement.movementStateReport(bot));
+            verify(manager).start(bot.getClient(), npcId, npc.getObjectId(), (Character) null);
+        }
     }
 
     @ParameterizedTest

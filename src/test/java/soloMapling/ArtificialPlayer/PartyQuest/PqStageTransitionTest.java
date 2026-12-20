@@ -1972,6 +1972,7 @@ class PqStageTransitionTest {
         Reactor gate = mock(Reactor.class);
         when(gate.getState()).thenReturn((byte) 1);
         when(main.getReactorByName(prefix + (side + 1))).thenReturn(gate);
+        when(member.getJob()).thenReturn(side == 0 ? Job.FIGHTER : Job.CLERIC);
         when(member.getEventInstance()).thenReturn(instance);
         when(instance.getPlayers()).thenReturn(List.of(leader, member));
         place(member, main);

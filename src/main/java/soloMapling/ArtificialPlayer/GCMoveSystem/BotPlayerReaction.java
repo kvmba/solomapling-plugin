@@ -6,6 +6,7 @@ import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.PlayerReaction;
+import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.server.ExecutorServiceManager;
 
 import java.awt.Point;
@@ -57,6 +58,8 @@ final class BotPlayerReaction {
             return;
         }
         entry.nextPlayerScanMs = nowMs + SCAN_INTERVAL_MS;
+        // A stop-and-turn greeting can cost 2.5s of a timed PQ door or NPC approach.
+        if (PqActions.movementShielded(bot.getId())) return;
 
         List<Character> players = BotLogic.getRealPlayersInRange(bot, DETECT_WIDTH, DETECT_HEIGHT);
         for (Character player : players) {

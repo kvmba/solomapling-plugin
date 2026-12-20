@@ -4,14 +4,6 @@ package soloMapling.ArtificialPlayer.BotTypes.Magatia;
  * Magatia PQ ("Romeo and Juliet", both the Alcadno and Zenumist versions) as its own scripts
  * define it.
  *
- * <p>The longest quest here: seven stages, and it changes character as it goes. The early
- * rooms are fights and box-breaking, the middle ones are the "line the party up" puzzles this
- * server likes, stage 6 publishes a combination per slot, and the last one is an escort -
- * Yulete has to be talked to and then lives or dies by what the party does around him.
- *
- * <p>Both versions share every mechanic and differ only in which flavour text and which
- * reward they carry, so one bot covers them.
- *
  * <p>Sources:
  * <ul>
  *   <li>{@code scripts/event/MagatiaPQ_A.js} (and {@code _Z}) - the seven stages, the
@@ -47,7 +39,7 @@ public final class MagatiaPqData {
     public static final int DOCUMENT_ROOM_A = 926110200;
     public static final int DOCUMENT_ROOM_Z = 926100200;
 
-    /** The three sub-rooms that carry the stage-1 pair (Alcadno range). */
+    /** The document side rooms and Yulete's office (Alcadno range). */
     public static final int SUB_ROOM_201 = 926110201;
     public static final int SUB_ROOM_202 = 926110202;
     public static final int SUB_ROOM_203 = 926110203;
@@ -65,10 +57,28 @@ public final class MagatiaPqData {
     public static final int STAGE_6_SLOTS = 4;
 
     // =========================================================================
-    // Yulete's escort
+    // Investigation, Yulete and the captive
     // =========================================================================
 
-    /** The properties the escort stage sets as it plays out. */
+    static final int BOOK_COUNT = 26;
+    private static final String[] BOOK_KEYS = new String[BOOK_COUNT];
+    static {
+        for (int slot = 0; slot < BOOK_KEYS.length; slot++) BOOK_KEYS[slot] = "stg1_b" + slot;
+    }
+
+    static String bookKey(int objectId) {
+        return BOOK_KEYS[objectId % BOOK_KEYS.length];
+    }
+
+    static final int BOOK_A = 2112013;
+    static final int BOOK_Z = 2112007;
+    static final int YULETE_A = 2112010;
+    static final int YULETE_Z = 2112000;
+    static final int YULETE_ALERT_RADIUS = 310;
+    static final int CAPTIVE_A = 9300138;
+    static final int CAPTIVE_Z = 9300137;
+    static final int CAPTIVE_ATTACKER = 9300150;
+
     public static final String YULETE_TIMEOUT = "yuleteTimeout";
     public static final String YULETE_TALKED = "yuleteTalked";
     public static final String YULETE_PASSED = "yuletePassed";
@@ -76,21 +86,16 @@ public final class MagatiaPqData {
     public static final int ROMEO_LETTER = 4001130;
     public static final int JULIET_LETTER = 4001131;
 
-    /**
-     * The run's exclusive items ({@code MagatiaPQ_A/_Z setEventExclusives}) - the quest
-     * items the rooms yield and the stage NPCs check for in whoever talks to them. A bot
-     * that picks one up drops it at the leader's feet for the same reason every other
-     * leader-checked turn-in does.
-     */
+    /** Only the two documents require a leader turn-in. */
     public static final int[] QUEST_ITEMS = {ROMEO_LETTER, JULIET_LETTER, 4001132, 4001133, 4001134, 4001135};
 
-    /** Whether the party has done what the escort wants; a fail means the run is over. */
+    /** The party can still defeat the boss after losing the captive. */
     public static final String ESCORT_FAIL = "escortFail";
 
     /**
      * A map is one of the quest's rooms if it falls in either version's run: the Alcadno range
      * ({@code 92611xxxx}) or the Zenumist one ({@code 92610xxxx}). Both are needed - the bot is
-     * spawned from both lobbies and Eak's stages are identical, only the map ids differ.
+     * spawned from both lobbies.
      */
     public static boolean isQuestRoom(int mapId) {
         return (mapId >= ENTRY_MAP_A && mapId <= LAST_MAP_A)

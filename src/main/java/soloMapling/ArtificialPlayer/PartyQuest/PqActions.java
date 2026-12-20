@@ -285,6 +285,11 @@ public final class PqActions {
         return atTarget;
     }
 
+    /** Report an abandoned route, not a walk still in flight when the blocking wait ends. */
+    public static boolean walkTo(Character bot, Point target, Runnable onAbandon) {
+        return walkTo(bot, target, null, onAbandon);
+    }
+
     private static boolean withinWalkReach(Point pos, Point target, boolean portal) {
         return portal ? GCMovement.withinArrivalBox(pos, target)
                 : Math.abs(pos.x - target.x) <= ARRIVAL_EPS_PX
@@ -3280,8 +3285,13 @@ public final class PqActions {
         if (npc == null || !walkToNpc(bot, npcId)) {
             return false;
         }
+        return startNpcScript(bot, npc, selections);
+    }
+
+    /** The stage has already reached its interaction spot and selected the exact NPC object. */
+    public static boolean startNpcScript(Character bot, NPC npc, int... selections) {
         NPCScriptManager manager = NPCScriptManager.getInstance();
-        if (!manager.start(bot.getClient(), npcId, npc.getObjectId(), (Character) null)) {
+        if (!manager.start(bot.getClient(), npc.getId(), npc.getObjectId(), (Character) null)) {
             return false;
         }
         for (int selection : selections) {

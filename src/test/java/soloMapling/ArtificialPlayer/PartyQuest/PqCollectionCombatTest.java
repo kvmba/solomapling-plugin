@@ -10,10 +10,15 @@ import org.gms.constants.id.MobId;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.scripting.npc.NPCScriptManager;
 import org.gms.server.life.Monster;
+import org.gms.server.life.NPC;
+import org.gms.server.life.NPCStats;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.MapObjectType;
+import org.gms.server.maps.Portal;
+import org.gms.server.maps.Reactor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +32,7 @@ import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPQBot;
@@ -341,31 +347,272 @@ class PqCollectionCombatTest {
         }
     }
 
+    @Test
+    void magatiaInvestigatorsSplitUpAndRecheckBooksSearchedByAPlayerDuringTheWalk() {
+        PartyQuestBot first = start(926100000, () -> new MagatiaPQBot(member));
+        when(member.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
+        NPC left = new NPC(2112007, new NPCStats("book"));
+        left.setObjectId(2601);
+        left.setPosition(new Point(-200, 0));
+        NPC right = new NPC(2112007, new NPCStats("book"));
+        right.setObjectId(2602);
+        right.setPosition(new Point(300, 0));
+        when(map.getMapObjects()).thenReturn(List.of(left, right));
+        Character peer = teammate();
+        when(peer.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
+        try (var generation = mockStatic(BotGeneration.class); var movement = movementWithGraph();
+             var storage = mockStatic(CharacterStorage.class); var scripts = mockStatic(NPCScriptManager.class)) {
+            PartyQuestBot second = new MagatiaPQBot(peer);
+            second.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(first);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(second);
+            movement.when(() -> GCMovement.hasGraph(peer)).thenReturn(true);
+            movement.when(() -> GCMovement.nearestReachableGround(any(), any()))
+                    .thenAnswer(call -> {
+                        Rectangle bounds = call.getArgument(1);
+                        return bounds.contains(left.getPosition()) ? left.getPosition() : right.getPosition();
+                    });
+            first.workStage();
+            second.workStage();
+            movement.verify(() -> GCMovement.move(eq(member), eq(-200), eq(0), any(), any()));
+            movement.verify(() -> GCMovement.move(eq(peer), eq(300), eq(0), any(), any()));
+            position.setLocation(left.getPosition());
+            when(instance.getIntProperty("stg1_b1")).thenReturn(-1);
+            first.workStage();
+            scripts.verifyNoInteractions();
+            movement.verify(() -> GCMovement.move(eq(member), eq(300), eq(0), any(), any()), never());
+        } finally {
+            PqActions.clearSeekState(peer.getId());
+        }
+    }
+
     @ParameterizedTest
-    @CsvSource({"926110200, 4001130, 4001131", "926100200, 4001131, 4001130"})
-    void magatiaStillDeliversTheRightLetterAfterTheDocumentsButNotAfterTheLetterTurnIn(
-            int mapId, int letter, int otherLetter) {
+    @CsvSource({"926110200, 4001130, 4001131, 2112005", "926100200, 4001131, 4001130, 2112006"})
+    void magatiaHandsInItsOwnLetterEvenAfterTheLeaderOpensTheDoor(
+            int mapId, int letter, int otherLetter, int npcId) {
         PartyQuestBot bot = start(mapId, () -> new MagatiaPQBot(member));
         when(instance.getIntProperty("statusStg4")).thenReturn(1);
-        PartyCharacter partyLeader = mock(PartyCharacter.class);
-        when(member.getParty().getLeader()).thenReturn(partyLeader);
-        when(partyLeader.getPlayer()).thenReturn(leader);
         when(member.getItemQuantity(otherLetter, false)).thenReturn(1);
-
-        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class)) {
+        when(map.getNPCById(npcId).getId()).thenReturn(npcId);
+        var manager = mock(NPCScriptManager.class);
+        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class);
+             var scripts = mockStatic(NPCScriptManager.class)) {
+            scripts.when(NPCScriptManager::getInstance).thenReturn(manager);
             bot.workStage();
             movement.verify(() -> GCMovement.move(eq(member), eq(-600), eq(0), any(), any()), atLeastOnce());
-
             when(member.getItemQuantity(letter, false)).thenReturn(1);
+            assertFalse(bot.isFollowingLeader());
             bot.workStage();
             bot.grindTick();
-            movement.verify(() -> GCMovement.move(member, 600, 0), never());
+            verifyNoInteractions(manager);
             attack.verifyNoInteractions();
-
-            when(instance.getIntProperty("npcShocked")).thenReturn(1);
+            position.setLocation(NPC_POSITION);
             bot.workStage();
-            movement.verify(() -> GCMovement.move(member, 600, 0), never());
+            when(instance.getIntProperty("npcShocked")).thenReturn(1);
+            assertTrue(bot.isFollowingLeader());
+            bot.workStage();
+            verify(manager).start(member.getClient(), npcId, 0, (Character) null);
+            verifyNoMoreInteractions(manager);
         }
+    }
+
+    @Test
+    void magatiaLeavesTheLastBookToABotWithSpaceAndRetriesAnAbandonedWalk() {
+        PartyQuestBot investigator = start(926110000, () -> new MagatiaPQBot(member));
+        when(instance.getIntProperty("statusStg1")).thenReturn(1);
+        when(member.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
+        Character peer = teammate();
+        Inventory full = mock(Inventory.class);
+        when(full.isFull()).thenReturn(true);
+        when(peer.getInventory(InventoryType.ETC)).thenReturn(full);
+        NPC book = new NPC(2112013, new NPCStats("book"));
+        book.setObjectId(2607);
+        book.setPosition(new Point(200, 0));
+        when(map.getMapObjects()).thenReturn(List.of(book));
+        var manager = mock(NPCScriptManager.class);
+        try (var generation = mockStatic(BotGeneration.class); var movement = movementWithGraph();
+             var storage = mockStatic(CharacterStorage.class); var scripts = mockStatic(NPCScriptManager.class)) {
+            PartyQuestBot other = new MagatiaPQBot(peer);
+            other.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(other);
+            scripts.when(NPCScriptManager::getInstance).thenReturn(manager);
+            movement.when(() -> GCMovement.hasGraph(peer)).thenReturn(true);
+            movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
+            movement.when(() -> GCMovement.nearestReachableGround(any(), any())).thenReturn(book.getPosition());
+            movement.when(() -> GCMovement.move(eq(member), eq(200), eq(0), any(), any())).thenAnswer(call -> {
+                call.<Runnable>getArgument(4).run();
+                return null;
+            });
+            other.workStage();
+            movement.verify(() -> GCMovement.nearestReachableGround(eq(peer), any()), never());
+            assertTrue(other.isFollowingLeader());
+            assertFalse(investigator.isFollowingLeader());
+            investigator.workStage();
+            investigator.workStage();
+            assertFalse(investigator.isFollowingLeader());
+            verifyNoInteractions(manager);
+            position.setLocation(book.getPosition());
+            investigator.workStage();
+            verify(manager).start(member.getClient(), 2112013, 2607, (Character) null);
+            when(member.getItemQuantity(4001130, false)).thenReturn(1);
+            investigator.workStage();
+            assertTrue(investigator.isFollowingLeader());
+        } finally {
+            PqActions.clearSeekState(peer.getId());
+        }
+    }
+
+    @Test
+    void magatiaReservesDifferentDocumentDoorsAndReplacesAnUnavailableMage() {
+        PartyQuestBot first = start(926110200, () -> new MagatiaPQBot(member));
+        Character peer = teammate();
+        when(member.getJob()).thenReturn(Job.CLERIC);
+        when(peer.getJob()).thenReturn(Job.CLERIC);
+        Portal left = mock(Portal.class);
+        Portal right = mock(Portal.class);
+        when(map.getPortal("in00")).thenReturn(left);
+        when(map.getPortal("in01")).thenReturn(right);
+        Reactor open = mock(Reactor.class);
+        when(open.getState()).thenReturn((byte) 1);
+        when(map.getReactorByName(anyString())).thenReturn(open);
+        try (var generation = mockStatic(BotGeneration.class); var storage = mockStatic(CharacterStorage.class);
+             var actions = mockStatic(PqActions.class)) {
+            PartyQuestBot second = new MagatiaPQBot(peer);
+            second.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(first);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(second);
+            actions.when(() -> PqActions.needsHuntForLeader(any(), anyInt(), eq(1))).thenReturn(true);
+            first.workStage();
+            second.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, right));
+            actions.verify(() -> PqActions.walkThroughPortal(peer, left));
+            when(peer.getJob()).thenReturn(Job.FIGHTER);
+            first.setRunning(false);
+            second.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(peer, right), never());
+            when(peer.getJob()).thenReturn(Job.CLERIC);
+            second.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(peer, right));
+        }
+    }
+
+    @Test
+    void magatiaMageCanEnterAsSoonAsANonMageOpensTheRightDoor() {
+        PartyQuestBot mage = start(926110200, () -> new MagatiaPQBot(member));
+        Character peer = teammate();
+        when(member.getJob()).thenReturn(Job.CLERIC);
+        when(peer.getJob()).thenReturn(Job.FIGHTER);
+        Portal right = mock(Portal.class);
+        when(map.getPortal("in01")).thenReturn(right);
+        Reactor gate = mock(Reactor.class);
+        when(map.getReactorByName("jnr3_out2")).thenReturn(gate);
+        try (var generation = mockStatic(BotGeneration.class); var storage = mockStatic(CharacterStorage.class);
+             var actions = mockStatic(PqActions.class)) {
+            PartyQuestBot helper = new MagatiaPQBot(peer);
+            helper.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(helper);
+            actions.when(() -> PqActions.needsHuntForLeader(any(), eq(4001135), eq(1))).thenReturn(true);
+            actions.when(() -> PqActions.feedReactor(peer, 0, 4001133)).thenReturn(true);
+            helper.workStage();
+            actions.verify(() -> PqActions.feedReactor(peer, 0, 4001133));
+            when(gate.getState()).thenReturn((byte) 1);
+            mage.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, right));
+        }
+    }
+
+    @Test
+    void magatiaSpreadsBotsOverFreeLanesAndFallsBackToTheOnlyReachableDoor() {
+        PartyQuestBot bot = start(926110300, () -> new MagatiaPQBot(member));
+        Character peer = teammate();
+        when(map.getAllPlayers()).thenReturn(List.of(member, leader, peer));
+        Portal first = mock(Portal.class);
+        Portal second = mock(Portal.class);
+        when(first.getPortalStatus()).thenReturn(true);
+        when(second.getPortalStatus()).thenReturn(true);
+        when(map.getPortal("pt01")).thenReturn(first);
+        when(map.getPortal("pt03")).thenReturn(second);
+        try (var generation = mockStatic(BotGeneration.class); var storage = mockStatic(CharacterStorage.class);
+             var movement = movementWithGraph(); var actions = mockStatic(PqActions.class)) {
+            var other = spy(new MagatiaPQBot(peer));
+            other.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(other);
+            actions.when(() -> PqActions.readEimInt(member, "statusStg5", 0)).thenReturn(5);
+            movement.when(() -> GCMovement.portalApproachPoint(map, first)).thenReturn(new Point(100, 0));
+            movement.when(() -> GCMovement.portalApproachPoint(map, second)).thenReturn(new Point(300, 0));
+            movement.when(() -> GCMovement.canPathTo(member, 100, 0)).thenReturn(true);
+            movement.when(() -> GCMovement.canPathTo(member, 300, 0)).thenReturn(true, false, true);
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, second));
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, first));
+            doReturn(PartyQuestBot.BotState.TRADING).when(other).getState();
+            bot.workStage();
+            actions.verify(() -> PqActions.walkThroughPortal(member, first), times(2));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"926110401,9300138,2112010", "926100401,9300137,2112000"})
+    void magatiaSplitsTheGuardAndBossFightAndRegroupsAfterEscortFailure(int mapId, int captiveId, int npcId) {
+        PartyQuestBot fighter = start(mapId, () -> new MagatiaPQBot(member));
+        Character peer = teammate();
+        when(peer.getPosition()).thenReturn(new Point(-400, -116));
+        var captain = member.getParty().getLeader();
+        when(member.getParty().getMembers()).thenReturn(List.of(captain));
+        when(leader.getId()).thenReturn(12);
+        Monster captive = mock(Monster.class);
+        when(captive.isAlive()).thenReturn(true);
+        when(captive.getPosition()).thenReturn(new Point(-400, -116));
+        when(map.getMonsterById(captiveId)).thenReturn(captive);
+        Monster boss = mock(Monster.class);
+        Monster attacker = mock(Monster.class);
+        when(attacker.getId()).thenReturn(9300150);
+        NPC npc = mock(NPC.class);
+        when(npc.getId()).thenReturn(npcId);
+        when(npc.getPosition()).thenReturn(position);
+        when(map.getNPCById(npcId)).thenReturn(npc);
+        var manager = mock(NPCScriptManager.class);
+        try (var generation = mockStatic(BotGeneration.class); var movement = movementWithGraph();
+             var attack = mockStatic(BotAttackDriver.class); var storage = mockStatic(CharacterStorage.class);
+             var scripts = mockStatic(NPCScriptManager.class)) {
+            scripts.when(NPCScriptManager::getInstance).thenReturn(manager);
+            PartyQuestBot guard = new MagatiaPQBot(peer);
+            guard.setRunning(true);
+            storage.when(() -> CharacterStorage.getBotById(peer.getId())).thenReturn(guard);
+            storage.when(() -> CharacterStorage.getBotById(member.getId())).thenReturn(fighter);
+            guard.workStage();
+            verifyNoInteractions(manager);
+            fighter.workStage();
+            when(instance.getIntProperty("statusStg7")).thenReturn(2);
+            fighter.workStage();
+            verify(manager).start(member.getClient(), npcId, 0, (Character) null);
+            assertTrue(PqActions.huntFilterAdmits(peer, attacker));
+            assertFalse(PqActions.huntFilterAdmits(peer, boss), "The guard must stay on the upper platform");
+            assertFalse(PqActions.huntFilterAdmits(member, attacker), "The boss team must leave the guard's targets alone");
+            assertTrue(PqActions.huntFilterAdmits(member, boss));
+            when(map.getMonsterById(9300150)).thenReturn(attacker);
+            guard.workStage();
+            attack.verify(() -> BotAttackDriver.botAttack(peer));
+            when(instance.getIntProperty("escortFail")).thenReturn(1);
+            guard.workStage();
+            assertTrue(PqActions.huntFilterAdmits(peer, boss));
+        } finally {
+            PqActions.clearSeekState(peer.getId());
+        }
+    }
+
+    private Character teammate() {
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID - 1);
+        when(peer.getHp()).thenReturn(100);
+        when(peer.getMap()).thenReturn(map);
+        when(peer.getMapId()).thenAnswer(call -> map.getId());
+        when(peer.getPosition()).thenReturn(new Point());
+        when(peer.getEventInstance()).thenReturn(instance);
+        when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        when(instance.getPlayers()).thenReturn(List.of(leader, member, peer));
+        return peer;
     }
 
     private PartyQuestBot start(int mapId, Supplier<PartyQuestBot> factory) {

@@ -66,7 +66,8 @@ final class BotNavigationGraphProvider {
     // 88: coalesce adjacent down-jump windows that land in the same walk region.
     // 89: recover missing stair jumps that require releasing the key on landing.
     // 90: exclude reverse-facing outlines from walk regions and index regions with local portals.
-    private static final int GRAPH_VERSION = 90;
+    // 91: mage blinks between adjacent wall-separated cells (Magatia's document room).
+    private static final int GRAPH_VERSION = 91;
     // 74: a walk-off (DROP) edge whose live walk returns null is no longer fallback-baked when the walk stalled ON SOLID GROUND instead of at a real ledge - BotPhysicsEngine.classifyWalkOffStall walks the direction to its furthest walkable pixel and asks the executor own wall predicate there (a stall pixel itself is momentum-dependent and can sit outside the wall band). Two shapes, one failure: 药店 220000002 f1 pins against the map VR side bound, 玩具塔 1层 221020000 floors pin against the end of the authored footholds (x=+-265, well inside VR +-400). Both baked an unexecutable drop, so the bot walked to the edge, stalled, the rescue hop landed it back and the route re-chose the same edge forever. Verified across 20 maps / 78 stalled ends: 0 executable edges removed, 0 unreachable ground pairs added, remaining false-keeps 3 (211000000 overlapping-foothold layer ambiguity, conservative). Edge sets change, so caches must rebuild.  73: the nav graph is CLASS-NEUTRAL again - TELEPORT edges are baked for every profile and filtered per body at query time, so one map is ONE cache file (72 parked a per-class file next to it: `-tp0`/`-tp1`, which doubled the cold-start bakes). Key and filename therefore lose the blink dimension, and old files must not be reused. 72: TELEPORT edges - a 2nd-job+ mage's graph now carries the 快速移动 blinks it can really perform (upward steps only: down is DROP, sideways is WALK), keyed on the profile's blink flag so a warrior's graph never contains them. Baked edge sets change, so caches must rebuild. 71: insetJumpLaunchWindow keeps an INTERIOR thin window's whole validated span instead of collapsing it to the centre pixel (only an edge-pressed window still collapses) - a one-pixel takeoff is stepped straight over by a full-speed bot, which then paces in front of the point (LPQ stage 8's dense stairs: fh210->fh251 has a 4px valid span and the bot swayed at x=41..43 until the rescue hop). Edge.launchMinX/Max are serialized, so the window change must invalidate caches. 70: directional walk-off (DROP) edges are gated on the LIVE walk-off simulation, not on a ballistic fall fired from the authored ledge pixel - where the ledge gap is inside one walk step (LPQ stage 8 crates, 922010800: 8px gap vs a 6px step) the bot walks across instead of falling, so the baked descent was unexecutable and its route ping-ponged between two rows (the crate-stair sway). A dropped edge also re-validates the landing against the ledge it leaves. Landing/walk-off sets change, so caches must rebuild. 69: resolveAirCollision breaks a LAND/WALL progress TIE toward the LAND when that floor spans the wall's clamp pixel (the bot's own side) - a fall crossing a floor row at the wall's exact column used to clamp onto the wall face at (or past) the row's height and then fall through the row (LPQ stage 3's wall column x=-265 over the y=242 pit); a tie landing beyond the wall face still stops at the wall. Landing predictions change, so caches must rebuild. 68: JUMP edges carry the PRE-INSET validated launch span; the executor's ±walkStep launch phase is clamped to it (collapsed windows' phase band used to re-reach pixels the builder rejected — arcs landed two floors down, the LPQ stage-1 shelf chase fell and looped: "追怪但不跳上平台打"); 67: one-way-island repair - shelves with no inbound edge (the LPQ stage-1 tower's -2288/-1924 mob rows: >DOWN_JUMP_MAX_DROP_PX from above, jump-gap unsimulable, no rope) get an escapable-landing-gated straight-drop edge from the row above, so mobs on them stay pathable and the chase never degrades to pacing the floor above; 66: flight bound clamped to the standable foothold AABB (was max(VR, tree bounds)) - arcs that crossed the platform edge into a map's full-height no-foothold VR margin (Eos Tower 920010100's x=220..359 band) free-fell forever; the tightened boundary invalidates baked arcs that reached past the standable extent (old v65 caches parked in dead v65/); 65: dead-region arc prune - DROP/JUMP arcs landing in regions the bot can never leave are cut to a fixpoint (the escape-hatch deep drop must not land the bot in a one-way pit: LPQ stage 3's y-242 pit under a forbidFallDown stage row); 64: escape-hatch deep-drop edge (a region with no capped descent edge gets one full-descent straight drop to its deepest landing, dead ends like the 玩具塔 floor-1 R5 vanish); 51: kinetic slippery model + snowshoes; 52: brake-to-stop landings; 53: glide-unless-edge stop policy (slipperyStopDir); 56: uncap straight-drop launch windows (full droppable span, no +/-20 fragmentation); 57: remove the (empirically wrong) 300px down-jump drop cap - down-jumps fall until landing; 58: rope-grab reach counts descent below the ledge (mid-rope jump-grabs from adjacent platforms); 59: fall-sim caps to map height not 1500ms - long single-fall descents (tall shafts: Ellinia tree, Perion) now generate DROP/JUMP/ROPE edges; 60: re-cap drops for organic descent - walk-offs capped at MAX_DROP_PX, down-jumps at the tighter DOWN_JUMP_MAX_DROP_PX, and down-jumps carry DOWN_JUMP_COST_PENALTY_MS so the pathfinder prefers ropes/walk-offs over plummeting an entire vertical map; 61: widened rope top-exit probe (BotPhysicsEngine.findTopExitLanding) - accept a step-off foothold slightly above/below the rope top and a few px off-axis, so uneven/slanted ladder heads mint a clean CLIMB step-off edge instead of only ballistic top jump-offs; 62: cache filename now encodes snowShoes (the 4th key dimension) - old three-dimension filenames are unreadable by design, and the bump parks them in a dead v61/ directory that can be deleted wholesale; 63: inset every JUMP launch window by one walk step before stamping it on the edge - an edge-pressed window let the executor's +/-walkStep launch phase overfly a small platform and the bot fall to the bottom
 
     // Walk-offs keep their own distance policy. Legal down-jumps are always considered but
@@ -877,6 +878,9 @@ final class BotNavigationGraphProvider {
             if (GCMovementSkills.mapAllowsTeleport(map)) {
                 for (BotNavigationGraph.Region region : groundRegions) {
                     addTeleportEdges(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
+                    if (!collidableWallIds.isEmpty()) {
+                        addWallTeleports(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
+                    }
                 }
             }
 
@@ -1426,25 +1430,31 @@ final class BotNavigationGraphProvider {
                 edgeKeys);
     }
 
+    // Sealed cells have no WALK edge even when the floors are level. Probe each partition
+    // from the left and require a safe, reversible blink between the two wall faces.
+    private static void addWallTeleports(BotNavigationGraph.Region from, MapleMap map,
+                                         Map<Integer, BotNavigationGraph.Region> regionsById,
+                                         Map<Integer, Integer> regionIdByFootholdId,
+                                         Map<Integer, List<BotNavigationGraph.Edge>> outgoing,
+                                         Set<String> edgeKeys) {
+        if (from.width() < 2 * TELEPORT_ANCHOR_INSET_PX) return;
+        Point anchor = from.pointAt(from.maxX - TELEPORT_ANCHOR_INSET_PX);
+        if (!BotPhysicsEngine.isGroundRunwayBlockedByWall(map, anchor, from.rightPoint())) return;
+        Point landing = GCMovementSkills.horizontalTeleportLanding(map, anchor, 1);
+        if (landing == null || landing.y != anchor.y
+                || !anchor.equals(GCMovementSkills.horizontalTeleportLanding(map, landing, -1))) return;
+        BotNavigationGraph.Region to = findRegionBelow(map, regionsById, regionIdByFootholdId, landing);
+        if (to == null || to.minX <= from.maxX || landing.x < to.minX + TELEPORT_ANCHOR_INSET_PX
+                || landing.x > to.maxX - TELEPORT_ANCHOR_INSET_PX
+                || !BotPhysicsEngine.isGroundRunwayBlockedByWall(map, landing, to.leftPoint())) return;
+        addEdge(from.id, to.id, BotNavigationGraph.EdgeType.TELEPORT, anchor, landing, 0, 0,
+                BotNavigationManager.TELEPORT_USE_COOLDOWN_MS, outgoing, edgeKeys);
+        addEdge(to.id, from.id, BotNavigationGraph.EdgeType.TELEPORT, landing, anchor, 0, 0,
+                BotNavigationManager.TELEPORT_USE_COOLDOWN_MS, outgoing, edgeKeys);
+    }
+
     /**
-     * Bake the 快速移动 (Teleport) edges for one ground region: only the UPWARD steps a jump in
-     * this body's band cannot make.
-     *
-     * <p>Two filters decide the set, both about keeping the graph honest rather than maximal:
-     *
-     * <ul>
-     *   <li><b>Up only.</b> Down is already DROP (walk-off / down-jump) and sideways is WALK, so a
-     *       blink there is only a shortcut - and a shortcut driven as a committed edge rewires the
-     *       approach/retention rules for no navigational gain. On a stacked room the two together
-     *       also zig-zag: measured on 922010500, a plan reaching the -1276 row blinked up 34px and
-     *       straight back down inside one room, each hop individually cheaper than the next step.</li>
-     *   <li><b>Only the steps a jump cannot clear.</b> WZ Physics gives the whole 35-50 LPQ band
-     *       93px of rise (116px with maxed party Haste). A ledge that a jump can reach already has
-     *       a JUMP edge; a second, cheaper one merely makes the plan prefer the blink everywhere,
-     *       which both reads wrong and buries the mage in commit/retain churn on every platform
-     *       boundary. What the class is genuinely FOR is the wall no jump clears - exactly the
-     *       100px step the stage-5 top door sits behind.</li>
-     * </ul>
+     * Bake vertical blinks up steps a jump cannot clear and down where down-jumps are disabled.
      *
      * <p>The landing comes from the blink's OWN rule
      * ({@link GCMovementSkills#landingToward}) - the call the executor makes - so a baked edge is
