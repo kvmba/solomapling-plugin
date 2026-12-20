@@ -171,11 +171,16 @@ class PqParkDoorExecutionSimTest {
 
     @AfterEach
     void clearMove() throws ReflectiveOperationException {
+        clearMove(BOT_ID);
+    }
+
+    private static void clearMove(int botId) throws ReflectiveOperationException {
         var field = GCMovement.class.getDeclaredField("STATES");
         field.setAccessible(true);
-        ((java.util.Map<?, ?>) field.get(null)).remove(BOT_ID);
-        PqActions.clearReactorBeat(BOT_ID);
-        PqActions.clearSeekState(BOT_ID);
+        ((java.util.Map<?, ?>) field.get(null)).remove(botId);
+        PqActions.clearReactorBeat(botId);
+        PqActions.releaseWaitClaims(botId);
+        PqActions.clearSeekState(botId);
     }
 
     private static GameConfigDO config(String type, String key, String value) {
@@ -513,12 +518,20 @@ class PqParkDoorExecutionSimTest {
             "ASSASSIN,31", "ASSASSIN,32", "ASSASSIN,33",
             "FIGHTER,33", "MAGICIAN,33", "THIEF,33"
     })
-    void orbisLoungeUsesTheHostPuzzleAndWalksBackDown(String jobName, String combination) {
+    void orbisLoungeUsesTheHostPuzzleAndWalksBackDown(Job job, String combination) throws ReflectiveOperationException {
+        runLounge(combination, job);
+    }
+
+    @Test
+    void orbisLoungeSplitsAllRoomsAfterAWorkerStopsAndResumes() throws ReflectiveOperationException {
+        runLounge("33", Job.FIGHTER, Job.HUNTER, Job.SPEARMAN, Job.CROSSBOWMAN);
+    }
+
+    private static void runLounge(String combination, Job... jobs) throws ReflectiveOperationException {
         int hallId = OrbisPqData.STAGE_LOUNGE;
         assumeTrue(wzAvailable(hallId) && (Files.isRegularFile(Path.of("scripts/portal/party3_r4pt.js"))
                 || Files.isRegularFile(Path.of("scripts-zh-CN/portal/party3_r4pt.js"))),
                 "GMS083 WZ and portal scripts needed");
-        Job job = Job.valueOf(jobName);
         MapleMap hall = realRoom(hallId);
         var instance = mock(EventInstanceManager.class);
         var rooms = new HashMap<Integer, MapleMap>();
@@ -534,11 +547,71 @@ class PqParkDoorExecutionSimTest {
         });
         when(instance.getProperty("stage4_comb")).thenReturn(combination);
 
-        Point start = GCMovement.portalApproachPoint(hall, hall.getPortal("st00"));
-        var pos = new AtomicReference<>(start);
         List<Integer> visited = new ArrayList<>();
         List<String> tried = new ArrayList<>();
+        var coordinator = mock(OPQOrchestrator.class);
+        when(coordinator.getSharedContext()).thenReturn(new OPQSharedContext());
+        Sim[] sims = new Sim[jobs.length];
+        OPQBot[] bots = new OPQBot[jobs.length];
+        try (var generation = mockStatic(BotGeneration.class);
+             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator)) {
+            for (int i = 0; i < jobs.length; i++) {
+                sims[i] = loungeMember(BOT_ID + i, jobs[i], hall, instance, visited, tried);
+                bots[i] = new OPQBot(sims[i].st().bot);
+                bots[i].setRunning(true);
+                bots[i].setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
+            }
+            when(instance.getLeader()).thenReturn(bots[0].getChr());
+            orbisEarlierPrizesHeldByPlayer(instance, bots[0].getChr());
+            if (jobs.length > 1) {
+                Point door = GCMovement.portalApproachPoint(hall, hall.getPortal("in00"));
+                bots[0].updateState();
+                assertEquals(door, GCMovement.moveTargetOf(bots[0].getChr()));
+                bots[0].setRunning(false);
+                bots[1].updateState();
+                assertEquals(door, GCMovement.moveTargetOf(bots[1].getChr()));
+                bots[0].setRunning(true);
+            }
+            // Keep the first visitors busy. The rest must climb before anyone clears 301.
+            for (int beat = 0; beat < 180 && visited.size() < jobs.length; beat++) {
+                for (int i = 0; i < jobs.length; i++) {
+                    if (bots[i].getChr().getMap() != hall) continue;
+                    bots[i].updateState();
+                    tickN(sims[i], 10);
+                }
+            }
+            assertEquals(jobs.length, new HashSet<>(visited).size(), visited::toString);
+            Point post = hall.getNPCById(OrbisPqData.EAK).getPosition();
+            for (int i = 0; i < jobs.length; i++) {
+                Sim sim = sims[i];
+                Character member = bots[i].getChr();
+                for (int beat = 0; beat < 180; beat++) {
+                    bots[i].updateState();
+                    tickN(sim, 10);
+                    if (member.getMap() == hall && sim.p().distance(post) < 55 && GCMovement.isSettled(member)
+                            && visited.size() == OrbisPqData.LOUNGE_ROOMS.size()) break;
+                }
+                assertEquals(hall, member.getMap());
+                assertTrue(sim.p().distance(post) < 55, () -> GCMovement.movementStateReport(member));
+            }
+            assertEquals(OrbisPqData.LOUNGE_ROOMS, visited.stream().sorted().toList());
+            var correct = List.of("r4rp1" + combination.charAt(0), "r4rp2" + combination.charAt(1));
+            assertTrue(tried.containsAll(correct), tried::toString);
+            var failures = tried.stream().filter(guess -> !correct.contains(guess)).toList();
+            assertEquals(failures.stream().distinct().toList(), failures);
+            if (combination.equals("33")) assertEquals(4, failures.size());
+        } finally {
+            for (int i = 1; i < jobs.length; i++) clearMove(BOT_ID + i);
+        }
+    }
+
+    private static Sim loungeMember(int id, Job job, MapleMap hall, EventInstanceManager instance,
+                                    List<Integer> visited, List<String> tried) {
+        Point start = GCMovement.portalApproachPoint(hall, hall.getPortal("st00"));
+        var pos = new AtomicReference<>(start);
         Character member = new ScriptCharacter(hall, pos, instance, job, 60) {
+            @Override public int getId() { return id; }
+
             @Override
             public void changeMap(MapleMap destination, Portal portal) {
                 super.changeMap(destination, portal);
@@ -555,42 +628,9 @@ class PqParkDoorExecutionSimTest {
                 setPosition(new Point(hall.getPortal((Integer) target).getPosition()));
             }
         };
-        when(instance.getLeader()).thenReturn(member);
-        orbisEarlierPrizesHeldByPlayer(instance, member);
-
         Sim sim = registerSim(member, hall, start, pos);
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
-        var context = new OPQSharedContext();
-        var coordinator = mock(OPQOrchestrator.class);
-        when(coordinator.getSharedContext()).thenReturn(context);
-        try (var generation = mockStatic(BotGeneration.class);
-             var runs = mockStatic(OPQOrchestrator.class, call -> coordinator)) {
-            OPQBot bot = new OPQBot(member);
-            bot.setRunning(true);
-            bot.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
-            boolean upper = job == Job.CLERIC || job == Job.ASSASSIN;
-            List<Integer> expectedRooms = upper ? OrbisPqData.LOUNGE_ROOMS : List.of(920010604);
-            Point post = hall.getNPCById(OrbisPqData.EAK).getPosition();
-            for (int beat = 0; beat < 180; beat++) {
-                bot.updateState();
-                tickN(sim, 10);
-                if (visited.size() == expectedRooms.size() && member.getMap() == hall
-                        && sim.p().distance(post) < 55 && GCMovement.isSettled(member)) break;
-            }
-            assertEquals(expectedRooms, visited.stream().sorted().toList(),
-                    () -> tried + " " + GCMovement.movementStateReport(member));
-            assertEquals(hall, member.getMap());
-            assertTrue(sim.p().distance(post) < 55, () -> GCMovement.movementStateReport(member));
-            if (upper) {
-                var correct = List.of("r4rp1" + combination.charAt(0), "r4rp2" + combination.charAt(1));
-                assertTrue(tried.containsAll(correct), tried::toString);
-                var failures = tried.stream().filter(guess -> !correct.contains(guess)).toList();
-                assertEquals(failures.stream().distinct().toList(), failures);
-                if (combination.equals("33")) assertEquals(4, failures.size());
-            } else {
-                assertTrue(tried.isEmpty(), tried::toString);
-            }
-        }
+        return sim;
     }
 
     @Test

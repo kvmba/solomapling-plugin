@@ -906,8 +906,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
 
-        // The lounge's forty pieces come from its four sub-rooms, so the bot rotates through
-        // them rather than standing in the empty main room.
+        // The lounge's forty pieces come from four rooms shared by the party.
         if (stage == 5) {
             workLounge();
             return;
@@ -1014,11 +1013,19 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         }
     }
 
+    boolean canKeepLoungeRoom(EventInstanceManager instance, int roomId) {
+        Character bot = getChr();
+        return !checkIfNotRunningOrPaused() && !status().isFrozen() && bot.getHp() > 0
+                && bot.getParty() != null && bot.getEventInstance() == instance
+                && (bot.getMapId() == OrbisPqData.STAGE_LOUNGE || bot.getMapId() == roomId);
+    }
+
     /** Gather the lounge's pieces, then bring them back to Eak in the hall. */
     private void workLounge() {
         Character bot = getChr();
         MapleMap room = bot.getMap();
         int here = room.getId();
+        var puzzle = sharedContext.loungePuzzle();
         if (OrbisPqData.LOUNGE_ROOMS.contains(here)) {
             if (leavingLoungeRoom != room && needsLoungePieces()) {
                 boolean quiet = OrbisStages.gatherLounge(bot);
@@ -1026,7 +1033,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
                     if (quiet) requestTickWithin(OrbisLounge.ROOM_DROP_SETTLE_MS);
                     return;
                 }
-                lounge.finishedRoom(here);
+                puzzle.finishedRoom(here);
             }
             // A portal walk can span ticks; finish it without starting another loot pass.
             leavingLoungeRoom = room;
@@ -1044,9 +1051,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
         if (needsLoungePieces()) {
-            var beat = lounge.step(bot, sharedContext.loungePuzzle());
+            var beat = lounge.step(this, puzzle);
             if (beat == OrbisLounge.Beat.ADVANCED) requestTickWithin(0);
-            if (beat != OrbisLounge.Beat.NO_WORK) return;
+            if (beat != OrbisLounge.Beat.NO_WORK || bot.getMap() != room) return;
         }
         lounge.stopWalking(bot);
         PqActions.deliverAndWait(bot, OrbisPqData.STATUE_PIECE_5, OrbisPqData.EAK);
@@ -1055,7 +1062,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     private void resetRoomProgress() {
         PqActions.releaseWaitClaims(getChr().getId());
         stageChat.reset();
-        lounge.reset();
+        lounge.resetHallWalks();
         leavingLoungeRoom = null;
         upwardPassage.reset(getChr());
     }

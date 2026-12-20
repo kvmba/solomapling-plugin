@@ -113,6 +113,7 @@ public class OPQOrchestrator {
         if (bot == null) return;
         registeredBots.remove(bot);
         if (prizeAssignment != null && prizeAssignment.collector() == bot) prizeAssignment = null;
+        context.loungePuzzle().release(bot);
         int id = bot.getChr().getId();
         context.putCloudAssignment(id, null);
         context.putBoxAssignment(id, null);

@@ -602,21 +602,26 @@ class PqStageTransitionTest {
         Point fail = new Point(-163, -1267);
         Point firstStep = new Point(-191, -1458);
         Point nextStep = new Point(-90, -1459);
+        Point success = new Point(108, -1829);
+        Point middle = new Point(-47, -1829);
+        Point top = new Point(-43, -2331);
+        Portal room302 = door(hall, "in01", 920010602);
+        Portal room303 = door(hall, "in02", 920010603);
         Portal first = door(hall, "r4rp11", 999999999);
         Portal next = door(hall, "r4rp12", 999999999);
         when(first.getId()).thenReturn(11);
         when(next.getId()).thenReturn(12);
         when(door(hall, "fail", 999999999).getPosition()).thenReturn(fail);
-        when(door(hall, "success", 999999999).getPosition()).thenReturn(new Point(108, -1829));
+        when(door(hall, "success", 999999999).getPosition()).thenReturn(success);
         when(door(hall, "r4rp20", 999999999).getPosition()).thenReturn(new Point(89, -1637));
         Character peer = mock(Character.class);
         when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getHp()).thenReturn(100);
         when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
         for (Character chr : List.of(member, peer)) {
             place(chr, hall);
             when(chr.getParty()).thenReturn(party);
             when(chr.getEventInstance()).thenReturn(instance);
-            doReturn(Job.CLERIC).when(chr).getJob();
             when(chr.getPosition()).thenReturn(start);
         }
         OPQOrchestrator run = mock(OPQOrchestrator.class);
@@ -631,10 +636,13 @@ class PqStageTransitionTest {
             actions.when(() -> PqActions.needsHuntForLeader(any(), eq(OrbisPqData.STATUE_PIECE_5),
                     eq(OrbisPqData.LOUNGE_COUNT))).thenReturn(true);
             movement.when(() -> GCMovement.isSettled(any())).thenReturn(true);
-            movement.when(() -> GCMovement.ensureGraph(any())).thenReturn(true);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room302)).thenReturn(middle);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room303)).thenReturn(top);
             movement.when(() -> GCMovement.portalApproachPoint(hall, first)).thenReturn(firstStep);
             movement.when(() -> GCMovement.portalApproachPoint(hall, next)).thenReturn(nextStep);
-            movement.when(() -> GCMovement.canPathTo(any(), anyInt(), anyInt())).thenReturn(true);
+            movement.when(() -> GCMovement.reachableFrom(any()))
+                    .thenReturn((Predicate<Point>) p -> firstStep.equals(p) || nextStep.equals(p));
+            movement.when(() -> GCMovement.canPathBetween(any(), eq(success), eq(middle))).thenReturn(true);
             movement.when(() -> GCMovement.withinArrivalBox(any(), any())).thenCallRealMethod();
             actions.when(() -> PqActions.walkToPortal(eq(member), eq(first), any())).thenAnswer(call -> {
                 if (!wrongGuess) call.<Runnable>getArgument(2).run();
@@ -655,7 +663,17 @@ class PqStageTransitionTest {
             OPQBot teammate = new OPQBot(peer);
             teammate.setRunning(true);
             teammate.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
+            // 302 is taken. Reaching the first row alone is not enough to claim 303.
             teammate.updateState();
+            actions.verify(() -> PqActions.walkToPortal(eq(peer), any(), any()), never());
+            // The walk may finish after another bot has taken over the stopped scout's room.
+            actions.when(() -> PqActions.walkToPortal(eq(member), eq(next), any())).thenAnswer(call -> {
+                scout.setRunning(false);
+                teammate.updateState();
+                return true;
+            });
+            scout.updateState();
+            actions.verify(() -> PqActions.enterPortal(member, next), never());
             actions.verify(() -> PqActions.walkToPortal(eq(peer), eq(wrongGuess ? next : first), any()));
         }
     }
@@ -665,12 +683,14 @@ class PqStageTransitionTest {
         MapleMap hall = room(OrbisPqData.STAGE_LOUNGE);
         Point secondRow = new Point(89, -1637);
         Point firstStep = new Point(-191, -1458);
+        Point success = new Point(108, -1829);
+        Point middle = new Point(-47, -1829);
+        Portal room302 = door(hall, "in01", 920010602);
         Portal first = door(hall, "r4rp11", 999999999);
-        when(door(hall, "success", 999999999).getPosition()).thenReturn(new Point(108, -1829));
+        when(door(hall, "success", 999999999).getPosition()).thenReturn(success);
         when(door(hall, "r4rp20", 999999999).getPosition()).thenReturn(secondRow);
         place(member, hall);
         when(member.getEventInstance()).thenReturn(instance);
-        doReturn(Job.CLERIC).when(member).getJob();
         when(member.getPosition()).thenReturn(secondRow);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
@@ -685,9 +705,10 @@ class PqStageTransitionTest {
             actions.when(() -> PqActions.needsHuntForLeader(member, piece, OrbisPqData.LOUNGE_COUNT))
                     .thenReturn(true);
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
-            movement.when(() -> GCMovement.ensureGraph(member)).thenReturn(true);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room302)).thenReturn(middle);
             movement.when(() -> GCMovement.portalApproachPoint(hall, first)).thenReturn(firstStep);
-            movement.when(() -> GCMovement.canPathTo(member, firstStep.x, firstStep.y)).thenReturn(true);
+            movement.when(() -> GCMovement.reachableFrom(member)).thenReturn((Predicate<Point>) firstStep::equals);
+            movement.when(() -> GCMovement.canPathBetween(member, success, middle)).thenReturn(true);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
