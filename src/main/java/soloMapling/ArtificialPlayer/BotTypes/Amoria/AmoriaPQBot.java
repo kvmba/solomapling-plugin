@@ -132,7 +132,8 @@ public class AmoriaPQBot extends PartyQuestBot {
 
     @Override
     protected boolean workStage() {
-        int mapId = getChr().getMapId();
+        var room = getChr().getMap();
+        int mapId = room.getId();
         if (mapId == EXIT_MAP) {
             settleRewardRoom(9201047);
             return false;
@@ -141,9 +142,9 @@ public class AmoriaPQBot extends PartyQuestBot {
             boolean teammateHere = hasPlayerInRunRoom(mapId);
             if (teammateHere) {
                 if (mapId == MARRIED_BONUS_MAP) {
-                    breakBonusBoxes(6701000, 6701002);
+                    PqActions.workBonusBoxes(getChr(), room, 6701000, 6701002);
                 } else {
-                    breakBonusBoxes(6702003, 6702012);
+                    PqActions.workBonusBoxes(getChr(), room, 6702003, 6702012);
                 }
             }
             return shouldLeaveBonusRoom(teammateHere);
@@ -164,16 +165,6 @@ public class AmoriaPQBot extends PartyQuestBot {
             case 5 -> workGateRun();
             default -> false; // past the run: nothing to add
         };
-    }
-
-    private void breakBonusBoxes(int first, int last) {
-        Character bot = getChr();
-        for (var box : bot.getMap().getAllReactors()) {
-            if (box.getId() >= first && box.getId() <= last && box.isActive()
-                    && PqActions.approachReactor(bot, box.getObjectId(), false, true) != PqActions.Approach.STUCK) {
-                return;
-            }
-        }
     }
 
     @Override

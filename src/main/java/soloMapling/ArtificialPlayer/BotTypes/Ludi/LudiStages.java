@@ -1287,13 +1287,7 @@ public final class LudiStages {
      * a scenery object), so it is a plain "wait for the team" room.
      */
     public static void breakBonusBoxes(Character bot) {
-        int box = nearestBoxOid(bot, LudiPqData.BONUS_BOX);
-        if (box >= 0) {
-            // onBeat arms the combat sweep to carry the approach and take the swings; the box
-            // is an ordinary breakable reactor (2202004 links 2202002's 4-state walk), so a
-            // plain strike sequence is all it needs.
-            hitReactorRotate(bot, box, LudiPqData.BONUS_BOX);
-        }
+        PqActions.workBonusBoxes(bot, bot.getMap(), LudiPqData.BONUS_BOX, LudiPqData.BONUS_BOX);
     }
 
     // =========================================================================

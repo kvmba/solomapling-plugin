@@ -50,6 +50,7 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -540,14 +541,12 @@ public final class PqActions {
         if (bot == null || aerialTarget == null || bot.getMap() == null) {
             return Approach.STUCK;
         }
-        Point pos = bot.getPosition();
         Point ground = GCMovement.groundPointBelow(bot.getMap(), aerialTarget.x, aerialTarget.y);
-        if (!descendNeedsFloor(pos, ground)) {
-            // No floor under the target, or the bot is already level with it: the plain
-            // approach's answer is the right one here.
-            return approachUnder(bot, aerialTarget);
-        }
-        return approachTo(bot, ground, aerialTarget, null);
+        return approachReactorFloor(bot, aerialTarget, ground != null ? ground : aerialTarget);
+    }
+
+    private static Approach approachReactorFloor(Character bot, Point target, Point floor) {
+        return approachTo(bot, floor, descendNeedsFloor(bot.getPosition(), floor) ? target : floor, null);
     }
 
     /**
@@ -783,6 +782,72 @@ public final class PqActions {
         return true;
     }
 
+    /**
+     * Claim the highest reachable bonus box, nearest first on a shelf. The claim lasts
+     * through the climb and every swing. Return true while any box is still in play,
+     * so a spare bot can take over if a teammate leaves or gets stuck.
+     */
+    public static boolean workBonusBoxes(Character bot, MapleMap room, int firstId, int lastId) {
+        int id = bot.getId();
+        SeekState control = seekStates.computeIfAbsent(id, ignored -> new SeekState());
+        synchronized (control) {
+            if (bot.getMap() != room) return false;
+            if (movementShielded(id) || reactorBeatArmed(bot)) return true;
+            // Amoria has one-way drops and isolated platforms. Check this bot's
+            // routes once, before taking the room lock, not one path per box.
+            var reachable = GCMovement.reachableFrom(bot);
+            ReactorWork work = reactorWork(control, room);
+            List<Reactor> boxes = room.getReactorsByIdRange(firstId, lastId);
+            int x = bot.getPosition().x;
+            BeatBox box;
+            // The armed beat is the claim. Publish it before another member of this
+            // instance selects a box, but issue movement outside the room lock.
+            synchronized (room) {
+                Party party = bot.getParty();
+                if (bot.getMap() != room || party == null) return false;
+                var taken = new HashSet<Integer>();
+                for (var member : party.getMembers()) {
+                    int peer = member.getId();
+                    BeatBox other = beatBoxByBot.get(peer);
+                    if (other == null || other.map() != room || other.bonusFloor() == null) continue;
+                    if (availableCollector(CharacterStorage.getBotById(peer), room)) {
+                        taken.add(other.oid());
+                    } else {
+                        // Cancel the old order too: a returning bot must not resume a handed-off box.
+                        beatBoxByBot.remove(peer, other);
+                    }
+                }
+                boolean active = false;
+                int best = -1;
+                Point highest = null;
+                for (Reactor reactor : boxes) {
+                    if (!isStrikeable(reactor)) continue;
+                    active = true;
+                    int oid = reactor.getObjectId();
+                    if (taken.contains(oid) || work.deferred(oid)) continue;
+                    Point at = reactor.getPosition();
+                    // Amoria's boxes on the same shelf differ by a few pixels in the map data.
+                    Point floor = GCMovement.groundPointBelow(room, at.x, at.y);
+                    if (floor == null) floor = at;
+                    if (highest != null && (floor.y > highest.y
+                            || floor.y == highest.y && Math.abs(floor.x - x) >= Math.abs(highest.x - x))) continue;
+                    if (!reachable.test(floor)) continue;
+                    best = oid;
+                    highest = floor;
+                }
+                if (highest == null) return active;
+                box = new BeatBox(best, room, true, null, highest);
+                beatBoxByBot.put(id, box);
+            }
+            Reactor reactor = room.getReactorByOid(box.oid());
+            if (bot.getMap() != room || !isStrikeable(reactor)
+                    || approachPlannedReactor(bot, box, reactor.getPosition()) == Approach.STUCK) {
+                finishReactorBeat(bot, box);
+            }
+            return true;
+        }
+    }
+
     // ===== Beat-driven reactor work: approach + strike on the 250ms combat sweep =====
     //
     // The stage helpers above only RUN on the macro tick (2-6s observed, 36-48s not), so a
@@ -795,11 +860,11 @@ public final class PqActions {
     private record CloudApproach(Point floor, Rectangle launchArea) {}
 
     /** botId -> the box the combat sweep is approaching (oid + map instance). */
-    private record BeatBox(int oid, MapleMap map, boolean descend, CloudApproach cloud) {
+    private record BeatBox(int oid, MapleMap map, boolean descend, CloudApproach cloud, Point bonusFloor) {
     }
 
     private static BeatBox planReactorApproach(Character bot, MapleMap map, int oid, boolean descend, Reactor reactor) {
-        if (reactor == null || !isOrbisCloud(map, reactor)) return new BeatBox(oid, map, descend, null);
+        if (reactor == null || !isOrbisCloud(map, reactor)) return new BeatBox(oid, map, descend, null, null);
         Point target = reactor.getPosition();
         // Some clouds overhang a ledge. The floor at exactly their X can be several stories down.
         Rectangle launchArea = new Rectangle(target.x - APPROACH_X, target.y - APPROACH_Y,
@@ -815,10 +880,15 @@ public final class PqActions {
             floorSearch.height += rise;
             floor = GCMovement.nearestReachableGround(bot, floorSearch);
         }
-        return floor == null ? null : new BeatBox(oid, map, descend, new CloudApproach(floor, launchArea));
+        return floor == null ? null : new BeatBox(oid, map, descend, new CloudApproach(floor, launchArea), null);
     }
 
     private static Approach approachPlannedReactor(Character bot, BeatBox box, Point target) {
+        if (box.bonusFloor() != null) {
+            Approach result = approachReactorFloor(bot, target, box.bonusFloor());
+            if (result == Approach.STUCK) deferReactorApproach(bot, box.oid());
+            return result;
+        }
         CloudApproach cloud = box.cloud();
         if (cloud == null) {
             return box.descend() ? descendToFloorAerialTarget(bot, target) : approachUnder(bot, target);

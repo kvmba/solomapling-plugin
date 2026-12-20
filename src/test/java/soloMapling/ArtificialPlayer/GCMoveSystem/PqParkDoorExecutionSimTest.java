@@ -881,10 +881,10 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FIGHTER,135", "ASSASSIN,120"})
-    void fastOrbisMembersClimbTheTreasureStairsAndBreakAllBoxes(Job job, int speed) {
-        int id = OrbisPqData.TREASURE_MAP;
-        int boxId = OrbisPqData.TREASURE_BOX;
+    @CsvSource({"920011100,2002014,2002014,16,FIGHTER,135", "920011100,2002014,2002014,16,ASSASSIN,120",
+            "922011000,2202004,2202004,36,FIGHTER,135", "920010912,2002017,2002018,2,FIGHTER,135",
+            "670010800,6702003,6702012,79,FIGHTER,135"})
+    void bonusRoomMembersBreakReachableBoxesFromTheTop(int id, int first, int last, int count, Job job, int speed) {
         assumeTrue(wzAvailable(id), "GMS083 Map.wz and Reactor.wz needed");
         MapleMap room = realRoom(id);
         Sim sim = scriptSim(room, room, new ArrayList<>());
@@ -897,13 +897,14 @@ class PqParkDoorExecutionSimTest {
         BotPhysicsEngine.beginPortalDrop(sim.st(), member, sim.p());
 
         for (var data : mapData(id).getChildByPath("reactor")) {
-            if (DataTool.getIntConvert("id", data, 0) != boxId) continue;
+            int boxId = DataTool.getIntConvert("id", data, 0);
+            if (boxId < first || boxId > last) continue;
             var box = new Reactor(ReactorFactory.getReactor(boxId), boxId);
+            if (boxId == 2002018) box.setState((byte) 1); // revealed jail prize
             box.setPosition(new Point(DataTool.getInt("x", data), DataTool.getInt("y", data)));
             room.addMapObject(box);
         }
-        var boxes = room.getReactorsByIdRange(boxId, boxId);
-        assertEquals(16, boxes.size());
+        List<Integer> opened = new ArrayList<>();
         try (var hits = mockStatic(CustomReactor.class)) {
             hits.when(() -> CustomReactor.hitReactorWithScript(eq(room), anyInt(), eq(member))).thenAnswer(call -> {
                 Reactor box = room.getReactorByOid(call.getArgument(1));
@@ -911,17 +912,27 @@ class PqParkDoorExecutionSimTest {
                 assertTrue(Math.abs(sim.p().x - target.x) <= 90 && Math.abs(sim.p().y - target.y) <= 70,
                         () -> "Strike from " + sim.p() + " to " + target);
                 box.setState(box.getStats().getNextState(box.getState(), (byte) 0));
+                if (!box.isActive()) opened.add(GCMovement.groundPointBelow(room, target.x, target.y).y);
                 return null;
             });
             int ticksPerBeat = (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS);
-            for (int beat = 0; beat < 1200; beat++) {
-                if (!PqActions.reactorBeatArmed(member) && !PqActions.workActiveReactors(member, boxId)) break;
+            for (int beat = 0; beat < 1200 + count * 16; beat++) {
+                if (!PqActions.reactorBeatArmed(member)) {
+                    if (!PqActions.workBonusBoxes(member, room, first, last)) break;
+                    if (!PqActions.reactorBeatArmed(member) && GCMovement.isSettled(member)) break;
+                }
                 PqActions.workReactorOnBeat(member);
                 tickN(sim, ticksPerBeat);
             }
         }
-        for (Reactor box : boxes) {
-            assertEquals(4, box.getState(), () -> "Box " + box.getPosition() + " " + GCMovement.movementStateReport(member));
+        assertEquals(count, opened.size(), () -> GCMovement.movementStateReport(member));
+        assertEquals(opened.stream().sorted().toList(), opened);
+        // The fighter cannot get onto 16 of Amoria's 95 box platforms from this spawn.
+        for (Reactor box : room.getReactorsByIdRange(first, last)) {
+            if (!box.isActive()) continue;
+            Point at = box.getPosition();
+            Point floor = GCMovement.groundPointBelow(room, at.x, at.y);
+            assertFalse(GCMovement.canPathTo(member, floor.x, floor.y), () -> "Missed reachable box at " + at);
         }
     }
 

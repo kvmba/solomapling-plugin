@@ -1356,7 +1356,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             // leader-only. Follow only into a settlement room already opened for the party.
             GCMovement.changeMap(bot, target, target.getPortal(0));
         } else if (mapId == OrbisPqData.TREASURE_MAP) {
-            if (!PqActions.workActiveReactors(bot, OrbisPqData.TREASURE_BOX)) {
+            if (!PqActions.workBonusBoxes(bot, here, OrbisPqData.TREASURE_BOX, OrbisPqData.TREASURE_BOX)) {
                 PqActions.waitNearStageNpc(bot, OrbisPqData.MINERVA);
             }
         } else if (mapId == OrbisPqData.STAGE_PRIZE && to == mapId) {
@@ -1389,7 +1389,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         } else if (OrbisPqData.isJailRoom(mapId) && mapId != OrbisPqData.STAGE_JAIL) {
             if (mapId % 10 == 2) {
                 if (to == mapId) {
-                    PqActions.workActiveReactors(getChr(), 2002017, 2002018);
+                    PqActions.workBonusBoxes(getChr(), here, 2002017, 2002018);
                 } else {
                     PqActions.walkThroughPortal(getChr(), here.getPortal("out00"));
                 }

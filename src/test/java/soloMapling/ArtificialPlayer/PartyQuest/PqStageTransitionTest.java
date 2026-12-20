@@ -2863,8 +2863,84 @@ class PqStageTransitionTest {
     }
 
     @Test
+    void bonusBoxesSplitTheHighestShelfAndHandOffAFailedClimb() {
+        MapleMap room = room(670010800);
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getHp()).thenReturn(100);
+        when(peer.getParty()).thenReturn(party);
+        when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        place(member, room);
+        place(peer, room);
+        when(member.getPosition()).thenReturn(new Point());
+        when(peer.getPosition()).thenReturn(new Point());
+        var members = List.of(partyEntry(member), partyEntry(peer));
+        when(party.getMembers()).thenReturn(members);
+        Reactor low = orbisReactor(room, 6702003, 41, 10);
+        Reactor far = orbisReactor(room, 6702007, 42, 800);
+        Reactor near = orbisReactor(room, 6702012, 43, 200);
+        when(far.getPosition()).thenReturn(new Point(800, -401));
+        when(near.getPosition()).thenReturn(new Point(200, -400));
+        when(room.getReactorsByIdRange(6702003, 6702012)).thenReturn(List.of(low, far, near));
+        try (var bots = mockStatic(CharacterStorage.class); var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class)) {
+            var first = new AmoriaPQBot(member);
+            var second = new AmoriaPQBot(peer);
+            first.setRunning(true);
+            second.setRunning(true);
+            bots.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(first);
+            bots.when(() -> CharacterStorage.getBotById(BOT_ID + 1)).thenReturn(second);
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(any())).thenReturn(point -> true);
+            movement.when(() -> GCMovement.groundPointBelow(room, 800, -401)).thenReturn(new Point(800, -400));
+            movement.when(() -> GCMovement.move(eq(member), eq(200), eq(-400), any(), any())).thenAnswer(call -> {
+                call.<Runnable>getArgument(4).run();
+                return null;
+            });
+            PqActions.workBonusBoxes(member, room, 6702003, 6702012);
+            PqActions.workBonusBoxes(peer, room, 6702003, 6702012);
+            movement.verify(() -> GCMovement.move(eq(member), eq(200), eq(-400), any(), any()));
+            movement.verify(() -> GCMovement.move(eq(peer), eq(800), eq(-400), any(), any()));
+
+            PqActions.workReactorOnBeat(member); // second failed approach
+            PqActions.workReactorOnBeat(member);
+            assertFalse(PqActions.reactorBeatArmed(member));
+            PqActions.workBonusBoxes(member, room, 6702003, 6702012);
+            movement.verify(() -> GCMovement.move(eq(member), eq(10), eq(0), any(), any()));
+
+            PqActions.workBonusBoxes(peer, room, 6702003, 6702012);
+            movement.verify(() -> GCMovement.move(eq(peer), eq(200), eq(-400), any(), any()), never());
+            when(far.isActive()).thenReturn(false);
+            PqActions.workBonusBoxes(peer, room, 6702003, 6702012);
+            movement.verify(() -> GCMovement.move(eq(peer), eq(200), eq(-400), any(), any()));
+
+            when(near.isActive()).thenReturn(false);
+            assertTrue(PqActions.workBonusBoxes(peer, room, 6702003, 6702012));
+            assertFalse(PqActions.reactorBeatArmed(peer), "the only remaining box already has a worker");
+            place(member, room(670010800)); // same map ID, different instance
+            PqActions.workBonusBoxes(peer, room, 6702003, 6702012);
+            movement.verify(() -> GCMovement.move(eq(peer), eq(10), eq(0), any(), any()));
+
+            place(member, room);
+            assertFalse(PqActions.reactorBeatArmed(member), "returning to the room must not restore the old claim");
+            second.setRunning(false); // still in the room, but no longer taking swings
+            PqActions.workBonusBoxes(member, room, 6702003, 6702012);
+            assertTrue(PqActions.reactorBeatArmed(member));
+            assertFalse(PqActions.reactorBeatArmed(peer));
+            second.setRunning(true);
+            PqActions.workBonusBoxes(peer, room, 6702003, 6702012);
+            assertFalse(PqActions.reactorBeatArmed(peer), "resuming must not reclaim the handed-off box");
+        } finally {
+            for (int id : new int[]{BOT_ID, BOT_ID + 1}) {
+                PqActions.clearReactorBeat(id);
+                PqActions.clearSeekState(id);
+            }
+        }
+    }
+
+    @Test
     void orbisBreaksTheTreasureBoxWithoutWarpingOutOfTheSameRoom() {
         MapleMap treasure = room(OrbisPqData.TREASURE_MAP);
+        int boxId = OrbisPqData.TREASURE_BOX;
         place(member, treasure);
         place(leader, treasure);
         when(member.getPosition()).thenReturn(new Point(0, 0));
@@ -2876,7 +2952,7 @@ class PqStageTransitionTest {
              var movement = mockStatic(GCMovement.class);
              var actions = mockStatic(PqActions.class)) {
             actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
-            actions.when(() -> PqActions.workActiveReactors(member, OrbisPqData.TREASURE_BOX)).thenReturn(true);
+            actions.when(() -> PqActions.workBonusBoxes(member, treasure, boxId, boxId)).thenReturn(true);
             actions.when(() -> PqActions.reactorBeatArmed(member)).thenReturn(true);
             movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
             OPQBot bot = new OPQBot(member);
@@ -2884,7 +2960,7 @@ class PqStageTransitionTest {
 
             bot.updateState();
             bot.grindTick();
-            actions.verify(() -> PqActions.workActiveReactors(member, OrbisPqData.TREASURE_BOX));
+            actions.verify(() -> PqActions.workBonusBoxes(member, treasure, boxId, boxId));
             actions.verify(() -> PqActions.workReactorOnBeat(member));
             movement.verify(() -> GCMovement.changeMap(any(), any(), any()), never());
 
@@ -2926,14 +3002,14 @@ class PqStageTransitionTest {
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.updateState();
-            actions.verify(() -> PqActions.workActiveReactors(member, 2002017, 2002018));
+            actions.verify(() -> PqActions.workBonusBoxes(member, crates, 2002017, 2002018));
 
             place(leader, lever);
             actions.clearInvocations();
             bot.updateState();
             actions.verify(() -> PqActions.armReactorBeat(member, -1));
             actions.verify(() -> PqActions.walkThroughPortal(member, exit));
-            actions.verify(() -> PqActions.workActiveReactors(member, 2002017, 2002018), never());
+            actions.verify(() -> PqActions.workBonusBoxes(member, crates, 2002017, 2002018), never());
         }
     }
 
@@ -3225,17 +3301,12 @@ class PqStageTransitionTest {
         MapleMap bonus = room(670010800);
         place(member, bonus);
         place(leader, bonus);
-        Reactor box = mock(Reactor.class);
-        when(box.getId()).thenReturn(6702003);
-        when(box.getObjectId()).thenReturn(33);
-        when(box.isActive()).thenReturn(true);
-        when(bonus.getAllReactors()).thenReturn(List.of(box));
         try (var generation = mockStatic(BotGeneration.class);
              var movement = mockStatic(GCMovement.class);
              var actions = mockStatic(PqActions.class)) {
             actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
             new AmoriaPQBot(member).tickPartyQuest();
-            actions.verify(() -> PqActions.approachReactor(member, 33, false, true));
+            actions.verify(() -> PqActions.workBonusBoxes(member, bonus, 6702003, 6702012));
             actions.verify(() -> PqActions.collectForLeader(eq(member), any(int[].class), anyInt(), anyInt()), never());
         }
     }
