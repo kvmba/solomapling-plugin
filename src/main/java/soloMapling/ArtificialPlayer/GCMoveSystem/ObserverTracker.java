@@ -6,11 +6,14 @@ import org.gms.net.server.world.World;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.MapManager;
 import org.gms.server.maps.Portal;
+import soloMapling.ArtificialPlayer.BotAttackSystem.PublicMapDefense;
 import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +63,8 @@ final class ObserverTracker {
     private static volatile Set<MapleMap> fullMaps = Set.of();
     private static volatile Set<MapleMap> haloMaps = Set.of();
     private static volatile List<Character> observedPlayers;
+    // Owned by the observer poll. Wake a public map's bots on a spawn, not every poll.
+    private static final Map<MapleMap, Integer> publicMobCounts = new HashMap<>();
 
     // The sticky "active" set (full ∪ halo, held for DWELL_MS after observation) — the dwell hysteresis.
     private static final TierDwell<MapleMap> DWELL = new TierDwell<>(DWELL_MS);
@@ -211,12 +216,30 @@ final class ObserverTracker {
 
         fullMaps = full.isEmpty() ? Set.of() : Set.copyOf(full);
         haloMaps = halo.isEmpty() ? Set.of() : Set.copyOf(halo);
+        publicMobCounts.keySet().retainAll(full);
         for (MapleMap map : observed) {
-            if (previous.contains(map)) continue;
+            boolean promoted = !previous.contains(map);
+            boolean spawned = full.contains(map) && publicMobCountIncreased(map);
+            if (!promoted && !spawned) continue;
             for (Character chr : map.getAllPlayers()) {
-                if (BotHelpers.isBot(chr)) GCMovement.wake(chr);
+                if (!BotHelpers.isBot(chr)) continue;
+                if (promoted) GCMovement.wake(chr);
+                if (spawned) {
+                    var owner = CharacterStorage.getBotById(chr.getId());
+                    if (owner != null && owner.getChr() == chr) owner.requestTickWithin(0);
+                }
             }
         }
+    }
+
+    private static boolean publicMobCountIncreased(MapleMap map) {
+        int count = map.getSpawnedMonstersOnMap();
+        if (count <= 0 || !PublicMapDefense.isPublicArea(map)) {
+            publicMobCounts.remove(map);
+            return false;
+        }
+        Integer last = publicMobCounts.put(map, count);
+        return last == null || count > last;
     }
 
     // Add to `halo` the walkable target maps of any portal on the player's map within

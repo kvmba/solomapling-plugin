@@ -1021,6 +1021,20 @@ class LpqReviewRegressionTest {
     }
 
     @Test
+    void temporaryChaseReleasesTheDriverUnlessAnotherWalkTookOver() throws Exception {
+        createBot(attackMap(), new Point(0, 0), Job.BEGINNER);
+        assertTrue(MovementCommands.tryAcquireMovementLock(bot, state));
+        GCMovement.move(bot, 300, 0);
+        GCMovement.disableIfIdle(bot);
+        assertEquals(new Point(300, 0), GCMovement.moveTargetOf(bot));
+        GCMovement.stop(bot);
+        GCMovement.disableIfIdle(bot);
+        assertFalse(GCMovement.isEnabled(bot));
+        assertTrue(MovementCommands.tryAcquireMovementLock(bot));
+        MovementCommands.releaseMovementLock(bot);
+    }
+
+    @Test
     void disablingDynamicMovementPreservesTheRemainingAttackLease() throws Exception {
         MapleMap map = attackMap();
         createBot(map, new Point(0, 0), Job.BEGINNER);

@@ -2,7 +2,9 @@ package soloMapling.ArtificialPlayer.BotHealthSystem;
 
 import org.gms.client.Character;
 import org.gms.constants.id.MapId;
+import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
+import soloMapling.ArtificialPlayer.BotAttackSystem.PublicMapDefense;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotHelpers;
@@ -34,8 +36,7 @@ import static soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands.bo
  *       alive and well — the transport put it somewhere and topped it up. We do not inspect
  *       the destination's monster list and re-kill it: it is standing there with full HP, and
  *       if something there kills it, that is again {@code BotContactDamage}'s call.</li>
- *   <li><b>We never navigate.</b> Nothing here plans a route, walks, or rides. Returning home
- *       is one map change.</li>
+ *   <li>A public-area bot returns to its post on the tick after reaching the sanctuary.</li>
  * </ul>
  *
  * <p>The grumbling is throttled and only rendered when a real player shares the map; the timer
@@ -68,6 +69,9 @@ public final class BotDeath {
     private long passOutAtMs;      // start of the whole episode (fail-safe clock)
     private long standUpAtMs;
     private long nextGrumbleAtMs;
+    // The exact map from which the next hop may depart: post -> sanctuary -> post.
+    private MapleMap recoveryMap;
+    private int postMapId;
 
     public BotDeath(Character chr) {
         this.chr = chr;
@@ -76,6 +80,11 @@ public final class BotDeath {
     /** True while this bot is dead: it must not act, move, or be steered normally. */
     public boolean isDead() {
         return down;
+    }
+
+    /** Covers the short stay in town as well as the time spent down. */
+    public boolean isRecovering() {
+        return down || recoveryMap != null;
     }
 
     /**
@@ -219,12 +228,10 @@ public final class BotDeath {
      * Advances the death one tick. Called from the bot's own FSM tick; while it returns true
      * every other behaviour is skipped.
      *
-     * @return true while still dead (the caller must run nothing else this tick)
+     * @return true while down or still travelling via the sanctuary
      */
     public boolean tick() {
-        if (!down) {
-            return false;
-        }
+        if (!down) return advanceReturnTrip();
         Character chr = this.chr;
         if (chr == null || chr.getMap() == null) {
             clearDown();
@@ -232,17 +239,32 @@ public final class BotDeath {
         }
 
         // Fail-safe: however the timer got missed, do not leave a permanent corpse.
-        if (System.currentTimeMillis() - passOutAtMs > DOWN_MAX_HARD_MS) {
-            carryHome();
-            return false;
-        }
-
-        grumble(chr);
-
-        if (System.currentTimeMillis() < standUpAtMs) {
-            return true; // still lying down
+        long now = System.currentTimeMillis();
+        if (now - passOutAtMs <= DOWN_MAX_HARD_MS && now < standUpAtMs) {
+            grumble(chr);
+            return true;
         }
         carryHome();
+        return recoveryMap != null;
+    }
+
+    private boolean advanceReturnTrip() {
+        MapleMap from = recoveryMap;
+        // A party or script may already have moved the bot, even to another copy of the same map.
+        if (from != null && chr.getMap() == from && chr.getEventInstance() == null && from.getEventInstance() == null) {
+            if (from.getId() == postMapId) {
+                int homeId = from.getReturnMapId();
+                BotClientBinding.runWithBoundPlayer(chr, () -> chr.changeMap(homeId));
+                if (chr.getMapId() == homeId) {
+                    recoveryMap = chr.getMap();
+                    return true;
+                }
+            } else {
+                GCMovement.changeMap(chr, postMapId);
+            }
+            if (chr.getMap() == from) return true; // host warp lock busy: retry this hop only
+        }
+        recoveryMap = null;
         return false;
     }
 
@@ -313,7 +335,14 @@ public final class BotDeath {
         }
         int homeId = sanctuaryOf(chr);
         if (homeId > 0 && homeId != chr.getMapId()) {
-            BotClientBinding.runWithBoundPlayer(chr, () -> chr.changeMap(homeId));
+            MapleMap origin = chr.getMap();
+            if (PublicMapDefense.isPublicArea(origin) && chr.getEventInstance() == null) {
+                postMapId = origin.getId();
+                recoveryMap = origin;
+                advanceReturnTrip();
+            } else {
+                BotClientBinding.runWithBoundPlayer(chr, () -> chr.changeMap(homeId));
+            }
         }
         clearDown();
     }
@@ -404,6 +433,7 @@ public final class BotDeath {
      * but whose episode had not started yet (see {@link #adoptIfZeroHp}).
      */
     public void abandon() {
+        recoveryMap = null;
         if (!isCorpse()) {
             return;
         }

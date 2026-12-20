@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer;
 
 import org.gms.client.Character;
+import org.gms.client.inventory.InventoryType;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
@@ -21,10 +22,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -116,35 +117,19 @@ class BotEventSubscriptionLifecycleTest {
         assertNull(bot.getInteractors().getInquirer());
     }
 
-    /**
-     * A BotSM that runs REAL method bodies without its constructor. {@code subscribeEvent} and
-     * {@code stopScheduledTask} touch the bus, the wheel and local interaction state, so an
-     * Objenesis-instantiated mock with {@code CALLS_REAL_METHODS} exercises the production bodies -
-     * while the real constructor would drag in the host's WZ-backed ItemInformationProvider.
-     */
     private static BotSM stubBot() {
         Character chr = mock(Character.class, RETURNS_DEEP_STUBS);
         when(chr.getId()).thenReturn(990_777);
         when(chr.getName()).thenReturn("sub-lifecycle");
-        BotSM bot = mock(BotSM.class, org.mockito.Mockito.CALLS_REAL_METHODS);
-        setCharacter(bot, chr);
-        doReturn(new BotInteractorsHandler()).when(bot).getInteractors();
+        // An unarmed bot initializes all session state without looking up weapon data in WZ.
+        when(chr.getInventory(InventoryType.EQUIPPED).getItem(anyShort())).thenReturn(null);
+        BotSM bot = new BotSM(chr) {};
         createdBots.add(bot);
         return bot;
     }
 
     /** The bots this test put on the process-wide bus, so the after-each can take them off it. */
     private static final java.util.List<BotSM> createdBots = new java.util.ArrayList<>();
-
-    private static void setCharacter(BotSM bot, Character chr) {
-        try {
-            java.lang.reflect.Field f = BotSM.class.getDeclaredField("character");
-            f.setAccessible(true);
-            f.set(bot, chr);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("BotSM.character is unreachable", e);
-        }
-    }
 
     private static int countOf(EventType type, EventSubscriber subscriber) {
         int n = 0;

@@ -64,7 +64,7 @@ public class TownWandererBot extends BotSM {
     // mid ambient chatter with another bot.
     @Override
     public boolean isAvailableForAmbientActions() {
-        return !GCMovement.isTraveling(getChr()) && !BotChatter.isEngaged(getChr());
+        return !defense.isActive() && !GCMovement.isTraveling(getChr()) && !BotChatter.isEngaged(getChr());
     }
 
     @Override

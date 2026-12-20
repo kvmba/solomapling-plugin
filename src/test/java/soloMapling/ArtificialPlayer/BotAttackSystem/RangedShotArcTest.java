@@ -537,7 +537,7 @@ class RangedShotArcTest {
         when(bot.getPosition()).thenAnswer(inv -> position.get());
         when(bot.getInventory(InventoryType.EQUIPPED).getItem(anyShort())).thenReturn(mock(Item.class));
         when(bot.getParty()).thenReturn(null);
-        attacks = mockStatic(BotAttack.class, org.mockito.Mockito.CALLS_REAL_METHODS);
+        attacks = mockStatic(BotAttack.class);
         attacks.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(weapon);
     }
 

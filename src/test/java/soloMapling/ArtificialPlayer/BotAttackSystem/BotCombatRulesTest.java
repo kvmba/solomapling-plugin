@@ -34,6 +34,7 @@ import org.gms.constants.skills.WhiteKnight;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.World;
+import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -58,9 +60,16 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.MobHitboxIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.RestSpotFinder;
 import soloMapling.ArtificialPlayer.BotGrindSystem.Spot;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
+import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotTypes.TownWandererBot;
+import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
+import soloMapling.ArtificialPlayer.GCMoveSystem.LodCounts;
+import soloMapling.server.BotTickService;
 import soloMapling.server.BotTiming;
+import soloMapling.server.EventMessageSystem.EventBus;
 import soloMapling.server.ExecutorServiceManager;
 import soloMapling.server.MethodScheduler;
 
@@ -111,6 +120,216 @@ class BotCombatRulesTest {
             assertEquals(Magician.MAGIC_CLAW, attacks.single().skillId);
         }
         assertEquals(Ranger.STRAFE, BotAttackConfig.resolve(Job.BOWMASTER, WeaponType.BOW, 120).single().skillId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {100000000, 910000000, 910000022, 221024500, 200080101, 980000000})
+    void publicBotsApproachDrinkAndStrikeBeforeResumingTheirRole(int mapId) {
+        Monster mob = placeBot(Job.WARRIOR, 29, 1);
+        when(map.getId()).thenReturn(mapId);
+        when(map.isTown()).thenReturn(mapId == 100000000);
+        when(map.hasRealPlayers()).thenReturn(true);
+        when(map.getSpawnedMonstersOnMap()).thenReturn(1);
+        when(map.getAllMonsters()).thenReturn(List.of(mob));
+        when(bot.getMapId()).thenReturn(mapId);
+        when(bot.getHp()).thenReturn(100);
+        when(bot.getMaxHp()).thenReturn(1000);
+        when(bot.getCurrentMaxHp()).thenReturn(1000);
+        Point far = new Point(450, 0);
+        when(mob.getPosition()).thenReturn(far);
+        Runnable routine = mock(Runnable.class);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var lod = mockStatic(LodCounts.class);
+             var movement = mockStatic(GCMovement.class);
+             var wander = mockStatic(BotWanderSystem.class);
+             var timing = mockStatic(BotTiming.class);
+             var events = mockStatic(EventBus.class, RETURNS_DEEP_STUBS);
+             var wheel = mockStatic(BotTickService.class)) {
+            movement.when(() -> GCMovement.broadcastActiveAttack(eq(bot), any(Packet.class), anyInt())).thenReturn(true);
+            movement.when(() -> GCMovement.isEnabled(bot)).thenReturn(true);
+            movement.when(() -> GCMovement.canPathTo(bot, far.x, far.y)).thenReturn(true);
+            movement.when(() -> GCMovement.moveTracking(eq(bot), eq(far.x), eq(far.y), anyInt())).thenReturn(far);
+            BotSM owner = new TownWandererBot(bot) {
+                @Override public void updateState() { routine.run(); }
+            };
+            Runnable tick = startTick(owner, wheel);
+            owner.waitFor(60_000); // a pending shout/shop delay must not delay the first response
+            tick.run();
+            assertFalse(owner.isAvailableForAmbientActions());
+            verify(bot).updateHp(400);
+            wander.verify(() -> BotWanderSystem.setCombatHold(bot, true));
+            movement.verify(() -> GCMovement.moveTracking(eq(bot), eq(far.x), eq(far.y), anyInt()));
+            wheel.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), same(tick), longThat(ms -> ms <= 250)));
+
+            owner.waitFor(0);
+            when(mob.getPosition()).thenReturn(new Point(40, 0));
+            tick.run();
+            var impact = ArgumentCaptor.forClass(Runnable.class);
+            timing.verify(() -> BotTiming.after(anyLong(), impact.capture()));
+            impact.getValue().run();
+            verify(mob).damage(eq(bot), intThat(damage -> damage > 0), eq(false));
+            movement.verify(() -> GCMovement.stopIfTarget(bot, far));
+            verifyNoInteractions(routine);
+
+            when(mob.isAlive()).thenReturn(false);
+            tick.run();
+            assertTrue(owner.isAvailableForAmbientActions());
+            wander.verify(() -> BotWanderSystem.setCombatHold(bot, false));
+            movement.verify(() -> GCMovement.disableIfIdle(bot), never());
+            verify(routine).run();
+        }
+    }
+
+    @Test
+    void anIsolatedMobDoesNotInterruptWorkOrHideAWalkableTarget() {
+        Monster isolated = placeBot(Job.WARRIOR, 29, 2);
+        Monster other = (Monster) map.getMapObject(2);
+        Point far = new Point(450, 0);
+        when(isolated.getPosition()).thenReturn(new Point(0, -200));
+        when(other.getPosition()).thenReturn(far);
+        when(map.isTown()).thenReturn(true);
+        when(map.hasRealPlayers()).thenReturn(true);
+        when(map.getSpawnedMonstersOnMap()).thenReturn(2);
+        when(map.getAllMonsters()).thenReturn(List.of(isolated, other));
+        when(bot.getHp()).thenReturn(1000);
+        Runnable routine = mock(Runnable.class);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.SWORD1H);
+             var lod = mockStatic(LodCounts.class);
+             var movement = mockStatic(GCMovement.class);
+             var wheel = mockStatic(BotTickService.class)) {
+            Runnable tick = startTick(new BotSM(bot) {
+                @Override public void updateState() { routine.run(); }
+            }, wheel);
+            tick.run();
+            verify(routine).run();
+            movement.verify(() -> GCMovement.stop(bot), never());
+
+            movement.when(() -> GCMovement.canPathTo(bot, far.x, far.y)).thenReturn(true);
+            movement.when(() -> GCMovement.moveTracking(eq(bot), eq(far.x), eq(far.y), anyInt())).thenReturn(far);
+            tick.run();
+            movement.verify(() -> GCMovement.moveTracking(eq(bot), eq(far.x), eq(far.y), anyInt()));
+            when(map.getSpawnedMonstersOnMap()).thenReturn(0);
+            tick.run();
+            movement.verify(() -> GCMovement.stopIfTarget(bot, far));
+            movement.verify(() -> GCMovement.disableIfIdle(bot));
+            verify(routine, times(2)).run();
+        }
+    }
+
+    @Test
+    void defenseIgnoresFriendlyMobsInstancesAndHuntingFields() {
+        Monster mob = placeBot(Job.WARRIOR, 29, 1);
+        when(bot.getHp()).thenReturn(100);
+        when(map.getId()).thenReturn(200080101);
+        when(map.hasRealPlayers()).thenReturn(true);
+        when(map.getSpawnedMonstersOnMap()).thenReturn(1);
+        when(map.getAllMonsters()).thenReturn(List.of(mob));
+        when(mob.getStats().isFriendly()).thenReturn(true);
+        Runnable routine = mock(Runnable.class);
+        try (var weapons = weapon(WeaponType.SWORD1H);
+             var lod = mockStatic(LodCounts.class);
+             var movement = mockStatic(GCMovement.class);
+             var wheel = mockStatic(BotTickService.class)) {
+            Runnable tick = startTick(new BotSM(bot) {
+                @Override public void updateState() { routine.run(); }
+            }, wheel);
+            tick.run();
+            when(mob.getStats().isFriendly()).thenReturn(false);
+            when(map.getEventInstance()).thenReturn(mock(EventInstanceManager.class));
+            tick.run();
+            when(map.getEventInstance()).thenReturn(null);
+            when(map.getId()).thenReturn(100010100);
+            tick.run();
+            verify(routine, times(3)).run();
+            movement.verify(() -> GCMovement.stop(bot), never());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100000100,100000000", "200080101,200000000", "910000010,910000000", "221024500,220000000"})
+    void publicDeathGoesThroughSanctuaryBeforeResumingOnOriginalMap(int mapId, int homeId) throws Exception {
+        MapleMap town = sanctuaryFor(mapId, homeId);
+        List<MapleMap> worked = new ArrayList<>();
+        try (var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var wheel = mockStatic(BotTickService.class)) {
+            BotSM owner = new BotSM(bot) {
+                @Override public void updateState() { worked.add(bot.getMap()); }
+            };
+            Runnable tick = startTick(owner, wheel);
+            killAndExpire(owner.death());
+            tick.run(); // host warp lock busy on the way home
+            assertSame(map, bot.getMap());
+            assertTrue(worked.isEmpty());
+            tick.run();
+            verify(bot).updateHp(1000);
+            assertSame(town, bot.getMap());
+            assertTrue(worked.isEmpty());
+
+            tick.run(); // host rejected the first return warp: do not start recruiting here
+            movement.verify(() -> GCMovement.changeMap(bot, mapId));
+            assertTrue(worked.isEmpty());
+            movement.when(() -> GCMovement.changeMap(bot, mapId)).thenAnswer(call -> {
+                when(bot.getMap()).thenReturn(map);
+                return null;
+            });
+            tick.run();
+            assertEquals(List.of(map), worked);
+            assertFalse(owner.death().isRecovering());
+        }
+    }
+
+    @Test
+    void aPartyWarpOutOfTheSanctuaryCancelsTheReturnTrip() throws Exception {
+        MapleMap town = sanctuaryFor(200080101, 200000000);
+        try (var movement = mockStatic(GCMovement.class)) {
+            BotDeath death = new BotDeath(bot);
+            killAndExpire(death);
+            assertTrue(death.tick());
+            assertTrue(death.tick());
+            assertSame(town, bot.getMap());
+            MapleMap instance = mock(MapleMap.class);
+            when(instance.getId()).thenReturn(200000000); // same id, different map instance
+            when(bot.getMap()).thenReturn(instance);
+            assertFalse(death.tick());
+            assertFalse(death.isRecovering());
+            movement.verify(() -> GCMovement.changeMap(eq(bot), anyInt()), never());
+        }
+    }
+
+    private MapleMap sanctuaryFor(int mapId, int homeId) {
+        when(bot.getId()).thenReturn(BOT_ID);
+        when(bot.getMap()).thenReturn(map);
+        MapleMap town = mock(MapleMap.class);
+        when(town.getId()).thenReturn(homeId);
+        when(map.getId()).thenReturn(mapId);
+        when(map.isTown()).thenReturn(mapId == 100000100);
+        when(map.getReturnMapId()).thenReturn(homeId);
+        when(bot.getMapId()).thenAnswer(call -> bot.getMap().getId());
+        when(bot.getCurrentMaxHp()).thenReturn(1000);
+        when(bot.getHp()).thenReturn(1000);
+        doNothing().doAnswer(call -> {
+            when(bot.getMap()).thenReturn(town);
+            return null;
+        }).when(bot).changeMap(homeId);
+        return town;
+    }
+
+    private static void killAndExpire(BotDeath death) throws Exception {
+        death.kill();
+        var deadline = BotDeath.class.getDeclaredField("standUpAtMs");
+        deadline.setAccessible(true);
+        deadline.setLong(death, 0);
+    }
+
+    private Runnable startTick(BotSM owner, MockedStatic<BotTickService> wheel) {
+        owner.setRunning(true);
+        owner.startScheduledTask();
+        var tick = ArgumentCaptor.forClass(Runnable.class);
+        wheel.verify(() -> BotTickService.register(eq(BOT_ID), tick.capture(), anyLong(), anyLong()));
+        return tick.getValue();
     }
 
     @Test

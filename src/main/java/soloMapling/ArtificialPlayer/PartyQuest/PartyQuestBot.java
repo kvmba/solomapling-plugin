@@ -9,7 +9,6 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
-import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
@@ -93,14 +92,6 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
 
     /** Jitter on the stroll cadence so a spawned cohort does not re-spot in lockstep. */
     private static final long LOBBY_STROLL_JITTER_MS = 10_000L;
-
-    /**
-     * Simulated potion drinking while the stage fight is going badly. Quest rooms are real
-     * hostile maps: the moment the seek-and-attack chase works, its bots stand in the mob
-     * pack and take real touch damage, and without this they die to the first pack that
-     * notices them (the reported LPQ stage-1 wipe). Same model the grinders run.
-     */
-    private final BotPotionSim potionSim = new BotPotionSim();
 
     /** The town's stationary entry NPC is resolved once, not scanned for on every lobby tick. */
     private PqRecruitArea townRecruitArea;

@@ -13,7 +13,6 @@ import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
-import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.MessageQueue;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
@@ -68,7 +67,6 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     private static final long CLOUD_REDROP_DELAY_MS = 2_000;
     private static final Set<Reactor> PENDING_CLOUD_REDROPS = ConcurrentHashMap.newKeySet();
 
-    private final BotPotionSim potionSim = new BotPotionSim();
     private final PqStageChat stageChat = new PqStageChat();
 
     // The combat sweep reads the phase while the macro tick advances it.

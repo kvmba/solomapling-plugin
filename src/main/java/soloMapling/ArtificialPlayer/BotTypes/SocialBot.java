@@ -181,8 +181,8 @@ public class SocialBot extends BotSM {
         // Single source of truth for every ambient system. isInConversation covers the scripted
         // multi-bot cluster convos (ConversationManager); folding it in here stops BotChatter (which
         // gates only on availability) from grabbing a bot mid cluster-conversation -> double bubbles.
-        return !hasActiveRespondant() && !relocating && !strolling && !BotChatter.isEngaged(getChr())
-                && !ConversationManager.getInstance().isInConversation(getChr().getId());
+        return !defense.isActive() && !hasActiveRespondant() && !relocating && !strolling
+                && !BotChatter.isEngaged(getChr()) && !ConversationManager.getInstance().isInConversation(getChr().getId());
     }
 
     public boolean hasActiveRespondant() {

@@ -65,7 +65,7 @@ public final class BotAttackDriver {
     private static final Map<Integer, Map<Integer, Long>> nextSkillByBot = new ConcurrentHashMap<>();
 
     // Candidate pre-filter radius (px); the per-profile reach box is the hard gate.
-    private static final int SEEK_RANGE = 700;
+    static final int SEEK_RANGE = 700;
     private static final double SEEK_RANGE_SQ = (double) SEEK_RANGE * SEEK_RANGE;
 
     // Reused type filter for the mob scans (read-only in getMapObjectsInRange), so the target
@@ -274,15 +274,19 @@ public final class BotAttackDriver {
 
     /** Whether the current AUTO selection includes this mob, ignoring the per-swing cooldown. */
     public static boolean canReach(Character bot, Monster mob) {
-        if (bot == null || mob == null || bot.getMap() == null || GCMovement.isClimbing(bot)) return false;
+        return mob != null && targetsInReach(bot).contains(mob);
+    }
+
+    static List<Monster> targetsInReach(Character bot) {
+        if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot)) return List.of();
         BotDebuffState status = BotDebuffState.of(bot);
-        if (status != null && status.blocksAttack()) return false;
+        if (status != null && status.blocksAttack()) return List.of();
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
         long now = System.currentTimeMillis();
         BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, now);
         AttackSelection selection = selectAttack(bot, weapon,
                 attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO, now);
-        return selection != null && selection.targets().contains(mob);
+        return selection == null ? List.of() : selection.targets();
     }
 
     /**

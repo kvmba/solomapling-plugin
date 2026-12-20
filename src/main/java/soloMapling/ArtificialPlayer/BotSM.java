@@ -4,9 +4,12 @@ import org.gms.client.Character;
 import org.gms.server.Trade;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapleMap;
+import soloMapling.ArtificialPlayer.BotAttackSystem.PublicMapDefense;
 import soloMapling.ArtificialPlayer.BotAttackSystem.ThrowingStarSelector;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.ChatMessage;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.MessageQueue;
@@ -97,6 +100,9 @@ public abstract class BotSM implements EventSubscriber {
      * Declared before the tick body below references it.
      */
     private final BotDeath death;
+    // Town defense and the bot's normal role share one drinking cooldown.
+    protected final BotPotionSim potionSim = new BotPotionSim();
+    protected final PublicMapDefense defense = new PublicMapDefense();
 
     /**
      * This bot's live mob-debuffs (STUN/SEDUCE freeze, SEAL disarm, SLOW, WEAKEN, DARKNESS, POISON).
@@ -130,15 +136,18 @@ public abstract class BotSM implements EventSubscriber {
             // layer — has no episode of its own yet. Adopt it before the gate so this tick
             // already treats it as down instead of letting the FSM steer a corpse.
             death().adoptIfZeroHp();
-            if (death().isDead() && state != BotState.TRADING) {
+            if (death().isRecovering() && state != BotState.TRADING) {
                 if (death().tick()) {
                     updateScheduleDelay(death().tickDelayMs());
                     return;
                 }
-                // Just stood up: let its own cadence take over again. Our death pacing left
-                // currentDelay at the corpse's few seconds, and updateScheduleDelay would
-                // otherwise skip re-applying an identical value.
-                currentDelay = 0;
+                // Re-evaluate the normal cadence even if both maps were observed.
+                cadenceObserved = false;
+            }
+            // A wait between shouts or shop visits must not leave a bot defenseless.
+            if (defense.tick(this, potionSim)) {
+                requestTickWithin(GrindTickRegistry.TICK_MS);
+                return;
             }
             if (isWaiting()) {
                 return; // FSM-requested pause (waitFor) - skip the tick entirely
@@ -823,6 +832,7 @@ public abstract class BotSM implements EventSubscriber {
         EventBus.getInstance().unsubscribeAll(this);
         botClearChalkboard(this.getChr());
         BotTickService.unregister(getChr().getId(), tickRunnable);
+        if (defense.isActive()) defense.finish(getChr());
         getInteractors().resetRespondant();
         getInteractors().resetInquirer();
         leaveReplyChannel();

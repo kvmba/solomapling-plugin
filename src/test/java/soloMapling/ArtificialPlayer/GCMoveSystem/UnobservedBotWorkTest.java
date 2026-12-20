@@ -20,8 +20,10 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotPetSystem.BotPetConfig;
 import soloMapling.ArtificialPlayer.BotPetSystem.BotPetFollower;
+import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotSummonSystem.BotSummonConfig;
 import soloMapling.ArtificialPlayer.BotSummonSystem.BotSummonFollower;
 import soloMapling.ArtificialPlayer.BotSummonSystem.BotSummonTable;
@@ -190,6 +192,26 @@ class UnobservedBotWorkTest {
         try (MockedStatic<GCMovement> movement = mockStatic(GCMovement.class)) {
             ObserverTracker.observe(Set.of(), Set.of(map), MovementClock.nowMs());
             ObserverTracker.observe(Set.of(map), Set.of(), MovementClock.nowMs());
+            movement.verify(() -> GCMovement.wake(bot), times(1));
+        }
+    }
+
+    @Test
+    void aSpawnInAnAlreadyObservedTownWakesTheBotOncePerWave() {
+        when(bot.getId()).thenReturn(999);
+        when(map.getEventInstance()).thenReturn(null);
+        when(map.isTown()).thenReturn(true);
+        when(map.getAllPlayers()).thenReturn(List.of(bot));
+        BotSM owner = mock(BotSM.class);
+        when(owner.getChr()).thenReturn(bot);
+        try (var storage = mockStatic(CharacterStorage.class);
+             var movement = mockStatic(GCMovement.class)) {
+            storage.when(() -> CharacterStorage.getBotById(999)).thenReturn(owner);
+            when(map.getSpawnedMonstersOnMap()).thenReturn(0, 1, 1, 0, 1);
+            for (int poll = 0; poll < 5; poll++) {
+                ObserverTracker.observe(Set.of(map), Set.of(), MovementClock.nowMs());
+            }
+            verify(owner, times(2)).requestTickWithin(0);
             movement.verify(() -> GCMovement.wake(bot), times(1));
         }
     }

@@ -80,6 +80,7 @@ public final class BotWanderSystem {
         final int bandLo;
         final int bandHi;
         final BooleanSupplier stillWandering;
+        volatile boolean combatHold;
 
         ScheduledFuture<?> task;
         byte state = DWELLING;    // start dwelling-with-expired-timer so the first tick picks immediately
@@ -95,7 +96,7 @@ public final class BotWanderSystem {
             this.banded = banded;
             this.bandLo = bandLo;
             this.bandHi = bandHi;
-            this.stillWandering = () -> WANDERS.get(bot.getId()) == this;
+            this.stillWandering = () -> !combatHold && WANDERS.get(bot.getId()) == this;
         }
     }
 
@@ -183,6 +184,12 @@ public final class BotWanderSystem {
 
     public static boolean isWandering(Character bot) {
         return bot != null && WANDERS.containsKey(bot.getId());
+    }
+
+    /** Keep the stroll and its bounds, but also block in-flight movement orders during combat. */
+    public static void setCombatHold(Character bot, boolean held) {
+        Wander wander = WANDERS.get(bot.getId());
+        if (wander != null && wander.bot == bot) wander.combatHold = held;
     }
 
     private static void startInternal(Character bot, boolean banded, int bandLo, int bandHi) {

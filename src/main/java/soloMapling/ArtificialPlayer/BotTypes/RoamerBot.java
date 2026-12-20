@@ -10,7 +10,6 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingMap;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingMapChooser;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingRegions;
-import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -83,7 +82,6 @@ public class RoamerBot extends BotSM implements GrindTickRegistry.Participant {
     private long lastExpAccrualMs = 0;
 
     private final GrindBrain grind = new GrindBrain(this::debugChat);
-    private final BotPotionSim potionSim = new BotPotionSim();
     private final Random rng = new Random();
 
     // ── Map crowding balance (port of TrainingBot's crowd-bail) ──────────────

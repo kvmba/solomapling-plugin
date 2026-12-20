@@ -115,11 +115,22 @@ public final class GCMovement {
 
     /* Remove a bot from dynamic control and release the shared movement lock. */
     public static void disable(Character bot) {
+        disable(bot, false);
+    }
+
+    /** Release temporary control only if no newer movement order has taken it over. */
+    public static void disableIfIdle(Character bot) {
+        disable(bot, true);
+    }
+
+    private static void disable(Character bot, boolean onlyIfIdle) {
         BotMovementState st = stateOf(bot);
         if (st != null) {
             st.lock.lock();
             try {
                 if (STATES.get(bot.getId()) != st) return;
+                if (onlyIfIdle && (st.moveTarget != null || st.following || st.grinding || st.resting
+                        || isFollowing(bot) || isTraveling(bot) || isFidgeting(bot))) return;
                 GCFollow.cancel(bot);
                 GCTravel.cancel(bot);
                 GCFidget.cancel(bot);

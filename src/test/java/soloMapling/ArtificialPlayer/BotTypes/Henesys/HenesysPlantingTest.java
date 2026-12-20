@@ -33,6 +33,7 @@ import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.MapVFX.CustomReactor;
+import soloMapling.server.BotTickService;
 import soloMapling.server.BotTiming;
 import soloMapling.server.ExecutorServiceManager;
 
@@ -99,9 +100,11 @@ class HenesysPlantingTest {
         AtomicLong clock = new AtomicLong(1_000);
         AtomicInteger strikes = new AtomicInteger();
         try (var movement = movement(); var swings = mockStatic(BotAttack.class);
-             var hits = mockStatic(CustomReactor.class); var executor = mockStatic(ExecutorServiceManager.class);
+             var hits = mockStatic(CustomReactor.class); var storage = mockStatic(CharacterStorage.class);
+             var ticks = mockStatic(BotTickService.class);
              var attacks = mockStatic(BotAttackDriver.class)) {
             HenesysPQBot bot = startBot(movement, 0);
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(bot);
             movement.when(GCMovement::movementNowMs).thenAnswer(call -> clock.get());
             swings.when(() -> BotAttack.basicSwing(first)).thenReturn(true);
             hits.when(() -> CustomReactor.hitReactorWithScript(map, oid, first)).thenAnswer(call -> {
@@ -126,7 +129,7 @@ class HenesysPlantingTest {
             bot.grindTick();
             assertEquals(4, strikes.get(), "the broken leaf must not be struck again");
             assertFalse(PqActions.reactorBeatArmed(first));
-            executor.verify(() -> ExecutorServiceManager.runAsync(any(Runnable.class)));
+            ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(Runnable.class), eq(500L)));
             attacks.verifyNoInteractions();
         }
     }
