@@ -1060,6 +1060,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     private void resetRoomProgress() {
         PqActions.releaseWaitClaims(getChr().getId());
         stageChat.reset();
+        sharedContext.loungePuzzle().release(this);
         lounge.resetHallWalks();
         leavingLoungeRoom = null;
         upwardPassage.reset(getChr());

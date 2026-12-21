@@ -642,7 +642,7 @@ class PqStageTransitionTest {
             movement.when(() -> GCMovement.portalApproachPoint(hall, next)).thenReturn(nextStep);
             movement.when(() -> GCMovement.reachableFrom(any()))
                     .thenReturn((Predicate<Point>) p -> firstStep.equals(p) || nextStep.equals(p));
-            movement.when(() -> GCMovement.canPathBetween(any(), eq(success), eq(middle))).thenReturn(true);
+            movement.when(() -> GCMovement.canPathBetween(member, success, middle)).thenReturn(true);
             movement.when(() -> GCMovement.withinArrivalBox(any(), any())).thenCallRealMethod();
             actions.when(() -> PqActions.walkToPortal(eq(member), eq(first), any())).thenAnswer(call -> {
                 if (!wrongGuess) call.<Runnable>getArgument(2).run();
@@ -663,9 +663,10 @@ class PqStageTransitionTest {
             OPQBot teammate = new OPQBot(peer);
             teammate.setRunning(true);
             teammate.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
-            // 302 is taken. Reaching the first row alone is not enough to claim 303.
+            // Reaching the first row alone is not enough to help in either upper room.
             teammate.updateState();
             actions.verify(() -> PqActions.walkToPortal(eq(peer), any(), any()), never());
+            movement.when(() -> GCMovement.canPathBetween(peer, success, middle)).thenReturn(true);
             // The walk may finish after another bot has taken over the stopped scout's room.
             actions.when(() -> PqActions.walkToPortal(eq(member), eq(next), any())).thenAnswer(call -> {
                 scout.setRunning(false);
@@ -675,6 +676,73 @@ class PqStageTransitionTest {
             scout.updateState();
             actions.verify(() -> PqActions.enterPortal(member, next), never());
             actions.verify(() -> PqActions.walkToPortal(eq(peer), eq(wrongGuess ? next : first), any()));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void orbisTries303After302FailsAndHelpsIn304IfBothFail(boolean canReach303) {
+        MapleMap hall = room(OrbisPqData.STAGE_LOUNGE);
+        Point success = new Point(108, -1829);
+        Point middle = new Point(-47, -1829);
+        Point top = new Point(-43, -2331);
+        Point bottom = new Point(-44, -381);
+        Portal room302 = door(hall, "in01", 920010602);
+        Portal room303 = door(hall, "in02", 920010603);
+        Portal room304 = door(hall, "in03", 920010604);
+        when(room302.getId()).thenReturn(4);
+        when(room303.getId()).thenReturn(5);
+        when(room304.getId()).thenReturn(6);
+        when(door(hall, "success", 999999999).getPosition()).thenReturn(success);
+        when(door(hall, "r4rp20", 999999999).getPosition()).thenReturn(new Point(89, -1637));
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getHp()).thenReturn(100);
+        when(peer.getParty()).thenReturn(party);
+        when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        when(peer.getPosition()).thenReturn(new Point(97, -728));
+        when(member.getPosition()).thenReturn(success);
+        for (Character chr : List.of(member, peer)) {
+            place(chr, hall);
+            when(chr.getEventInstance()).thenReturn(instance);
+        }
+        OPQOrchestrator run = mock(OPQOrchestrator.class);
+        when(run.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            for (String key : List.of("statusStg1", "statusStg2", "statusStg3", "statusStg4")) {
+                actions.when(() -> PqActions.readEimInt(any(), eq(key), eq(-1))).thenReturn(1);
+            }
+            actions.when(() -> PqActions.needsHuntForLeader(any(), eq(OrbisPqData.STATUE_PIECE_5),
+                    eq(OrbisPqData.LOUNGE_COUNT))).thenReturn(true);
+            movement.when(() -> GCMovement.isSettled(any())).thenReturn(true);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room302)).thenReturn(middle);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room303)).thenReturn(top);
+            movement.when(() -> GCMovement.portalApproachPoint(hall, room304)).thenReturn(bottom);
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(peer)).thenReturn(bottom::equals);
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(member))
+                    .thenReturn(p -> !top.equals(p) || canReach303);
+            actions.when(() -> PqActions.walkToPortal(eq(member), eq(room302), any())).thenAnswer(call -> {
+                call.<Runnable>getArgument(2).run();
+                return false;
+            });
+            var helper = new OPQBot(peer);
+            helper.setRunning(true);
+            helper.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
+            helper.updateState();
+            actions.verify(() -> PqActions.walkToPortal(eq(peer), eq(room304), any()));
+            var bot = new OPQBot(member);
+            bot.setRunning(true);
+            bot.setStateForDebug(OPQBot.OPQBotState.MIDDLE_STAGE);
+            bot.updateState();
+            actions.verify(() -> PqActions.walkToPortal(eq(member), eq(room302), any()));
+            bot.updateState();
+            bot.updateState();
+            actions.verify(() -> PqActions.walkToPortal(eq(member), eq(canReach303 ? room303 : room304), any()),
+                    atLeastOnce());
+            actions.verify(() -> PqActions.deliverAndWait(eq(member), anyInt(), anyInt()), never());
         }
     }
 
@@ -717,6 +785,49 @@ class PqStageTransitionTest {
             bot.updateState();
             actions.verify(() -> PqActions.deliverAndWait(member, piece, OrbisPqData.EAK), times(2));
             actions.verify(() -> PqActions.walkToPortal(eq(member), eq(first), any()), never());
+        }
+    }
+
+    @Test
+    void orbisLoungeBoxRoomSplitsItsReactorBoxesBetweenBots() {
+        MapleMap boxes = room(OrbisPqData.LOUNGE_BOX_ROOM);
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getHp()).thenReturn(100);
+        when(peer.getParty()).thenReturn(party);
+        when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        place(member, boxes);
+        place(peer, boxes);
+        when(member.getPosition()).thenReturn(new Point());
+        when(peer.getPosition()).thenReturn(new Point());
+        var members = List.of(partyEntry(member), partyEntry(peer));
+        when(party.getMembers()).thenReturn(members);
+        Reactor left = orbisReactor(boxes, OrbisPqData.LOUNGE_REACTOR, 41, 10);
+        Reactor right = orbisReactor(boxes, OrbisPqData.LOUNGE_REACTOR, 42, 800);
+        when(left.getPosition()).thenReturn(new Point(10, -100));
+        when(right.getPosition()).thenReturn(new Point(800, -100));
+        when(boxes.getReactorsByIdRange(OrbisPqData.LOUNGE_REACTOR, OrbisPqData.LOUNGE_REACTOR))
+                .thenReturn(List.of(left, right));
+        try (var bots = mockStatic(CharacterStorage.class); var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class)) {
+            var first = new OPQBot(member);
+            var second = new OPQBot(peer);
+            first.setRunning(true);
+            second.setRunning(true);
+            bots.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(first);
+            bots.when(() -> CharacterStorage.getBotById(BOT_ID + 1)).thenReturn(second);
+            movement.<Predicate<Point>>when(() -> GCMovement.reachableFrom(any())).thenReturn(point -> true);
+            movement.when(() -> GCMovement.groundPointBelow(eq(boxes), anyInt(), anyInt()))
+                    .thenAnswer(call -> new Point(call.getArgument(1), -100));
+            assertFalse(OrbisStages.gatherLounge(member));
+            assertFalse(OrbisStages.gatherLounge(peer));
+            movement.verify(() -> GCMovement.move(eq(member), eq(10), eq(-100), any(), any()));
+            movement.verify(() -> GCMovement.move(eq(peer), eq(800), eq(-100), any(), any()));
+        } finally {
+            for (int id : new int[]{BOT_ID, BOT_ID + 1}) {
+                PqActions.clearReactorBeat(id);
+                PqActions.clearSeekState(id);
+            }
         }
     }
 

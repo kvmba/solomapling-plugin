@@ -527,6 +527,11 @@ class PqParkDoorExecutionSimTest {
         runLounge("33", Job.FIGHTER, Job.HUNTER, Job.SPEARMAN, Job.CROSSBOWMAN);
     }
 
+    @Test
+    void orbisLoungeSendsASpareBotToHelpWithoutLeavingARoomEmpty() throws ReflectiveOperationException {
+        runLounge("23", Job.FIGHTER, Job.HUNTER, Job.SPEARMAN, Job.CROSSBOWMAN, Job.CLERIC);
+    }
+
     private static void runLounge(String combination, Job... jobs) throws ReflectiveOperationException {
         int hallId = OrbisPqData.STAGE_LOUNGE;
         assumeTrue(wzAvailable(hallId) && (Files.isRegularFile(Path.of("scripts/portal/party3_r4pt.js"))
@@ -572,29 +577,28 @@ class PqParkDoorExecutionSimTest {
                 assertEquals(door, GCMovement.moveTargetOf(bots[1].getChr()));
                 bots[0].setRunning(true);
             }
-            // Keep the first visitors busy. The rest must climb before anyone clears 301.
-            for (int beat = 0; beat < 180 && visited.size() < jobs.length; beat++) {
-                for (int i = 0; i < jobs.length; i++) {
-                    if (bots[i].getChr().getMap() != hall) continue;
-                    bots[i].updateState();
-                    tickN(sims[i], 10);
-                }
+            for (int beat = 0; beat < 180 && !visited.containsAll(OrbisPqData.LOUNGE_ROOMS); beat++) {
+                for (OPQBot bot : bots) bot.updateState();
+                tickAll(sims, 10);
             }
-            assertEquals(jobs.length, new HashSet<>(visited).size(), visited::toString);
+            assertTrue(visited.containsAll(OrbisPqData.LOUNGE_ROOMS), visited::toString);
             Point post = hall.getNPCById(OrbisPqData.EAK).getPosition();
-            for (int i = 0; i < jobs.length; i++) {
-                Sim sim = sims[i];
-                Character member = bots[i].getChr();
-                for (int beat = 0; beat < 180; beat++) {
-                    bots[i].updateState();
-                    tickN(sim, 10);
-                    if (member.getMap() == hall && sim.p().distance(post) < 55 && GCMovement.isSettled(member)
-                            && visited.size() == OrbisPqData.LOUNGE_ROOMS.size()) break;
+            for (int beat = 0; beat < 180; beat++) {
+                for (OPQBot bot : bots) bot.updateState();
+                tickAll(sims, 10);
+                boolean parked = true;
+                for (int i = 0; i < jobs.length; i++) {
+                    Character member = bots[i].getChr();
+                    parked &= member.getMap() == hall && sims[i].p().distance(post) < 55 && GCMovement.isSettled(member);
                 }
-                assertEquals(hall, member.getMap());
-                assertTrue(sim.p().distance(post) < 55, () -> GCMovement.movementStateReport(member));
+                if (parked && visited.containsAll(OrbisPqData.LOUNGE_ROOMS)) break;
             }
-            assertEquals(OrbisPqData.LOUNGE_ROOMS, visited.stream().sorted().toList());
+            for (Sim sim : sims) {
+                assertEquals(hall, sim.st().bot.getMap());
+                assertTrue(sim.p().distance(post) < 55, () -> GCMovement.movementStateReport(sim.st().bot));
+            }
+            assertTrue(visited.size() >= jobs.length, visited::toString);
+            assertTrue(visited.containsAll(OrbisPqData.LOUNGE_ROOMS), visited::toString);
             var correct = List.of("r4rp1" + combination.charAt(0), "r4rp2" + combination.charAt(1));
             assertTrue(tried.containsAll(correct), tried::toString);
             var failures = tried.stream().filter(guess -> !correct.contains(guess)).toList();
@@ -1698,6 +1702,20 @@ class PqParkDoorExecutionSimTest {
 
         @Override
         public abstract void changeMap(int mapId, Object target);
+    }
+
+    private static void tickAll(Sim[] sims, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            for (Sim sim : sims) {
+                if (tick % 30 == 0) ObserverTracker.markObservedNow(sim.st().bot.getMap());
+                try {
+                    TICK.invoke(null, sim.st());
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e.getCause() != null ? e.getCause() : e);
+                }
+            }
+            MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
+        }
     }
 
     private static void tickN(Sim sim, int ticks, boolean observed) {

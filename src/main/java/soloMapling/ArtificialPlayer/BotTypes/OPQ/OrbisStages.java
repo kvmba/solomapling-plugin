@@ -255,7 +255,9 @@ public final class OrbisStages {
         if (PqActions.reactorBeatArmed(bot)
                 || PqActions.collectPartyQuestLoot(bot, LOUNGE_LOOT) != PqActions.LootBeat.NONE
                 || bot.getMap().countMonsters() > 0) return false;
-        return !PqActions.workActiveReactors(bot, OrbisPqData.LOUNGE_REACTOR);
+        var room = bot.getMap();
+        return room.getId() != OrbisPqData.LOUNGE_BOX_ROOM || !PqActions.workBonusBoxes(bot, room,
+                OrbisPqData.LOUNGE_REACTOR, OrbisPqData.LOUNGE_REACTOR);
     }
 
     // =========================================================================

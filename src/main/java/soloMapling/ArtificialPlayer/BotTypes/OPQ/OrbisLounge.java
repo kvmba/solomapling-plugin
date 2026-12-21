@@ -7,6 +7,9 @@ import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
 import java.awt.Point;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /** Stage 5 room assignments and the GMS083 two-row portal climb to rooms 302/303. */
@@ -22,7 +25,7 @@ final class OrbisLounge {
     enum Beat { NO_WORK, WALKING, ADVANCED }
 
     private int failedWalks;
-    private boolean stalledClimb;
+    private boolean blockedSecondRow;
     private Walk walk;
     private MapleMap quietRoom;
     private long quietSince;
@@ -43,52 +46,66 @@ final class OrbisLounge {
         }
     }
 
-    /** Keep the room claim through both guesses and the visit, until the last drop settles. */
+    /** Shared puzzle progress and room assignments; any reachable room can take helpers until cleared. */
     static final class Puzzle {
         private final int[] choices = {ALL_CHOICES, ALL_CHOICES};
-        private final OPQBot[] workers = new OPQBot[OrbisPqData.LOUNGE_ROOMS.size()];
+        private final Map<OPQBot, Integer> assignments = new HashMap<>();
+        private final int[] workers = new int[OrbisPqData.LOUNGE_ROOMS.size()];
         private int remaining = (1 << workers.length) - 1;
 
-        synchronized int availableRooms(OPQBot bot) {
-            int rooms = remaining;
+        synchronized int remainingRooms() {
+            return remaining;
+        }
+
+        synchronized Walk assign(OPQBot bot, Walk[] routes) {
             var instance = bot.getChr().getEventInstance();
-            for (int i = 0; i < workers.length; i++) {
-                OPQBot worker = workers[i];
-                if (worker == null) continue;
-                if (worker == bot) return 1 << i;
-                if (worker.canKeepLoungeRoom(instance, OrbisPqData.LOUNGE_ROOMS.get(i))) {
-                    rooms &= ~(1 << i);
+            Integer current = assignments.get(bot);
+            if (current != null && (routes[current] == null
+                    || !bot.canKeepLoungeRoom(instance, OrbisPqData.LOUNGE_ROOMS.get(current)))) {
+                assignments.remove(bot);
+                current = null;
+            }
+            Arrays.fill(workers, 0);
+            for (var it = assignments.entrySet().iterator(); it.hasNext(); ) {
+                var entry = it.next();
+                if (entry.getKey() == bot) continue;
+                int room = entry.getValue();
+                if (entry.getKey().canKeepLoungeRoom(instance, OrbisPqData.LOUNGE_ROOMS.get(room))) {
+                    workers[room]++;
                 } else {
-                    workers[i] = null;
+                    it.remove();
                 }
             }
-            return rooms;
-        }
-
-        synchronized boolean claim(OPQBot bot, int room) {
-            if ((remaining & (1 << room)) == 0 || (workers[room] != null && workers[room] != bot)) return false;
-            workers[room] = bot;
-            return true;
-        }
-
-        private int roomOf(OPQBot bot) {
-            for (int i = 0; i < workers.length; i++) {
-                if (workers[i] == bot) return i;
+            int best = -1;
+            for (int i = 0; i < routes.length; i++) {
+                if (routes[i] == null || (remaining & (1 << i)) == 0) continue;
+                if (best < 0 || betterRoom(i, routes[i], best, routes[best], workers, current)) best = i;
             }
-            return -1;
+            if (best < 0) {
+                assignments.remove(bot);
+                return null;
+            }
+            assignments.put(bot, best);
+            return routes[best];
         }
 
-        synchronized boolean release(OPQBot bot) {
-            int room = roomOf(bot);
-            if (room < 0) return false;
-            workers[room] = null;
-            return true;
+        private static boolean betterRoom(int room, Walk route, int best, Walk bestRoute,
+                                          int[] workers, Integer current) {
+            if (workers[room] != workers[best]) return workers[room] < workers[best];
+            if (current != null && room == current) return true;
+            if (current != null && best == current) return false;
+            if ((route.row < 0) != (bestRoute.row < 0)) return route.row < 0;
+            return room < best;
+        }
+
+        synchronized void release(OPQBot bot) {
+            assignments.remove(bot);
         }
 
         synchronized void finishedRoom(int roomId) {
             int room = OrbisPqData.LOUNGE_ROOMS.indexOf(roomId);
             remaining &= ~(1 << room);
-            workers[room] = null;
+            assignments.values().removeIf(assigned -> assigned == room);
         }
 
         synchronized int choices(int row) {
@@ -96,7 +113,7 @@ final class OrbisLounge {
         }
 
         synchronized boolean validWalk(OPQBot worker, Walk walk) {
-            return roomOf(worker) >= 0 && (walk.row < 0 || (choices[walk.row] & (1 << walk.choice)) != 0);
+            return assignments.containsKey(worker) && (walk.row < 0 || (choices[walk.row] & (1 << walk.choice)) != 0);
         }
 
         synchronized boolean enter(OPQBot worker, Walk walk) {
@@ -146,7 +163,7 @@ final class OrbisLounge {
     void resetHallWalks() {
         walk = null;
         failedWalks = 0;
-        stalledClimb = false;
+        blockedSecondRow = false;
         quietRoom = null;
     }
 
@@ -173,7 +190,7 @@ final class OrbisLounge {
         if (walk == null) {
             if (!GCMovement.isSettled(bot) && !GCMovement.isClimbing(bot)) return Beat.WALKING;
             walk = chooseDoor(worker, hall, puzzle);
-            if (walk == null) return puzzle.release(worker) ? Beat.ADVANCED : Beat.NO_WORK;
+            if (walk == null) return Beat.NO_WORK;
         }
         Walk attempt = walk;
         if (!PqActions.walkToPortal(bot, attempt.portal, () -> attempt.abandoned = true)) {
@@ -192,31 +209,30 @@ final class OrbisLounge {
     }
 
     private Walk chooseDoor(OPQBot worker, MapleMap hall, Puzzle puzzle) {
-        int rooms = puzzle.availableRooms(worker);
+        int rooms = puzzle.remainingRooms();
         if (rooms == 0) return null;
         Character bot = worker.getChr();
         // Build the exact jump profile outside the run lock, as for record boxes.
         var reachable = GCMovement.reachableFrom(bot);
         if (bot.getMap() != hall) return null;
+        Walk[] routes = new Walk[OrbisPqData.LOUNGE_ROOMS.size()];
         while (rooms != 0) {
             int room = Integer.numberOfTrailingZeros(rooms);
             rooms &= rooms - 1;
             Portal door = hall.getPortal(OrbisPqData.loungeEntryPortal(room));
             if (!usable(door)) continue;
             Point approach = GCMovement.portalApproachPoint(hall, door);
-            Walk next = null;
             if (reachable.test(approach)) {
-                next = new Walk(door, approach, -1, -1);
+                routes[room] = new Walk(door, approach, -1, -1);
             } else if ((ABOVE_301_ROOMS & (1 << room)) != 0) {
-                next = guessDoor(bot, hall, puzzle, reachable, approach);
+                routes[room] = guessDoor(bot, hall, puzzle, reachable, approach);
             }
-            if (next != null && puzzle.claim(worker, room)) return next;
         }
-        return null;
+        return puzzle.assign(worker, routes);
     }
 
     private Walk guessDoor(Character bot, MapleMap hall, Puzzle puzzle, Predicate<Point> reachable, Point destination) {
-        if (stalledClimb) return null;
+        if (blockedSecondRow) return null;
         Portal success = hall.getPortal("success");
         Portal secondRow = hall.getPortal("r4rp20");
         if (success == null || secondRow == null) return null;
@@ -224,10 +240,7 @@ final class OrbisLounge {
         if (secondChoices == 0) return null;
         int y = bot.getPosition().y;
         // The climb would only put us back here, with the same unreachable continuation.
-        if (y <= success.getPosition().y + 12) {
-            stalledClimb = true;
-            return null;
-        }
+        if (y <= success.getPosition().y + 12) return null;
         // The script ends on the 302 floor. A reachable guess doesn't imply a route to 303.
         if (!GCMovement.canPathBetween(bot, success.getPosition(), destination)) return null;
         int row = y <= secondRow.getPosition().y + 32 ? 1 : 0;
@@ -241,7 +254,7 @@ final class OrbisLounge {
             if (reachable.test(approach)) return new Walk(portal, approach, row, choice);
         }
         // After falling back to Eak, do not walk back up just to retry a blocked second row.
-        if (row == 1) stalledClimb = true;
+        if (row == 1) blockedSecondRow = true;
         return null;
     }
 

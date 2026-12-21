@@ -54,8 +54,9 @@ public final class OrbisPqData {
     public static final int TREASURE_BOX     = 2002014;
 
     /** The four sub-rooms 920010600 opens onto; 604 holds the ten 4001052 reactors. */
+    public static final int LOUNGE_BOX_ROOM = 920010604;
     public static final List<Integer> LOUNGE_ROOMS =
-            List.of(920010601, 920010602, 920010603, 920010604);
+            List.of(920010601, 920010602, 920010603, LOUNGE_BOX_ROOM);
 
     /** The lounge sub-rooms' doors, in the order their {@code in0N} portals list them. */
     public static final String[] LOUNGE_ENTRY_PORTALS = {"in00", "in01", "in02", "in03"};
