@@ -3,7 +3,6 @@ package soloMapling.FreeMarket;
 import org.gms.client.Character;
 import org.gms.server.maps.HiredMerchant;
 import org.gms.server.maps.PlayerShopItem;
-import org.gms.util.PacketCreator;
 
 import java.awt.*;
 
@@ -43,7 +42,6 @@ public class HiredMerchantAdapter implements ShopKeeper {
     @Override
     public void botBuyItem(Character fakechar, PlayerShopItem pItem, short quantity) {
         getMerchant().botBuy(fakechar, pItem, quantity);
-        getMerchant().broadcastToVisitorsThreadsafe(PacketCreator.updateHiredMerchant(getMerchant(), fakechar));
     }
 
     @Override

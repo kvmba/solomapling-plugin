@@ -5,7 +5,6 @@ import org.gms.server.maps.HiredMerchant;
 import org.gms.server.maps.PlayerShop;
 import org.gms.server.maps.PlayerShopItem;
 import soloMapling.server.MethodScheduler;
-import org.gms.util.PacketCreator;
 
 import java.util.Iterator;
 import java.util.List;
@@ -115,7 +114,7 @@ public class ShopOfferSystem {
         ShopOfferResponse.handleHiredMerchantAFK(
                 player, ownerName, merchant.getOwnerId(), merchant.getMapId(),
                 offer.getShopItem(), offer, this,
-                () -> merchant.broadcastToVisitorsThreadsafe(PacketCreator.updateHiredMerchant(merchant, player))
+                () -> merchant.broadcastStock(player)
         );
     }
 

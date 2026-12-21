@@ -83,7 +83,7 @@ public class ShopOfferResponse {
 
         MethodScheduler.runAfterDelay(() -> {
             shopItem.setPrice((int) acceptedPrice);
-            shop.broadcast(PacketCreator.getPlayerShopItemUpdate(shop));
+            shop.broadcastStock();
 
             if (player.isLoggedIn()) {
                 whisperPriceUpdate(player, ownerName, itemName, acceptedPrice, roomLabel);
@@ -141,7 +141,7 @@ public class ShopOfferResponse {
         replacements.put("{price}", formatPrice(finalPrice));
         String msg = getDialogueLineWithReplacements("AcceptResponse", replacements);
         offer.getShopItem().setPrice((int) finalPrice);
-        shop.broadcast(PacketCreator.getPlayerShopItemUpdate(shop));
+        shop.broadcastStock();
 
         ShopOfferSystem.getInstance().lockItem(owner.getId(), offer.getItemIndex());
         ShopOfferSystem.getInstance().removeSession(player.getId());
