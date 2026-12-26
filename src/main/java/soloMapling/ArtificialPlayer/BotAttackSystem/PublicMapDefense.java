@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotChatterSystem.BotChatter;
+import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
@@ -24,6 +25,7 @@ public final class PublicMapDefense {
     private static final int CHASE_LEASH_PX = 40;
     private volatile MapleMap defending; // ambient actions also check from other bots' ticks
     private Point chaseGoal;
+    private Point escapeGoal;
     private boolean temporaryMovement;
 
     public boolean isActive() {
@@ -61,7 +63,16 @@ public final class PublicMapDefense {
             GCMovement.stop(bot);
         }
         potions.tick(bot);
-        if (owner.status().blocksAttack() || GCMovement.isAttacking(bot)
+        var status = owner.status();
+        if (status.isFrozen()) return true;
+        boolean needsDriver = !GCMovement.isEnabled(bot);
+        escapeGoal = CombatSpacing.escapeCorner(bot, escapeGoal);
+        if (escapeGoal != null) {
+            temporaryMovement |= needsDriver;
+            chaseGoal = escapeGoal;
+            return true;
+        }
+        if (status.blocksAttack() || GCMovement.isAttacking(bot)
                 || System.currentTimeMillis() < BotAttackDriver.nextAttackEpochMs(bot.getId())) return true;
 
         if (BotAttackDriver.botAttack(bot).hit()) {
@@ -72,7 +83,6 @@ public final class PublicMapDefense {
         if (chaseGoal != null && GCMovement.hasMoveTarget(bot) && !GCMovement.isSettled(bot)) return true;
         if (approach == null) approach = approachTo(bot, map, target);
         if (approach != null) {
-            boolean needsDriver = !GCMovement.isEnabled(bot);
             Point goal = GCMovement.moveTracking(bot, approach.x, approach.y, CHASE_LEASH_PX);
             if (goal != null) {
                 temporaryMovement |= needsDriver;
@@ -140,5 +150,6 @@ public final class PublicMapDefense {
             GCMovement.stopIfTarget(bot, chaseGoal);
         }
         chaseGoal = null;
+        escapeGoal = null;
     }
 }

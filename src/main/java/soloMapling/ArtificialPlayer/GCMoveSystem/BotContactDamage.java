@@ -505,17 +505,37 @@ final class BotContactDamage {
 
     // Swept-AABB touch detection (anti-tunnel; lower-half mob box only).
     private static boolean isMobTouchingBot(BotMovementState entry, Character bot, Monster mob) {
-        Rectangle botBounds = getBotTouchBounds(entry, bot);
-        Rectangle mobBounds = BotMobHitboxProvider.getMobBounds(mob);
+        return touchesLowerHalf(getBotTouchBounds(entry, bot), BotMobHitboxProvider.getMobBounds(mob));
+    }
+
+    private static boolean touchesLowerHalf(Rectangle botBounds, Rectangle mobBounds) {
         if (mobBounds == null) {
             return false;
         }
         // Only the lower half of the mob deals touch damage (v83 y grows downward, so the bottom is
         // the max-y side). Lets the bot's feet slip under a tall mob's upper body without a hit.
         int lowerHeight = Math.max(1, mobBounds.height / 2);
-        Rectangle mobLowerHalf = new Rectangle(mobBounds.x, mobBounds.y + mobBounds.height - lowerHeight,
+        return botBounds.intersects(mobBounds.x, mobBounds.y + mobBounds.height - lowerHeight,
                 mobBounds.width, lowerHeight);
-        return mobLowerHalf.intersects(botBounds);
+    }
+
+    /** Distance to walk past the last touching body ahead, using the current feet only. */
+    static int distancePastTouchingMobs(MapleMap map, Point pos, int regionId, int dir) {
+        Rectangle feet = inclusiveRectangle(pos.x, pos.y - MOB_TOUCH_SWEEP_HEIGHT, pos.x, pos.y);
+        Rectangle query = new Rectangle(feet);
+        query.grow(MOB_QUERY_MARGIN, MOB_QUERY_MARGIN);
+        int distance = 0;
+        for (MapObject obj : map.getMapObjectsInRect(query, MONSTER_TYPES)) {
+            Monster mob = (Monster) obj;
+            if (!isHostileLivingMonster(mob)) continue;
+            Point mp = mob.getPosition();
+            if (dir * (mp.x - pos.x) < 0) continue; // already on the inward side of this mob
+            Rectangle body = BotMobHitboxProvider.getMobBounds(mob.getId(), mp, mob.isFacingLeft());
+            if (!touchesLowerHalf(feet, body) || GCMovement.peekRegionIdAt(map, mp.x, mp.y) != regionId) continue;
+            int past = dir > 0 ? body.x + body.width - pos.x : pos.x - body.x + 1;
+            distance = Math.max(distance, past);
+        }
+        return distance;
     }
 
     /**

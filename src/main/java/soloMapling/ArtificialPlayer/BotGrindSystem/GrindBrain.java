@@ -69,7 +69,8 @@ public final class GrindBrain {
     private int noProgressAnchorX = Integer.MIN_VALUE;
     private int noProgressAnchorY = 0;
     boolean engaged = false;
-    int lastMoveTargetX = Integer.MIN_VALUE;
+    // Widen the subtraction in every retarget check: abs(0 - Integer.MIN_VALUE) overflows an int.
+    long lastMoveTargetX = Integer.MIN_VALUE;
     private int approachX = -1;              // lazy attack-reach cache
     private int approachY = -1;
     private boolean approachArcLimited = false; // lazy: the primary shot cannot climb straight up/down
@@ -78,6 +79,7 @@ public final class GrindBrain {
     long attackWalkLockUntil = 0L;           // hold walking until this time after a swing (bypassed by blink/dash)
     long lastKillMs = 0L;
     private Point sealedRetreatGoal;
+    private Point escapeGoal;
 
     // ── Travel-clear beat (途经清怪) ──
     // One stop-and-swing per map per episode: the first beat a live hostile sits inside the attack
@@ -168,6 +170,7 @@ public final class GrindBrain {
             episodeMapId = chr.getMapId();
             if (mapChanged) {
                 sealedRetreatGoal = null;
+                escapeGoal = null;
             }
             startStrategy(chr);
             return;
@@ -187,14 +190,16 @@ public final class GrindBrain {
         // blink/teleport/dash/hop - so without this gate a stunned mage would keep blinking at mobs
         // (the driver's freeze hold only covers driver-issued movement).
         BotDebuffState status = BotDebuffState.of(chr);
-        if (status != null) {
-            if (status.isFrozen()) {
-                return;
-            }
-            if (status.isSealed()) {
-                retreatWhileSealed(chr);
-                return;
-            }
+        if (status != null && status.isFrozen()) return;
+        escapeGoal = CombatSpacing.escapeCorner(chr, escapeGoal);
+        if (escapeGoal != null) {
+            sealedRetreatGoal = null;
+            recordRetreat(chr);
+            return;
+        }
+        if (status != null && status.isSealed()) {
+            retreatWhileSealed(chr);
+            return;
         }
         stopSealedRetreat(chr);
         if (GCMovement.isClimbing(chr)) {
@@ -233,6 +238,10 @@ public final class GrindBrain {
                 GCMovement.move(chr, back.x, back.y);
             }
         }
+        recordRetreat(chr);
+    }
+
+    private void recordRetreat(Character chr) {
         engaged = false;
         lastMoveTargetX = Integer.MIN_VALUE;
         resetApproachProgress(chr);
@@ -415,6 +424,8 @@ public final class GrindBrain {
             lastSwingMapId = -1;
         }
         stopSealedRetreat(chr);
+        GCMovement.stopIfTarget(chr, escapeGoal);
+        escapeGoal = null;
     }
 
     // Watchdog recovery: drop the stale target and let the strategy re-anchor/reselect from the

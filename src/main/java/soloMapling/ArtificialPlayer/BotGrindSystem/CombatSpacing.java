@@ -28,6 +28,38 @@ public final class CombatSpacing {
         return Math.max(GrindBrain.APPROACH_Y, (int) (BotAttackDriver.attackReachY(bot) * APPROACH_REACH_FRAC));
     }
 
+    /**
+     * At a map end, cross the bodies pinning us and finish the walk before swinging again.
+     * A normal move retires on arrival; only its live goal can keep combat on hold.
+     */
+    public static Point escapeCorner(Character bot, Point previous) {
+        if (previous != null && previous.equals(GCMovement.moveTargetOf(bot))) return previous;
+        MapleMap map = bot.getMap();
+        Point pos = bot.getPosition();
+        Point bounds = GCMovement.standableXBounds(map);
+        if (bounds == null || pos == null) return null;
+        int left = pos.x - bounds.x;
+        int right = bounds.y - pos.x;
+        if (Math.min(left, right) >= KITE_STEP_PX || !GCMovement.isSettled(bot)
+                || GCMovement.isPortalArriving(bot)) return null;
+        GCMovement.Ledge ledge = GCMovement.peekLedgeAt(map, pos.x, pos.y);
+        if (ledge == null) return null;
+
+        int dir = left < right ? 1 : -1;
+        int clearance = GCMovement.distancePastTouchingMobs(map, pos, ledge.regionId(), dir);
+        if (clearance == 0) return null;
+
+        int room = dir > 0 ? Math.min(bounds.y, ledge.maxX()) - pos.x
+                           : pos.x - Math.max(bounds.x, ledge.minX());
+        room -= RETREAT_EDGE_MARGIN_PX;
+        if (room < clearance + RETREAT_EDGE_MARGIN_PX) return null; // leave room for arrival tolerance
+        int gap = Math.min(approachX(bot), KITE_MIN_PX + KITE_RETRIGGER_MARGIN_PX);
+        int step = Math.min(room, Math.max(clearance + KITE_RETRIGGER_MARGIN_PX, gap));
+        Point goal = GCMovement.peekGroundPointInRegion(map, ledge.regionId(), pos.x + dir * step);
+        if (goal != null) GCMovement.move(bot, goal.x, goal.y);
+        return goal;
+    }
+
     /** Walk away from a nearby hostile, staying on the bot's current ledge. */
     public static Point sealedRetreatGoal(Character bot, Point pos) {
         if (pos == null || !GCMovement.isSettled(bot)) {

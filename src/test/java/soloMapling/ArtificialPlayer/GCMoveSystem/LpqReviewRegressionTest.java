@@ -77,6 +77,7 @@ import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTiming;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -1451,13 +1452,96 @@ class LpqReviewRegressionTest {
                         + " bot=" + bot.getPosition() + " mob=" + mobPos.get());
     }
 
-    /**
-     * Cornered against the ledge edge a ranged kit cannot hold the band - what it must never do is
-     * walk TOWARD the mob it is already too close to (the old fall-through did exactly that, aiming
-     * at the mob's own pixel). It stands and fires, and the standoff resumes when room returns.
-     */
+    @ParameterizedTest
+    @CsvSource({
+            "true,  FIGHTER, -1, true", "true,  HUNTER,  1, false",
+            "false, CLERIC,  -1, true", "false, FIGHTER, 1, false"
+    })
+    void aCorneredBotClearsTheMonsterBeforeResumingCombat(boolean grinding, Job job, int side, boolean boss)
+            throws Exception {
+        MapleMap map = map(922019996);
+        map.setMapLineBoundings(-500, 500, -500, 500);
+        floor(map, 1, 0, 0, 600);
+        int edge = side < 0 ? 0 : 500; // leftmost foothold and right VR boundary
+        createBot(map, new Point(edge, 0), job);
+        int mobX = boss ? edge : edge - side * 20;
+        Monster mob = monster(boss ? 9300012 : 9300170, 99143, new Point(mobX, 0));
+        when(mob.isBoss()).thenReturn(boss);
+        inject(map, mob);
+        ObserverTracker.markObservedNow(map);
+        GrindBrain brain = new GrindBrain(null);
+        if (grinding) {
+            brain.forceStyle(GrindStyle.ROAM);
+            brain.start(bot);
+            if (boss) BotContactDamage.registerRetaliation(BOT_ID, mob.getObjectId());
+        }
+        Runnable fight = grinding ? () -> brain.tick(bot) : () -> PqActions.seekAndAttack(bot);
+        try (var effects = mockStatic(BotAttackEffects.class); var boxes = mockStatic(BotMobHitboxProvider.class)) {
+            int radius = boss ? 90 : 30;
+            boxes.when(() -> BotMobHitboxProvider.getMobBounds(anyInt(), any(), anyBoolean()))
+                    .thenReturn(new Rectangle(mobX - radius, -60, radius * 2, 60));
+            state.mobHitCooldownMs = 2500;
+            fight.run();
+            Point goal = state.moveTarget;
+            assertNotNull(goal);
+            assertTrue(side * (mobX - goal.x) > radius, "escape past the body: " + goal);
+            assertEquals(0, goal.y);
+            for (int frame = 1; frame <= 50 && state.moveTarget != null; frame++) {
+                tick();
+                if (frame % 5 == 0 && state.moveTarget != null) {
+                    fight.run();
+                    assertEquals(goal, state.moveTarget, "finish crossing even after the mob changes sides");
+                }
+            }
+            assertNull(state.moveTarget, "the escape order must retire at its destination");
+            assertTrue(side * (mobX - bot.getPosition().x) > radius);
+            assertEquals(0, BotAttackDriver.nextAttackEpochMs(BOT_ID), "a swing would lock the escape walk");
+            for (int frame = 0; frame < 30 && BotAttackDriver.nextAttackEpochMs(BOT_ID) == 0; frame++) {
+                if (frame % 5 == 0) fight.run();
+                tick();
+            }
+            assertTrue(BotAttackDriver.nextAttackEpochMs(BOT_ID) > 0, "close to attack range and swing again");
+        } finally {
+            GCMovement.clearBotContactState(BOT_ID);
+        }
+    }
+
     @Test
-    void aCorneredRangedKitStandsAndFiresInsteadOfWalkingIntoTheMob() throws Exception {
+    void cornerEscapeUsesTheBossHitboxForItsCurrentFacing() throws Exception {
+        MapleMap map = map(922019996);
+        floor(map, 1, 0, 0, 600);
+        createBot(map, new Point(0, 0), Job.FIGHTER);
+        Monster boss = monster(8500001, 99143, new Point(80, 0));
+        when(boss.isBoss()).thenReturn(true);
+        inject(map, boss);
+        assumeTrue(BotMobHitboxProvider.getMobBounds(boss) != null, "GMS083 Mob.wz required");
+        assertNull(CombatSpacing.escapeCorner(bot, null), "the narrow side leaves a safe gap");
+        when(boss.isFacingLeft()).thenReturn(true);
+        Point goal = CombatSpacing.escapeCorner(bot, null);
+        assertNotNull(goal);
+        assertTrue(goal.x > BotMobHitboxProvider.getMobBounds(boss).getMaxX());
+    }
+
+    @Test
+    void aCornerEscapeCannotCrossAGapOrReactToAnotherFloor() throws Exception {
+        MapleMap map = map(922019996);
+        floor(map, 1, 0, 0, 50);
+        floor(map, 2, 100, 0, 500);
+        floor(map, 3, 0, -60, 500);
+        createBot(map, new Point(0, 0), Job.FIGHTER);
+        inject(map, monster(9300170, 99143, new Point(20, 0)));
+        try (var boxes = mockStatic(BotMobHitboxProvider.class)) {
+            boxes.when(() -> BotMobHitboxProvider.getMobBounds(anyInt(), any(), anyBoolean()))
+                    .thenReturn(new Rectangle(-10, -160, 60, 160));
+            assertNull(CombatSpacing.escapeCorner(bot, null), "no landing past the body on this ledge");
+            BotPhysicsEngine.teleportTo(state, bot, new Point(0, -60));
+            assertNull(CombatSpacing.escapeCorner(bot, null), "the mob is on the floor below");
+            assertNull(state.moveTarget);
+        }
+    }
+
+    @Test
+    void aRangedKitWithoutRoomToKiteStillHoldsUntilThreatenedByContact() throws Exception {
         MapleMap map = map(922019996);
         floor(map, 1, -100, 0, 300);
         createBot(map, new Point(250, 0), Job.HUNTER);

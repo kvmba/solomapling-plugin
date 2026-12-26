@@ -1633,6 +1633,16 @@ public final class GCMovement {
 
     // ── Spatial terrain queries (generic nav-graph reads; used by grind-spot finding, placement, …) ──
 
+    /** Left and right limits of standable terrain, clipped to the playable map area. */
+    public static Point standableXBounds(MapleMap map) {
+        return BotPhysicsEngine.standableXBounds(map);
+    }
+
+    /** Pixels needed to clear touching monsters on this ledge, or zero if the way is clear. */
+    public static int distancePastTouchingMobs(MapleMap map, Point pos, int regionId, int dir) {
+        return BotContactDamage.distancePastTouchingMobs(map, pos, regionId, dir);
+    }
+
     /* A walkable ground ledge: a baked nav-graph region's id + bounds + center. */
     public record Ledge(int regionId, int minX, int maxX, int centerX, int centerY) {
     }

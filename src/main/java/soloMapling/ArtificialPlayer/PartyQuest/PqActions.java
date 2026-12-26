@@ -1733,6 +1733,7 @@ public final class PqActions {
         // inside the dead-band). Only this exact goal may be retracted by the seek.
         Point lastChaseGoal;
         Point retreatGoal;
+        Point escapeGoal;
         final CombatSpacing spacing = new CombatSpacing();
         volatile MapleMap pickupMap;
         volatile LootWalk lootWalk;
@@ -1760,6 +1761,7 @@ public final class PqActions {
 
         void clearGoal() {
             retreatGoal = null;
+            escapeGoal = null;
             spacing.reset();
             anchorFloor = null;
             drift = 0;
@@ -2399,8 +2401,16 @@ public final class PqActions {
         }
 
         BotDebuffState status = BotDebuffState.of(bot);
+        if (status != null && status.isFrozen()) return;
+        state.escapeGoal = CombatSpacing.escapeCorner(bot, state.escapeGoal);
+        if (state.escapeGoal != null) {
+            state.clearProgress();
+            state.retreatGoal = null;
+            state.lastChaseGoal = state.escapeGoal;
+            return;
+        }
         if (status != null && status.isSealed()) {
-            if (status.isFrozen() || state.retreatInProgress(bot, pos)) {
+            if (state.retreatInProgress(bot, pos)) {
                 return;
             }
             state.clearGoal();
