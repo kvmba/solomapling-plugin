@@ -9,6 +9,7 @@ import org.gms.constants.game.CharacterStance;
 import org.gms.constants.id.MapId;
 import org.gms.dao.entity.GameConfigDO;
 import org.gms.manager.ServerManager;
+import org.gms.net.packet.Packet;
 import org.gms.net.server.channel.Channel;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
@@ -161,6 +162,74 @@ class PqMapEntryExecutionTest {
             tick.invoke(null, avatar.state);
             assertEquals(raised, avatar.bot.getPosition(), "the first tick must not raise the bot a second time");
         }
+    }
+
+    @Test
+    void activeAttacksWaitForThePortalFallEvenWhenTheReleaseTickIsLate() throws Exception {
+        Avatar avatar = avatar(CharacterStance.STAND_RIGHT_STANCE, true);
+        BotMovementState state = avatar.state;
+        state.alertResetScheduled = true;
+        Packet attack = mock(Packet.class);
+        GCMovement.changeMap(avatar.bot, lobby, doors.getFirst());
+
+        assertFalse(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800), "before the first tick");
+        assertFalse(GCMovement.isGrounded(avatar.bot));
+        assertFalse(GCMovement.isSettled(avatar.bot));
+        tick(state);
+        assertFalse(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800), "hovering");
+
+        MovementClock.advance(state.portalDropAtMs - MovementClock.nowMs() + 2_000);
+        tick(state);
+        assertTrue(state.inAir);
+        assertFalse(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800), "falling");
+        assertFalse(GCMovement.isAttacking(avatar.bot));
+        verify(lobby, never()).broadcastMessage(avatar.bot, attack, false);
+
+        for (int i = 0; state.inAir && i < 20; i++) {
+            MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
+            tick(state);
+        }
+        assertEquals(new Point(337, -173), avatar.bot.getPosition());
+        assertTrue(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800));
+        verify(lobby).broadcastMessage(avatar.bot, attack, false);
+    }
+
+    @Test
+    void aHostWarpBlocksAttacksUntilSwimmingTakesOver() throws Exception {
+        Avatar avatar = avatar(CharacterStance.STAND_RIGHT_STANCE, true);
+        BotMovementState state = avatar.state;
+        state.alertResetScheduled = true;
+        Packet attack = mock(Packet.class);
+        when(lobby.isSwim()).thenReturn(true);
+        avatar.arrive(doors.getFirst());
+        assertFalse(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800), "map change pending");
+        tick(state);
+        MovementClock.advance(state.portalDropAtMs - MovementClock.nowMs());
+        tick(state);
+        assertFalse(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800), "drop just released");
+        tick(state);
+        assertTrue(state.swimming);
+        assertTrue(GCMovement.broadcastActiveAttack(avatar.bot, attack, 800));
+    }
+
+    @Test
+    void aSecondWarpDuringTheFallDoesNotBlockJumpAttacksInTheNextRoom() throws Exception {
+        Avatar avatar = avatar(CharacterStance.STAND_RIGHT_STANCE, true);
+        BotMovementState state = avatar.state;
+        GCMovement.changeMap(avatar.bot, lobby, doors.getFirst());
+        MovementClock.advance(state.portalDropAtMs - MovementClock.nowMs());
+        tick(state);
+        assertTrue(GCMovement.isPortalArriving(avatar.bot));
+
+        // The unobserved hall seats the bot immediately, without a second drop.
+        doReturn(lobby.getFootholds()).when(hall).getFootholds();
+        avatar.map.set(hall);
+        tick(state);
+        assertTrue(GCMovement.isGrounded(avatar.bot));
+        GCMovement.jumpInPlace(avatar.bot);
+        assertTrue(state.inAir);
+        state.alertResetScheduled = true;
+        assertTrue(GCMovement.broadcastActiveAttack(avatar.bot, mock(Packet.class), 800));
     }
 
     @Test

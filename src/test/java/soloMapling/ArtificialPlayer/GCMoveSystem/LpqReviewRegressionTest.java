@@ -71,6 +71,7 @@ import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTiming;
@@ -801,6 +802,35 @@ class LpqReviewRegressionTest {
         try (var skills = mockStatic(SkillFactory.class)) {
             skills.when(() -> SkillFactory.getSkill(skillId)).thenReturn(skill);
             return BotBuffEffects.castBuff(bot, skillId, silent);
+        }
+    }
+
+    @Test
+    void pirateMedalHunterWaitsForLandingBeforeEngaging() throws Exception {
+        MapleMap map = realMap(PiratePqData.STAGE_1);
+        createBot(map, map.getPortal(0).getPosition(), Job.HUNTER);
+        // The raised spawn lines up with the upper row. Landing brings the lower row into range.
+        Monster upper = monster(PiratePqData.STAGE_1_MOB_LOW, 99155, new Point(-144, 74));
+        Monster lower = monster(PiratePqData.STAGE_1_MOB_LOW, 99156, new Point(-208, 238));
+        inject(map, upper);
+        inject(map, lower);
+        state.alertResetScheduled = true;
+        ObserverTracker.markObservedNow(map);
+        GCMovementDriver.onMapChange(state, bot);
+        try (var timing = mockStatic(BotTiming.class)) {
+            PqActions.seekAndAttack(bot);
+            assertNull(state.moveTarget, "the suspended position must not start a chase");
+            assertEquals(0L, BotAttackDriver.nextAttackEpochMs(BOT_ID));
+            assertFalse(BotAttackDriver.canReach(bot, upper));
+            MovementClock.advance(state.portalDropAtMs - MovementClock.nowMs());
+            tick();
+            assertFalse(BotAttackDriver.botAttack(bot).hit());
+            timing.verifyNoInteractions();
+
+            for (int i = 0; state.inAir && i < 20; i++) tick();
+            assertEquals(new Point(-484, 238), bot.getPosition());
+            assertTrue(BotAttackDriver.canReach(bot, lower));
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
         }
     }
 

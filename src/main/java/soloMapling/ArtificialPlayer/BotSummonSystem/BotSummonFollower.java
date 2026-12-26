@@ -786,7 +786,7 @@ public final class BotSummonFollower {
 
     private static void tryAttack(Character bot, BotSummon s, BotSummonConfig cfg) {
         long now = System.currentTimeMillis();
-        if (now < s.nextAttackAtMs) {
+        if (now < s.nextAttackAtMs || GCMovement.isPortalArriving(bot)) {
             return;
         }
         Summon summon = s.summon;
@@ -808,8 +808,9 @@ public final class BotSummonFollower {
         // entity and its packet byte read; only the strike-level maths needs to track the owner.
         StatEffect effect = skill.getEffect(
                 Math.max(1, BotSummonTable.skillLevelForBot(bot.getLevel(), s.skillId, skill.getMaxLevel())));
+        MapleMap map = s.map;
         Point from = summon.getPosition();
-        List<Monster> targets = nearestMobs(bot, bot.getMap(), from, cfg.attackRange(),
+        List<Monster> targets = nearestMobs(bot, map, from, cfg.attackRange(),
                 Math.max(1, effect.getMobCount()));
         if (targets.isEmpty()) {
             return;
@@ -817,7 +818,7 @@ public final class BotSummonFollower {
         // A real client fires the next attack only once the current swing has played out AND the
         // recovery pause has passed, so the cadence differs per summon (a 600ms dragon vs a 2280ms
         // Ifrit). The animation half is cached per skill.
-        s.nextAttackAtMs = now + BotSummonStrikeAnimation.animationMs(s.skillId) + cfg.attackRecoveryMs();
+        long nextAttackAtMs = now + BotSummonStrikeAnimation.animationMs(s.skillId) + cfg.attackRecoveryMs();
 
         int tier = bot.getJob() != null ? bot.getJob().getJobTier() : 0;
         // One direction byte covers the whole frame, so it follows the summon's primary (nearest) target.
@@ -829,14 +830,18 @@ public final class BotSummonFollower {
                             BotDamageModel.skillPercent(s.spec.skillId(), bot.getLevel()))));
         }
 
+        // A warp during targeting invalidates the entire strike, including its cooldown.
+        if (s.summon != summon || GCMovement.isPortalArriving(bot) || bot.getMap() != map) return;
+        s.nextAttackAtMs = nextAttackAtMs;
         try {
-            BotSummonBroadcast.summonAttack(bot, summon, direction, hits);
+            BotSummonBroadcast.summonAttack(map, bot, summon, direction, hits);
         } catch (Throwable t) {
             log.warn("summon attack broadcast failed cid={}: {}", bot.getId(), t.toString());
         }
 
         Map<MonsterStatus, Integer> stati = effect.getMonsterStati();
         for (int i = 0; i < targets.size(); i++) {
+            if (bot.getMap() != map) return;
             Monster target = targets.get(i);
             // Host parity (SummonDamageHandler): the summon's WZ status rides the strike, rolled on
             // the skill's own `prop` (the hawks' 50%..99%, or a flat 100% for Elquines / Frost Prey),

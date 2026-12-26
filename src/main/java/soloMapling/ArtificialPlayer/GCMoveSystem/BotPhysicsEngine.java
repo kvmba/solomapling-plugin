@@ -940,6 +940,7 @@ final class BotPhysicsEngine {
      */
     static void beginPortalDrop(BotMovementState entry, Character bot, Point spawn) {
         teleportTo(entry, bot, spawn, true);
+        entry.portalFalling = true;
     }
 
     static void markDead(BotMovementState entry, Character bot) {
@@ -949,7 +950,7 @@ final class BotPhysicsEngine {
 
     static void idleOnGround(BotMovementState entry, Character bot) {
         Point position = bot.getPosition();
-        entry.inAir = false;
+        entry.endFlight();
         entry.climbing = false;
         entry.climbRope = null;
         entry.crouching = false;
@@ -1199,7 +1200,7 @@ final class BotPhysicsEngine {
                 ? Math.max(0.0, position.y - entry.fallPeakPhysY)
                 : 0.0;
         bot.setPosition(position);
-        entry.inAir = false;
+        entry.endFlight();
         entry.climbing = false;
         entry.climbRope = null;
         entry.crouching = false;
@@ -1342,7 +1343,7 @@ final class BotPhysicsEngine {
 
         Point position = step.point();
         bot.setPosition(position);
-        entry.inAir = false;
+        entry.endFlight();
         entry.climbing = false;
         entry.climbRope = null;
         entry.crouching = false;
@@ -1563,6 +1564,7 @@ final class BotPhysicsEngine {
         // authoritative position and discard any committed-airborne state from
         // the launch (airVelX, fixedAirArc) — swim physics owns motion now.
         if (!entry.swimming) {
+            entry.portalFalling = false;
             entry.physX = pos.x;
             entry.physY = pos.y;
             entry.airVelX = 0;
@@ -1917,9 +1919,8 @@ final class BotPhysicsEngine {
     /*
      * The single "the body is off the ground" predicate for the POSE and for the wire foothold.
      *
-     * Two states qualify: a real jump/fall (inAir), and a bot waiting out its map-entry float, which
-     * carries a pending drop (portalDropAtMs) instead of inAir because both paths that establish the
-     * float clear inAir - clearMovementState inside teleportTo, and idleOnGround in the hold branch.
+     * During a portal hold, idleOnGround clears inAir while syncing the stance. The pending
+     * drop keeps the bot airborne for that frame too.
      *
      * Keeping ONE predicate is what stops a JUMP stance byte from being paired with a real foothold
      * id in the same frame (the client snaps a sprite onto a foothold id it is given).
@@ -2553,7 +2554,7 @@ final class BotPhysicsEngine {
         bot.setPosition(position);
         entry.climbing = true;
         entry.climbRope = rope;
-        entry.inAir = false;
+        entry.endFlight();
         entry.crouching = false;
         entry.climbUpIntent = false;
         entry.velY = 0f;
@@ -2577,7 +2578,7 @@ final class BotPhysicsEngine {
 
     private static void clearMovementState(BotMovementState entry, Point position) {
         entry.climbPositionHeld = false;
-        entry.inAir = false;
+        entry.endFlight();
         entry.climbing = false;
         entry.climbRope = null;
         entry.crouching = false;

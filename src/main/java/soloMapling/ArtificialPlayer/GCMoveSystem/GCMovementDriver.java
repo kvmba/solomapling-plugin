@@ -62,10 +62,6 @@ final class GCMovementDriver {
     // Mirrors WarpCommands.botEnterPortalDropDown (the recorded engine's ~1.5s lag before the drop).
     private static final long PORTAL_DROP_DELAY_MS = 1500;
     private static final int PORTAL_DROP_DELAY_JITTER_MS = 600; // + 0..600ms so arrivals aren't uniform
-    // Extra beat past the drop release during which the idle-expression layer stays silent, so the
-    // natural fall to the floor completes before the bot thinks about emoting. A 60px drop at gravity
-    // 2000px/s^2 lands in ~0.25s; this leaves generous headroom. See BotMovementState.portalArrivalGuardUntilMs.
-    private static final int PORTAL_FALL_GUARD_MS = 1_500;
     // Abandon a move target the bot can't get closer to for this long (unreachable / blocked / bug),
     // so a bot never tries to reach a point forever. The clock resets on any real progress.
     private static final long MOVE_NO_PROGRESS_MS = 8_000;
@@ -1130,18 +1126,11 @@ final class GCMovementDriver {
             // floor-relative PORTAL_FLOAT_HEIGHT_PX (60) disagreed with the host by a different amount
             // in every room, which is the reported "it is not raised at first, then gets pulled up".
             //
-            // Arm the pending drop BEFORE teleportTo: teleportTo -> clearMovementState leaves inAir
-            // FALSE, so between the two writes there is otherwise a window with neither flag set.
-            // GCMovement.disable() landing in that window used to settle+stop the driver with the
-            // drop never armed - the jump-pose freeze. Arming first makes the window always visible
-            // as "pending drop" instead.
+            // The first frame must already be airborne, before the first hold tick runs.
             entry.portalDropAtMs = MovementClock.nowMs() + PORTAL_DROP_DELAY_MS
                     + ThreadLocalRandom.current().nextInt(PORTAL_DROP_DELAY_JITTER_MS + 1);
-            // Also silence flavor for the float + the fall that follows the drop release, so an arriving
-            // bot doesn't swing a skill in mid-air in front of the player who is watching the entry.
-            entry.portalArrivalGuardUntilMs = entry.portalDropAtMs + PORTAL_FALL_GUARD_MS;
             Point raised = GCMovement.entrySpawnPoint(spawn);
-            BotPhysicsEngine.teleportTo(entry, bot, raised);
+            BotPhysicsEngine.teleportTo(entry, bot, raised, true);
         } else {
             // Unobserved (or no floor below): just stand where we landed — no float. Disarm BEFORE
             // the teleport: a stale pending drop from the previous map would otherwise make the

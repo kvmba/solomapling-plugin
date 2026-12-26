@@ -800,8 +800,8 @@ public final class GCMovement {
         try {
             if (bot.isAwayFromWorld() || bot.getMap() == null) return false;
             if (st != null) {
-                if (st.tickStopped || st.climbing) return false;
-                if (stationaryCast && (!isGrounded(st) || st.portalDropAtMs != 0L || st.lastMap != bot.getMap())) return false;
+                if (st.tickStopped || st.climbing || st.isPortalArriving()) return false;
+                if (stationaryCast && !isGrounded(st)) return false;
             } else {
                 int stance = bot.getStance();
                 if (CharacterStance.isClimbing(stance) || stationaryCast && (CharacterStance.isJumping(stance)
@@ -820,7 +820,7 @@ public final class GCMovement {
                 } else {
                     BotContactDamage.markAlerted(st);
                 }
-                if (isGrounded(st) && st.portalDropAtMs == 0L) {
+                if (isGrounded(st)) {
                     BotPhysicsEngine.idleOnGround(st, bot);
                     BotMovementManager.broadcastMovement(st); // stop frame must precede the action
                 }
@@ -841,7 +841,7 @@ public final class GCMovement {
         try {
             if (bot.isAwayFromWorld() || bot.getMap() != map || !bot.isAlive()
                     || map.getMapObject(bot.getObjectId()) != bot) return;
-            if (st != null ? st.tickStopped || st.climbing || st.portalDropAtMs > 0L
+            if (st != null ? st.tickStopped || st.climbing || st.isPortalArriving()
                     : MovementCommands.isBotMoving(bot) || CharacterStance.isClimbing(bot.getStance())) return;
 
             Point ground = BotPhysicsEngine.findGroundPoint(map, target);
@@ -1247,15 +1247,16 @@ public final class GCMovement {
         }
     }
 
-    /* True while the bot is mid portal-arrival: the map-entry float + the natural fall that follows it.
-     * The idle-expression layer (BotFlavor) refuses to perform during this window, so an entering bot
-     * never swings a skill / flexes a buff in mid-air. Deliberately a map-entry clock, NOT an inAir /
-     * swimming pose test: swimming also carries inAir (on a swim map a bot is airborne for long
-     * stretches), and a plain jump carries it too, so a pose-based gate would silence both. The window
-     * is armed with the drop on map change and lapses on its own. */
+    /** From a map change through the portal hold and fall, until physics lands or starts swimming. */
     public static boolean isPortalArriving(Character bot) {
-        BotMovementState st = bot == null ? null : STATES.get(bot.getId());
-        return st != null && MovementClock.nowMs() < st.portalArrivalGuardUntilMs;
+        BotMovementState st = stateOf(bot);
+        if (st == null) return false;
+        st.lock.lock();
+        try {
+            return st.isPortalArriving();
+        } finally {
+            st.lock.unlock();
+        }
     }
 
     /**

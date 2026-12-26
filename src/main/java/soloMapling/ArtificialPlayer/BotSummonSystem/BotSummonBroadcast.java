@@ -3,6 +3,7 @@ package soloMapling.ArtificialPlayer.BotSummonSystem;
 import org.gms.client.Character;
 import org.gms.net.opcodes.SendOpcode;
 import org.gms.net.packet.OutPacket;
+import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Summon;
 import org.gms.server.movement.AbsoluteLifeMovement;
 
@@ -62,8 +63,8 @@ final class BotSummonBroadcast {
     /** One mob's damage line inside a SUMMON_ATTACK frame. */
     record Strike(int mobOid, int damage) {}
 
-    static void summonAttack(Character bot, Summon summon, byte direction, List<Strike> hits) {
-        bot.getMap().broadcastMessage(bot,
+    static void summonAttack(MapleMap map, Character bot, Summon summon, byte direction, List<Strike> hits) {
+        map.broadcastMessage(bot,
                 summonAttackPacket(bot.getId(), summon.getObjectId(), direction, hits),
                 summon.getPosition());
     }

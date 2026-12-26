@@ -1848,6 +1848,8 @@ public final class PqActions {
                 state.pathability.clear();
                 state.reachableOnly = true; // sticky: see below
             }
+            // Keep the room's hunt policy, but choose a chase from the landing position.
+            if (GCMovement.isPortalArriving(bot)) return;
             if (movementShielded(botId) || reactorBeatArmed(bot)) {
                 attack(bot); // stage/box work owns steering, even for direct macro callers
                 return;

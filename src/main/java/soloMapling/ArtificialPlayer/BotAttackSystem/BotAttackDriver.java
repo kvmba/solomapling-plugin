@@ -278,7 +278,8 @@ public final class BotAttackDriver {
     }
 
     static List<Monster> targetsInReach(Character bot) {
-        if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot)) return List.of();
+        if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot)
+                || GCMovement.isPortalArriving(bot)) return List.of();
         BotDebuffState status = BotDebuffState.of(bot);
         if (status != null && status.blocksAttack()) return List.of();
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
@@ -354,6 +355,9 @@ public final class BotAttackDriver {
         }
         if (GCMovement.isClimbing(bot)) {
             return AttackResult.miss("climbing");
+        }
+        if (GCMovement.isPortalArriving(bot)) {
+            return AttackResult.miss("entering map");
         }
         // A mob debuff can disarm the bot: STUN/SEDUCE pin it entirely and SEAL blocks skills, so no
         // swing fires. Forced attacks (the !bot attack GM test) bypass this so a dev can still probe a

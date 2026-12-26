@@ -1,11 +1,16 @@
 package soloMapling.ArtificialPlayer.BotSummonSystem;
 
 import org.gms.client.Character;
+import org.gms.client.SkillFactory;
+import org.gms.constants.skills.Outlaw;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterStats;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.MapObjectType;
+import org.gms.server.maps.Summon;
 import org.junit.jupiter.api.Test;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
 import java.lang.reflect.Field;
@@ -89,6 +94,43 @@ class BotSummonTurretPlacementTest {
                 .thenReturn(List.of(escort, enemy));
 
         assertEquals(enemyAt, BotSummonFollower.turretAnchor(bot, owner, map, BotSummonConfig.defaults()));
+    }
+
+    @Test
+    void turretWaitsForLandingAndDiscardsTargetsIfTheOwnerWarpsDuringTheScan() throws Exception {
+        BotSummonSpawnIfAbsentTest.stubHost();
+        Character bot = mock(Character.class);
+        MapleMap map = mock(MapleMap.class);
+        MapleMap destination = mock(MapleMap.class);
+        when(bot.getMap()).thenReturn(map);
+        BotSummon turret = new BotSummon(1, Outlaw.OCTOPUS, BotSummonTable.forSkill(Outlaw.OCTOPUS));
+        turret.map = map;
+        turret.summon = mock(Summon.class);
+        Point at = new Point(30, 0);
+        when(turret.summon.getPosition()).thenReturn(at);
+        Monster enemy = mock(Monster.class);
+        when(enemy.isAlive()).thenReturn(true);
+        when(enemy.getPosition()).thenReturn(at);
+        when(map.getMapObjectsInRange(eq(at), anyDouble(), anyList())).thenAnswer(call -> {
+            when(bot.getMap()).thenReturn(destination);
+            return List.of(enemy);
+        });
+        Method attack = BotSummonFollower.class.getDeclaredMethod("tryAttack",
+                Character.class, BotSummon.class, BotSummonConfig.class);
+        attack.setAccessible(true);
+        try (var movement = mockStatic(GCMovement.class);
+             var effects = mockStatic(BotAttackEffects.class);
+             var skills = mockStatic(SkillFactory.class, RETURNS_DEEP_STUBS)) {
+            movement.when(() -> GCMovement.isPortalArriving(bot)).thenReturn(true, false);
+            attack.invoke(null, bot, turret, BotSummonConfig.defaults());
+            verify(map, never()).getMapObjectsInRange(eq(at), anyDouble(), anyList());
+            assertEquals(0L, turret.nextAttackAtMs);
+            attack.invoke(null, bot, turret, BotSummonConfig.defaults());
+            verify(map).getMapObjectsInRange(eq(at), anyDouble(), anyList());
+            assertEquals(0L, turret.nextAttackAtMs);
+            verifyNoInteractions(destination);
+            effects.verifyNoInteractions();
+        }
     }
 
     @Test
