@@ -43,12 +43,17 @@ record PqRecruitArea(Point center, int radius) {
         if (GCMovement.isMoving(bot)) {
             return;
         }
+        stroll(bot, null);
+    }
+
+    private void stroll(Character bot, Point failed) {
         Point from = bot.getPosition();
         boolean returning = !contains(from);
         for (Point spot : spots(bot.getMap(), from, 8)) {
-            if ((returning || from.distanceSq(spot) >= 60 * 60)
+            if (!spot.equals(failed) && (returning || from.distanceSq(spot) >= 60 * 60)
                     && GCMovement.canPathTo(bot, spot.x, spot.y)) {
-                GCMovement.move(bot, spot.x, spot.y);
+                GCMovement.wanderTo(bot, spot.x, spot.y, () -> failed != null || !GCMovement.isMoving(bot),
+                        () -> stroll(bot, spot));
                 return;
             }
         }

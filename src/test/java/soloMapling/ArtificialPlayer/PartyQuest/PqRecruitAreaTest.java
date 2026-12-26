@@ -140,7 +140,14 @@ class PqRecruitAreaTest {
 
             new PqRecruitArea(center, 300).stroll(bot);
 
-            movement.verify(() -> GCMovement.move(bot, target.x, target.y));
+            var failure = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+            movement.verify(() -> GCMovement.wanderTo(eq(bot), eq(target.x), eq(target.y), any(), failure.capture()));
+            Point next = new Point(210, 0);
+            spots.when(() -> BotSpotPicker.pickGroundSpotsInRadius(map, 301, 0, center, 300, 8))
+                    .thenReturn(List.of(target, next));
+            movement.when(() -> GCMovement.canPathTo(bot, next.x, next.y)).thenReturn(true);
+            failure.getValue().run();
+            movement.verify(() -> GCMovement.wanderTo(eq(bot), eq(next.x), eq(next.y), any(), any(Runnable.class)));
         }
     }
 
@@ -197,18 +204,18 @@ class PqRecruitAreaTest {
             quest.tickLobby(bot);
             quest.tickLobby(bot);
 
-            movement.verify(() -> GCMovement.move(bot, target.x, target.y), times(2));
+            movement.verify(() -> GCMovement.wanderTo(eq(bot), eq(target.x), eq(target.y), any(), any()), times(2));
             verify(map, times(1)).getNPCById(1012112);
             platforms.verifyNoInteractions();
 
             when(bot.getPosition()).thenReturn(center);
             quest.tickLobby(bot);
-            movement.verify(() -> GCMovement.move(bot, target.x, target.y), times(2));
+            movement.verify(() -> GCMovement.wanderTo(eq(bot), eq(target.x), eq(target.y), any(), any()), times(2));
 
             when(bot.getPosition()).thenReturn(new Point(27, 304));
             movement.when(() -> GCMovement.isMoving(bot)).thenReturn(true);
             quest.tickLobby(bot);
-            movement.verify(() -> GCMovement.move(bot, target.x, target.y), times(2));
+            movement.verify(() -> GCMovement.wanderTo(eq(bot), eq(target.x), eq(target.y), any(), any()), times(2));
         }
     }
 

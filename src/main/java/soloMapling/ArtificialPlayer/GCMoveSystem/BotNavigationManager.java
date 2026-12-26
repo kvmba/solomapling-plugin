@@ -431,6 +431,10 @@ final class BotNavigationManager {
             }
             Point botPos = bot.getPosition();
             int startRegionId = resolveCurrentRegionId(graph, entry, bot.getMap(), botPos);
+            if (entry.moveTarget != null && entry.reachedMoveLoopLimit(startRegionId)) {
+                GCMovement.abandonMove(entry);
+                return new NavigationDirective(rawTargetPos, true);
+            }
             int targetRegionId = resolveTargetRegionId(graph, entry, bot.getMap(), rawTargetPos);
             Point pathTargetPos = adjustPathTarget(entry, graph, targetRegionId, rawTargetPos);
 

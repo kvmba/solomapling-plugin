@@ -712,6 +712,8 @@ final class GCMovementDriver {
         boolean progressed = distTarget < entry.moveBestDist - MOVE_PROGRESS_EPS_PX;
         if (progressed) {
             entry.moveBestDist = distTarget;
+            // Replaying a waypoint can renew the stall clock, but only the final goal breaks a loop.
+            entry.resetMoveLoops();
         }
         Point waypoint = entry.navEdge != null ? entry.navTargetPos : null;
         if (waypoint == null && entry.moveTargetOnRope && entry.climbRope != null
@@ -743,23 +745,6 @@ final class GCMovementDriver {
         if (now - entry.moveProgressAtMs <= stallMs) {
             return false;
         }
-        // A CLIMBER must not be abandoned into the self-aim wedge: the caller then steers toward
-        // the bot's OWN position (resolveTarget falls through to null -> stepMovementCore gets
-        // botPos), dy reads 0 and tickClimbing integrates MoveAction.idle() -> holdClimb freezes
-        // the climb pixel-still mid-ladder. Every driver-level watchdog exempts climbing
-        // (isStuckCheckExempt), so nothing below would ever dislodge it — the Eos Tower ladder
-        // wedge ("爬一下就不动，过几秒被传送走"). Dismount instead: a rope-kick with the same
-        // ground-probed side bias the grind recovery uses, so the bot lands and replans normally.
-        if (entry.climbing) {
-            BotMovementManager.dismountTowardGround(entry);
-        }
-        entry.moveTarget = null;
-        entry.moveTargetPrecise = false;
-        entry.moveTargetTracking = false;
-        entry.moveBestDist = Integer.MAX_VALUE;
-        entry.moveProgressGoal = null;
-        entry.navProgressBestDist = Integer.MAX_VALUE;
-        BotMovementManager.clearNavigationState(entry);
         GCMovement.abandonMove(entry);
         return true;
     }

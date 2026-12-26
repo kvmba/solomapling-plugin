@@ -463,6 +463,10 @@ public class PlatformPlacement {
         if (fakechar == null || fakechar.getMap() == null || GCMovement.isMoving(fakechar)) {
             return;
         }
+        strollToAnotherSpot(fakechar, null);
+    }
+
+    private static void strollToAnotherSpot(Character fakechar, Point failed) {
         Point pos = fakechar.getPosition();
         Point spot = BotSpotPicker.pickGroundSpotNear(fakechar.getMap(), pos.x, pos.y,
                 STROLL_MIN_PX, STROLL_MAX_PX, (regionId, p) ->
@@ -471,8 +475,9 @@ public class PlatformPlacement {
                         // stroll never commits to - and the move then hangs on an unreachable target:
                         // the bot keeps isMoving() true and is wedged out of every later stroll.
                         GCMovement.canPathTo(fakechar, p.x, p.y));
-        if (spot != null) {
-            GCMovement.move(fakechar, spot.x, spot.y);
+        if (spot != null && !spot.equals(failed)) {
+            GCMovement.wanderTo(fakechar, spot.x, spot.y, () -> failed != null || !GCMovement.isMoving(fakechar),
+                    () -> strollToAnotherSpot(fakechar, spot));
         }
     }
 

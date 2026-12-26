@@ -6,6 +6,7 @@ import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Rope;
 
 import java.awt.Point;
+import java.util.BitSet;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -27,6 +28,8 @@ import java.util.concurrent.locks.ReentrantLock;
  * A few flags remain volatile for snapshots read outside the lock.
  */
 class BotMovementState {
+    private static final int MOVE_LOOP_LIMIT = 5;
+
     final ReentrantLock lock = new ReentrantLock();
     final Character bot;                  // the bot avatar (a real org.gms.client.Character)
     volatile Character owner;             // follow anchor (the followed character), nullable
@@ -227,6 +230,9 @@ class BotMovementState {
     // blocked / bug) instead of trying forever. Reset whenever a new moveTarget is issued.
     int moveBestDist = Integer.MAX_VALUE;
     long moveProgressAtMs = 0L;
+    private final BitSet visitedRegions = new BitSet();
+    private int lastMoveRegion = -1;
+    private int moveLoops;
     // Second progress measure, used only while a nav edge is committed: the closest distance
     // reached toward that edge's own waypoint. A route may legitimately walk AWAY from moveTarget
     // first (the Tower's Maze rope climb up to a jump-off anchor, a detour to a portal), and
@@ -305,5 +311,28 @@ class BotMovementState {
     BotMovementState(Character bot, Character owner) {
         this.bot = bot;
         this.owner = owner;
+    }
+
+    void resetMoveLoops() {
+        visitedRegions.clear();
+        lastMoveRegion = -1;
+        moveLoops = 0;
+    }
+
+    // Only physical transitions count. A flight can land back on its takeoff ledge.
+    // Restart the visited set at each return so A → B → C → A counts once per lap.
+    boolean reachedMoveLoopLimit(int regionId) {
+        if (regionId < 0) {
+            if (inAir) lastMoveRegion = -1;
+            return false;
+        }
+        if (regionId == lastMoveRegion) return false;
+        lastMoveRegion = regionId;
+        if (visitedRegions.get(regionId)) {
+            visitedRegions.clear();
+            moveLoops++;
+        }
+        visitedRegions.set(regionId);
+        return moveLoops >= MOVE_LOOP_LIMIT;
     }
 }

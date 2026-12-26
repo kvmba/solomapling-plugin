@@ -41,6 +41,7 @@ import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.PlayerReaction;
@@ -57,11 +58,13 @@ import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQOrchestrator;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.ArtificialPlayer.PartyQuest.PqRecruitPoints;
 import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
+import soloMapling.Environment.PlatformPlacement;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTickService;
 import soloMapling.server.ExecutorServiceManager;
@@ -320,6 +323,126 @@ class PqParkDoorExecutionSimTest {
 
     private static void tickN(Sim sim, int ticks) {
         tickN(sim, ticks, true);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "100,100,-1717,242,-1530,-103", "105,115,-1503,242,-1475,-103",
+            "120,123,-1570,49,-1550,-103", "105,110,-1527,-103,-1570,49",
+            "105,115,-1717,242,-1650,-3", "120,123,-1717,242,-1300,-3"
+    })
+    void pirateLobbyReachesTheRequestedFloor(int speed, int jump, int x, int y, int tx, int ty) {
+        assumeTrue(wzAvailable(PiratePqData.RECRUIT_MAP), "GMS083 WZ needed");
+        Sim sim = sim(PiratePqData.RECRUIT_MAP, new Point(x, y));
+        var state = sim.st();
+        state.movementProfile = new BotMovementProfile(speed, jump);
+        var graph = BotNavigationGraphProvider.getGraph(sim.map(), state.movementProfile);
+        assertNotEquals(graph.regionIdByFootholdId.get(17), graph.regionIdByFootholdId.get(22));
+        assertEquals(graph.regionIdByFootholdId.get(14), graph.regionIdByFootholdId.get(16));
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(state.bot, tx, ty, () -> arrived.set(true));
+        boolean climbed = false;
+        for (int i = 0; i < 300 && state.moveTarget != null; i++) {
+            tickN(sim, 1);
+            climbed |= state.climbing;
+            if (climbed && !state.inAir && !state.climbing) {
+                assertNotEquals(242, sim.p().y, "fell back to the rope's starting floor");
+            }
+        }
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(state.bot));
+        assertTrue(sim.p().distanceSq(tx, ty) <= 12 * 12, sim.p()::toString);
+    }
+
+    @Test
+    void pirateRewardRampSeparatesBeyondTheFirstTread() {
+        assumeTrue(wzAvailable(PiratePqData.REWARD_MAP), "GMS083 WZ needed");
+        var map = BotNavigationMapLoader.loadMapGeometry(PiratePqData.REWARD_MAP);
+        var regions = BotNavigationGraphProvider.getGraph(map).regionIdByFootholdId;
+        // The branches fork to the left of FH37, first 6px apart and then 35px apart.
+        assertNotEquals(regions.get(8), regions.get(36));
+        assertEquals(regions.get(36), regions.get(37));
+    }
+
+    // Replay bad landings independently of the fix to the map's fork. Each leg changes
+    // navigation regions; only the return to the starting floor completes a circuit.
+    private static void repeatCircuit(Sim sim, int count) {
+        var state = sim.st();
+        var rope = sim.map().getRopes().iterator().next();
+        for (int i = 0; i < count; i++) {
+            BotPhysicsEngine.attachToRope(state, state.bot, rope, 180);
+            tickN(sim, 2);
+            BotPhysicsEngine.teleportTo(state, state.bot, new Point(-1563, 49));
+            tickN(sim, 2);
+            BotPhysicsEngine.teleportTo(state, state.bot, new Point(-1530, 242));
+            tickN(sim, 1);
+        }
+    }
+
+    @Test
+    void fiveCircuitsFailTheOrderOnceAndRealProgressRestartsTheCount() {
+        assumeTrue(wzAvailable(PiratePqData.RECRUIT_MAP), "GMS083 WZ needed");
+        Sim sim = sim(PiratePqData.RECRUIT_MAP, new Point(-1530, 242));
+        Character bot = sim.st().bot;
+        Runnable arrival = mock(Runnable.class);
+        Runnable failure = mock(Runnable.class);
+        GCMovement.move(bot, -1900, 242, arrival, failure);
+        tickN(sim, 1);
+        repeatCircuit(sim, 4);
+        BotPhysicsEngine.teleportTo(sim.st(), bot, new Point(-1650, 242));
+        tickN(sim, 1);
+        repeatCircuit(sim, 4);
+        assertTrue(GCMovement.hasMoveTarget(bot));
+        GCMovement.move(bot, -1900, 242, arrival, failure);
+        repeatCircuit(sim, 1);
+        tickN(sim, 3);
+        assertFalse(GCMovement.isMoving(bot));
+        verify(failure).run();
+        verify(arrival, never()).run();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void lobbyStrollRepicksAfterFiveCircuitsUnlessAnOrderTookOver(boolean replaced) {
+        assumeTrue(wzAvailable(PiratePqData.RECRUIT_MAP), "GMS083 WZ needed");
+        Sim sim = sim(PiratePqData.RECRUIT_MAP, new Point(-1530, 242));
+        Character bot = sim.st().bot;
+        Point first = new Point(-1900, 242);
+        Point next = new Point(-1300, 242);
+        try (var spots = mockStatic(BotSpotPicker.class)) {
+            spots.when(() -> BotSpotPicker.pickGroundSpotNear(eq(sim.map()), anyInt(), anyInt(), anyInt(),
+                    anyInt(), any())).thenReturn(first, next);
+            PlatformPlacement.botStrollOnMap(bot);
+            if (replaced) GCMovement.moveIfTargetChanged(bot, first.x, first.y, 1);
+            tickN(sim, 1);
+            repeatCircuit(sim, 4);
+            assertEquals(first, GCMovement.moveTargetOf(bot));
+            repeatCircuit(sim, 1);
+            if (replaced) {
+                assertNull(GCMovement.moveTargetOf(bot), "the old stroll must not replace a fixed order");
+                return;
+            }
+            assertEquals(next, GCMovement.moveTargetOf(bot));
+            tickN(sim, 60);
+            assertTrue(sim.p().distanceSq(next) <= 8 * 8);
+        }
+    }
+
+    @Test
+    void failedHopsBackOntoOneLedgeDoNotCarryOverToANewOrder() {
+        Sim sim = waitOnLedge();
+        Character bot = sim.st().bot;
+        for (int goalX : new int[]{40, -180}) {
+            GCMovement.move(bot, goalX, 0);
+            tickN(sim, 1);
+            int hops = goalX == 40 ? 4 : 5;
+            for (int i = 1; i <= hops; i++) {
+                BotPhysicsEngine.teleportTo(sim.st(), bot, new Point(-80, -40), true);
+                tickN(sim, 2);
+                BotPhysicsEngine.teleportTo(sim.st(), bot, new Point(-80, 0));
+                tickN(sim, 1);
+                assertEquals(i < 5, GCMovement.hasMoveTarget(bot));
+            }
+        }
     }
 
     @ParameterizedTest

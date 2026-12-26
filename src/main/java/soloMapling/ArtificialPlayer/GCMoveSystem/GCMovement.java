@@ -306,6 +306,10 @@ public final class GCMovement {
     }
 
     public static void wanderTo(Character bot, int x, int y, BooleanSupplier stillWandering) {
+        wanderTo(bot, x, y, stillWandering, null);
+    }
+
+    public static void wanderTo(Character bot, int x, int y, BooleanSupplier stillWandering, Runnable onFailure) {
         BotMovementState st = stateOf(bot);
         if (st == null) return;
         st.lock.lock();
@@ -313,7 +317,7 @@ public final class GCMovement {
             // Recheck under the same lock that stops movement or starts the next trip.
             if (st.tickStopped || !stillWandering.getAsBoolean()) return;
             if (GCTravel.isWaitingForTransit(bot)) moveForTravel(bot, x, y);
-            else move(bot, x, y);
+            else move(bot, x, y, null, onFailure);
             st.moveTargetSource = WANDER_SOURCE;
         } finally {
             st.lock.unlock();
@@ -461,6 +465,7 @@ public final class GCMovement {
         st.moveTargetSource = "gcmove";
         st.moveTargetTracking = tracking;
         if (changed && !keepProgress) {
+            st.resetMoveLoops();
             st.moveBestDist = Integer.MAX_VALUE;
             st.moveProgressAtMs = MovementClock.nowMs();
             st.moveProgressGoal = null;
@@ -2411,13 +2416,20 @@ public final class GCMovement {
 
     // ── Internal driver callback ────────────────────────────────────────────
 
-    /* Driver hook: a move was abandoned (no progress / unreachable) — drop its callback unfired. */
+    // Release the failed order before notifying its owner, which may immediately choose another.
     static void abandonMove(BotMovementState entry) {
-        if (entry != null && entry.bot != null) {
-            ARRIVAL_CALLBACKS.remove(entry.bot.getId());
-            Runnable cb = FAILURE_CALLBACKS.remove(entry.bot.getId());
-            if (cb != null) cb.run();
-        }
+        // An abandoned climber would otherwise aim at its own position and hang indefinitely.
+        if (entry.climbing) BotMovementManager.dismountTowardGround(entry);
+        entry.moveTarget = null;
+        entry.moveTargetPrecise = false;
+        entry.moveTargetTracking = false;
+        entry.moveBestDist = Integer.MAX_VALUE;
+        entry.moveProgressGoal = null;
+        entry.navProgressBestDist = Integer.MAX_VALUE;
+        BotMovementManager.clearNavigationState(entry);
+        ARRIVAL_CALLBACKS.remove(entry.bot.getId());
+        Runnable cb = FAILURE_CALLBACKS.remove(entry.bot.getId());
+        if (cb != null) cb.run();
     }
 
     static void fireArrival(BotMovementState entry) {

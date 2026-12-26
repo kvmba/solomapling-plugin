@@ -269,7 +269,8 @@ public final class BotWanderSystem {
         // WALKING toward w.target
         int dx = Math.abs(bp.x - w.target.x);
         int dy = Math.abs(bp.y - w.target.y);
-        if (dx <= ARRIVE_X && dy <= ARRIVE_Y && !GCMovement.isMoving(bot)) {
+        boolean moving = GCMovement.isMoving(bot);
+        if (!moving && dx <= ARRIVE_X && dy <= ARRIVE_Y) {
             w.state = DWELLING;
             w.dwellUntilMs = now + DWELL_MIN_MS + (long) (RANDOM.nextDouble() * (DWELL_MAX_MS - DWELL_MIN_MS));
             return;
@@ -279,7 +280,9 @@ public final class BotWanderSystem {
         if (dist < w.bestDist - PROGRESS_EPS) {
             w.bestDist = dist;
             w.progressAtMs = now;
-        } else if (now - w.progressAtMs > STUCK_MS) {
+        }
+        // An order that ended away from its destination was abandoned by the driver.
+        if (!moving || now - w.progressAtMs > STUCK_MS) {
             Point spot = pickStroll(map, bp, w); // give up on this target, try a fresh one
             if (spot != null) {
                 issueMove(w, spot, now);
@@ -287,11 +290,6 @@ public final class BotWanderSystem {
                 w.state = DWELLING;
                 w.dwellUntilMs = now + DWELL_MIN_MS;
             }
-            return;
-        }
-
-        if (!GCMovement.isMoving(bot)) {
-            GCMovement.wanderTo(bot, w.target.x, w.target.y, w.stillWandering); // (re)issue the stroll
         }
     }
 
@@ -322,6 +320,7 @@ public final class BotWanderSystem {
             if (p == null) {
                 break;
             }
+            if (w.state == WALKING && p.equals(w.target)) continue;
             last = p;
             candidates.add(p);
             if (Math.abs(p.x - from.x) >= MIN_STROLL && (!onDoor || !BotPortalClearance.onDoorway(map, p))) {
