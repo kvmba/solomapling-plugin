@@ -81,6 +81,8 @@ import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -677,6 +679,52 @@ class LpqReviewRegressionTest {
         var order = inOrder(map);
         order.verify(map).broadcastMessage(eq(bot), argThat(packet -> packet != attack), eq(false));
         order.verify(map).broadcastMessage(bot, attack, false);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "-1,  0,  150,    0,  1",
+            " 1,  0, -150,    0, -1",
+            "-1,  0, -150,    0, -1",
+            "-1,  0,    0, -100, -1",
+            " 1, -1,  150,    0,  1",
+            "-1,  1,  150,    0,  1",
+            " 1, -1,    0, -100, -1"
+    })
+    void mageFacesTheBlinkAtTakeoffAndAfterLanding(int facing, int walk, int x, int y, int expected) throws Exception {
+        MapleMap map = spy(map(922019947));
+        floor(map, 1, -200, 0, 200);
+        floor(map, 2, -200, -100, 200);
+        createBot(map, new Point(), Job.CLERIC);
+        ObserverTracker.markObservedNow(map);
+        state.moveDir = walk;
+        GCMovement.face(bot, facing < 0);
+        clearInvocations(map, bot);
+
+        assertTrue(GCMovement.teleport(bot, x, y));
+        assertEquals(new Point(x, y), bot.getPosition());
+        assertEquals(expected, state.facingDir);
+        int stance = expected < 0 ? CharacterStance.STAND_LEFT_STANCE : CharacterStance.STAND_RIGHT_STANCE;
+        verify(bot).setStance(stance);
+        assertEquals(stance, BotPhysicsEngine.movementSnapshot(state).stance());
+
+        var packet = ArgumentCaptor.forClass(Packet.class);
+        verify(map).broadcastMessage(eq(bot), packet.capture(), eq(false));
+        var path = ByteBuffer.wrap(packet.getValue().getBytes()).order(ByteOrder.LITTLE_ENDIAN);
+        path.position(10); // MOVE_PLAYER opcode, character id, start position
+        boolean turns = (walk != 0 ? walk : facing) != expected;
+        assertEquals(turns ? 4 : 3, path.get());
+        if (turns) {
+            assertEquals(0, path.get()); // absolute frame
+            assertEquals(0, path.getInt()); // x, y at origin
+            assertEquals(0, path.getInt()); // velocity
+            assertEquals(1, path.getShort()); // origin foothold
+            assertEquals(stance, path.get());
+            assertEquals(BotPhysicsEngine.cfg.TICK_MS, path.getShort());
+        }
+        assertEquals(stance, path.get(path.position() + 7));  // vanish
+        assertEquals(stance, path.get(path.position() + 17)); // reappear
+        assertEquals(stance, path.get(path.position() + 31)); // settle
     }
 
     @Test

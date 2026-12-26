@@ -128,15 +128,17 @@ final class GCMovementSkills {
         if (graph != null && graph.findRegionId(map, dest) != destinationRegion) {
             return false;
         }
-        int hdir = dest.x >= origin.x ? 1 : -1;
-        boolean downward = dest.y > origin.y + 8;
-        int stance = downward ? proneStance(hdir) : standStance(hdir);
+        // A walk or braking pose can still face the old way after face() changes facingDir.
+        boolean wasLeft = CharacterStance.isFacingLeft(BotPhysicsEngine.resolveStance(st));
+        boolean blinkLeft = dest.x == origin.x ? wasLeft : dest.x < origin.x;
+        st.facingDir = blinkLeft ? -1 : 1;
         long attackUntilMs = st.attackMovementLockUntilMs;
         BotPhysicsEngine.teleportTo(st, bot, dest);
         BotMovementManager.resetEntryStateAfterTeleport(st);
         st.attackMovementLockUntilMs = attackUntilMs; // a skill blink does not cancel the attack animation
-        if (ObserverTracker.isActiveMap(bot.getMap())) {
-            broadcastTeleport(bot, origin, dest, stance);
+        if (ObserverTracker.isActiveMap(map)) {
+            int stance = dest.y > origin.y + 8 ? proneStance(st.facingDir) : standStance(st.facingDir);
+            BotMovementManager.broadcastRawMovement(bot, teleportPath(map, origin, dest, stance, blinkLeft != wasLeft));
         }
         return true;
     }
@@ -290,23 +292,21 @@ final class GCMovementSkills {
 
     // ── Broadcast (client-verified fragment layouts; see the Fable handoff doc Appendix A) ──
 
-    // 3 fragments: cmd4 @ origin (origin fh), cmd3 @ dest (fh 0 = arrival airborne), cmd0 settle @ dest.
-    // Also the recovery-snap renderer (see teleportCut) — a bare cmd-0 would slide the sprite there.
-    static void broadcastTeleport(Character bot, Point origin, Point dest, int stance) {
-        MapleMap map = bot.getMap();
-        BotMovementManager.broadcastRawMovement(bot, teleportPath(map, origin, dest, stance));
+    // Recovery cuts use just the blink: cmd4 at origin, cmd3 at destination, cmd0 to settle.
+    static byte[] teleportPath(MapleMap map, Point origin, Point dest, int stance) {
+        return teleportPath(map, origin, dest, stance, false);
     }
 
-    // The fragment path itself: [numCommands][cmd4 @ origin][cmd3 @ dest][cmd0 settle @ dest].
-    // Pure byte assembly — pulled out of broadcastTeleport so the layout is directly testable
-    // (a wrong fragment order or count is exactly how the sprite silently teleports instead of blinking).
-    // fh per the SHARED fh rule (BotMovementManager.resolveBroadcastFhId / BotPetFollower's header):
-    // the ground id on land, 0 while airborne (the cmd3 appear-fragment lands mid-air -> fh 0).
-    static byte[] teleportPath(MapleMap map, Point origin, Point dest, int stance) {
-        byte[] data = new byte[1 + 10 + 10 + 14];
+    // Both blink fragments have zero duration. On a reversal, show the turn for one frame at takeoff.
+    private static byte[] teleportPath(MapleMap map, Point origin, Point dest, int stance, boolean turn) {
+        byte[] data = new byte[1 + (turn ? 14 : 0) + 10 + 10 + 14];
         int i = 0;
-        data[i++] = 3; // numCommands
-        i = putTeleportFrag(data, i, CMD_TELEPORT_APPEAR, origin.x, origin.y, footholdIdAt(map, origin), stance);
+        data[i++] = (byte) (turn ? 4 : 3);
+        int originFh = footholdIdAt(map, origin);
+        if (turn) {
+            i = putAbsoluteFrag(data, i, origin.x, origin.y, 0, 0, originFh, stance, MOVE_DURATION_MS);
+        }
+        i = putTeleportFrag(data, i, CMD_TELEPORT_APPEAR, origin.x, origin.y, originFh, stance);
         i = putTeleportFrag(data, i, CMD_TELEPORT_DISAPPEAR, dest.x, dest.y, 0, stance); // mid-air: fh 0
         putAbsoluteFrag(data, i, dest.x, dest.y, 0, 0, footholdIdAt(map, dest), stance, MOVE_DURATION_MS);
         return data;
@@ -329,7 +329,7 @@ final class GCMovementSkills {
         int stance = (origin != null && dest != null && dest.y > origin.y + 8)
                 ? proneStance(hdir)
                 : standStance(hdir);
-        broadcastTeleport(bot, origin, dest, stance);
+        BotMovementManager.broadcastRawMovement(bot, teleportPath(bot.getMap(), origin, dest, stance));
         // Re-seed the driver's dedup snapshot from the rendered pose, or its next plain broadcast
         // compares against pre-cut coords and re-emits the same position as a second jump.
         if (st != null) {
