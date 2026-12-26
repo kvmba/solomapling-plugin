@@ -9,11 +9,13 @@ import org.gms.server.life.Monster;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.Reactor;
 import org.gms.service.ConfigService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
@@ -90,6 +92,110 @@ class BotPetLootTest {
         } finally {
             BotPetFollower.forgetPet(petId);
         }
+    }
+
+    @Test
+    void bossRewardsStayOnTheFloorWhileThePetCollectsAnOrdinaryKill() {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        Pet pet = mock(Pet.class);
+        Monster boss = mock(Monster.class);
+        Point at = new Point();
+        int petId = 987_647;
+        when(bot.getMap()).thenReturn(room);
+        when(bot.getMapId()).thenReturn(920010800);
+        when(room.getId()).thenReturn(920010800);
+        when(bot.isEquippedItemPouch((byte) 0)).thenReturn(true);
+        when(bot.isEquippedMesoMagnet((byte) 0)).thenReturn(true);
+        when(pet.getUniqueId()).thenReturn(petId);
+        when(pet.getPos()).thenReturn(at);
+        when(boss.getMap()).thenReturn(room);
+        when(boss.isBoss()).thenReturn(true);
+        MapItem reward = new MapItem(new Item(2000000, (short) 0, (short) 1), at, boss, bot, null, (byte) 1, false);
+        // getItemId() on mesos returns the amount, even when it equals Papa Pixie's seed id.
+        MapItem mesos = new MapItem(4001054, at, boss, bot, null, (byte) 2, false);
+        MapItem ordinary = new MapItem(new Item(2000000, (short) 0, (short) 1), at,
+                mock(Monster.class), bot, null, (byte) 1, false);
+        when(room.getMapObjectsInRange(eq(at), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenReturn(List.of(reward, mesos, ordinary));
+        try {
+            BotPetFollower.collectLoot(bot, room, new Pet[]{pet}, BotPetConfig.defaults());
+            assertReserved(bot, reward);
+            assertReserved(bot, mesos);
+            verify(bot).pickupItem(ordinary, 0);
+        } finally {
+            BotPetFollower.forgetPet(petId);
+        }
+    }
+
+    @Test
+    void aPetSweepFromBeforeAWarpCannotTakeRewardsIntoTown() {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        when(room.getId()).thenReturn(922010900);
+        Monster boss = mock(Monster.class);
+        when(boss.getMap()).thenReturn(room);
+        when(boss.isBoss()).thenReturn(true);
+        Pet pet = mock(Pet.class);
+        int petId = 987_648;
+        Point at = new Point();
+        when(pet.getUniqueId()).thenReturn(petId);
+        when(pet.getPos()).thenReturn(at);
+        when(bot.isEquippedMesoMagnet((byte) 0)).thenReturn(true);
+        MapItem mesos = new MapItem(100, at, boss, bot, null, (byte) 2, false);
+        when(room.getMapObjectsInRange(eq(at), anyDouble(), eq(List.of(MapObjectType.ITEM))))
+                .thenReturn(List.of(mesos));
+        when(bot.getMap()).thenReturn(mock(MapleMap.class));
+        when(bot.getMapId()).thenReturn(100000000);
+        try {
+            BotPetFollower.collectLoot(bot, room, new Pet[]{pet}, BotPetConfig.defaults());
+            verify(bot, never()).pickupItem(mesos, 0);
+        } finally {
+            BotPetFollower.forgetPet(petId);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"922011000,2202004", "920011100,2002014", "920010912,2002018", "920010931,2002017",
+            "670010800,6702012", "670010750,6701000", "925100201,2512001", "925100301,2512001",
+            "610030800,6102002", "674030300,6742014", "990001000,9202012", "990001101,9202012"})
+    void bonusBoxesReserveBothItemsAndMesos(int mapId, int boxId) {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        when(room.getId()).thenReturn(mapId);
+        when(bot.getMapId()).thenReturn(mapId);
+        when(bot.getMap()).thenReturn(room);
+        Reactor box = mock(Reactor.class);
+        when(box.getId()).thenReturn(boxId);
+        when(box.getMap()).thenReturn(room);
+        Point at = new Point();
+        assertReserved(bot, new MapItem(new Item(2000000, (short) 0, (short) 1), at, box, bot, null, (byte) 2, false));
+        assertReserved(bot, new MapItem(100, at, box, bot, null, (byte) 2, false));
+    }
+
+    private static void assertReserved(Character bot, MapItem drop) {
+        assertFalse(DropCommands.botCanLoot(bot, drop));
+        DropCommands.botLootSingleDrop(bot, drop);
+        PqActions.pickUpPetDrop(bot, bot.getMap(), drop, 0);
+        verify(bot, never()).pickupItem(drop);
+        verify(bot, never()).pickupItem(drop, 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {922010900, 920010800, 670010700, 925100500, 930000600, 926110401, 926100401,
+            889100001, 889100011, 889100021, 970030100, 220080001, 925030100, 926020100, 980000101, 980031100,
+            910010000, 240050105, 280010000, 980010101, 610030600, 674030300, 809050010, 921100300, 990000900})
+    void evenFreeForAllBossDropsAreReservedOnlyInPartyQuests(int mapId) {
+        Character bot = mock(Character.class);
+        Character other = mock(Character.class);
+        when(other.getId()).thenReturn(1);
+        Monster boss = mock(Monster.class);
+        when(boss.isBoss()).thenReturn(true);
+        MapItem drop = new MapItem(100, new Point(), boss, other, null, (byte) 2, false);
+        when(bot.getMapId()).thenReturn(mapId);
+        assertFalse(DropCommands.botCanLoot(bot, drop));
+        when(bot.getMapId()).thenReturn(100000000);
+        assertTrue(DropCommands.botCanLoot(bot, drop));
     }
 
     @Test

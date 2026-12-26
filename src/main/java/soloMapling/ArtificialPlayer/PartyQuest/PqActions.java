@@ -2302,6 +2302,7 @@ public final class PqActions {
 
     /** The pet sweep has already checked its pickup range and entitlement. */
     public static void pickUpPetDrop(Character bot, MapleMap room, MapItem drop, int petIndex) {
+        if (BotLogic.reservedQuestDrop(bot, drop)) return;
         pickUpQuestDrop(bot, room, drop, petIndex);
     }
 

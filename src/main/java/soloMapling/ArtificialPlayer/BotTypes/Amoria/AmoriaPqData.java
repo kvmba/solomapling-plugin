@@ -35,6 +35,8 @@ public final class AmoriaPqData {
 
     public static final int RECRUIT_MAP = 670010100;
     public static final int ENTRY_MAP   = 670010200;
+    public static final int BOSS_MAP    = 670010700;
+    public static final int MARRIED_BONUS_MAP = 670010750;
     public static final int CLEAR_MAP   = 670010800;
 
     /** The quest's own stage arithmetic, straight out of the NPC script. */
@@ -85,6 +87,7 @@ public final class AmoriaPqData {
      */
     public static final int STATUE_PIECE = 4031597;
     public static final int STATUE_PIECES_WANTED = 50;
+    public static final int GEIST_FANG = 4031594;
 
     /** The hall's mirror consumes one Cloud of Love and drops the shard for Amos. */
     public static final int MIRROR_REACTOR = 6702000;

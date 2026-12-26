@@ -60,6 +60,57 @@ class PqLootClaimTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"103000804,4001008", "922010700,4001022", "920010800,4001054", "670010700,4031594"})
+    void partyAccessAllowsOnlyTheBossTurnIn(int mapId, int required) {
+        when(room.getId()).thenReturn(mapId);
+        Character bot = botOn(FIRST_ID, 0);
+        Character other = botOn(SECOND_ID, 0);
+        Monster boss = mock(Monster.class);
+        when(boss.getMap()).thenReturn(room);
+        when(boss.isBoss()).thenReturn(true);
+        MapItem reward = new MapItem(new Item(2000000, (short) 0, (short) 1), bot.getPosition(),
+                boss, other, null, (byte) 1, false);
+        MapItem turnIn = new MapItem(new Item(required, (short) 0, (short) 1), bot.getPosition(),
+                boss, other, null, (byte) 1, false);
+        long settled = System.currentTimeMillis() - 1_000;
+        reward.setDropTime(settled);
+        turnIn.setDropTime(settled);
+        floor(reward, turnIn);
+        assertEquals(PqActions.LootBeat.NONE, PqActions.collectPartyMonsterLoot(bot, new int[]{2000000}, null));
+        PqActions.lootSteppedOn(bot, new int[]{required});
+        verify(bot, never()).pickupItem(reward);
+        verify(bot).pickupItem(turnIn);
+    }
+
+    @Test
+    void aStageBoxIsCollectableAndAPlayersDropInTheBonusRoomStaysCollectable() {
+        when(room.getId()).thenReturn(920010604);
+        Character bot = botOn(FIRST_ID, 0);
+        Reactor box = mock(Reactor.class);
+        when(box.getMap()).thenReturn(room);
+        when(box.getId()).thenReturn(2002002);
+        MapItem piece = drop(4001052, bot.getPosition(), box, bot);
+        floor(piece);
+        PqActions.lootSteppedOn(bot, new int[]{4001052});
+        verify(bot).pickupItem(piece);
+
+        when(bot.getMapId()).thenReturn(920011100);
+        assertTrue(DropCommands.botCanLoot(bot, drop(2000000, bot.getPosition(), bot, bot)));
+    }
+
+    @Test
+    void amoriaCouplesBoxesReleaseMonstersInsteadOfDroppingItemsDirectly() {
+        when(room.getId()).thenReturn(670010750);
+        Character bot = botOn(FIRST_ID, 0);
+        Monster source = mock(Monster.class);
+        when(source.getId()).thenReturn(9400523);
+        MapItem piece = drop(4031597, bot.getPosition(), source, bot);
+        assertFalse(DropCommands.botCanLoot(bot, piece));
+        when(bot.getMapId()).thenReturn(670010500);
+        assertTrue(DropCommands.botCanLoot(bot, piece));
+    }
+
+    @ParameterizedTest
     @CsvSource({"ludi,922010100,4001022", "amoria,670010500,4031597", "pirate,925100400,4001117"})
     void macroWalkAndCombatPickupShareTheClosestClaim(String type, int mapId, int itemId) {
         when(room.getId()).thenReturn(mapId);

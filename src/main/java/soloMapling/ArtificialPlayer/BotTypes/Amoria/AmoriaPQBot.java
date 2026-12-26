@@ -9,6 +9,8 @@ import soloMapling.ArtificialPlayer.PartyQuest.PositionCombination;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
 
+import static soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData.MARRIED_BONUS_MAP;
+
 /**
  * Plays Amoria PQ ("Amorian Challenge") with a real player leading.
  *
@@ -27,9 +29,8 @@ public class AmoriaPQBot extends PartyQuestBot {
 
     private static final int[] STATUE_PIECE_LOOT = {AmoriaPqData.STATUE_PIECE};
     private static final int[] MIRROR_LOOT = {4031595, AmoriaPqData.MIRROR_OFFERING};
-    private static final int[] BOSS_LOOT = {4031594};
+    private static final int[] BOSS_LOOT = {AmoriaPqData.GEIST_FANG};
     private static final int GATE_RUN_MAP = 670010600;
-    private static final int MARRIED_BONUS_MAP = 670010750;
     private static final int EXIT_MAP = 670011000;
     private static final int MIRROR_NPC = 9201047;
     private static final int GATE_NPC = 9201045;

@@ -5,6 +5,7 @@ import org.gms.client.inventory.BodyPart;
 import org.gms.client.inventory.Equip;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.constants.id.MapId;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.server.ItemInformationProvider;
 import org.gms.server.life.Monster;
@@ -14,14 +15,23 @@ import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Horntail.HorntailPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisStages;
+import soloMapling.ArtificialPlayer.BotTypes.Papulatus.PapulatusPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
+import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
 import soloMapling.Environment.BotMessages;
 
 import java.awt.*;
@@ -81,9 +91,23 @@ public class BotLogic {
 
     /** Drops reserved by quest rules, regardless of normal loot ownership. */
     public static boolean reservedQuestDrop(Character bot, MapItem drop) {
+        MapObject source = drop.getDropper();
+        // A pet sweep can still hold drops from the previous instance after a warp.
+        MapleMap origin = source instanceof Monster mob ? mob.getMap()
+                : source instanceof Reactor box ? box.getMap() : null;
+        if (origin != null && origin != bot.getMap()) return true;
+        int mapId = origin == null ? bot.getMapId() : origin.getId();
+        if (source instanceof Reactor && isRewardBoxRoom(mapId)) return true;
         Item item = drop.getItem();
+        int id = item == null ? MESO_DROP_ID : item.getItemId();
+        if (source instanceof Monster monster) {
+            // Amoria's couples boxes release these monsters instead of spraying the loot directly.
+            if (mapId == AmoriaPqData.MARRIED_BONUS_MAP && monster.getId() >= 9400523 && monster.getId() <= 9400525) {
+                return true;
+            }
+            if (monster.isBoss() && isPartyQuestRoom(mapId) && !isBossTurnIn(mapId, id)) return true;
+        }
         if (item == null) return false;
-        int id = item.getItemId();
         if (id == EllinPqData.RAW_POISON && item.getQuantity() == 1) {
             MapleMap room = bot.getMap();
             var pond = room != null && room.getId() == EllinPqData.FOREST_MAP
@@ -107,10 +131,51 @@ public class BotLogic {
         return OrbisPqData.isDiaryPage(id)
                 || id == HenesysPqData.RICE_CAKE || id == LudiPqData.ALISHAR_TROPHY
                 || id == LudiPqData.STAGE7_BOX_TRIGGER
-                || id == LudiPqData.PASS && bot.getMapId() == LudiPqData.STAGE_9
-                || id == OrbisPqData.PAPA_TRAP_ITEM && bot.getMapId() == OrbisPqData.STAGE_STORAGE
-                || id == PiratePqData.DOOR_KEY && bot.getMapId() == PiratePqData.STAGE_4
-                        && drop.getDropper() instanceof Character;
+                || id == LudiPqData.PASS && mapId == LudiPqData.STAGE_9
+                || id == OrbisPqData.PAPA_TRAP_ITEM && mapId == OrbisPqData.STAGE_STORAGE
+                || id == PiratePqData.DOOR_KEY && mapId == PiratePqData.STAGE_4 && source instanceof Character;
+    }
+
+    /** Only the stages where a member collects the boss item for the party. */
+    private static boolean isBossTurnIn(int mapId, int itemId) {
+        return switch (mapId) {
+            case KerningPqData.STAGE_5 -> itemId == KerningPqData.PASS;
+            case LudiPqData.STAGE_7 -> itemId == LudiPqData.PASS;
+            case OrbisPqData.STAGE_PAPA -> itemId == OrbisPqData.PAPA_SEED;
+            case AmoriaPqData.BOSS_MAP -> itemId == AmoriaPqData.GEIST_FANG;
+            default -> false;
+        };
+    }
+
+    private static boolean isRewardBoxRoom(int mapId) {
+        return switch (mapId) {
+            case LudiPqData.BONUS_MAP, OrbisPqData.TREASURE_MAP,
+                    AmoriaPqData.MARRIED_BONUS_MAP, AmoriaPqData.CLEAR_MAP,
+                    PiratePqData.STAGE_2 + 1, PiratePqData.STAGE_3 + 1,
+                    610030800, 674030300, 990001000, 990001101 -> true; // Crimsonwood, Treasure and Guild quests
+            default -> mapId >= OrbisPqData.STAGE_JAIL + 11 && mapId <= OrbisPqData.STAGE_JAIL + 32
+                    && (mapId % 10 == 1 || mapId % 10 == 2);
+        };
+    }
+
+    // Use the room even for bots without a quest controller and runs without an event instance.
+    private static boolean isPartyQuestRoom(int mapId) {
+        return mapId >= KerningPqData.STAGE_1 && mapId <= KerningPqData.BONUS_MAP
+                || mapId >= LudiPqData.ENTRY_MAP && mapId <= LudiPqData.BONUS_TAIL_MAP
+                || mapId >= HenesysPqData.ENTRY_MAP && mapId <= HenesysPqData.BONUS_EXIT_MAP
+                || mapId >= AmoriaPqData.ENTRY_MAP && mapId <= AmoriaPqData.CLEAR_MAP
+                || mapId >= PiratePqData.ENTRY_MAP && mapId <= PiratePqData.REWARD_MAP
+                || OrbisPqData.isOrbisRoom(mapId) || EllinPqData.isQuestRoom(mapId)
+                || HorntailPqData.isQuestRoom(mapId) || ZakumPqData.isQuestRoom(mapId)
+                || MagatiaPqData.isQuestRoom(mapId) || PapulatusPqData.isBossRoom(mapId)
+                || HolidayPQBot.isDefenseRoom(mapId) || MapId.isBossRush(mapId)
+                || MapId.isPartyDojo(mapId) || MapId.isPartyNettsPyramid(mapId)
+                || AriantPqData.isArena(mapId) || CarnivalPqData.isArenaId(mapId)
+                || mapId >= 610030100 && mapId <= 610030800  // Crimsonwood
+                || mapId == 674030000 || mapId == 674030200 || mapId == 674030300  // Treasure
+                || mapId >= 809050000 && mapId <= 809050016  // Ludibrium Maze
+                || mapId == 921100300  // El Nath
+                || mapId >= 990000000 && mapId <= 990001101; // Guild quest
     }
 
     public static List<MapObject> checkForItemsOnFloor(Character chr, Point location, int[] itemIds) {
