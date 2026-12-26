@@ -353,6 +353,22 @@ class PqParkDoorExecutionSimTest {
         assertTrue(sim.p().distanceSq(tx, ty) <= 12 * 12, sim.p()::toString);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2})
+    void pirateReachesTheRevealedChestFromTheHiddenRoomPortal(int roomId) {
+        assumeTrue(wzAvailable(roomId), "GMS083 WZ needed");
+        MapleMap room = realRoom(roomId);
+        Sim sim = sim(room, room.getPortal("out00").getPosition());
+        var data = mapData(roomId).getChildByPath("reactor/0");
+        Point chest = new Point(org.gms.provider.DataTool.getInt(data.getChildByPath("x")),
+                org.gms.provider.DataTool.getInt(data.getChildByPath("y")));
+        for (int i = 0; i < 40; i++) {
+            if (PqActions.approachUnder(sim.st().bot, chest) == PqActions.Approach.IN_POSITION) break;
+            tickN(sim, 10);
+        }
+        assertEquals(PqActions.Approach.IN_POSITION, PqActions.approachUnder(sim.st().bot, chest), sim.p()::toString);
+    }
+
     @Test
     void pirateRewardRampSeparatesBeyondTheFirstTread() {
         assumeTrue(wzAvailable(PiratePqData.REWARD_MAP), "GMS083 WZ needed");

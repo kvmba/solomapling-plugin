@@ -159,6 +159,145 @@ class PqStageTransitionTest {
         }
     }
 
+    private Character pirateTeammate() {
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getInventory(InventoryType.EQUIPPED)).thenReturn(mock(Inventory.class));
+        when(peer.getParty()).thenReturn(party);
+        MapleMap entry = room(925100000);
+        for (Character bot : List.of(member, peer)) {
+            place(bot, entry);
+            when(bot.getEventInstance()).thenReturn(instance);
+            when(bot.getClient()).thenReturn(mock(Client.class));
+        }
+        when(instance.getPlayers()).thenReturn(List.of(member, peer, leader));
+        var holder = new AtomicReference<>();
+        when(instance.getObjectProperty(anyString())).thenAnswer(call -> holder.get());
+        doAnswer(call -> {
+            holder.set(call.getArgument(1));
+            return null;
+        }).when(instance).setObjectProperty(anyString(), any());
+        return peer;
+    }
+
+    @Test
+    void pirateIssuesOneSparePerRunAndTakesBackAnUnusedKey() {
+        Character peer = pirateTeammate();
+        int key = 4031437;
+        Client first = member.getClient(), second = peer.getClient();
+        try (var generation = mockStatic(BotGeneration.class);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            PartyQuestBot full = new PiratePQBot(member), carrier = new PiratePQBot(peer);
+            inventory.when(() -> InventoryManipulator.addById(first, key, (short) 1)).thenReturn(false, true);
+            inventory.when(() -> InventoryManipulator.addById(second, key, (short) 1)).thenReturn(true);
+            full.workStage();
+            carrier.workStage();
+            when(peer.getItemQuantity(key, false)).thenReturn(1, 0);
+            full.workStage();
+            carrier.workStage();
+            carrier.releaseRoomState();
+            inventory.verify(() -> InventoryManipulator.removeById(second, InventoryType.ETC, key, 1, true, false));
+            carrier.workStage(); // rejoining this run cannot issue another key
+            inventory.verify(() -> InventoryManipulator.addById(first, key, (short) 1));
+            inventory.verify(() -> InventoryManipulator.addById(second, key, (short) 1));
+
+            var next = mock(EventInstanceManager.class);
+            when(member.getMap().getEventInstance()).thenReturn(next);
+            when(member.getEventInstance()).thenReturn(next);
+            full.workStage();
+            inventory.verify(() -> InventoryManipulator.addById(first, key, (short) 1), times(2));
+        }
+    }
+
+    @Test
+    void pirateLateArrivalCannotBringASecondBotKey() {
+        Character peer = pirateTeammate();
+        int key = 4031437;
+        when(instance.getPlayers()).thenReturn(List.of(member, leader));
+        when(member.getItemQuantity(key, false)).thenReturn(1);
+        when(leader.getItemQuantity(key, false)).thenReturn(1);
+        Client late = peer.getClient();
+        try (var generation = mockStatic(BotGeneration.class);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            PartyQuestBot carrier = new PiratePQBot(member);
+            carrier.workStage();
+            when(instance.getPlayers()).thenReturn(List.of(member, peer, leader));
+            when(peer.getItemQuantity(key, false)).thenReturn(1);
+            PartyQuestBot arriving = new PiratePQBot(peer);
+            arriving.workStage();
+            inventory.verify(() -> InventoryManipulator.removeById(late, InventoryType.ETC, key, 1, true, false));
+            inventory.verifyNoMoreInteractions();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void pirateUsesOneSpareAcrossBothRoomsAndLetsThePlayerGoFirst(boolean playerHasKey) {
+        int key = 4031437;
+        Character peer = pirateTeammate();
+        Client client = member.getClient();
+        MapleMap first = room(925100201), second = room(925100301);
+        when(member.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
+        var quantity = new AtomicInteger(1);
+        when(member.getItemQuantity(key, false)).thenAnswer(call -> quantity.get());
+        Point at = new Point(832, 98);
+        when(member.getPosition()).thenReturn(at);
+        ReactorStats stats = new ReactorStats();
+        stats.setTL(new Point(-69, -50));
+        stats.setBR(new Point(7, 8));
+        stats.addState((byte) 1, 100, new Pair<>(key, 1), (byte) 2, -1, (byte) 0);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
+            inventory.when(() -> InventoryManipulator.removeById(client, InventoryType.ETC, key, 1, true, false))
+                    .thenAnswer(call -> { quantity.decrementAndGet(); return null; });
+            PartyQuestBot empty = new PiratePQBot(peer);
+            empty.workStage(); // the bot without a key ticks before the one already carrying it
+            PartyQuestBot bot = new PiratePQBot(member);
+            bot.workStage();
+            for (MapleMap room : List.of(first, second)) {
+                place(member, room);
+                Reactor chest = spy(new Reactor(stats, 2512001));
+                chest.setPosition(at);
+                when(room.getReactorById(2512001)).thenReturn(chest);
+                when(room.getReactorByOid(chest.getObjectId())).thenReturn(chest);
+                bot.workStage(); // still hidden
+                verifyNoDrop(room);
+                chest.setState((byte) 1);
+                if (room == first && playerHasKey) {
+                    when(leader.getItemQuantity(key, false)).thenReturn(1);
+                    bot.workStage();
+                    when(leader.getItemQuantity(key, false)).thenReturn(0);
+                    var offering = new MapItem(new Item(key, (short) 0, (short) 1), at, leader, leader, null, (byte) 2, true);
+                    when(room.getMapObjectsInRect(chest.getArea(), List.of(MapObjectType.ITEM)))
+                            .thenReturn(List.of(offering), List.of());
+                    bot.workStage(); // the server has not consumed the player's key yet
+                    // The host finishes opening the chest while the bot waits for the hit lock.
+                    doAnswer(call -> {
+                        call.callRealMethod();
+                        chest.setState((byte) 2);
+                        return null;
+                    }).when(chest).hitLockReactor();
+                }
+                bot.workStage();
+                bot.workStage();
+            }
+            bot.releaseRoomState();
+            assertEquals(0, quantity.get());
+            verifyNoDrop(playerHasKey ? first : second);
+            verify(playerHasKey ? second : first).spawnItemDrop(eq(member), eq(member),
+                    argThat(item -> item.getItemId() == key && item.getQuantity() == 1), eq(at), eq(true), eq(false));
+            inventory.verify(() -> InventoryManipulator.addById(any(), eq(key), anyShort()), never());
+        } finally {
+            PqActions.clearSeekState(BOT_ID);
+        }
+    }
+
+    private static void verifyNoDrop(MapleMap room) {
+        verify(room, never()).spawnItemDrop(any(), any(), any(), any(), anyBoolean(), anyBoolean());
+    }
+
     @Test
     void zakumOrePickupReplacesAnInFlightCrateWalk() {
         MapleMap map = room(280011005);

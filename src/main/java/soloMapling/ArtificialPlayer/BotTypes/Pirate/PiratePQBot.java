@@ -1,8 +1,13 @@
 package soloMapling.ArtificialPlayer.BotTypes.Pirate;
 
 import org.gms.client.Character;
+import org.gms.client.inventory.InventoryType;
+import org.gms.client.inventory.manipulator.InventoryManipulator;
+import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
 
@@ -20,8 +25,10 @@ public class PiratePQBot extends PartyQuestBot {
 
     private static final int MEDALS_PER_ROUND = 20;
     private static final int STAGE_NPC = 2094002;
+    private static final String CHEST_KEY_HOLDER = "solomapling.pirate.chestKeyHolder";
     private static final int[] DOOR_KEY_LOOT = {PiratePqData.DOOR_KEY};
     private static final int[][] MEDAL_LOOT_BY_ROUND = {{4001120}, {4001121}, {4001122}};
+    private EventInstanceManager keyRun;
 
     public PiratePQBot(Character character) {
         super(character);
@@ -142,19 +149,78 @@ public class PiratePQBot extends PartyQuestBot {
             PqActions.loot(bot, bot.getPosition(), 1_200, DOOR_KEY_LOOT);
             return false;
         }
+        if (map.getId() < PiratePqData.STAGE_4) supplyChestKey(bot, map.getEventInstance());
         int[] boxes = PqActions.readEimInt(bot, "grindMode", 0) == 0
                 ? PiratePqData.NO_BOXES : PiratePqData.boxesIn(map.getId());
         if (boxes.length > 0 && PqActions.workActiveReactors(bot, boxes)) return false;
 
         // Then whatever the room has left standing.
         if (!map.getMonsters().isEmpty()) {
-            PqActions.seekAndAttack(getChr());
+            PqActions.seekAndAttack(bot);
+        } else if (map.getId() == PiratePqData.TREASURE_ROOM_1 || map.getId() == PiratePqData.TREASURE_ROOM_2) {
+            openTreasureChest(bot, map);
+            return false;
         }
         // Hand any other quest items the bot picked up to the leader.
         for (int itemId : PiratePqData.QUEST_ITEMS) {
             PqActions.handItemsToLeader(getChr(), itemId);
         }
         return false;
+    }
+
+    private static Character chestKeyHolder(EventInstanceManager instance, boolean bot) {
+        for (Character member : instance.getPlayers()) {
+            if (BotHelpers.isBot(member) == bot && PqActions.countItem(member, PiratePqData.CHEST_KEY) > 0) return member;
+        }
+        return null;
+    }
+
+    // Keep the assignment on the run even after the key is spent or its carrier leaves.
+    private synchronized void supplyChestKey(Character bot, EventInstanceManager instance) {
+        if (instance == null || instance == keyRun || bot.getEventInstance() != instance) return;
+        synchronized (instance) {
+            Object holder = instance.getObjectProperty(CHEST_KEY_HOLDER);
+            if (holder == null) {
+                holder = chestKeyHolder(instance, true);
+                if (holder == null) {
+                    if (!InventoryManipulator.addById(bot.getClient(), PiratePqData.CHEST_KEY, (short) 1)) return;
+                    holder = bot;
+                }
+                instance.setObjectProperty(CHEST_KEY_HOLDER, holder);
+            }
+            // The host registers party members one at a time. A later arrival may already have a key.
+            if (holder != bot) removeChestKey(bot);
+            keyRun = instance;
+        }
+    }
+
+    private static void removeChestKey(Character bot) {
+        if (PqActions.countItem(bot, PiratePqData.CHEST_KEY) > 0) {
+            InventoryManipulator.removeById(bot.getClient(), InventoryType.ETC, PiratePqData.CHEST_KEY, 1, true, false);
+        }
+    }
+
+    private synchronized void openTreasureChest(Character bot, MapleMap map) {
+        var instance = map.getEventInstance();
+        if (instance == null || bot.getEventInstance() != instance || instance.getObjectProperty(CHEST_KEY_HOLDER) != bot
+                || PqActions.countItem(bot, PiratePqData.CHEST_KEY) == 0) return;
+        var chest = map.getReactorById(PiratePqData.TREASURE_CHEST);
+        if (chest == null || chest.getState() != 1) return; // The leader's NPC conversation reveals it.
+        if (chestKeyHolder(instance, false) != null) return;
+        // The host removes a player's offering and advances the reactor under this lock.
+        chest.hitLockReactor();
+        try {
+            PqActions.feedReactorStep(bot, chest, PiratePqData.CHEST_KEY, null);
+        } finally {
+            chest.hitUnlockReactor();
+        }
+    }
+
+    @Override
+    protected synchronized void releaseRoomState() {
+        super.releaseRoomState();
+        if (keyRun != null) removeChestKey(getChr());
+        keyRun = null;
     }
 
     private static boolean waitingForWuYang(Character bot) {

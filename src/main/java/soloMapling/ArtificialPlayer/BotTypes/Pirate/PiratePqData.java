@@ -32,7 +32,9 @@ public final class PiratePqData {
     public static final int ENTRY_MAP   = 925100000;
     public static final int STAGE_1     = 925100100; // boxes, then the mobs they release
     public static final int STAGE_2     = 925100200; // two rows of boxes
+    public static final int TREASURE_ROOM_1 = 925100201;
     public static final int STAGE_3     = 925100300; // two rows of boxes
+    public static final int TREASURE_ROOM_2 = 925100301;
     public static final int STAGE_4     = 925100400; // boxes with monsters inside
     public static final int STAGE_5     = 925100500; // Lord Pirate
     public static final int REWARD_MAP  = 925100600;
@@ -58,6 +60,8 @@ public final class PiratePqData {
     private static final int[] ENTRY_BOXES = {2511000, 2512000};
     static final int[] NO_BOXES = {};
     private static final int[] SHIP_BOXES = {2511001, 2512000};
+    static final int TREASURE_CHEST = 2512001;
+    public static final int CHEST_KEY = 4031437;
     static final int DOOR_FIRST = 2519000;
     static final int DOOR_LAST = 2519003;
     public static final int DOOR_KEY = 4001117;

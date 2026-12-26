@@ -250,6 +250,16 @@ class BotPetLootTest {
     }
 
     @Test
+    void pirateChestKeysStayOnTheFloorForTheReactor() {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        when(bot.getMap()).thenReturn(room);
+        when(bot.getMapId()).thenReturn(PiratePqData.TREASURE_ROOM_1);
+        Item key = new Item(PiratePqData.CHEST_KEY, (short) 0, (short) 1);
+        assertReserved(bot, new MapItem(key, new Point(), bot, bot, null, (byte) 2, false));
+    }
+
+    @Test
     void pirateDoorKeyRemainsOnTheFloorAfterACharacterOffersIt() {
         Character bot = mock(Character.class);
         when(bot.getMapId()).thenReturn(PiratePqData.STAGE_4);

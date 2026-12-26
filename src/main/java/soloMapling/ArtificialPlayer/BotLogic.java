@@ -133,6 +133,7 @@ public class BotLogic {
                 || id == LudiPqData.STAGE7_BOX_TRIGGER
                 || id == LudiPqData.PASS && mapId == LudiPqData.STAGE_9
                 || id == OrbisPqData.PAPA_TRAP_ITEM && mapId == OrbisPqData.STAGE_STORAGE
+                || id == PiratePqData.CHEST_KEY && mapId >= PiratePqData.ENTRY_MAP && mapId <= PiratePqData.EXIT_MAP
                 || id == PiratePqData.DOOR_KEY && mapId == PiratePqData.STAGE_4 && source instanceof Character;
     }
 
@@ -151,7 +152,7 @@ public class BotLogic {
         return switch (mapId) {
             case LudiPqData.BONUS_MAP, OrbisPqData.TREASURE_MAP,
                     AmoriaPqData.MARRIED_BONUS_MAP, AmoriaPqData.CLEAR_MAP,
-                    PiratePqData.STAGE_2 + 1, PiratePqData.STAGE_3 + 1,
+                    PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2,
                     610030800, 674030300, 990001000, 990001101 -> true; // Crimsonwood, Treasure and Guild quests
             default -> mapId >= OrbisPqData.STAGE_JAIL + 11 && mapId <= OrbisPqData.STAGE_JAIL + 32
                     && (mapId % 10 == 1 || mapId % 10 == 2);
