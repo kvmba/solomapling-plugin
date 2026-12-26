@@ -38,6 +38,8 @@ import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.MapVFX.CustomReactor;
@@ -1268,13 +1270,18 @@ public final class PqActions {
 
     /** Count addressed hand-offs at a shared post even when the collector is in another room. */
     public static boolean needsHuntForLeader(Character bot, int itemId, int quota, MapleMap handoffRoom) {
+        return remainingForLeader(bot, itemId, quota, handoffRoom) > 0;
+    }
+
+    /** Uncollected items, or -1 when there is no leader to turn them in. */
+    public static int remainingForLeader(Character bot, int itemId, int quota, MapleMap handoffRoom) {
         EventInstanceManager instance = instanceOf(bot);
         Character leader = instance == null ? null : instance.getLeader();
-        if (leader == null) return false;
+        if (leader == null) return -1;
         int collected = 0;
         for (Character member : instance.getPlayers()) {
             collected += countItem(member, itemId);
-            if (collected >= quota) return false;
+            if (collected >= quota) return 0;
         }
         Point origin = bot.getMap() == handoffRoom ? bot.getPosition() : handoffRoom.getPortal(0).getPosition();
         double reach = roomReachPx(handoffRoom);
@@ -1286,13 +1293,13 @@ public final class PqActions {
                 if (!drop.isPickedUp() && drop.isPermanentOwner()
                         && drop.getOwnerId() == leader.getId() && drop.getItemId() == itemId) {
                     collected += drop.getItem().getQuantity();
-                    if (collected >= quota) return false;
+                    if (collected >= quota) return 0;
                 }
             } finally {
                 drop.unlockItem();
             }
         }
-        return true;
+        return quota - collected;
     }
 
     /** Work a single-item turn-in. Only the combat beat picks up loot; this beat walks or delivers. */
@@ -2314,27 +2321,33 @@ public final class PqActions {
         // Pets also collect ordinary loot. Check the quest quota before the pickup changes it.
         boolean questLoot = petIndex < 0 || bot.getParty() != null && wantsQuestDrop(CharacterStorage.getBotById(bot.getId()), drop);
         var pickups = questPickups(bot);
+        int itemId;
+        int pickedUp;
         synchronized (pickups) {
             if (bot.getMap() != room) return 0;
             if (drop.getMeso() > 0) {
                 DropCommands.botLootSingleDrop(bot, drop);
                 return 0;
             }
-            int itemId = drop.getItemId();
+            itemId = drop.getItemId();
             int before = countItem(bot, itemId);
             if (petIndex < 0) {
                 DropCommands.botLootSingleDrop(bot, drop);
             } else {
                 BotClientBinding.runWithBoundPlayer(bot, () -> bot.pickupItem(drop, petIndex));
             }
-            int pickedUp = countItem(bot, itemId) - before;
+            pickedUp = countItem(bot, itemId) - before;
             if (pickedUp <= 0) return 0;
             long now = GCMovement.monotonicNowNanos();
             pickups.values().removeIf(readyAt -> readyAt - now <= 0);
             pickups.put(itemId, now + PICKUP_TO_DROP_GAP_NANOS);
             if (questLoot) requestStageTick(bot, TimeUnit.NANOSECONDS.toMillis(PICKUP_TO_DROP_GAP_NANOS));
-            return pickedUp;
         }
+        // Reclaiming our own hand-off only moves medals that already counted.
+        if (room.getId() == PiratePqData.STAGE_1 && drop.getDropper() != bot) {
+            PiratePQBot.announceMedalPickup(bot, room, itemId);
+        }
+        return pickedUp;
     }
 
     /**

@@ -140,18 +140,22 @@ class PqStageChatTest {
     }
 
     @Test
-    void personalCollectionPoolsHaveTwentyDistinctLocalizedLinesPerBeat() {
+    void collectionPoolsHaveDistinctLocalizedLinesForEveryVariant() {
+        var pools = Map.of("start", 20, "remaining", 20, "done", 20,
+                "pirate.remaining", 20, "pirate.close", 10, "pirate.done", 10);
         for (String language : List.of("en", "zh-CN")) {
             SoloMaplingLanguageConfig.setLanguageTag(language);
             BotMessages.invalidate();
-            for (String beat : List.of("start", "remaining", "done")) {
-                String base = "pq.collection." + beat;
-                assertTrue(poolSize(base) >= 20, base);
+            for (var pool : pools.entrySet()) {
+                String base = "pq.collection." + pool.getKey();
+                assertTrue(poolSize(base) >= pool.getValue(), base);
                 var seen = new HashSet<String>();
-                for (int i = 1; i <= 20; i++) {
-                    String line = BotMessages.get(base + "." + i, 123);
+                for (int i = 1; i <= pool.getValue(); i++) {
+                    String line = BotMessages.get(base + "." + i, 123, 456);
                     assertEquals(language.equals("zh-CN"), line.matches(".*\\p{IsHan}.*"), line);
-                    assertEquals(!beat.equals("done"), line.contains("123"), line);
+                    assertEquals(!base.endsWith(".done"), line.contains("123"), line);
+                    if (base.endsWith(".pirate.done")) assertTrue(line.contains("456"), line);
+                    assertFalse(line.contains("{"), line);
                     assertTrue(seen.add(line), line);
                 }
             }

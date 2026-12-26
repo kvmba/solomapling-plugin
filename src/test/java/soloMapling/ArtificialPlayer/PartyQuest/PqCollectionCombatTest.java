@@ -31,17 +31,20 @@ import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackEffects;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -160,6 +163,94 @@ class PqCollectionCombatTest {
     }
 
     @Test
+    void piratePickersReportTheTeamShortfallAfterEachPickupIncludingPetLoot() {
+        when(map.getId()).thenReturn(PiratePqData.STAGE_1);
+        when(instance.getIntProperty("stage2")).thenReturn(2);
+        Character peer = mock(Character.class);
+        when(peer.getId()).thenReturn(BOT_ID + 1);
+        when(peer.getMap()).thenReturn(map);
+        when(peer.getMapId()).thenReturn(PiratePqData.STAGE_1);
+        when(peer.getPosition()).thenReturn(position);
+        when(peer.getEventInstance()).thenReturn(instance);
+        when(instance.getPlayers()).thenReturn(List.of(leader, member, peer));
+        when(leader.getItemQuantity(VETERAN, false)).thenReturn(8);
+        when(leader.getItemQuantity(ROOKIE, false)).thenReturn(20);
+        when(member.getItemQuantity(VETERAN, false)).thenReturn(0, 1);
+        when(peer.getItemQuantity(VETERAN, false)).thenReturn(2);
+        MapItem medal = medalDrop(VETERAN);
+        MapItem posted = postedMedal(VETERAN);
+        when(posted.getItem().getQuantity()).thenReturn((short) 3);
+        MapItem loose = medalDrop(VETERAN);
+        when(loose.getPosition()).thenReturn(new Point(500, 0));
+        when(map.getMapObjectsInRange(eq(position), anyDouble(), anyList()))
+                .thenAnswer(call -> new ArrayList<>(List.of(medal, posted, loose)));
+
+        try (var movement = movementWithGraph(); var chat = mockStatic(SocialCommands.class)) {
+            PqActions.lootSteppedOn(member, new int[]{VETERAN});
+            chat.verify(() -> SocialCommands.BotFullChat(eq(member), eq(map), contains("6")));
+            when(peer.getItemQuantity(VETERAN, false)).thenReturn(2, 3);
+            PqActions.pickUpPetDrop(peer, map, loose, 0);
+            chat.verify(() -> SocialCommands.BotFullChat(eq(peer), eq(map), contains("5")));
+            chat.verifyNoMoreInteractions();
+        }
+    }
+
+    @Test
+    void pirateIgnoresPetLootFromAnotherRoundAndReclaimedHandoffs() {
+        when(map.getId()).thenReturn(PiratePqData.STAGE_1);
+        when(instance.getIntProperty("stage2")).thenReturn(1);
+        when(member.getItemQuantity(ROOKIE, false)).thenReturn(0, 1);
+        when(member.getItemQuantity(RISING, false)).thenReturn(0, 1);
+        MapItem handoff = postedMedal(RISING);
+        when(map.getMapObjectsInRange(eq(position), anyDouble(), anyList()))
+                .thenAnswer(call -> new ArrayList<>(List.of(handoff)));
+
+        try (var movement = movementWithGraph(); var chat = mockStatic(SocialCommands.class)) {
+            movement.when(GCMovement::movementNowMs).thenReturn(31_000L);
+            PqActions.pickUpPetDrop(member, map, medalDrop(ROOKIE), 0);
+            PqActions.recoverUngatheredHandoffs(member, RISING);
+            verify(member).pickupItem(handoff);
+            chat.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void pirateAnnouncesCompletionOncePerRoundEvenIfAPetPicksUpExtraMedals() {
+        when(map.getId()).thenReturn(PiratePqData.STAGE_1);
+        var properties = new HashMap<String, String>();
+        when(instance.getProperty(anyString())).thenAnswer(call -> properties.get(call.getArgument(0)));
+        when(instance.setProperty(anyString(), anyString(), eq(true)))
+                .thenAnswer(call -> properties.put(call.getArgument(0), call.getArgument(1)));
+
+        try (var chat = mockStatic(SocialCommands.class)) {
+            int round = 0;
+            for (int itemId : new int[]{ROOKIE, RISING, VETERAN}) {
+                when(instance.getIntProperty("stage2")).thenReturn(round++);
+                when(leader.getItemQuantity(itemId, false)).thenReturn(19);
+                for (int held = 0; held < 2; held++) {
+                    when(member.getItemQuantity(itemId, false)).thenReturn(held, held + 1);
+                    PqActions.pickUpPetDrop(member, map, medalDrop(itemId), 0);
+                }
+                chat.verify(() -> SocialCommands.BotFullChat(eq(member), eq(map), contains("20")), times(round));
+            }
+            chat.verifyNoMoreInteractions();
+        }
+    }
+
+    @Test
+    void pirateStaysQuietIfTheLeaderTurnsInWhileMedalsAreCounted() {
+        when(map.getId()).thenReturn(PiratePqData.STAGE_1);
+        when(instance.getIntProperty("stage2")).thenReturn(0, 1);
+        when(member.getItemQuantity(ROOKIE, false)).thenReturn(0, 1);
+        MapItem medal = medalDrop(ROOKIE);
+        try (var chat = mockStatic(SocialCommands.class)) {
+            PqActions.pickUpPetDrop(member, map, medal, 0);
+            verify(member).pickupItem(medal, 0);
+            chat.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void pirateStopsAtTheCurrentRoundsQuotaAndResumesForTheNextMedal() {
         PartyQuestBot bot = start(925100100, () -> new PiratePQBot(member));
         when(leader.getItemQuantity(ROOKIE, false)).thenReturn(21);
@@ -176,7 +267,8 @@ class PqCollectionCombatTest {
             return null;
         }).when(member).pickupItem(rising);
 
-        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class)) {
+        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class);
+             var chat = mockStatic(SocialCommands.class)) {
             bot.workStage();
             bot.grindTick();
             verify(member, never()).pickupItem(any());
@@ -193,6 +285,8 @@ class PqCollectionCombatTest {
             bot.grindTick();
             movement.verify(() -> GCMovement.move(eq(member), eq(-600), eq(0), any(), any()), atLeastOnce());
             attack.verify(() -> BotAttackDriver.botAttack(member), never());
+            chat.verify(() -> SocialCommands.BotFullChat(eq(member), eq(map), contains("20")));
+            chat.verifyNoMoreInteractions();
         }
     }
 
@@ -210,10 +304,12 @@ class PqCollectionCombatTest {
             return null;
         }).when(member).pickupItem(medal);
 
-        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class)) {
+        try (var movement = movementWithGraph(); var attack = mockStatic(BotAttackDriver.class);
+             var chat = mockStatic(SocialCommands.class)) {
             bot.grindTick();
             verify(member).pickupItem(medal);
             attack.verifyNoInteractions();
+            chat.verifyNoInteractions();
         }
     }
 
@@ -629,6 +725,15 @@ class PqCollectionCombatTest {
         movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
         movement.when(GCMovement::isVirtualClock).thenReturn(true);
         return movement;
+    }
+
+    private MapItem postedMedal(int itemId) {
+        when(leader.getId()).thenReturn(BOT_ID - 1);
+        MapItem posted = medalDrop(itemId);
+        when(posted.getDropper()).thenReturn(member);
+        when(posted.isPermanentOwner()).thenReturn(true);
+        doReturn(leader.getId()).when(posted).getOwnerId();
+        return posted;
     }
 
     private MapItem medalDrop(int itemId) {

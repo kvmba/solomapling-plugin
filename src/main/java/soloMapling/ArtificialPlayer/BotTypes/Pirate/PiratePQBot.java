@@ -6,10 +6,15 @@ import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
+import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PqActions;
+import soloMapling.ArtificialPlayer.PartyQuest.PqStageChat;
+import soloMapling.Environment.BotMessages;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Plays Pirate PQ ("Lord Pirate") with a real player leading.
@@ -28,6 +33,8 @@ public class PiratePQBot extends PartyQuestBot {
     private static final String CHEST_KEY_HOLDER = "solomapling.pirate.chestKeyHolder";
     private static final int[] DOOR_KEY_LOOT = {PiratePqData.DOOR_KEY};
     private static final int[][] MEDAL_LOOT_BY_ROUND = {{4001120}, {4001121}, {4001122}};
+    private static final int MEDAL_CHAT_VARIANTS = 20;
+    private static final int FINAL_MEDAL_CHAT_VARIANTS = 10;
     private EventInstanceManager keyRun;
     // The combat sweep can stand down without scanning the room's reactors every 250 ms.
     private volatile MapleMap waitingAtExit;
@@ -110,11 +117,31 @@ public class PiratePQBot extends PartyQuestBot {
         if (getChr().getMapId() == PiratePqData.STAGE_4) return DOOR_KEY_LOOT;
         if (getChr().getMapId() == PiratePqData.STAGE_1) {
             int round = PqActions.readEimInt(getChr(), "stage2", -1);
-            if (round >= 0 && round < MEDAL_LOOT_BY_ROUND.length) {
-                return MEDAL_LOOT_BY_ROUND[round];
-            }
+            if (isMedalRound(round)) return MEDAL_LOOT_BY_ROUND[round];
         }
         return super.steppedOnLootIds();
+    }
+
+    private static boolean isMedalRound(int round) {
+        return round >= 0 && round < MEDAL_LOOT_BY_ROUND.length;
+    }
+
+    public static void announceMedalPickup(Character bot, MapleMap room, int itemId) {
+        int round = PqActions.readEimInt(bot, "stage2", -1);
+        if (!isMedalRound(round) || MEDAL_LOOT_BY_ROUND[round][0] != itemId || bot.getMap() != room) return;
+        int remaining = PqActions.remainingForLeader(bot, itemId, MEDALS_PER_ROUND, room);
+        // The leader can turn in this round while we count the party's medals.
+        if (remaining < 0 || bot.getMap() != room || PqActions.readEimInt(bot, "stage2", -1) != round) return;
+        // Pets can keep picking up surplus medals after the party stops hunting.
+        if (remaining == 0 && !PqStageChat.claimRoomLine(bot, "pirate.medals", Integer.toString(round))) return;
+
+        boolean close = remaining <= 5;
+        String beat = remaining == 0 ? "done" : close ? "close" : "remaining";
+        int variants = close ? FINAL_MEDAL_CHAT_VARIANTS : MEDAL_CHAT_VARIANTS;
+        int variant = ThreadLocalRandom.current().nextInt(1, variants + 1);
+        String line = BotMessages.getOr("pq.collection.pirate." + beat + "." + variant, "",
+                remaining, MEDALS_PER_ROUND - remaining);
+        if (!line.isBlank()) SocialCommands.BotFullChat(bot, room, line);
     }
 
     @Override
@@ -137,7 +164,7 @@ public class PiratePQBot extends PartyQuestBot {
         if (map.getId() == PiratePqData.STAGE_1) {
             int round = PqActions.readEimInt(bot, "stage2", -1);
             if (waitIfCleared(bot, map, round == MEDAL_LOOT_BY_ROUND.length)) return false;
-            if (round >= 0 && round < MEDAL_LOOT_BY_ROUND.length) {
+            if (isMedalRound(round)) {
                 PqActions.collectForLeader(bot, MEDAL_LOOT_BY_ROUND[round], MEDALS_PER_ROUND, STAGE_NPC);
             }
             return false;
