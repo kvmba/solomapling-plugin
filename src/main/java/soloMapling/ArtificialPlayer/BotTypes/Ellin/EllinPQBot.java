@@ -134,14 +134,6 @@ public class EllinPQBot extends PartyQuestBot {
         return false;
     }
 
-    private static void waitAtDoor(Character bot, MapleMap room, String name) {
-        Portal door = room.getPortal(name);
-        if (door != null) {
-            PqActions.stopHunting(bot);
-            PqActions.waitAtPuzzlePost(bot, GCMovement.portalApproachPoint(room, door));
-        }
-    }
-
     private static Reactor blockingSpine(MapleMap room) {
         Reactor spine = room.getReactorByName(EllinPqData.SPINE_NAME);
         return spine != null && spine.getState() < 4 ? spine : null;

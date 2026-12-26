@@ -29,6 +29,8 @@ public class PiratePQBot extends PartyQuestBot {
     private static final int[] DOOR_KEY_LOOT = {PiratePqData.DOOR_KEY};
     private static final int[][] MEDAL_LOOT_BY_ROUND = {{4001120}, {4001121}, {4001122}};
     private EventInstanceManager keyRun;
+    // The combat sweep can stand down without scanning the room's reactors every 250 ms.
+    private volatile MapleMap waitingAtExit;
 
     public PiratePQBot(Character character) {
         super(character);
@@ -80,7 +82,7 @@ public class PiratePQBot extends PartyQuestBot {
         if (beat != Beat.WORKING) return questName;
         return switch (room) {
             case PiratePqData.STAGE_1 -> steppedOnLootIds().length == 0 ? null : questName;
-            case PiratePqData.STAGE_4 -> questName + ".keys";
+            case PiratePqData.STAGE_4 -> bot.getMap() == waitingAtExit ? null : questName + ".keys";
             case PiratePqData.STAGE_5 -> !waitingForWuYang(bot) && hasLiveQuestMonster() ? questName + ".boss" : null;
             default -> null;
         };
@@ -90,7 +92,8 @@ public class PiratePQBot extends PartyQuestBot {
     protected boolean fightsOnSweep(int[] lootIds) {
         Character bot = getChr();
         int mapId = bot.getMapId();
-        if (mapId == PiratePqData.REWARD_MAP || mapId == PiratePqData.EXIT_MAP || waitingForWuYang(bot)) {
+        if (bot.getMap() == waitingAtExit || mapId == PiratePqData.REWARD_MAP
+                || mapId == PiratePqData.EXIT_MAP || waitingForWuYang(bot)) {
             return false;
         }
         if (mapId != PiratePqData.STAGE_1) {
@@ -132,30 +135,38 @@ public class PiratePQBot extends PartyQuestBot {
             return false;
         }
         if (map.getId() == PiratePqData.STAGE_1) {
-            int[] medals = steppedOnLootIds();
-            if (medals.length > 0) {
-                PqActions.collectForLeader(getChr(), medals, MEDALS_PER_ROUND, STAGE_NPC);
-            } else {
-                PqActions.deliverAndWait(getChr(), MEDAL_LOOT_BY_ROUND[2][0], STAGE_NPC);
+            int round = PqActions.readEimInt(bot, "stage2", -1);
+            if (waitIfCleared(bot, map, round == MEDAL_LOOT_BY_ROUND.length)) return false;
+            if (round >= 0 && round < MEDAL_LOOT_BY_ROUND.length) {
+                PqActions.collectForLeader(bot, MEDAL_LOOT_BY_ROUND[round], MEDALS_PER_ROUND, STAGE_NPC);
             }
             return false;
         }
 
         if (map.getId() == PiratePqData.STAGE_4) {
+            int closedDoors = 0;
             for (var door : map.getReactorsByIdRange(PiratePqData.DOOR_FIRST, PiratePqData.DOOR_LAST)) {
-                if (PqActions.feedReactor(bot, door.getObjectId(), PiratePqData.DOOR_KEY)) return false;
+                if (door.getState() >= 1) closedDoors++;
+                else if (PqActions.feedReactor(bot, door.getObjectId(), PiratePqData.DOOR_KEY)) return false;
             }
+            if (waitIfCleared(bot, map, closedDoors == 4 && map.getMonsters().isEmpty())) return false;
             PqActions.seekAndAttack(bot, false, DOOR_KEY_LOOT);
             PqActions.loot(bot, bot.getPosition(), 1_200, DOOR_KEY_LOOT);
             return false;
         }
-        if (map.getId() < PiratePqData.STAGE_4) supplyChestKey(bot, map.getEventInstance());
-        int[] boxes = PqActions.readEimInt(bot, "grindMode", 0) == 0
-                ? PiratePqData.NO_BOXES : PiratePqData.boxesIn(map.getId());
-        if (boxes.length > 0 && PqActions.workActiveReactors(bot, boxes)) return false;
-
-        // Then whatever the room has left standing.
-        if (!map.getMonsters().isEmpty()) {
+        var instance = map.getEventInstance();
+        if (map.getId() < PiratePqData.STAGE_4) supplyChestKey(bot, instance);
+        boolean empty = map.getMonsters().isEmpty();
+        int[] boxes = PiratePqData.boxesIn(map.getId());
+        if (boxes.length > 0) {
+            if (instance == null || bot.getEventInstance() != instance) return false;
+            // davy_next0/2/3 check the whole reactor range in grind mode.
+            boolean grind = instance.getIntProperty("grindMode") != 0;
+            boolean cleared = empty && (!grind || instance.activatedAllReactorsOnMap(map, 2511000, 2517999));
+            if (waitIfCleared(bot, map, cleared)) return false;
+            if (grind && PqActions.workActiveReactors(bot, map, boxes)) return false;
+        }
+        if (!empty) {
             PqActions.seekAndAttack(bot);
         } else if (map.getId() == PiratePqData.TREASURE_ROOM_1 || map.getId() == PiratePqData.TREASURE_ROOM_2) {
             openTreasureChest(bot, map);
@@ -166,6 +177,18 @@ public class PiratePQBot extends PartyQuestBot {
             PqActions.handItemsToLeader(getChr(), itemId);
         }
         return false;
+    }
+
+    private boolean waitIfCleared(Character bot, MapleMap map, boolean cleared) {
+        if (cleared) {
+            waitingAtExit = map;
+            waitAtDoor(bot, map, "next00");
+        } else if (waitingAtExit == map) {
+            // A player can open an optional box and release more monsters after CLEAR.
+            PqActions.releasePuzzleHold(bot);
+            waitingAtExit = null;
+        }
+        return cleared;
     }
 
     private static Character chestKeyHolder(EventInstanceManager instance, boolean bot) {
@@ -219,6 +242,7 @@ public class PiratePQBot extends PartyQuestBot {
     @Override
     protected synchronized void releaseRoomState() {
         super.releaseRoomState();
+        waitingAtExit = null;
         if (keyRun != null) removeChestKey(getChr());
         keyRun = null;
     }

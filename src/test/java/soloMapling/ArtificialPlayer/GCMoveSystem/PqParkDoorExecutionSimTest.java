@@ -58,6 +58,7 @@ import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQConstants;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQOrchestrator;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OPQSharedContext;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
@@ -351,6 +352,54 @@ class PqParkDoorExecutionSimTest {
         }
         assertTrue(arrived.get(), () -> GCMovement.movementStateReport(state.bot));
         assertTrue(sim.p().distanceSq(tx, ty) <= 12 * 12, sim.p()::toString);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {PiratePqData.ENTRY_MAP, PiratePqData.STAGE_1, PiratePqData.STAGE_2,
+            PiratePqData.STAGE_3, PiratePqData.STAGE_4})
+    void pirateWaitsBesideTheClearedGateThenFollowsThroughItsScript(int roomId) {
+        assumeTrue(wzAvailable(roomId) && hostPortalScript("davy_next0"), "GMS083 WZ and scripts needed");
+        MapleMap here = realRoom(roomId);
+        MapleMap next = realRoom(roomId + 100);
+        Sim sim = scriptSim(here, next, new ArrayList<>());
+        Character member = sim.st().bot;
+        Character leader = partyLeaderIn(member, here);
+        var instance = here.getEventInstance();
+        when(instance.getObjectProperty("solomapling.pirate.chestKeyHolder")).thenReturn(member);
+        when(instance.getIntProperty("stage2")).thenReturn(3);
+        when(instance.getProperty("stage2")).thenReturn("3");
+        if (roomId == PiratePqData.STAGE_4) {
+            when(instance.getProperty("spawnedBoss")).thenReturn("true");
+            for (var entry : mapData(roomId).getChildByPath("reactor")) {
+                int id = DataTool.getIntConvert("id", entry, 0);
+                Reactor door = new Reactor(ReactorFactory.getReactor(id), id);
+                door.setName(DataTool.getString("name", entry, ""));
+                door.setState((byte) 1);
+                here.addMapObject(door);
+            }
+        }
+        Point exit = GCMovement.portalApproachPoint(here, here.getPortal("next00"));
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var bot = new PiratePQBot(member);
+            bot.setRunning(true);
+            for (int beat = 0; beat < 80; beat++) {
+                bot.updateState();
+                bot.grindTick();
+                tickN(sim, 10);
+                if (!GCMovement.hasMoveTarget(member)) break;
+            }
+            bot.updateState();
+            assertEquals(here, member.getMap());
+            assertTrue(sim.p().distanceSq(exit) <= 60 * 60, () -> GCMovement.movementStateReport(member));
+            assertFalse(GCMovement.withinArrivalBox(sim.p(), exit));
+
+            when(leader.getMap()).thenReturn(next);
+            for (int beat = 0; beat < 10 && member.getMap() == here; beat++) {
+                bot.updateState();
+                tickN(sim, 10);
+            }
+            assertEquals(next, member.getMap(), () -> GCMovement.movementStateReport(member));
+        }
     }
 
     @ParameterizedTest

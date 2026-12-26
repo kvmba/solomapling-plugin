@@ -1008,6 +1008,15 @@ public abstract class PartyQuestBot extends BotSM implements GrindTickRegistry.P
         return abandoned;
     }
 
+    /** Gather beside the door. Only the leader-following tick should enter it. */
+    protected static void waitAtDoor(Character bot, MapleMap room, String name) {
+        Portal door = room.getPortal(name);
+        if (door != null) {
+            PqActions.stopHunting(bot);
+            PqActions.waitAtPuzzlePost(bot, GCMovement.portalApproachPoint(room, door));
+        }
+    }
+
     /** Wait by the exit while teammates are here; leaving never requires the portal to work. */
     protected final void settleExitPortal(String portalName) {
         Character bot = getChr();

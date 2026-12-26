@@ -76,6 +76,7 @@ import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisStages;
 import soloMapling.ArtificialPlayer.BotTypes.Papulatus.PapulatusPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
@@ -156,6 +157,81 @@ class PqStageTransitionTest {
             bot(type).workStage();
             actions.verify(() -> PqActions.feedReactor(member, oid, offering));
             actions.verify(() -> PqActions.hitReactor(eq(member), anyInt()), never());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {PiratePqData.ENTRY_MAP, PiratePqData.STAGE_1, PiratePqData.STAGE_2,
+            PiratePqData.STAGE_3, PiratePqData.STAGE_4})
+    void pirateWaitsAtNextDoorOnlyWhenItsScriptCanAdvance(int mapId) {
+        MapleMap here = room(mapId);
+        place(member, here);
+        place(leader, here);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getObjectProperty("solomapling.pirate.chestKeyHolder")).thenReturn(member);
+        Portal exit = door(here, "next00", 999999999);
+        Point approach = new Point(1324, 238);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            movement.when(() -> GCMovement.portalApproachPoint(here, exit)).thenReturn(approach);
+            PartyQuestBot bot = new PiratePQBot(member);
+            if (mapId == PiratePqData.STAGE_1) {
+                actions.when(() -> PqActions.readEimInt(member, "stage2", -1)).thenReturn(2);
+                bot.tickPartyQuest(); // The last round still needs the leader's submission.
+                actions.verify(() -> PqActions.collectForLeader(member, new int[]{4001122}, 20, 2094002));
+                actions.when(() -> PqActions.readEimInt(member, "stage2", -1)).thenReturn(3);
+            } else {
+                if (mapId == PiratePqData.STAGE_4) {
+                    var doors = List.of(mock(Reactor.class), mock(Reactor.class), mock(Reactor.class), mock(Reactor.class));
+                    when(here.getReactorsByIdRange(2519000, 2519003)).thenReturn(doors);
+                    for (int i = 0; i < 3; i++) when(doors.get(i).getState()).thenReturn((byte) 1);
+                    bot.tickPartyQuest(); // Empty between spawns, with one door still open.
+                    when(doors.getLast().getState()).thenReturn((byte) 1);
+                }
+                when(here.getMonsters()).thenReturn(List.of(mock(Monster.class)));
+                bot.tickPartyQuest();
+                when(here.getMonsters()).thenReturn(List.of());
+            }
+            actions.verify(() -> PqActions.waitAtPuzzlePost(any(), any()), never());
+
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitAtPuzzlePost(member, approach));
+            actions.verify(() -> PqActions.enterPortal(eq(member), any()), never());
+            assertFalse(bot.fightsOnSweep(bot.steppedOnLootIds()));
+
+            if (PiratePqData.boxesIn(mapId).length > 0) {
+                when(here.getMonsters()).thenReturn(List.of(mock(Monster.class)));
+                bot.tickPartyQuest();
+                actions.verify(() -> PqActions.releasePuzzleHold(member));
+                assertTrue(bot.fightsOnSweep(bot.steppedOnLootIds()));
+            }
+        }
+    }
+
+    @Test
+    void pirateGrindModeRequiresTheBoxGateEvenWhenThereIsNothingToHit() {
+        MapleMap here = room(PiratePqData.STAGE_2);
+        place(member, here);
+        when(instance.getIntProperty("grindMode")).thenReturn(1);
+        when(instance.getObjectProperty("solomapling.pirate.chestKeyHolder")).thenReturn(member);
+        Portal exit = door(here, "next00", 999999999);
+        Point approach = new Point(2133, 238);
+        try (var generation = mockStatic(BotGeneration.class);
+             var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            movement.when(() -> GCMovement.portalApproachPoint(here, exit)).thenReturn(approach);
+            PartyQuestBot bot = new PiratePQBot(member);
+            bot.workStage(); // The room still has its instance while the character is detached.
+            actions.verify(() -> PqActions.waitAtPuzzlePost(any(), any()), never());
+            when(member.getEventInstance()).thenReturn(instance);
+            bot.workStage();
+            actions.verify(() -> PqActions.waitAtPuzzlePost(any(), any()), never());
+            actions.verify(() -> PqActions.workActiveReactors(member, here, PiratePqData.boxesIn(PiratePqData.STAGE_2)));
+
+            when(instance.activatedAllReactorsOnMap(here, 2511000, 2517999)).thenReturn(true);
+            bot.workStage();
+            actions.verify(() -> PqActions.waitAtPuzzlePost(member, approach));
         }
     }
 
