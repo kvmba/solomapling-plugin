@@ -75,7 +75,7 @@ public class GachaBot extends BotSM {
     private static final double TAUNT_CHANCE = 0.25;
 
     private void setPosition() {
-        SocialCommands.BotChatbubble(getChr(), BotMessages.get("gacha.position_set"));
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("gacha.position_set"));
     }
 
     private void runRoulette() {
@@ -124,7 +124,6 @@ public class GachaBot extends BotSM {
         if (!checkMainPlayersOnMap()) {
             return;
         }
-//        SocialCommands.BotChatbubble(getChr(), "Running pickup!");
         SocialCommands.BotEmote(getChr(), 3);
         botLootOwnerItems(getChr(), getChr().getPosition(), 12000);
         maybeNudge();
@@ -248,11 +247,9 @@ public class GachaBot extends BotSM {
                 setGachaBotState(GachaBotState.STAND_BY_1);
                 break;
             case STAND_BY_1:
-//                SocialCommands.BotChatbubble(getChr(), "Stand by 1!");
                 setGachaBotState(GachaBotState.STAND_BY_2);
                 break;
             case STAND_BY_2:
-//                SocialCommands.BotChatbubble(getChr(), "Stand by 2!");
                 setGachaBotState(GachaBotState.PICKUP_ITEM);
                 break;
             case PICKUP_ITEM:
@@ -260,12 +257,10 @@ public class GachaBot extends BotSM {
                 setGachaBotState(GachaBotState.STAND_BY_3);
                 break;
             case STAND_BY_3:
-//                SocialCommands.BotChatbubble(getChr(), "Stand by 3!");
                 executeEventQueueGacha();
 //                setGachaBotState(GachaBotState.STAND_BY_4);
                 break;
             case STAND_BY_4:
-//                SocialCommands.BotChatbubble(getChr(), "Stand by 4!");
                 setGachaBotState(GachaBotState.PROCESS_REWARD);
                 break;
             case PROCESS_REWARD:
@@ -334,16 +329,16 @@ public class GachaBot extends BotSM {
 
     private void handleGachaponEvent(GameEvent event) {
         SocialCommands.BotEmote(getChr(), 2);
-        SocialCommands.BotChatbubble(getChr(), BotMessages.get("gacha.lucky", event.getPlayerName()));
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("gacha.lucky", event.getPlayerName()));
     }
 
     private void handleScrollingEvent(GameEvent event) {
         if (event.getPass()) {
             SocialCommands.BotEmote(getChr(), 3);
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("gacha.nice_scroll", event.getPlayerName()));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("gacha.nice_scroll", event.getPlayerName()));
         } else {
             SocialCommands.BotEmote(getChr(), 4);
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("gacha.unlucky"));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("gacha.unlucky"));
         }
     }
 
@@ -354,7 +349,7 @@ public class GachaBot extends BotSM {
         BotMoveStreamOffset(mvr, getChr());
         BotHelpers.blockingSleep(1500);
         SocialCommands.BotEmote(getChr(), 2);
-        SocialCommands.BotChatbubble(getChr(), BotMessages.get("gacha.congrats", event.getPlayerName()));
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("gacha.congrats", event.getPlayerName()));
         BotHelpers.blockingSleep(1500);
         MovementRecording mvr2 = getMovementRecording(0, "leftright70");
         BotMoveStreamOffset(mvr2, getChr());

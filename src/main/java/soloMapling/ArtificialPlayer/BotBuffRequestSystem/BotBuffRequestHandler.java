@@ -405,7 +405,7 @@ public final class BotBuffRequestHandler {
         SocialCommands.BotEmote(chr, REACT_EMOTES[ThreadLocalRandom.current().nextInt(REACT_EMOTES.length)]);
         // Not every grant gets a line - sometimes the bot just does it, which reads as natural.
         if (ThreadLocalRandom.current().nextDouble() < SPEAK_CHANCE) {
-            SocialCommands.BotChatbubble(chr, reactLine());
+            SocialCommands.BotFullChat(chr, reactLine());
         }
         List<Character> targets = List.of(player);
         boolean cast = false;

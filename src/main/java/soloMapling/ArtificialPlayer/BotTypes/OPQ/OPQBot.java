@@ -677,7 +677,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
         PqActions.LootBeat loot = PqActions.collectReactorLoot(getChr(), CLOUD_LOOT);
         if (loot == PqActions.LootBeat.NONE) return false;
         if (loot == PqActions.LootBeat.PICKED_UP) {
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("opq.cloud_pieces", cloudPiecesCount()));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("opq.cloud_pieces", cloudPiecesCount()));
         }
         requestTickWithin(GrindTickRegistry.TICK_MS);
         return true;
@@ -1245,7 +1245,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
 
         debugLogf("handleStage2Loot: carryingRecord=" + carryingRecord + " wanted=" + wanted);
         if (carryingRecord) {
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("opq.got_record"));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("opq.got_record"));
         }
         // Clear box assignment so we can pick a new one
         sharedContext.putBoxAssignment(getChr().getId(), null);

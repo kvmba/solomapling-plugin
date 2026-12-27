@@ -1132,8 +1132,30 @@ class PqStageTransitionTest {
         }
     }
 
+    private static void verifyMapChat(MapleMap room, String line) {
+        var chat = ArgumentCaptor.forClass(Packet.class);
+        verify(room).broadcastMessage(chat.capture());
+        assertArrayEquals(PacketCreator.getChatText(BOT_ID, line, false, 0).getBytes(), chat.getValue().getBytes());
+    }
+
     @Test
-    void orbisPollsForASettlingCloudOnTheCombatCadenceNotTheStageCadence() {
+    void typedStageChatPublishesOnlyTheCompleteLineToMapChat() {
+        MapleMap room = room(OrbisPqData.STAGE_CLOUDS);
+        place(member, room);
+        try (var helpers = mockStatic(BotHelpers.class)) {
+            SocialCommands.BotChatbubbleTyping(member, "收齐了", 150);
+        }
+
+        var sent = ArgumentCaptor.forClass(Packet.class);
+        verify(room, times(3)).broadcastMessage(sent.capture());
+        var packets = sent.getAllValues();
+        assertArrayEquals(PacketCreator.getChatText(BOT_ID, "收", false, 1).getBytes(), packets.get(0).getBytes());
+        assertArrayEquals(PacketCreator.getChatText(BOT_ID, "收齐", false, 1).getBytes(), packets.get(1).getBytes());
+        assertArrayEquals(PacketCreator.getChatText(BOT_ID, "收齐了", false, 0).getBytes(), packets.get(2).getBytes());
+    }
+
+    @Test
+    void orbisPollsForASettlingCloudOnTheCombatCadenceAndReportsOnlyOnPickup() {
         MapleMap clouds = room(OrbisPqData.STAGE_CLOUDS);
         place(member, clouds);
         place(leader, clouds);
@@ -1145,17 +1167,23 @@ class PqStageTransitionTest {
              var actions = mockStatic(PqActions.class);
              var ticker = mockStatic(BotTickService.class)) {
             actions.when(() -> PqActions.collectReactorLoot(member, new int[]{OrbisPqData.CLOUD_PIECE}))
-                    .thenReturn(PqActions.LootBeat.COLLECTING, PqActions.LootBeat.NONE);
+                    .thenReturn(PqActions.LootBeat.COLLECTING, PqActions.LootBeat.PICKED_UP, PqActions.LootBeat.NONE);
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.setStateForDebug(OPQBot.OPQBotState.STAGE_1_LOOT);
             bot.updateState();
             assertEquals(OPQBot.OPQBotState.STAGE_1_LOOT, bot.getOPQBotState());
             ticker.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), eq(250L)));
+            verify(clouds, never()).broadcastMessage(any(Packet.class));
+
+            when(member.getItemQuantity(OrbisPqData.CLOUD_PIECE, false)).thenReturn(3);
+            bot.updateState();
+            verifyMapChat(clouds, BotMessages.get("opq.cloud_pieces", 3));
 
             bot.updateState();
             assertEquals(OPQBot.OPQBotState.STAGE_1_NAVIGATE, bot.getOPQBotState());
             ticker.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), eq(0L)));
+            verify(clouds).broadcastMessage(any(Packet.class));
         }
     }
 
@@ -1662,8 +1690,7 @@ class PqStageTransitionTest {
         var clock = new AtomicLong();
         try (var generation = mockStatic(BotGeneration.class);
              var coordinator = mockStatic(OPQOrchestrator.class, call -> run);
-             var movement = mockStatic(GCMovement.class);
-             var chat = mockStatic(SocialCommands.class)) {
+             var movement = mockStatic(GCMovement.class)) {
             movement.when(GCMovement::monotonicNowNanos).thenAnswer(call -> TimeUnit.MILLISECONDS.toNanos(clock.get()));
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
@@ -1674,6 +1701,7 @@ class PqStageTransitionTest {
             assertEquals(OPQBot.OPQBotState.STAGE_2_LOOT, bot.getOPQBotState());
             bot.updateState();
             assertEquals(OPQBot.OPQBotState.STAGE_2_RETURN, bot.getOPQBotState());
+            verifyMapChat(musicRoom, BotMessages.get("opq.got_record"));
             verify(run, never()).assignBoxReactor(any());
 
             bot.updateState();

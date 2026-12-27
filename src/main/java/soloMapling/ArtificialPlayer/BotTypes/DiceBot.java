@@ -123,7 +123,7 @@ public class DiceBot extends BotSM {
     }
 
     private void startGame() {
-        SocialCommands.BotChatbubble(getChr(), BotMessages.get("dice.place_bets"));
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("dice.place_bets"));
     }
 
     @Override

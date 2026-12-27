@@ -48,11 +48,7 @@ public class SocialCommands {
      * plays its own emote for the same utterance (scripted dialogue, per-line/event faces).
      */
     public static void BotSpeak(Character fakechar, String message) {
-        if (botChatTypingStyle) {
-            BotChatbubbleTyping(fakechar, message, 150);
-        } else {
-            BotFullChat(fakechar, message);
-        }
+        BotSpeakPlain(fakechar, message);
         maybeEmoteOnSpeak(fakechar);
     }
 
@@ -177,38 +173,15 @@ public class SocialCommands {
         }
     }
 
-    public static void BotChatbubble(Character fakechar, String message) {
-        fakechar.getMap().broadcastMessage(PacketCreator.getChatText(fakechar.getId(), message, false, 1)); // Send message just bubble, no chat box
-    }
-
-    public static void BotChatbubbleTyping(Character fakechar, String message, int delayMillis) {
-        BotChatbubbleTyping(fakechar, message, delayMillis, true);
-    }
-
     // Deliberate blocking leaf primitive: the typing rhythm IS the effect and the
     // duration is data-driven (message length). Callers pick the thread.
-    public static void BotChatbubbleTyping(Character fakechar, String message, int delayMillis, boolean showInChat) {
-        StringBuilder displayedMessage = new StringBuilder();
-        for (int i = 0; i < message.length(); i++) {
-            displayedMessage.append(message.charAt(i)); // Add the next character
-
-            // Broadcast the current state of the message
-            fakechar.getMap().broadcastMessage(PacketCreator.getChatText(fakechar.getId(), displayedMessage.toString(), false, 1));
-
-            // If the next character exists, add it to simulate 1-2 letters at a time
-            if (i + 1 < message.length()) {
-                displayedMessage.append(message.charAt(++i));
-                fakechar.getMap().broadcastMessage(PacketCreator.getChatText(fakechar.getId(), displayedMessage.toString(), false, 1));
-            }
-
-            // Pause to simulate typing
-            BotHelpers.blockingSleep(delayMillis);
+    public static void BotChatbubbleTyping(Character fakechar, String message, int delayMillis) {
+        // Only unfinished text belongs in a bubble alone. Publish the full line once.
+        for (int end = 1; end < message.length(); end++) {
+            fakechar.getMap().broadcastMessage(PacketCreator.getChatText(fakechar.getId(), message.substring(0, end), false, 1));
+            if (end % 2 == 0) BotHelpers.blockingSleep(delayMillis);
         }
-
-        if (showInChat) {
-            BotFullChat(fakechar, message);
-        }
-
+        BotFullChat(fakechar, message);
     }
 
     // Deliberate blocking leaf primitive: line count is data-driven; callers

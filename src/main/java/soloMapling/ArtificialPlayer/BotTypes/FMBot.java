@@ -265,7 +265,6 @@ public class FMBot extends BotSM {
     //
 
     private void actionPhase() {
-//        SocialCommands.BotChatbubble(getChr(), "Action Phase");
         // handle any desired action (comments, resting, scrolling etc)
         // possibly an action phase 2 after processing shop
         return;

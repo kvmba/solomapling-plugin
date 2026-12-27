@@ -132,7 +132,7 @@ public class BlackjackDealerBot extends BotSM {
         if (firstTick) {
             table.resetForNewRound();
             if (!table.hasEnoughPlayers()) {
-                SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.waiting_for_players"));
+                SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.waiting_for_players"));
             }
         }
         if (table.hasEnoughPlayers()) {
@@ -145,7 +145,7 @@ public class BlackjackDealerBot extends BotSM {
     private void handleBetting() {
         if (bettingDeadline == 0) {
             dprint("BETTING: requesting bets from " + (table.getPlayerCount() - 1) + " player(s)");
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.place_bets"));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.place_bets"));
             triggerArtificialPlayerBets();
             bettingDeadline = System.currentTimeMillis() + 10_000;
             return;
@@ -170,7 +170,7 @@ public class BlackjackDealerBot extends BotSM {
         }
 
         if (table.hasAtLeastOneBet() && table.getWaitCount() > 1) {
-            SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.bets_closed"));
+            SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.bets_closed"));
             table.setPhase(BlackjackTable.Phase.DEALING);
         } else {
             table.setPhase(BlackjackTable.Phase.BETTING);
@@ -427,7 +427,7 @@ public class BlackjackDealerBot extends BotSM {
 
         // All payouts settled — now safe to clean up cards and start the next round.
         cleanupAllCards();
-        SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.again"));
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.again"));
         payoutsIssued = false;
         table.setPhase(BlackjackTable.Phase.WAITING);
     }
@@ -513,7 +513,7 @@ public class BlackjackDealerBot extends BotSM {
                     + " found " + items.size() + " stamp item(s)");
 
             if (items.isEmpty()) {
-                SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.no_bet_for", chr.getName()));
+                SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.no_bet_for", chr.getName()));
                 if (player.skipHand()) {
                     dprint("BET_SCAN: kicking " + chr.getName() + " (3 skips)");
                     toKick.add(chr);
@@ -814,7 +814,7 @@ public class BlackjackDealerBot extends BotSM {
                 if (added) {
                     getInteractors().removeInquirer(sender);
                     getInteractors().setRespondant(sender);
-                    SocialCommands.BotChatbubble(getChr(), BotMessages.get("blackjack.joined_table", sender.getName()));
+                    SocialCommands.BotFullChat(getChr(), BotMessages.get("blackjack.joined_table", sender.getName()));
                     sender.yellowMessage(BotMessages.get("blackjack.you_joined", getChr().getName()));
                 } else {
                     sender.yellowMessage(BotMessages.get("blackjack.table_full"));

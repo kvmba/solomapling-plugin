@@ -15,8 +15,8 @@ import soloMapling.Environment.YesNo;
 import java.util.Collections;
 import java.util.List;
 
-import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotChatbubble;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotEmote;
+import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotFullChat;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotSpeak;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands.BotSpeakPlain;
 import static soloMapling.ArtificialPlayer.BotHelpers.isBot;
@@ -109,7 +109,7 @@ public class GameZoneHostBot extends BotSM {
         }
         String line = BotDialogueHandler.getRandomDialogueLine(this, "PassiveGreeting");
         if (line != null) {
-            BotChatbubble(getChr(), line.replace("%PLAYER_NAME%", event.getPlayerName()));
+            BotFullChat(getChr(), line.replace("%PLAYER_NAME%", event.getPlayerName()));
             BotEmote(getChr(), 2);
         }
     }
