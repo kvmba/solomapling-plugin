@@ -7,6 +7,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import soloMapling.ArtificialPlayer.BotDecoratorSystem.BotDecorate;
 import soloMapling.ArtificialPlayer.BotGrindSystem.TrainingRegions;
@@ -83,6 +86,36 @@ class EnvironmentPopulationConfigTest {
             total += t.gacha();
         }
         assertEquals(64, total);
+    }
+
+    @Test
+    void onlyMajorTownMainMapsReserveOneToThreeResidentsForScrolling() {
+        var scrollingTowns = new HashSet<String>();
+        for (var town : TownPresenceConfig.towns()) {
+            for (var share : town.maps()) {
+                int count = EnvironmentManager.townScrollBotCount(town, share);
+                if (count == 0) continue;
+                assertEquals(town.mainMapId(), share.mapId(), town.name());
+                assertTrue(count >= 1 && count <= 3 && count <= share.count(), town.name());
+                scrollingTowns.add(town.name());
+            }
+        }
+        assertEquals(Set.of("Kerning City", "Ellinia", "Perion", "Nautilus", "Orbis", "El Nath",
+                "Ludibrium", "Earth Defense HQ", "Korean Folk Town", "Aquarium", "Leafre", "Mu Lung",
+                "Ariant", "Magatia", "Singapore CBD", "New Leaf City", "Shanghai Bund", "Songshan Town",
+                "Mushroom Shrine", "Showa Village"), scrollingTowns);
+    }
+
+    @Test
+    void disablingSpecialtyOrScrollConversionKeepsAllTownResidentsSocial(@TempDir Path tempDir) throws Exception {
+        var orbis = TownPresenceConfig.towns().stream()
+                .filter(t -> t.mainMapId() == 200000000).findFirst().orElseThrow();
+        Path config = tempDir.resolve("environment.yaml");
+        for (String setting : List.of("enabled: false", "convert_scroll_bots: false")) {
+            Files.writeString(config, "waves:\n  specialty:\n    " + setting + "\n");
+            EnvironmentPopulationConfig.setConfigPath(config.toString());
+            assertEquals(0, EnvironmentManager.townScrollBotCount(orbis, orbis.maps().getFirst()), setting);
+        }
     }
 
     @Test

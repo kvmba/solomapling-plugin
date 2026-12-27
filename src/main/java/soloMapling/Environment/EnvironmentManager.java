@@ -110,6 +110,8 @@ public class EnvironmentManager {
     private static final int HENESYS_POTION_SHOP = 100000102;
     private static final int HENESYS_GAME_ZONE = 100000203;
     private static final int HENESYS_PET_PARK = 100000202;
+    private static final int SHANGHAI_BUND = 701000000;
+    private static final int SONGSHAN_TOWN = 702000000;
     private static final int MAPLE_ISLAND_TUTORIAL = 10000;
     private static final int OPQ_LOBBY = 200080101;
 
@@ -507,23 +509,24 @@ public class EnvironmentManager {
         return ids;
     }
 
-    // Ambient town population: for each town in EnvironmentPopulation.yaml (town_presence.towns), scatter
-    // its per-map stationed SocialBot headcounts plus its town-level roaming TownWandererBot count.
+    // !env townpresence spawn all uses the same per-town setup as startup.
     public static void spawnTownPresence() {
         for (TownPresenceConfig.TownEntry town : TownPresenceConfig.towns()) {
             spawnTown(town);
         }
     }
 
-    // Spawn one town's ambient population: its per-map stationed SocialBots plus its roaming wanderers.
+    // Reserve part of the main street's resident quota before starting any bot's state machine.
     public static void spawnTown(TownPresenceConfig.TownEntry town) {
         for (TownPresenceConfig.MapShare share : town.maps()) {
             if (share.count() == 0) {
                 continue;
             }
-            int n = spawnSocialCohort(share.mapId(), share.count(), town.levelLo(), town.levelHi());
-            debugprint(fmt("TownPresence: {} social bots on map {} ({}, lv {}..{})",
-                    n, share.mapId(), town.name(), town.levelLo(), town.levelHi()));
+            int scrolling = townScrollBotCount(town, share);
+            int n = spawnTownCohort(share.mapId(), share.count(), town.levelLo(), town.levelHi(),
+                    BotTypeManager.BotType.SOCIAL_BOT, scrolling);
+            debugprint(fmt("TownPresence: {} residents ({} scrolling) on map {} ({}, lv {}..{})",
+                    n, Math.min(n, scrolling), share.mapId(), town.name(), town.levelLo(), town.levelHi()));
         }
         if (town.wanderers() > 0) {
             int w = spawnTownWanderers(town.mainMapId(), town.wanderers(), town.levelLo(), town.levelHi());
@@ -535,12 +538,27 @@ public class EnvironmentManager {
         }
     }
 
+    static int townScrollBotCount(TownPresenceConfig.TownEntry town, TownPresenceConfig.MapShare share) {
+        var specialty = EnvironmentPopulationConfig.plan().specialty();
+        if (!specialty.enabled() || !specialty.convertScrollBots() || share.mapId() != town.mainMapId()) {
+            return 0;
+        }
+        return switch (share.mapId()) {
+            case MapId.ELLINIA, MapId.PERION, MapId.KERNING_CITY, MapId.NAUTILUS_HARBOR,
+                 MapId.ORBIS, MapId.EL_NATH, MapId.LUDIBRIUM, MapId.OMEGA_SECTOR, MapId.KOREAN_FOLK_TOWN,
+                 MapId.AQUARIUM, MapId.LEAFRE, MapId.MU_LUNG, MapId.ARIANT, MapId.MAGATIA,
+                 MapId.SINGAPORE, MapId.NEW_LEAF_CITY, MapId.MUSHROOM_SHRINE, MapId.SHOWA_TOWN,
+                 SHANGHAI_BUND, SONGSHAN_TOWN -> Math.min(share.count(), random().nextInt(1, 4));
+            default -> 0;
+        };
+    }
+
     // GachaBots for one town: they spray a pile of junk on the ground, stand over it, then pick it back
     // up (see GachaBot). Confined to the floor band - seeded on an upper platform, the spray lands on
     // the floor below and the bot can never walk to it. Called only when the town asks for some.
     private static int spawnGachaBotsInTown(TownPresenceConfig.TownEntry town) {
         return spawnTownCohort(town.mainMapId(), scaledAmbient(town.gacha()), town.levelLo(), town.levelHi(),
-                BotTypeManager.BotType.GACHA_BOT, true);
+                BotTypeManager.BotType.GACHA_BOT);
     }
 
     private static synchronized void spawnFameMerchants(List<TownPresenceConfig.TownEntry> towns) {
@@ -575,7 +593,7 @@ public class EnvironmentManager {
                     continue; // A park, hall or annex of another town in the plan.
                 }
                 int count = spawnTownCohort(map, 2 * random().nextInt(1, 5), FameMerchantBot.MIN_SELLER_LEVEL, 70,
-                        BotTypeManager.BotType.FAME_MERCHANT_BOT, true);
+                        BotTypeManager.BotType.FAME_MERCHANT_BOT, 0);
                 debugprint(fmt("TownPresence: {} fame merchants on map {}", count, mapId));
             } catch (RuntimeException e) {
                 debugprint(fmt("TownPresence: could not place fame merchants on map {} ({})", mapId, e.toString()));
@@ -595,30 +613,30 @@ public class EnvironmentManager {
         return spawnTownCohort(mapId, n, loLevel, hiLevel, BotTypeManager.BotType.TOWN_WANDERER_BOT);
     }
 
-    // Shared town-cohort spawn: place n bots at spread-out ground spots on the map (mirrors
-    // spawnScatteredTrainingBots but with the uniform sampler), typed as `type`.
     private static int spawnTownCohort(int mapId, int n, int loLevel, int hiLevel, BotTypeManager.BotType type) {
-        return spawnTownCohort(mapId, n, loLevel, hiLevel, type, false);
+        return spawnTownCohort(mapId, n, loLevel, hiLevel, type, 0);
     }
 
-    // As above; `floorOnly` confines the cohort to the map's lowest ground band.
     private static int spawnTownCohort(int mapId, int n, int loLevel, int hiLevel, BotTypeManager.BotType type,
-                                       boolean floorOnly) {
+                                       int scrollBots) {
         MapleMap map = getMapleMapById(mapId);
         if (map == null || map.getPortal(0) == null) {
             debugprint(fmt("TownPresence: no map / spawn portal for {}", mapId));
             return 0;
         }
-        return spawnTownCohort(map, n, loLevel, hiLevel, type, floorOnly);
+        return spawnTownCohort(map, n, loLevel, hiLevel, type, scrollBots);
     }
 
     private static int spawnTownCohort(MapleMap map, int n, int loLevel, int hiLevel,
-                                       BotTypeManager.BotType type, boolean floorOnly) {
+                                       BotTypeManager.BotType type, int scrollBots) {
         int mapId = map.getId();
         Point anchor = map.getPortal(0).getPosition();
+        boolean floorOnly = type == BotTypeManager.BotType.GACHA_BOT
+                || type == BotTypeManager.BotType.FAME_MERCHANT_BOT;
+        // Sample once so scrolling and social bots share the same spacing rules.
         List<Point> spots = TownPresenceSampler.sample(map, anchor, n,
                 TownPresenceConfig.overridesFor(mapId), floorOnly);
-        List<Integer> ids = new ArrayList<>();
+        int spawned = 0;
         for (int i = 0; i < n; i++) {
             Point spawnAt = i < spots.size() ? spots.get(i) : anchor;
             int baseClass = BotDecorate.rollBaseClass(); // weighted 1..5 (Pirate 18%), gear/job set together
@@ -626,14 +644,14 @@ public class EnvironmentManager {
                 int botId = BotGeneration.createBot(spawnAt, map, baseClass, loLevel, hiLevel);
                 if (botId > 0) {
                     // Start each bot as it lands (see spawnScatteredTrainingBots).
-                    setAndStartBots(List.of(botId), type);
-                    ids.add(botId);
+                    setAndStartBots(List.of(botId), spawned < scrollBots ? BotTypeManager.BotType.SCROLL_BOT : type);
+                    spawned++;
                 }
             } catch (Exception e) {
                 debugprint(fmt("TownPresence: create failed on {} ({})", mapId, e.getMessage()));
             }
         }
-        return ids.size();
+        return spawned;
     }
 
     /**
