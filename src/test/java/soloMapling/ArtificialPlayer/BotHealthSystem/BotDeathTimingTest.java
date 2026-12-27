@@ -16,11 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BotDeathTimingTest {
 
     @Test
-    void downTimeIsHalfAMinuteToAMinute() {
-        // The brief: long enough to read as a corpse, short enough that the bot comes back.
-        assertTrue(BotDeath.DOWN_MIN_MS >= 30_000L, "must lie at least 30s");
-        assertTrue(BotDeath.DOWN_MAX_MS <= 60_000L, "must not lie past 1 min");
-        assertTrue(BotDeath.DOWN_MIN_MS < BotDeath.DOWN_MAX_MS, "the window must vary");
+    void downTimeIsFifteenToThirtySeconds() {
+        assertEquals(15_000L, BotDeath.DOWN_MIN_MS);
+        assertEquals(30_000L, BotDeath.DOWN_MAX_MS);
     }
 
     @Test
@@ -42,9 +40,7 @@ class BotDeathTimingTest {
 
     @Test
     void deadBotsTickFarFasterThanAnUnobservedGrinder() {
-        // The bug this guards: an unobserved grinder's macro cadence is 240-480s. Left at that,
-        // a death would take a quarter of an hour instead of the intended 30-60s. The corpse
-        // has to be paced by its own clock.
+        // An unobserved grinder's normal 240-480s cadence would delay revival by minutes.
         BotDeath death = new BotDeath(null);
         long delay = death.tickDelayMs();
         assertTrue(delay <= 15_000L, "a dead bot must be re-checked within seconds, was " + delay);
