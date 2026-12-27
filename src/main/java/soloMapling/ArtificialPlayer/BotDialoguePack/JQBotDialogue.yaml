@@ -103,6 +103,108 @@ JQBot:
       - "speed round activate"
       - "im ready for the pain"
       - "ok no more delays"
+      - "serious try"
+      - {line: "ready now, gimme room", emote: 2}
+      - "starting the jumps, no rushing this one"
+      - "here we go, checking landings"
+      - "serious try, steady hands"
+      - "starting the jumps, keyboard be nice"
+      - "serious try, finding my rhythm"
+      - "another run, checking landings"
+      - "serious try, wish me luck"
+      - "here we go, keyboard be nice"
+      - "I'm going in"
+      - "I'm going in, gimme room"
+      - {line: "ready now, wish me luck", emote: 2}
+      - {line: "ready now, no whispers pls", emote: 2}
+      - "first jump time, checking landings"
+      - "fresh start, chat off"
+      - "another run, keyboard be nice"
+      - "going slow, pray I stay up"
+      - "here we go, gimme room"
+      - "fingers ready, finding my rhythm"
+      - "going slow, deep breath"
+      - "fresh start, no whispers pls"
+      - "fresh start"
+      - "fingers ready, deep breath"
+      - "first jump time, deep breath"
+      - "another run, steady hands"
+      - "I'm going in, steady hands"
+      - "here we go, wish me luck"
+      - "serious try, no whispers pls"
+      - "first jump time"
+      - "fresh start, gimme room"
+      - {line: "ready now, finding my rhythm", emote: 2}
+      - "I'm going in, wish me luck"
+      - "serious try, chat off"
+      - "first jump time, no rushing this one"
+      - "I'm going in, deep breath"
+      - "first jump time, pray I stay up"
+      - "fingers ready, no rushing this one"
+      - "another run, pray I stay up"
+      - "first jump time, wish me luck"
+      - "another run"
+      - "here we go, chat off"
+      - "I'm going in, checking landings"
+      - "another run, chat off"
+      - "fingers ready, wish me luck"
+      - "fresh start, finding my rhythm"
+      - "serious try, deep breath"
+      - "going slow, steady hands"
+      - "here we go, deep breath"
+      - "another run, gimme room"
+      - "serious try, checking landings"
+      - "fingers ready, checking landings"
+      - "starting the jumps, finding my rhythm"
+      - "serious try, pray I stay up"
+      - "I'm going in, no whispers pls"
+      - "starting the jumps, steady hands"
+      - "going slow"
+      - "going slow, chat off"
+      - "going slow, no rushing this one"
+      - "fresh start, pray I stay up"
+      - "fingers ready, pray I stay up"
+      - "starting the jumps, deep breath"
+      - "going slow, no whispers pls"
+      - "fresh start, checking landings"
+      - "here we go, pray I stay up"
+      - "fingers ready, keyboard be nice"
+      - "starting the jumps"
+      - "fresh start, wish me luck"
+      - "starting the jumps, gimme room"
+      - "first jump time, keyboard be nice"
+      - {line: "ready now, steady hands", emote: 2}
+      - "starting the jumps, checking landings"
+      - "fresh start, no rushing this one"
+      - {line: "ready now, pray I stay up", emote: 2}
+      - "first jump time, no whispers pls"
+      - {line: "ready now, checking landings", emote: 2}
+      - "here we go, steady hands"
+      - "I'm going in, chat off"
+      - "fingers ready"
+      - "serious try, no rushing this one"
+      - "first jump time, gimme room"
+      - "here we go, no whispers pls"
+      - "here we go, finding my rhythm"
+      - "going slow, keyboard be nice"
+      - "I'm going in, finding my rhythm"
+      - "I'm going in, keyboard be nice"
+      - "another run, deep breath"
+      - "going slow, gimme room"
+      - "another run, wish me luck"
+      - "fresh start, steady hands"
+      - "going slow, finding my rhythm"
+      - "starting the jumps, no whispers pls"
+      - "another run, no rushing this one"
+      - "fingers ready, gimme room"
+      - "first jump time, finding my rhythm"
+      - "starting the jumps, chat off"
+      - "starting the jumps, pray I stay up"
+      - "fingers ready, chat off"
+      - {line: "ready now, keyboard be nice", emote: 2}
+      - "I'm going in, no rushing this one"
+      - "going slow, wish me luck"
+      - {line: "ready now, no rushing this one", emote: 2}
     emote:
       - 0
       - 2
@@ -205,6 +307,101 @@ JQBot:
       - "tunnel vision active"
       - "completely locked in"
       - "the beat is perfect"
+      - "tiny step first, no jumping yet"
+      - "tiny step first, lining it up"
+      - {line: "slow on this bit, no jumping yet", emote: 3}
+      - "stay up there, don't look down"
+      - "tiny step first, steady now"
+      - "stay up there, one jump at a time"
+      - "stay up there, no jumping yet"
+      - "just landed, lining it up"
+      - "scared to type here, heights scare me"
+      - "tiny ledge ahead, lining it up"
+      - {line: "long jump here, letting go of arrows", emote: 6}
+      - {line: "slow on this bit, lining it up", emote: 3}
+      - {line: "long jump here, lining it up", emote: 6}
+      - "tiny ledge ahead, waiting on timing"
+      - "stay up there"
+      - "need to see, heights scare me"
+      - "stay up there, waiting on timing"
+      - "just landed, one jump at a time"
+      - "made it this far, steady now"
+      - "just landed, heights scare me"
+      - "need to see, one jump at a time"
+      - "tiny ledge ahead"
+      - {line: "long jump here, don't look down", emote: 6}
+      - {line: "slow on this bit, steady now", emote: 3}
+      - "just landed, no jumping yet"
+      - "made it this far, no jumping yet"
+      - {line: "long jump here, where next?", emote: 6}
+      - "made it this far, waiting on timing"
+      - "made it this far, don't look down"
+      - "tiny ledge ahead, where next?"
+      - {line: "slow on this bit, where next?", emote: 3}
+      - "scared to type here, sweaty palms"
+      - "got my footing, letting go of arrows"
+      - "scared to type here, one jump at a time"
+      - "scared to type here, steady now"
+      - "tiny step first, where next?"
+      - "stay up there, letting go of arrows"
+      - "just landed, waiting on timing"
+      - "just landed"
+      - "scared to type here, no jumping yet"
+      - "tiny step first, letting go of arrows"
+      - "made it this far, sweaty palms"
+      - "got my footing, sweaty palms"
+      - {line: "long jump here, sweaty palms", emote: 6}
+      - {line: "slow on this bit, don't look down", emote: 3}
+      - "tiny step first, one jump at a time"
+      - "need to see, waiting on timing"
+      - "need to see, steady now"
+      - "scared to type here"
+      - "made it this far, letting go of arrows"
+      - "scared to type here, waiting on timing"
+      - "tiny step first, waiting on timing"
+      - "just landed, don't look down"
+      - "stay up there, sweaty palms"
+      - "tiny ledge ahead, sweaty palms"
+      - {line: "slow on this bit", emote: 3}
+      - {line: "slow on this bit, sweaty palms", emote: 3}
+      - "got my footing, one jump at a time"
+      - "scared to type here, letting go of arrows"
+      - "got my footing, heights scare me"
+      - "tiny step first, don't look down"
+      - {line: "long jump here, heights scare me", emote: 6}
+      - "made it this far, where next?"
+      - "stay up there, heights scare me"
+      - "need to see"
+      - {line: "long jump here, no jumping yet", emote: 6}
+      - "got my footing, steady now"
+      - "need to see, lining it up"
+      - "tiny ledge ahead, don't look down"
+      - "made it this far"
+      - {line: "slow on this bit, heights scare me", emote: 3}
+      - "made it this far, one jump at a time"
+      - "scared to type here, lining it up"
+      - "just landed, sweaty palms"
+      - "tiny ledge ahead, heights scare me"
+      - "tiny step first"
+      - "got my footing, where next?"
+      - "need to see, letting go of arrows"
+      - "stay up there, where next?"
+      - {line: "long jump here, steady now", emote: 6}
+      - "made it this far, heights scare me"
+      - "got my footing, don't look down"
+      - "tiny ledge ahead, letting go of arrows"
+      - {line: "slow on this bit, one jump at a time", emote: 3}
+      - "just landed, where next?"
+      - "tiny ledge ahead, steady now"
+      - "need to see, sweaty palms"
+      - "got my footing, waiting on timing"
+      - {line: "long jump here", emote: 6}
+      - "just landed, letting go of arrows"
+      - "got my footing"
+      - "tiny ledge ahead, no jumping yet"
+      - "need to see, no jumping yet"
+      - "stay up there, lining it up"
+      - {line: "long jump here, waiting on timing", emote: 6}
     emote:
       - 0
       - 2
@@ -306,6 +503,101 @@ JQBot:
       - "my execution let me down"
       - "anxiety got the better of me"
       - "fraction of a second too late"
+      - {line: "half a step short", emote: 5}
+      - {line: "missed the ledge, fingers jumped ahead", emote: 4}
+      - {line: "slipped right off, not forgetting that one", emote: 7}
+      - "late keypress, not forgetting that one"
+      - {line: "overshot it, nobody saw that right?", emote: 5}
+      - {line: "missed the ledge, all those jumps wasted", emote: 4}
+      - {line: "jumped early, that one's on me", emote: 3}
+      - "late keypress, was doing fine"
+      - {line: "fell again, redo that jump pls", emote: 4}
+      - "missed again, tilted now"
+      - "how'd I fall, nobody saw that right?"
+      - {line: "overshot it, no way", emote: 5}
+      - {line: "let go too late, not forgetting that one", emote: 3}
+      - "missed again, not forgetting that one"
+      - {line: "jumped early, was doing fine", emote: 3}
+      - "how'd I fall, not forgetting that one"
+      - {line: "overshot it", emote: 5}
+      - {line: "half a step short, fingers jumped ahead", emote: 5}
+      - "missed again, redo that jump pls"
+      - "late keypress, I pressed it I swear"
+      - {line: "slipped right off, I pressed it I swear", emote: 7}
+      - {line: "fell again, that one's on me", emote: 4}
+      - {line: "half a step short, redo that jump pls", emote: 5}
+      - {line: "missed the ledge, no way", emote: 4}
+      - {line: "jumped early, all those jumps wasted", emote: 3}
+      - {line: "slipped right off, tilted now", emote: 7}
+      - "late keypress, that one's on me"
+      - "how'd I fall, no way"
+      - "late keypress"
+      - "how'd I fall, tilted now"
+      - {line: "slipped right off, redo that jump pls", emote: 7}
+      - {line: "missed the ledge, not forgetting that one", emote: 4}
+      - {line: "missed the ledge, was doing fine", emote: 4}
+      - "how'd I fall, that one's on me"
+      - {line: "overshot it, redo that jump pls", emote: 5}
+      - {line: "let go too late, nobody saw that right?", emote: 3}
+      - {line: "missed the ledge, redo that jump pls", emote: 4}
+      - {line: "jumped early", emote: 3}
+      - {line: "jumped early, redo that jump pls", emote: 3}
+      - {line: "missed the ledge, that one's on me", emote: 4}
+      - "how'd I fall, I pressed it I swear"
+      - {line: "fell again, not forgetting that one", emote: 4}
+      - {line: "let go too late, all those jumps wasted", emote: 3}
+      - {line: "jumped early, tilted now", emote: 3}
+      - {line: "jumped early, no way", emote: 3}
+      - {line: "slipped right off", emote: 7}
+      - {line: "missed the ledge, tilted now", emote: 4}
+      - {line: "overshot it, was doing fine", emote: 5}
+      - {line: "let go too late, redo that jump pls", emote: 3}
+      - {line: "slipped right off, all those jumps wasted", emote: 7}
+      - {line: "overshot it, that one's on me", emote: 5}
+      - {line: "overshot it, tilted now", emote: 5}
+      - {line: "let go too late, was doing fine", emote: 3}
+      - {line: "jumped early, nobody saw that right?", emote: 3}
+      - {line: "let go too late, no way", emote: 3}
+      - {line: "fell again, fingers jumped ahead", emote: 4}
+      - {line: "half a step short, all those jumps wasted", emote: 5}
+      - "missed again, I pressed it I swear"
+      - {line: "fell again, tilted now", emote: 4}
+      - {line: "overshot it, not forgetting that one", emote: 5}
+      - "how'd I fall"
+      - "late keypress, all those jumps wasted"
+      - "late keypress, no way"
+      - "late keypress, tilted now"
+      - {line: "half a step short, nobody saw that right?", emote: 5}
+      - "how'd I fall, all those jumps wasted"
+      - "missed again"
+      - "how'd I fall, fingers jumped ahead"
+      - {line: "half a step short, no way", emote: 5}
+      - "missed again, all those jumps wasted"
+      - {line: "let go too late, fingers jumped ahead", emote: 3}
+      - "how'd I fall, was doing fine"
+      - {line: "overshot it, all those jumps wasted", emote: 5}
+      - {line: "fell again", emote: 4}
+      - "late keypress, fingers jumped ahead"
+      - "missed again, that one's on me"
+      - {line: "let go too late, I pressed it I swear", emote: 3}
+      - {line: "half a step short, that one's on me", emote: 5}
+      - "missed again, was doing fine"
+      - {line: "missed the ledge, I pressed it I swear", emote: 4}
+      - {line: "half a step short, I pressed it I swear", emote: 5}
+      - {line: "slipped right off, fingers jumped ahead", emote: 7}
+      - {line: "let go too late", emote: 3}
+      - {line: "jumped early, not forgetting that one", emote: 3}
+      - "late keypress, nobody saw that right?"
+      - {line: "fell again, was doing fine", emote: 4}
+      - "missed again, fingers jumped ahead"
+      - {line: "let go too late, that one's on me", emote: 3}
+      - "missed again, no way"
+      - {line: "slipped right off, no way", emote: 7}
+      - {line: "slipped right off, nobody saw that right?", emote: 7}
+      - {line: "fell again, nobody saw that right?", emote: 4}
+      - {line: "half a step short, was doing fine", emote: 5}
+      - {line: "fell again, I pressed it I swear", emote: 4}
+      - {line: "missed the ledge", emote: 4}
     emote:
       - 1
       - 4
@@ -395,6 +687,88 @@ JQBot:
       - "this jq respects me now"
       - "gonna tell everyone about this"
       - "if only my guild could see me now"
+      - "jumps done, can release the keys now"
+      - {line: "actually cleared it, look guys", emote: 7}
+      - {line: "clean finish, worth it", emote: 2}
+      - "jumps done, new keyboard paid off"
+      - "I did it, worth it"
+      - {line: "clean finish, practiced that forever", emote: 2}
+      - "I did it, can release the keys now"
+      - {line: "actually cleared it", emote: 7}
+      - "stuck the last landing, new keyboard paid off"
+      - "made the jump, can't believe it"
+      - "I did it, can't believe it"
+      - "stuck the last landing, get a pic quick"
+      - {line: "clean finish, new keyboard paid off", emote: 2}
+      - "clear at last"
+      - {line: "at the end, get a pic quick", emote: 2}
+      - "jumps done, look guys"
+      - "I did it, practiced that forever"
+      - "finally up here, look guys"
+      - {line: "made ittt, new keyboard paid off", emote: 2}
+      - "I did it, lemme stand here a bit"
+      - "stuck the last landing, still shaking"
+      - "jumps done"
+      - {line: "clean finish", emote: 2}
+      - "finally up here, can't believe it"
+      - "clear at last, new keyboard paid off"
+      - "made the jump, look guys"
+      - {line: "at the end, still shaking", emote: 2}
+      - {line: "made ittt, still shaking", emote: 2}
+      - "made the jump, practiced that forever"
+      - {line: "actually cleared it, still shaking", emote: 7}
+      - "made the jump, lemme stand here a bit"
+      - {line: "at the end, practiced that forever", emote: 2}
+      - "clear at last, get a pic quick"
+      - {line: "actually cleared it, worth it", emote: 7}
+      - "I did it, look guys"
+      - {line: "actually cleared it, lemme stand here a bit", emote: 7}
+      - "jumps done, can't believe it"
+      - "jumps done, still shaking"
+      - {line: "clean finish, lemme stand here a bit", emote: 2}
+      - "jumps done, worth it"
+      - "stuck the last landing, can't believe it"
+      - "finally up here, lemme stand here a bit"
+      - {line: "clean finish, can release the keys now", emote: 2}
+      - "jumps done, practiced that forever"
+      - {line: "at the end", emote: 2}
+      - {line: "clean finish, still shaking", emote: 2}
+      - "I did it, new keyboard paid off"
+      - "I did it, get a pic quick"
+      - "clear at last, still shaking"
+      - "made the jump, can release the keys now"
+      - {line: "clean finish, look guys", emote: 2}
+      - "stuck the last landing, worth it"
+      - "clear at last, practiced that forever"
+      - {line: "at the end, can release the keys now", emote: 2}
+      - "finally up here"
+      - "stuck the last landing"
+      - {line: "at the end, worth it", emote: 2}
+      - {line: "made ittt, lemme stand here a bit", emote: 2}
+      - {line: "made ittt, get a pic quick", emote: 2}
+      - {line: "at the end, new keyboard paid off", emote: 2}
+      - {line: "made ittt, can't believe it", emote: 2}
+      - "stuck the last landing, lemme stand here a bit"
+      - {line: "made ittt, practiced that forever", emote: 2}
+      - {line: "at the end, can't believe it", emote: 2}
+      - "finally up here, still shaking"
+      - "clear at last, worth it"
+      - "finally up here, worth it"
+      - "made the jump, new keyboard paid off"
+      - {line: "actually cleared it, practiced that forever", emote: 7}
+      - "clear at last, lemme stand here a bit"
+      - "made the jump, still shaking"
+      - "stuck the last landing, can release the keys now"
+      - {line: "at the end, look guys", emote: 2}
+      - {line: "made ittt, can release the keys now", emote: 2}
+      - "finally up here, get a pic quick"
+      - "made the jump, get a pic quick"
+      - "jumps done, lemme stand here a bit"
+      - {line: "actually cleared it, get a pic quick", emote: 7}
+      - "made the jump"
+      - "finally up here, can release the keys now"
+      - {line: "actually cleared it, can't believe it", emote: 7}
+      - "clear at last, look guys"
     emote:
       - 2
       - 5
@@ -481,6 +855,85 @@ JQBot:
       - "input lag maybe"
       - "im improving i can feel it"
       - "just gotta catch a lucky one"
+      - "watching other jumpers"
+      - "standing still a sec, any jumping tips?"
+      - "pausing jumps, trying later"
+      - "taking five, trying later"
+      - "standing still a sec, patience training"
+      - {line: "finger cramp, go ahead guys", emote: 3}
+      - {line: "finger cramp, patience training", emote: 3}
+      - "relaxing my hands, any jumping tips?"
+      - "water break, memorizing the route"
+      - "relaxing my hands, go ahead guys"
+      - "water break"
+      - "sweaty hands, stretching fingers"
+      - {line: "finger cramp, wiping my keys", emote: 3}
+      - "standing still a sec, too tense back there"
+      - "taking five, watching the timing"
+      - "standing still a sec, stretching fingers"
+      - {line: "finger cramp, memorizing the route", emote: 3}
+      - "standing still a sec, trying later"
+      - "watching other jumpers, go ahead guys"
+      - "watching other jumpers, patience training"
+      - "taking five, patience training"
+      - "sweaty hands, watching the timing"
+      - "need a breather, watching the timing"
+      - "pausing jumps"
+      - "water break, patience training"
+      - "need a breather, memorizing the route"
+      - "pausing jumps, go ahead guys"
+      - "sweaty hands, any jumping tips?"
+      - {line: "finger cramp", emote: 3}
+      - {line: "finger cramp, trying later", emote: 3}
+      - "need a breather, too tense back there"
+      - "watching other jumpers, memorizing the route"
+      - "standing still a sec"
+      - "sweaty hands"
+      - "sweaty hands, too tense back there"
+      - "sweaty hands, patience training"
+      - {line: "finger cramp, any jumping tips?", emote: 3}
+      - "sweaty hands, wiping my keys"
+      - "sweaty hands, trying later"
+      - "need a breather, go ahead guys"
+      - "water break, trying later"
+      - "pausing jumps, memorizing the route"
+      - "relaxing my hands, wiping my keys"
+      - "taking five, wiping my keys"
+      - "taking five"
+      - "need a breather, any jumping tips?"
+      - "standing still a sec, watching the timing"
+      - "pausing jumps, too tense back there"
+      - "taking five, any jumping tips?"
+      - "taking five, go ahead guys"
+      - "need a breather, wiping my keys"
+      - "relaxing my hands, memorizing the route"
+      - "relaxing my hands, too tense back there"
+      - "need a breather, patience training"
+      - "watching other jumpers, watching the timing"
+      - "watching other jumpers, trying later"
+      - "pausing jumps, watching the timing"
+      - "standing still a sec, wiping my keys"
+      - "water break, too tense back there"
+      - "water break, go ahead guys"
+      - "watching other jumpers, any jumping tips?"
+      - "water break, stretching fingers"
+      - "need a breather, stretching fingers"
+      - "taking five, memorizing the route"
+      - "pausing jumps, wiping my keys"
+      - {line: "finger cramp, watching the timing", emote: 3}
+      - "relaxing my hands, patience training"
+      - "relaxing my hands, stretching fingers"
+      - {line: "finger cramp, stretching fingers", emote: 3}
+      - "sweaty hands, memorizing the route"
+      - "watching other jumpers, stretching fingers"
+      - "relaxing my hands"
+      - "standing still a sec, go ahead guys"
+      - "relaxing my hands, trying later"
+      - "taking five, too tense back there"
+      - "need a breather"
+      - "pausing jumps, stretching fingers"
+      - "watching other jumpers, wiping my keys"
+      - "water break, any jumping tips?"
     emote:
       - 0
       - 3
@@ -562,6 +1015,81 @@ JQBot:
       - "i actually won."
       - "drained completely"
       - "adventure over for now"
+      - "that's it for today, back to mobs"
+      - "going back out, resting in town"
+      - "heading out, gl guys"
+      - "going back out, hands need a rest"
+      - "going back out, leaving you to it"
+      - "going back out, see you next run"
+      - "leaving the jq, resting in town"
+      - "that's it for today"
+      - "no more jumps today, new keys next time"
+      - "no more jumps today, see you next run"
+      - "another day for this, back to mobs"
+      - "that's it for today, hope you clear first try"
+      - "leaving the jq, leaving you to it"
+      - {line: "hands are done, leaving you to it", emote: 3}
+      - "leaving the jq, gl guys"
+      - {line: "hands are done", emote: 3}
+      - "no more jumps today"
+      - {line: "hands are done, hands need a rest", emote: 3}
+      - "calling it, back to mobs"
+      - "heading out, new keys next time"
+      - "no more jumps today, back to grinding"
+      - "calling it, hope you clear first try"
+      - "calling it, see you next run"
+      - {line: "hands are done, resting in town", emote: 3}
+      - "that's it for today, back to grinding"
+      - "enough jumping, gl guys"
+      - "going back out"
+      - "enough jumping, new keys next time"
+      - "no more jumps today, gl guys"
+      - "that's it for today, leaving you to it"
+      - "leaving the jq, back to mobs"
+      - "heading out, hands need a rest"
+      - "another day for this, see you next run"
+      - "another day for this, resting in town"
+      - "enough jumping"
+      - "that's it for today, see you next run"
+      - "enough jumping, hope you clear first try"
+      - "calling it, leaving you to it"
+      - "going back out, gl guys"
+      - "that's it for today, new keys next time"
+      - "leaving the jq, back to grinding"
+      - {line: "hands are done, see you next run", emote: 3}
+      - "no more jumps today, resting in town"
+      - "going back out, hope you clear first try"
+      - "that's it for today, gl guys"
+      - "enough jumping, leaving you to it"
+      - "no more jumps today, hope you clear first try"
+      - {line: "hands are done, gl guys", emote: 3}
+      - "another day for this, leaving you to it"
+      - "going back out, back to grinding"
+      - "another day for this, hands need a rest"
+      - "another day for this, back to grinding"
+      - "another day for this"
+      - "enough jumping, resting in town"
+      - "enough jumping, hands need a rest"
+      - "heading out, back to mobs"
+      - "going back out, back to mobs"
+      - {line: "hands are done, new keys next time", emote: 3}
+      - "no more jumps today, hands need a rest"
+      - "another day for this, new keys next time"
+      - "calling it, back to grinding"
+      - "heading out, back to grinding"
+      - "enough jumping, back to mobs"
+      - "leaving the jq, hope you clear first try"
+      - "leaving the jq"
+      - "calling it"
+      - "calling it, hands need a rest"
+      - "heading out"
+      - "leaving the jq, new keys next time"
+      - "heading out, leaving you to it"
+      - "that's it for today, hands need a rest"
+      - "another day for this, gl guys"
+      - "calling it, resting in town"
+      - {line: "hands are done, hope you clear first try", emote: 3}
+      - "heading out, see you next run"
     emote:
       - 0
       - 2

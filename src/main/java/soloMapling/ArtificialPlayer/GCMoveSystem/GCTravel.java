@@ -112,8 +112,8 @@ final class GCTravel {
     // Upper bound on how many lines a transit chatter set (transit.<set>.N in BotMessages) can have.
     // The actual count is probed per use (see chatterLineCount), so sets may differ in length and a
     // dropped line can never surface as a raw key in chat; this is just the probe's safety cap and
-    // must stay above the largest set (currently 100 lines).
-    private static final int CHATTER_MAX_LINES = 128;
+    // must stay above the largest set (currently 200 lines).
+    private static final int CHATTER_MAX_LINES = 256;
     // Pacing of the idle line a waiting or riding passenger drops (see maybeWaitChatter).
     private static final long WAIT_CHATTER_MIN_MS = 25_000;
     private static final long WAIT_CHATTER_MAX_MS = 60_000;

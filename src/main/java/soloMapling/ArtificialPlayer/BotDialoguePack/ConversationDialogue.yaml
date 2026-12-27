@@ -3293,3 +3293,3926 @@ conversations:
       - {speaker: A, text: "maps are a weird social contract"}
       - {speaker: B, text: "its like invisible territories"}
       - {speaker: C, text: "maple culture is weird lol"}
+
+  grind_spot_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "I got here first"}
+      - {speaker: B, text: "I saw it too, first hit gets it", emote: 6}
+      - {speaker: A, text: "been here an hour before you showed", emote: 3}
+      - {speaker: B, text: "fine I'll leave, enjoy your precious map"}
+      - {speaker: A, text: "drop the attitude", emote: 5}
+
+  ks_accusation:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you just pull my mob?", emote: 6}
+      - {speaker: B, text: "I was grinding, you lost it", emote: 5}
+      - {speaker: A, text: "it ran straight to you", emote: 4}
+      - {speaker: B, text: "guess it chose me, mobs don't lie", emote: 6}
+      - {speaker: A, text: "fine, I remember your name", emote: 5}
+
+  map_claim_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "map's mine, cc pls"}
+      - {speaker: B, text: "did they put your name on it?"}
+      - {speaker: A, text: "been here all night", emote: 5}
+      - {speaker: B, text: "funny, me too", emote: 5}
+      - {speaker: A, text: "guess we're both staying"}
+
+  standing_spot_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you're on my spot", emote: 3}
+      - {speaker: B, text: "you own the ground now?", emote: 4}
+      - {speaker: A, text: "I was here first, common sense", emote: 5}
+      - {speaker: B, text: "so stay there, I didn't push you"}
+      - {speaker: A, text: "real classy"}
+
+  leech_kill_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "quit ksing next to me", emote: 6}
+      - {speaker: B, text: "huge map, stuff respawns", emote: 4}
+      - {speaker: A, text: "you're still stealing kills", emote: 5}
+      - {speaker: B, text: "now I'm definitely staying"}
+      - {speaker: A, text: "whatever, I'll remember that", emote: 3}
+
+  scam_callout:
+    participants: 2
+    lines:
+      - {speaker: A, text: "where's the stuff you promised?", emote: 6}
+      - {speaker: B, text: "what? gave it to you already", emote: 5}
+      - {speaker: A, text: "trade log says otherwise", emote: 4}
+      - {speaker: B, text: "oh that, someone got into my account", emote: 5}
+      - {speaker: A, text: "at least get a new excuse", emote: 5}
+
+  debt_callout:
+    participants: 2
+    lines:
+      - {speaker: A, text: "when am I getting my mesos back?", emote: 5}
+      - {speaker: B, text: "chill I'll pay you", emote: 3}
+      - {speaker: A, text: "it's been two weeks", emote: 6}
+      - {speaker: B, text: "why so stingy?", emote: 4}
+      - {speaker: A, text: "stingy? I lent you the money"}
+
+  refund_demand:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pay me back and we're good", emote: 4}
+      - {speaker: B, text: "I'm broke, what now", emote: 5}
+      - {speaker: A, text: "saw you buying stuff on smega yesterday", emote: 6}
+      - {speaker: B, text: "wasn't my money"}
+      - {speaker: A, text: "fine, see you on smega", emote: 6}
+
+  no_middleman_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why dodge a middleman? nervous?", emote: 6}
+      - {speaker: B, text: "they charge a fee", emote: 6}
+      - {speaker: A, text: "you're saving a few hundred k?"}
+      - {speaker: B, text: "my mesos my choice", emote: 6}
+      - {speaker: A, text: "don't cry when you get scammed"}
+
+  lost_scroll_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "where'd you put my scroll?", emote: 4}
+      - {speaker: B, text: "what scroll? never got it"}
+      - {speaker: A, text: "it's right there in the trade log", emote: 4}
+      - {speaker: B, text: "maybe a bug"}
+      - {speaker: A, text: "yeah right, a bug"}
+
+  guild_boss_steal:
+    participants: 2
+    lines:
+      - {speaker: A, text: "your guild stole our boss yesterday", emote: 6}
+      - {speaker: B, text: "stole? we just killed faster"}
+      - {speaker: A, text: "you jumped in at half hp"}
+      - {speaker: B, text: "why so slow then"}
+      - {speaker: A, text: "try it again I dare you", emote: 3}
+
+  guild_size_taunt:
+    participants: 2
+    lines:
+      - {speaker: A, text: "that's your whole guild?", emote: 5}
+      - {speaker: B, text: "numbers mean nothing if everyone leeches", emote: 3}
+      - {speaker: A, text: "say that again", emote: 5}
+      - {speaker: B, text: "your guild's full of leechers"}
+      - {speaker: A, text: "Leafre at eight, you in?"}
+
+  guild_war_retreat:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you ran first last guild fight", emote: 4}
+      - {speaker: B, text: "tactical retreat"}
+      - {speaker: A, text: "all the way to town?"}
+      - {speaker: B, text: "saving our strength"}
+      - {speaker: A, text: "great job, zero deaths", emote: 4}
+
+  guild_leader_callout:
+    participants: 2
+    lines:
+      - {speaker: A, text: "get your guild leader here"}
+      - {speaker: B, text: "busy, I speak for him"}
+      - {speaker: A, text: "no you don't"}
+      - {speaker: B, text: "I make the calls here, talk to me", emote: 5}
+      - {speaker: A, text: "you're not the one I asked for", emote: 6}
+
+  gear_mismatch_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you're going to zak in that gear?", emote: 3}
+      - {speaker: B, text: "what's wrong with it?"}
+      - {speaker: A, text: "clean equips, last in damage", emote: 6}
+      - {speaker: B, text: "still more than you", emote: 5}
+      - {speaker: A, text: "I could beat that with my eyes closed", emote: 6}
+
+  weapon_mismatch_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "get that weapon on Maple Island?", emote: 5}
+      - {speaker: B, text: "farmed it myself"}
+      - {speaker: A, text: "you farmed junk"}
+      - {speaker: B, text: "you wouldn't get it, memories", emote: 3}
+      - {speaker: A, text: "memories don't do damage"}
+
+  level_gap_taunt:
+    participants: 2
+    lines:
+      - {speaker: A, text: "I'm 200, you're 120, quiet down"}
+      - {speaker: B, text: "levels make you special?", emote: 3}
+      - {speaker: A, text: "enough to beat you"}
+      - {speaker: B, text: "try me then"}
+      - {speaker: A, text: "not wasting my pots", emote: 3}
+
+  zhelm_taunt:
+    participants: 2
+    lines:
+      - {speaker: A, text: "talking damage without a zhelm?", emote: 4}
+      - {speaker: B, text: "getting one soon", emote: 3}
+      - {speaker: A, text: "how soon, next year?", emote: 6}
+      - {speaker: B, text: "none of your business", emote: 4}
+      - {speaker: A, text: "fine, I'm still stronger", emote: 4}
+
+  hack_accusation:
+    participants: 2
+    lines:
+      - {speaker: A, text: "are you hacking?"}
+      - {speaker: B, text: "hacks? you're just bad", emote: 6}
+      - {speaker: A, text: "that damage makes no sense"}
+      - {speaker: B, text: "took me three years to get here", emote: 4}
+      - {speaker: A, text: "three years for that? even worse", emote: 6}
+
+  hack_report_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "reporting you for hacks", emote: 4}
+      - {speaker: B, text: "go ahead, I'll wait", emote: 3}
+      - {speaker: A, text: "you're done if they catch you"}
+      - {speaker: B, text: "your turn if they don't"}
+      - {speaker: A, text: "we'll see", emote: 3}
+
+  script_walk_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "that movement's scripted for sure"}
+      - {speaker: B, text: "a script could pull that off?", emote: 3}
+      - {speaker: A, text: "you call that a play?"}
+      - {speaker: B, text: "better than you", emote: 6}
+      - {speaker: A, text: "keep telling yourself that", emote: 6}
+
+  megaphone_spam_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "that's eight smegas now", emote: 5}
+      - {speaker: B, text: "paid for em, so what?", emote: 5}
+      - {speaker: A, text: "whole server's annoyed", emote: 5}
+      - {speaker: B, text: "get in line"}
+      - {speaker: A, text: "chat's about to roast you"}
+
+  megaphone_blind_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "stop spamming I can't read chat"}
+      - {speaker: B, text: "don't read it then"}
+      - {speaker: A, text: "everyone's reporting you"}
+      - {speaker: B, text: "I'd be banned already if that worked", emote: 4}
+      - {speaker: A, text: "give it time", emote: 5}
+
+  megaphone_insult_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "who you calling names?", emote: 6}
+      - {speaker: B, text: "you, got a problem?", emote: 4}
+      - {speaker: A, text: "what'd I do to you?"}
+      - {speaker: B, text: "forgot when you ksed me?", emote: 5}
+      - {speaker: A, text: "that was ages ago"}
+
+  no_heal_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "where was my heal last wave?"}
+      - {speaker: B, text: "out of mp"}
+      - {speaker: A, text: "ever heard of pots?"}
+      - {speaker: B, text: "on cooldown", emote: 4}
+      - {speaker: A, text: "excuses", emote: 5}
+
+  aggro_fail_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can't you hold boss aggro?"}
+      - {speaker: B, text: "I had it, it ran off", emote: 6}
+      - {speaker: A, text: "that's on you", emote: 6}
+      - {speaker: B, text: "blame me for hitting too hard?", emote: 6}
+      - {speaker: A, text: "you call that damage?"}
+
+  ran_away_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why'd you run?", emote: 6}
+      - {speaker: B, text: "no hp, wanted me dead?", emote: 3}
+      - {speaker: A, text: "we wiped when you left", emote: 3}
+      - {speaker: B, text: "at least I could've come back to help", emote: 4}
+      - {speaker: A, text: "you died too"}
+
+  price_gouge_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "are you charging rent with that price?", emote: 6}
+      - {speaker: B, text: "don't like it don't buy"}
+      - {speaker: A, text: "going rate's half that"}
+      - {speaker: B, text: "go buy at going rate then", emote: 6}
+      - {speaker: A, text: "good luck ever selling", emote: 3}
+
+  promised_discount_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you promised a discount", emote: 3}
+      - {speaker: B, text: "when did I say that?"}
+      - {speaker: A, text: "in your smega", emote: 6}
+      - {speaker: B, text: "that's an ad", emote: 4}
+      - {speaker: A, text: "that's false advertising"}
+
+  junk_scroll_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "that much for a junk scroll?", emote: 5}
+      - {speaker: B, text: "take it or leave it"}
+      - {speaker: A, text: "wouldn't waste a slot even for free", emote: 4}
+      - {speaker: B, text: "quit looking then"}
+      - {speaker: A, text: "I'll look and complain too", emote: 3}
+
+  nostalgia_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "used to be way more fun"}
+      - {speaker: B, text: "you miss the people", emote: 5}
+      - {speaker: A, text: "what do you know?"}
+      - {speaker: B, text: "been here longer than you"}
+      - {speaker: A, text: "want a medal?"}
+
+  veteran_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you vets only talk about the old days", emote: 6}
+      - {speaker: B, text: "we actually lived them", emote: 4}
+      - {speaker: A, text: "you just won't admit you're old"}
+      - {speaker: B, text: "say that again"}
+      - {speaker: A, text: "you heard me"}
+
+  newbie_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "new players know nothing", emote: 6}
+      - {speaker: B, text: "did you teach them?", emote: 5}
+      - {speaker: A, text: "why should I?"}
+      - {speaker: B, text: "so don't complain when they don't know"}
+      - {speaker: A, text: "what's it to you?", emote: 4}
+
+  pedantic_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you're arguing just to argue", emote: 6}
+      - {speaker: B, text: "I'm making a point", emote: 5}
+      - {speaker: A, text: "for three hours?"}
+      - {speaker: B, text: "complicated point", emote: 3}
+      - {speaker: A, text: "lots of free time", emote: 4}
+
+  talk_over_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "done yet? my turn", emote: 5}
+      - {speaker: B, text: "go on I'm listening", emote: 4}
+      - {speaker: A, text: "you're not even listening", emote: 4}
+      - {speaker: B, text: "I am, go ahead", emote: 6}
+      - {speaker: A, text: "can't talk to you like this"}
+
+  i_dont_want_to_fight_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "don't wanna fight", emote: 4}
+      - {speaker: B, text: "stop talking then"}
+      - {speaker: A, text: "just stating facts", emote: 6}
+      - {speaker: B, text: "and your facts mean I'm wrong?"}
+      - {speaker: A, text: "exactly", emote: 6}
+
+  you_win_beef:
+    participants: 2
+    lines:
+      - {speaker: A, text: "you win, happy?"}
+      - {speaker: B, text: "I won anyway"}
+      - {speaker: A, text: "fine you win, feel good?"}
+      - {speaker: B, text: "of course", emote: 3}
+      - {speaker: A, text: "no wonder you solo"}
+
+  three_way_breakup:
+    participants: 3
+    lines:
+      - {speaker: A, text: "done fighting you two?", emote: 6}
+      - {speaker: B, text: "he ksed me first", emote: 5}
+      - {speaker: C, text: "I hit it first", emote: 5}
+      - {speaker: A, text: "guys that mob's long gone", emote: 3}
+      - {speaker: B, text: "stop it, this is embarrassing"}
+      - {speaker: C, text: "I got here first, drop it", emote: 3}
+
+  three_way_sides:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let me be fair here"}
+      - {speaker: B, text: "stay out of it", emote: 3}
+      - {speaker: C, text: "let him finish"}
+      - {speaker: A, text: "you're both wrong", emote: 5}
+      - {speaker: B, text: "it's him not me"}
+      - {speaker: C, text: "okay both of you chill", emote: 5}
+
+  three_way_who_first:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who had the map first?", emote: 6}
+      - {speaker: B, text: "me"}
+      - {speaker: C, text: "me too"}
+      - {speaker: A, text: "one at a time guys"}
+      - {speaker: B, text: "definitely not him", emote: 4}
+      - {speaker: C, text: "so me then"}
+
+  three_way_pick_side:
+    participants: 3
+    lines:
+      - {speaker: A, text: "whose side are you on?"}
+      - {speaker: B, text: "neutral", emote: 5}
+      - {speaker: C, text: "neutral counts as helping him", emote: 5}
+      - {speaker: A, text: "what'd I even do?", emote: 3}
+      - {speaker: B, text: "wrong side dude"}
+      - {speaker: C, text: "leave me out of it", emote: 6}
+
+  bag_cleanup_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can I toss this snail shell?"}
+      - {speaker: B, text: "what's it for?"}
+      - {speaker: A, text: "from my first quest"}
+      - {speaker: B, text: "you'd toss that?"}
+      - {speaker: A, text: "fine, keeping the memory"}
+
+  cat_typing_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "what'd you just type?"}
+      - {speaker: B, text: "cat walked over my keys"}
+      - {speaker: A, text: "tell it I got the message"}
+
+  first_memory_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your first boat ride?"}
+      - {speaker: B, text: "watched clouds on deck"}
+      - {speaker: A, text: "anyone help?"}
+      - {speaker: B, text: "someone warned me to get inside"}
+      - {speaker: A, text: "sounds like my first time"}
+
+  forgotten_alt_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my warrior"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "still at Ant Tunnel"}
+      - {speaker: B, text: "got pots?"}
+      - {speaker: A, text: "three left"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "after a pot run"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "bring extra reds"}
+
+  guild_plans_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "guild wants to take a group pic"}
+      - {speaker: B, text: "need me?"}
+      - {speaker: A, text: "waiting on your outfit"}
+      - {speaker: B, text: "wearing guild colors"}
+      - {speaker: A, text: "deal, watch the time"}
+
+  job_story_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why did you pick warrior?", emote: 6}
+      - {speaker: B, text: "swords looked cool"}
+      - {speaker: A, text: "how about these days?"}
+      - {speaker: B, text: "now I love the hp"}
+      - {speaker: A, text: "might try one"}
+      - {speaker: B, text: "start with a comfy weapon"}
+
+  keys_mixup_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "accidentally used a town scroll"}
+      - {speaker: B, text: "what were you trying to do?"}
+      - {speaker: A, text: "heal up"}
+      - {speaker: B, text: "rebind that quick"}
+      - {speaker: A, text: "safe now, just a bit far"}
+
+  late_friend_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "weren't we gonna grind together?"}
+      - {speaker: B, text: "yep, I took the wrong portal"}
+      - {speaker: A, text: "sent you the map"}
+      - {speaker: B, text: "still got time?"}
+      - {speaker: A, text: "saved half the map for you"}
+      - {speaker: B, text: "actually coming now"}
+
+  level_goal_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna hit 30 today"}
+      - {speaker: B, text: "what's left?"}
+      - {speaker: A, text: "half a bar"}
+      - {speaker: B, text: "I'll grind with you"}
+      - {speaker: A, text: "don't fall asleep on me"}
+
+  lucky_spot_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard standing on roofs brings luck"}
+      - {speaker: B, text: "who told you?"}
+      - {speaker: A, text: "someone who just passed a scroll"}
+      - {speaker: B, text: "did it work?"}
+      - {speaker: A, text: "slipped off"}
+      - {speaker: B, text: "practice jumping first"}
+      - {speaker: A, text: "lemme think it over"}
+
+  map_photo_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna take a pic in Henesys"}
+      - {speaker: B, text: "park's perfect"}
+      - {speaker: A, text: "what should I wear?"}
+      - {speaker: B, text: "bring a mushroom pet"}
+      - {speaker: A, text: "lemme look"}
+      - {speaker: B, text: "then I'll wait"}
+
+  map_tips_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "grind at Pig Beach?"}
+      - {speaker: B, text: "lots of running"}
+      - {speaker: A, text: "you've been right?"}
+      - {speaker: B, text: "watch for armored pigs"}
+      - {speaker: A, text: "stocking up first"}
+
+  missed_whisper_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why no reply earlier?"}
+      - {speaker: B, text: "sorting storage"}
+      - {speaker: A, text: "was gonna ask you to hold something"}
+      - {speaker: B, text: "how about now?"}
+      - {speaker: A, text: "cleared some room already"}
+
+  near_miss_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "almost sold my scroll earlier"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: A, text: "npcing too fast"}
+      - {speaker: B, text: "store the good ones"}
+      - {speaker: A, text: "lesson learned"}
+      - {speaker: B, text: "I keep mine in one corner"}
+
+  old_buddy_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember our first guild photo?"}
+      - {speaker: B, text: "of course"}
+      - {speaker: A, text: "wore the wrong hat"}
+      - {speaker: B, text: "got several pics"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "on my old pc maybe"}
+      - {speaker: A, text: "find one with the right hat"}
+      - {speaker: B, text: "I'll check tonight"}
+
+  one_last_run_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gotta log"}
+      - {speaker: B, text: "hold on, one last KPQ"}
+      - {speaker: A, text: "you said that last run"}
+      - {speaker: B, text: "for real this time"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "I'll get lead"}
+      - {speaker: A, text: "remind me to log after"}
+      - {speaker: B, text: "sure, noted"}
+
+  party_before_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "check pots before we go"}
+      - {speaker: B, text: "only mp left"}
+      - {speaker: A, text: "get hp first"}
+      - {speaker: B, text: "there's still time"}
+      - {speaker: A, text: "waiting at the door"}
+      - {speaker: B, text: "grabbing yours too"}
+
+  pet_antics_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "my pet got hungry again"}
+      - {speaker: B, text: "forgot to feed it?"}
+      - {speaker: A, text: "seen that too?"}
+      - {speaker: B, text: "you skipped food last trip"}
+      - {speaker: A, text: "what am I gonna do with it"}
+
+  quest_count_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "still short two shells"}
+      - {speaker: B, text: "another quest?"}
+      - {speaker: A, text: "ran out of time yesterday"}
+      - {speaker: B, text: "want help farming?"}
+      - {speaker: A, text: "sure, blue ones"}
+
+  returning_player_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "back after ages"}
+      - {speaker: B, text: "remember do a jq?"}
+      - {speaker: A, text: "remember how to fall"}
+      - {speaker: B, text: "knew it"}
+      - {speaker: A, text: "show me a run"}
+
+  small_favors_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "shoot"}
+      - {speaker: A, text: "take my pic"}
+      - {speaker: B, text: "where?"}
+      - {speaker: A, text: "right here"}
+      - {speaker: B, text: "move left a bit"}
+      - {speaker: A, text: "thanks counting on you", emote: 2}
+      - {speaker: B, text: "don't blink"}
+
+  style_check_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thoughts on a red hat?"}
+      - {speaker: B, text: "really stands out"}
+      - {speaker: A, text: "style me then"}
+      - {speaker: B, text: "a white shirt"}
+      - {speaker: A, text: "lemme check my bag"}
+
+  teach_jump_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past the first ledge?"}
+      - {speaker: B, text: "get to the edge"}
+      - {speaker: A, text: "lemme try"}
+      - {speaker: B, text: "one tiny step more"}
+      - {speaker: A, text: "almost walked off"}
+      - {speaker: B, text: "jump now"}
+      - {speaker: A, text: "my turn to teach next time"}
+
+  tiny_decision_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about a mage?"}
+      - {speaker: A, text: "worried about mp"}
+      - {speaker: B, text: "bind your pots close"}
+
+  two_choices_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "mushrooms or pigs?"}
+      - {speaker: B, text: "I'd pick mushrooms"}
+      - {speaker: A, text: "tried it?"}
+      - {speaker: B, text: "need mushroom caps"}
+      - {speaker: A, text: "was gonna hunt pig heads"}
+      - {speaker: B, text: "so you already decided"}
+
+  wrong_tab_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my whisper?"}
+      - {speaker: B, text: "huh? nope", emote: 6}
+      - {speaker: A, text: "said I'm done grinding"}
+      - {speaker: B, text: "check your chat tab"}
+      - {speaker: A, text: "sent it to lead"}
+      - {speaker: B, text: "he gets the message"}
+      - {speaker: A, text: "going into hiding"}
+
+  bag_cleanup_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can I toss this hat?"}
+      - {speaker: B, text: "what's it for?"}
+      - {speaker: A, text: "looks good with green hair"}
+      - {speaker: B, text: "you'd toss that?"}
+      - {speaker: A, text: "guess I need green hair"}
+
+  first_memory_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your first pet?"}
+      - {speaker: B, text: "spent all night picking a name"}
+      - {speaker: A, text: "anyone help?"}
+      - {speaker: B, text: "sister named it Riceball"}
+      - {speaker: A, text: "sounds like my first time"}
+
+  guild_plans_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "guild wants to change the emblem"}
+      - {speaker: B, text: "need me?"}
+      - {speaker: A, text: "just come vote"}
+      - {speaker: B, text: "voting mushroom"}
+      - {speaker: A, text: "deal, watch the time"}
+
+  job_story_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "is brawler fun?"}
+      - {speaker: B, text: "love close combat"}
+      - {speaker: A, text: "and now?"}
+      - {speaker: B, text: "used to crowds now"}
+      - {speaker: A, text: "sounds like me"}
+      - {speaker: B, text: "bring hp pots"}
+
+  keys_mixup_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "accidentally used basic attack"}
+      - {speaker: B, text: "what did you mean to hit?"}
+      - {speaker: A, text: "wave to a buddy"}
+      - {speaker: B, text: "rebind that quick"}
+      - {speaker: A, text: "they asked who I was hitting"}
+
+  late_friend_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember we agreed to take ten?"}
+      - {speaker: B, text: "coming, I lost track grinding"}
+      - {speaker: A, text: "been half an hour"}
+      - {speaker: B, text: "waiting for me?"}
+      - {speaker: A, text: "still eating here"}
+      - {speaker: B, text: "actually coming now"}
+
+  level_goal_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna get my alt off the island today"}
+      - {speaker: B, text: "what's left?"}
+      - {speaker: A, text: "still hunting snails"}
+      - {speaker: B, text: "I'll make an alt too"}
+      - {speaker: A, text: "don't fall asleep on me"}
+
+  map_photo_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "missing a shot of Lith"}
+      - {speaker: B, text: "let's get the sea in frame"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "beginner gear"}
+      - {speaker: A, text: "still have the set"}
+      - {speaker: B, text: "ping when ready"}
+
+  map_tips_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "grind at Aqua Road?"}
+      - {speaker: B, text: "takes getting used to"}
+      - {speaker: A, text: "you've been right?"}
+      - {speaker: B, text: "practice swimming first"}
+      - {speaker: A, text: "stocking up first"}
+
+  missed_whisper_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why no reply earlier?"}
+      - {speaker: B, text: "dinner break"}
+      - {speaker: A, text: "was gonna ask you to teach box combos"}
+      - {speaker: B, text: "still time?"}
+      - {speaker: A, text: "yep next round"}
+
+  near_miss_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "while you were gone I almost made myself hungry"}
+      - {speaker: B, text: "what now?"}
+      - {speaker: A, text: "talking about pot flavors"}
+      - {speaker: B, text: "orange juice sounds good"}
+      - {speaker: A, text: "lesson learned"}
+      - {speaker: B, text: "go eat something"}
+
+  pet_antics_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "my pet stood still again"}
+      - {speaker: B, text: "waiting for you to turn"}
+      - {speaker: A, text: "seen that too?"}
+      - {speaker: B, text: "you passed it twice"}
+      - {speaker: A, text: "what am I gonna do with it"}
+
+  quest_count_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "still short a few mana pots"}
+      - {speaker: B, text: "another quest?"}
+      - {speaker: A, text: "making a newbie kit"}
+      - {speaker: B, text: "want help farming?"}
+      - {speaker: A, text: "hp pots welcome too"}
+
+  style_check_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thoughts on this robe?"}
+      - {speaker: B, text: "suits you"}
+      - {speaker: A, text: "style me then"}
+      - {speaker: B, text: "a small shield"}
+      - {speaker: A, text: "lemme check my bag"}
+
+  two_choices_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pick one, pots first or storage first"}
+      - {speaker: B, text: "I'd pick pots first"}
+      - {speaker: A, text: "how come?", emote: 6}
+      - {speaker: B, text: "forget pots and you're toast", emote: 4}
+      - {speaker: A, text: "bag's full though"}
+      - {speaker: B, text: "so you already decided"}
+
+  bag_cleanup_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "found a frying pan in my bag"}
+      - {speaker: B, text: "keeping it?"}
+      - {speaker: A, text: "used it to hunt pigs"}
+      - {speaker: B, text: "storage maybe?"}
+      - {speaker: A, text: "guess it's photo time"}
+
+  first_memory_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how was your first KPQ?"}
+      - {speaker: B, text: "couldn't find the ligators"}
+      - {speaker: A, text: "how'd it end?"}
+      - {speaker: B, text: "followed the party up a rope"}
+      - {speaker: A, text: "lol those were the days", emote: 2}
+
+  forgotten_alt_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my mage"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "bag full of ore"}
+      - {speaker: B, text: "storage mule?"}
+      - {speaker: A, text: "used to be"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "once I clear the bag"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "hold some ore"}
+
+  guild_plans_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "planning to level alts together tonight"}
+      - {speaker: B, text: "can I come?"}
+      - {speaker: A, text: "what level's your alt?"}
+      - {speaker: B, text: "just advanced"}
+      - {speaker: A, text: "ok I'll whisper you"}
+
+  job_story_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "is mage fun?"}
+      - {speaker: B, text: "watched people teleport"}
+      - {speaker: A, text: "and now?"}
+      - {speaker: B, text: "can't stop teleporting"}
+      - {speaker: A, text: "sounds like me"}
+      - {speaker: B, text: "stock mp pots"}
+
+  keys_mixup_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hit cry face by accident again"}
+      - {speaker: B, text: "what did you mean to hit?"}
+      - {speaker: A, text: "smile back"}
+      - {speaker: B, text: "check your layout"}
+      - {speaker: A, text: "no wonder he asked what was wrong"}
+
+  late_friend_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember we agreed to get a pic?"}
+      - {speaker: B, text: "coming, I changed outfits"}
+      - {speaker: A, text: "that's outfit three"}
+      - {speaker: B, text: "waiting for me?"}
+      - {speaker: A, text: "saved your spot"}
+      - {speaker: B, text: "ok omw"}
+
+  level_goal_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gonna try to save pot money"}
+      - {speaker: B, text: "how close?"}
+      - {speaker: A, text: "haven't started"}
+      - {speaker: B, text: "I'll help loot"}
+      - {speaker: A, text: "sure you're in"}
+
+  lucky_spot_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard wearing red brings luck"}
+      - {speaker: B, text: "whose theory this time?"}
+      - {speaker: A, text: "our leader"}
+      - {speaker: B, text: "tried it?"}
+      - {speaker: A, text: "do red pots count?"}
+      - {speaker: B, text: "I wear red daily then"}
+      - {speaker: A, text: "picking my own spot next time"}
+
+  map_photo_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "missing a shot of Kerning"}
+      - {speaker: B, text: "rooftops look nice"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "dark clothes"}
+      - {speaker: A, text: "my alt has some"}
+      - {speaker: B, text: "ping when ready"}
+
+  map_tips_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heading to Ant Tunnel"}
+      - {speaker: B, text: "old favorite"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "don't rush too deep"}
+      - {speaker: A, text: "got it"}
+
+  missed_whisper_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "been calling you"}
+      - {speaker: B, text: "tabbed out for a guide"}
+      - {speaker: A, text: "hoped you'd show me the way"}
+      - {speaker: B, text: "still time?"}
+      - {speaker: A, text: "yep I'm still here"}
+
+  near_miss_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "while you were gone I almost died to a snail"}
+      - {speaker: B, text: "what now?"}
+      - {speaker: A, text: "changing gear at low hp"}
+      - {speaker: B, text: "I need a picture"}
+      - {speaker: A, text: "close one"}
+      - {speaker: B, text: "call me next time"}
+
+  old_buddy_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember our first equip drop?"}
+      - {speaker: B, text: "sounds familiar"}
+      - {speaker: A, text: "both tried to loot it"}
+      - {speaker: B, text: "I ended up with it"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "in storage"}
+      - {speaker: A, text: "wanna see what we fought for"}
+      - {speaker: B, text: "I'll look later"}
+
+  one_last_run_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "done for today"}
+      - {speaker: B, text: "hold on, almost at my level"}
+      - {speaker: A, text: "how close?"}
+      - {speaker: B, text: "two mobs"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "hunting outside"}
+      - {speaker: A, text: "just till you ding"}
+      - {speaker: B, text: "ok I'm your witness"}
+
+  party_before_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "didn't forget town scrolls right?"}
+      - {speaker: B, text: "just used my last"}
+      - {speaker: A, text: "visit the shop"}
+      - {speaker: B, text: "give me two minutes"}
+      - {speaker: A, text: "go on, no rush"}
+      - {speaker: B, text: "bringing extras"}
+
+  pet_antics_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "look it got stuck below"}
+      - {speaker: B, text: "you ran too fast"}
+      - {speaker: A, text: "that obvious?"}
+      - {speaker: B, text: "even I can't keep up"}
+      - {speaker: A, text: "lol same", emote: 2}
+
+  quest_count_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "save me ten mushroom caps pls"}
+      - {speaker: B, text: "still collecting those?"}
+      - {speaker: A, text: "sold a stack by accident"}
+      - {speaker: B, text: "alt might have some"}
+      - {speaker: A, text: "anything helps"}
+
+  returning_player_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "found my old character"}
+      - {speaker: B, text: "still know how to spend points?"}
+      - {speaker: A, text: "remember not to guess"}
+      - {speaker: B, text: "that helps"}
+      - {speaker: A, text: "show me a guide"}
+
+  small_favors_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "what is it?"}
+      - {speaker: A, text: "watch my damage"}
+      - {speaker: B, text: "new weapon?"}
+      - {speaker: A, text: "just switched"}
+      - {speaker: B, text: "test on a pig"}
+      - {speaker: A, text: "deal then"}
+      - {speaker: B, text: "I'll write it down"}
+
+  style_check_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "trying blue hair today"}
+      - {speaker: B, text: "very mage"}
+      - {speaker: A, text: "what's missing?"}
+      - {speaker: B, text: "an ice staff"}
+      - {speaker: A, text: "good call I'll try it"}
+
+  teach_jump_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past this rope?"}
+      - {speaker: B, text: "jump and hold up"}
+      - {speaker: A, text: "like that?"}
+      - {speaker: B, text: "don't let go early"}
+      - {speaker: A, text: "got it"}
+      - {speaker: B, text: "climb up"}
+      - {speaker: A, text: "gonna practice a bit"}
+
+  tiny_decision_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about short hair?"}
+      - {speaker: A, text: "will my face look round?"}
+      - {speaker: B, text: "round's cute too"}
+
+  two_choices_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pick one, short hair or long hair"}
+      - {speaker: B, text: "short hair for sure"}
+      - {speaker: A, text: "how come?", emote: 6}
+      - {speaker: B, text: "looks good under a hat"}
+      - {speaker: A, text: "I never wear hats though"}
+      - {speaker: B, text: "go with yours then"}
+
+  wrong_tab_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my joke?"}
+      - {speaker: B, text: "didn't get it"}
+      - {speaker: A, text: "typed a whole essay"}
+      - {speaker: B, text: "where'd you send it?"}
+      - {speaker: A, text: "in guild chat"}
+      - {speaker: B, text: "the guild's laughing"}
+      - {speaker: A, text: "glad it wasn't a smega"}
+
+  bag_cleanup_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why do I have a sword?"}
+      - {speaker: B, text: "where'd that come from?"}
+      - {speaker: A, text: "my starter sword"}
+      - {speaker: B, text: "keep it then"}
+      - {speaker: A, text: "storage is a museum now"}
+
+  first_memory_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "tell me about your first scroll"}
+      - {speaker: B, text: "saved forever before clicking"}
+      - {speaker: A, text: "then what?"}
+      - {speaker: B, text: "a friend counted me in"}
+      - {speaker: A, text: "I can picture that"}
+
+  forgotten_alt_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my archer"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "still has the first bow"}
+      - {speaker: B, text: "what level?"}
+      - {speaker: A, text: "thirty something"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "after a new bow"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "help me pick"}
+
+  guild_plans_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "we wanna show newbies around"}
+      - {speaker: B, text: "time to sign up?"}
+      - {speaker: A, text: "know the map?"}
+      - {speaker: B, text: "know the main routes"}
+      - {speaker: A, text: "telling the leader"}
+
+  job_story_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why did you pick thief?", emote: 6}
+      - {speaker: B, text: "loved throwing stars"}
+      - {speaker: A, text: "how about these days?"}
+      - {speaker: B, text: "always forget to recharge"}
+      - {speaker: A, text: "might try one"}
+      - {speaker: B, text: "remember where to recharge"}
+
+  keys_mixup_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "who put a chair on this key?"}
+      - {speaker: B, text: "what were you trying to do?"}
+      - {speaker: A, text: "loot stuff"}
+      - {speaker: B, text: "those keys are too close"}
+      - {speaker: A, text: "sat on it instead"}
+
+  late_friend_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "weren't we gonna run KPQ?"}
+      - {speaker: B, text: "yep, I lost the entrance"}
+      - {speaker: A, text: "check the minimap"}
+      - {speaker: B, text: "still got time?"}
+      - {speaker: A, text: "one slot just for you"}
+      - {speaker: B, text: "thanks be right there", emote: 2}
+
+  level_goal_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hoping to get a new bow while I'm on"}
+      - {speaker: B, text: "almost there?"}
+      - {speaker: A, text: "one level to equip"}
+      - {speaker: B, text: "let's train together"}
+      - {speaker: A, text: "thanks in advance", emote: 2}
+
+  lucky_spot_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard facing left first brings luck"}
+      - {speaker: B, text: "who told you?"}
+      - {speaker: A, text: "my mentor"}
+      - {speaker: B, text: "did it work?"}
+      - {speaker: A, text: "mixed up directions"}
+      - {speaker: B, text: "try both sides"}
+      - {speaker: A, text: "lemme think it over"}
+
+  map_photo_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna take a pic in Ellinia"}
+      - {speaker: B, text: "meet up in the trees"}
+      - {speaker: A, text: "what should I wear?"}
+      - {speaker: B, text: "take a staff"}
+      - {speaker: A, text: "switching to mage"}
+      - {speaker: B, text: "then I'll wait"}
+
+  map_tips_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "know Henesys Hunting Ground well?"}
+      - {speaker: B, text: "hard when crowded"}
+      - {speaker: A, text: "any tips?"}
+      - {speaker: B, text: "ask which floor's free"}
+      - {speaker: A, text: "I'll bring a buddy"}
+
+  missed_whisper_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "afk earlier?"}
+      - {speaker: B, text: "talking to lead"}
+      - {speaker: A, text: "wanted you to join our party"}
+      - {speaker: B, text: "how about now?"}
+      - {speaker: A, text: "one spot left"}
+
+  near_miss_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "almost missed my level up earlier"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: A, text: "got whispers"}
+      - {speaker: B, text: "shrink the chat box"}
+      - {speaker: A, text: "gave me a scare", emote: 7}
+      - {speaker: B, text: "I'll take a pic"}
+
+  old_buddy_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your route map?"}
+      - {speaker: B, text: "of course"}
+      - {speaker: A, text: "got lost using it"}
+      - {speaker: B, text: "I fixed it later"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "got an updated one"}
+      - {speaker: A, text: "send me that one"}
+      - {speaker: B, text: "I'll check tonight"}
+
+  one_last_run_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gotta log"}
+      - {speaker: B, text: "hold on, let's take a picture"}
+      - {speaker: A, text: "back in grind gear"}
+      - {speaker: B, text: "wear that"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "putting pet away"}
+      - {speaker: A, text: "one shot only"}
+      - {speaker: B, text: "sure, noted"}
+
+  party_before_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "check gear before we go"}
+      - {speaker: B, text: "still in photo gear"}
+      - {speaker: A, text: "change weapons"}
+      - {speaker: B, text: "there's still time"}
+      - {speaker: A, text: "waiting at the door"}
+      - {speaker: B, text: "ping you when done"}
+
+  pet_antics_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "it just ignored me"}
+      - {speaker: B, text: "try another command"}
+      - {speaker: A, text: "how'd you know?"}
+      - {speaker: B, text: "you said it ten times"}
+      - {speaker: A, text: "alright my bad"}
+
+  quest_count_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just need three branches more"}
+      - {speaker: B, text: "taking a while huh"}
+      - {speaker: A, text: "miscounted earlier"}
+      - {speaker: B, text: "lemme check my bag"}
+      - {speaker: A, text: "help me count too"}
+
+  returning_player_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "rusty after my break"}
+      - {speaker: B, text: "remember get to Kerning?"}
+      - {speaker: A, text: "my feet remember"}
+      - {speaker: B, text: "same old you", emote: 2}
+      - {speaker: A, text: "let's walk there"}
+
+  small_favors_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "shoot"}
+      - {speaker: A, text: "help with directions"}
+      - {speaker: B, text: "going where?"}
+      - {speaker: A, text: "to the harbor"}
+      - {speaker: B, text: "walking with you"}
+      - {speaker: A, text: "thanks counting on you", emote: 2}
+      - {speaker: B, text: "keep up"}
+
+  style_check_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thinking of a tracksuit"}
+      - {speaker: B, text: "jq outfit huh"}
+      - {speaker: A, text: "what goes with it?"}
+      - {speaker: B, text: "running shoes"}
+      - {speaker: A, text: "think I own one"}
+
+  teach_jump_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past this tiny ledge?"}
+      - {speaker: B, text: "watch your feet"}
+      - {speaker: A, text: "lemme try"}
+      - {speaker: B, text: "release arrows on landing"}
+      - {speaker: A, text: "stayed on this time"}
+      - {speaker: B, text: "remember that distance"}
+      - {speaker: A, text: "that actually helped"}
+
+  tiny_decision_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about red?"}
+      - {speaker: A, text: "cape's red already"}
+      - {speaker: B, text: "make it match"}
+
+  two_choices_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "mage or warrior?"}
+      - {speaker: B, text: "voting mage"}
+      - {speaker: A, text: "tried it?"}
+      - {speaker: B, text: "tele saves time"}
+      - {speaker: A, text: "I like tanking hits"}
+      - {speaker: B, text: "knew you'd have a plan"}
+
+  wrong_tab_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see the number?"}
+      - {speaker: B, text: "huh? nope", emote: 6}
+      - {speaker: A, text: "box combo"}
+      - {speaker: B, text: "check your chat tab"}
+      - {speaker: A, text: "in all chat"}
+      - {speaker: B, text: "everyone learned it"}
+      - {speaker: A, text: "pretend it never happened"}
+
+  bag_cleanup_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can I toss this old cape?"}
+      - {speaker: B, text: "what's it for?"}
+      - {speaker: A, text: "first gift from a friend"}
+      - {speaker: B, text: "you'd toss that?"}
+      - {speaker: A, text: "yeah I can't do it"}
+
+  first_memory_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your first job advance?"}
+      - {speaker: B, text: "too scared to spend sp"}
+      - {speaker: A, text: "anyone help?"}
+      - {speaker: B, text: "read three guides"}
+      - {speaker: A, text: "sounds like my first time"}
+
+  forgotten_alt_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my thief"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "no stars left"}
+      - {speaker: B, text: "where'd they go?"}
+      - {speaker: A, text: "another alt took them"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "thinking of bandit"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "roll a thief too"}
+
+  guild_plans_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "guild wants to have a jump race"}
+      - {speaker: B, text: "need me?"}
+      - {speaker: A, text: "referee for us?"}
+      - {speaker: B, text: "I can do that"}
+      - {speaker: A, text: "deal, watch the time"}
+
+  job_story_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "is archer fun?"}
+      - {speaker: B, text: "liked hitting from afar"}
+      - {speaker: A, text: "and now?"}
+      - {speaker: B, text: "always scouting ledges"}
+      - {speaker: A, text: "sounds like me"}
+      - {speaker: B, text: "keep your distance"}
+
+  keys_mixup_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "accidentally used world map"}
+      - {speaker: B, text: "what did you mean to hit?"}
+      - {speaker: A, text: "check inventory"}
+      - {speaker: B, text: "rebind that quick"}
+      - {speaker: A, text: "thought I'd warped"}
+
+  late_friend_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember we agreed to turn in together?"}
+      - {speaker: B, text: "coming, I was counting items"}
+      - {speaker: A, text: "got extras here"}
+      - {speaker: B, text: "waiting for me?"}
+      - {speaker: A, text: "meet at the npc"}
+      - {speaker: B, text: "actually coming now"}
+
+  level_goal_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna clear my bag today"}
+      - {speaker: B, text: "what's left?"}
+      - {speaker: A, text: "completely full"}
+      - {speaker: B, text: "I'll check what to sell"}
+      - {speaker: A, text: "don't fall asleep on me"}
+
+  lucky_spot_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard standing under trees brings luck"}
+      - {speaker: B, text: "whose theory this time?"}
+      - {speaker: A, text: "a mage buddy"}
+      - {speaker: B, text: "tried it?"}
+      - {speaker: A, text: "tried three trees"}
+      - {speaker: B, text: "try the whole forest"}
+      - {speaker: A, text: "picking my own spot next time"}
+
+  map_photo_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "missing a shot of Perion"}
+      - {speaker: B, text: "meet on the rocks"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "a big sword"}
+      - {speaker: A, text: "borrowing one"}
+      - {speaker: B, text: "ping when ready"}
+
+  map_tips_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "grind at Orbis Tower?"}
+      - {speaker: B, text: "lots of floors"}
+      - {speaker: A, text: "you've been right?"}
+      - {speaker: B, text: "remember return scrolls"}
+      - {speaker: A, text: "stocking up first"}
+
+  missed_whisper_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why no reply earlier?"}
+      - {speaker: B, text: "forgot to switch chat"}
+      - {speaker: A, text: "was gonna ask you to watch fireworks"}
+      - {speaker: B, text: "still time?"}
+      - {speaker: A, text: "gone, next time"}
+
+  near_miss_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "while you were gone I almost messed up my stats"}
+      - {speaker: B, text: "what now?"}
+      - {speaker: A, text: "wrong row"}
+      - {speaker: B, text: "good thing you checked"}
+      - {speaker: A, text: "lesson learned"}
+      - {speaker: B, text: "take your time"}
+
+  old_buddy_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember first third job?"}
+      - {speaker: B, text: "sounds familiar"}
+      - {speaker: A, text: "you wrote a guide by hand"}
+      - {speaker: B, text: "three whole pages"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "in a drawer"}
+      - {speaker: A, text: "wanna see your writing"}
+      - {speaker: B, text: "I'll look later"}
+
+  one_last_run_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "done for today"}
+      - {speaker: B, text: "hold on, guild lead's coming"}
+      - {speaker: A, text: "waited ages"}
+      - {speaker: B, text: "almost here"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "telling him to hurry"}
+      - {speaker: A, text: "just a quick hello"}
+      - {speaker: B, text: "ok I'm your witness"}
+
+  party_before_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "didn't forget bag space right?"}
+      - {speaker: B, text: "full etc tab"}
+      - {speaker: A, text: "no room for quest drops"}
+      - {speaker: B, text: "give me two minutes"}
+      - {speaker: A, text: "go on, no rush"}
+      - {speaker: B, text: "clearing slots"}
+
+  pet_antics_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "my pet covered my face again"}
+      - {speaker: B, text: "ducking for photos again?"}
+      - {speaker: A, text: "seen that too?"}
+      - {speaker: B, text: "all your pics look like that"}
+      - {speaker: A, text: "what am I gonna do with it"}
+
+  quest_count_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "still short one ore"}
+      - {speaker: B, text: "another quest?"}
+      - {speaker: A, text: "crafting something"}
+      - {speaker: B, text: "want help farming?"}
+      - {speaker: A, text: "don't spend ages on it"}
+
+  returning_player_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "back after ages"}
+      - {speaker: B, text: "still know how to hunt pigs?"}
+      - {speaker: A, text: "run from iron hogs"}
+      - {speaker: B, text: "knew it"}
+      - {speaker: A, text: "show me the old spot"}
+
+  small_favors_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "what is it?"}
+      - {speaker: A, text: "try inviting me"}
+      - {speaker: B, text: "left your party?"}
+      - {speaker: A, text: "just did"}
+      - {speaker: B, text: "sending one"}
+      - {speaker: A, text: "deal then"}
+      - {speaker: B, text: "check the right side"}
+
+  style_check_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thoughts on a green cape?"}
+      - {speaker: B, text: "archer vibes"}
+      - {speaker: A, text: "style me then"}
+      - {speaker: B, text: "feathered cap"}
+      - {speaker: A, text: "lemme check my bag"}
+
+  teach_jump_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past this moving bit?"}
+      - {speaker: B, text: "watch a cycle"}
+      - {speaker: A, text: "like that?"}
+      - {speaker: B, text: "wait for it"}
+      - {speaker: A, text: "think I got it"}
+      - {speaker: B, text: "yep that's the rhythm"}
+      - {speaker: A, text: "my turn to teach next time"}
+
+  tiny_decision_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about waiting till the weekend?"}
+      - {speaker: A, text: "enough people then?"}
+      - {speaker: B, text: "I'll get the party"}
+
+  two_choices_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pick one, climb or scroll home"}
+      - {speaker: B, text: "I'd pick climb"}
+      - {speaker: A, text: "how come?", emote: 6}
+      - {speaker: B, text: "can grind on the way"}
+      - {speaker: A, text: "low on pots"}
+      - {speaker: B, text: "so you already decided"}
+
+  wrong_tab_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my rant?"}
+      - {speaker: B, text: "didn't get it"}
+      - {speaker: A, text: "asked who summoned mobs"}
+      - {speaker: B, text: "where'd you send it?"}
+      - {speaker: A, text: "whispered the leader"}
+      - {speaker: B, text: "he can investigate"}
+      - {speaker: A, text: "going into hiding"}
+
+  bag_cleanup_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "found a piece of ore in my bag"}
+      - {speaker: B, text: "keeping it?"}
+      - {speaker: A, text: "feels useful someday"}
+      - {speaker: B, text: "storage maybe?"}
+      - {speaker: A, text: "I'll save a stack"}
+
+  first_memory_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how was your first guild?"}
+      - {speaker: B, text: "silent the whole first day"}
+      - {speaker: A, text: "how'd it end?"}
+      - {speaker: B, text: "leader called on me"}
+      - {speaker: A, text: "lol those were the days", emote: 2}
+
+  forgotten_alt_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my beginner"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "still on the island"}
+      - {speaker: B, text: "quests done?"}
+      - {speaker: A, text: "just a few snails"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "going perma beginner"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "let's see who caves first"}
+
+  guild_plans_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "planning to share old stories tonight"}
+      - {speaker: B, text: "can I come?"}
+      - {speaker: A, text: "bring old pics?"}
+      - {speaker: B, text: "lemme check my drive"}
+      - {speaker: A, text: "ok I'll whisper you"}
+
+  job_story_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why did you pick pirate?", emote: 6}
+      - {speaker: B, text: "wanted a different weapon"}
+      - {speaker: A, text: "how about these days?"}
+      - {speaker: B, text: "want to try both paths"}
+      - {speaker: A, text: "might try one"}
+      - {speaker: B, text: "let's roll alts"}
+
+  keys_mixup_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hit pet food by accident again"}
+      - {speaker: B, text: "what were you trying to do?"}
+      - {speaker: A, text: "eat an apple"}
+      - {speaker: B, text: "check your layout"}
+      - {speaker: A, text: "one of us got fed"}
+
+  late_friend_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "weren't we gonna meet our lead?"}
+      - {speaker: B, text: "yep, I went to the wrong channel"}
+      - {speaker: A, text: "read the notice again"}
+      - {speaker: B, text: "still got time?"}
+      - {speaker: A, text: "lead's even later"}
+      - {speaker: B, text: "ok omw"}
+
+  level_goal_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gonna try to turn this quest in"}
+      - {speaker: B, text: "how close?"}
+      - {speaker: A, text: "last step"}
+      - {speaker: B, text: "I'll show the way"}
+      - {speaker: A, text: "sure you're in"}
+
+  lucky_spot_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard muting effects brings luck"}
+      - {speaker: B, text: "who told you?"}
+      - {speaker: A, text: "guild chat"}
+      - {speaker: B, text: "did it work?"}
+      - {speaker: A, text: "couldn't hear the success sound"}
+      - {speaker: B, text: "well obviously"}
+      - {speaker: A, text: "lemme think it over"}
+
+  map_photo_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna take a pic in Orbis"}
+      - {speaker: B, text: "find a cloudy spot"}
+      - {speaker: A, text: "what should I wear?"}
+      - {speaker: B, text: "a white cape"}
+      - {speaker: A, text: "got just the thing"}
+      - {speaker: B, text: "then I'll wait"}
+
+  map_tips_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heading to Ludi Tower"}
+      - {speaker: B, text: "twisty place"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "remember your floor"}
+      - {speaker: A, text: "got it"}
+
+  missed_whisper_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "been calling you"}
+      - {speaker: B, text: "grabbed water"}
+      - {speaker: A, text: "hoped you'd grind"}
+      - {speaker: B, text: "how about now?"}
+      - {speaker: A, text: "after I restock"}
+
+  near_miss_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "almost went back to the start earlier"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: A, text: "two identical portals"}
+      - {speaker: B, text: "did that too"}
+      - {speaker: A, text: "close one"}
+      - {speaker: B, text: "follow me"}
+
+  old_buddy_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember that jq run?"}
+      - {speaker: B, text: "of course"}
+      - {speaker: A, text: "you cleared first try", emote: 7}
+      - {speaker: B, text: "got it on video"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "probably"}
+      - {speaker: A, text: "need a replay"}
+      - {speaker: B, text: "I'll check tonight"}
+
+  one_last_run_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gotta log"}
+      - {speaker: B, text: "hold on, one scroll left"}
+      - {speaker: A, text: "I'm not clicking"}
+      - {speaker: B, text: "just watch"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "counting down"}
+      - {speaker: A, text: "don't blame me if it fails"}
+      - {speaker: B, text: "sure, noted"}
+
+  party_before_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "check quest before we go"}
+      - {speaker: B, text: "didn't accept it yet"}
+      - {speaker: A, text: "talk to the npc"}
+      - {speaker: B, text: "there's still time"}
+      - {speaker: A, text: "waiting at the door"}
+      - {speaker: B, text: "on my way"}
+
+  pet_antics_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "look it ran out of frame"}
+      - {speaker: B, text: "no snacks huh"}
+      - {speaker: A, text: "that obvious?"}
+      - {speaker: B, text: "mine wanders too"}
+      - {speaker: A, text: "lol same", emote: 2}
+
+  quest_count_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "save me a few star pixie pieces pls"}
+      - {speaker: B, text: "still collecting those?"}
+      - {speaker: A, text: "thought I had some in storage"}
+      - {speaker: B, text: "alt might have some"}
+      - {speaker: A, text: "I'll wait here"}
+
+  returning_player_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "found my old character"}
+      - {speaker: B, text: "remember use emotes?"}
+      - {speaker: A, text: "finger still on cry"}
+      - {speaker: B, text: "that helps"}
+      - {speaker: A, text: "only one I know"}
+
+  small_favors_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "shoot"}
+      - {speaker: A, text: "help with an ign"}
+      - {speaker: B, text: "another alt?"}
+      - {speaker: A, text: "for my pet"}
+      - {speaker: B, text: "how about Mochi"}
+      - {speaker: A, text: "thanks counting on you", emote: 2}
+      - {speaker: B, text: "no Mochi Two"}
+
+  style_check_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "trying all black today"}
+      - {speaker: B, text: "sneaky thief look"}
+      - {speaker: A, text: "what's missing?"}
+      - {speaker: B, text: "lighter gloves"}
+      - {speaker: A, text: "good call I'll try it"}
+
+  teach_jump_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past these obstacles?"}
+      - {speaker: B, text: "follow behind"}
+      - {speaker: A, text: "lemme try"}
+      - {speaker: B, text: "stay one back"}
+      - {speaker: A, text: "dodged it"}
+      - {speaker: B, text: "repeat that"}
+      - {speaker: A, text: "gonna practice a bit"}
+
+  tiny_decision_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about turning quests in?"}
+      - {speaker: A, text: "was saving them"}
+      - {speaker: B, text: "wait till you're close"}
+
+  two_choices_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "quests or grinding?"}
+      - {speaker: B, text: "quests for sure"}
+      - {speaker: A, text: "tried it?"}
+      - {speaker: B, text: "your log's full"}
+      - {speaker: A, text: "I hate errands though"}
+      - {speaker: B, text: "go with yours then"}
+
+  wrong_tab_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my grind plan?"}
+      - {speaker: B, text: "huh? nope", emote: 6}
+      - {speaker: A, text: "wrote the whole route"}
+      - {speaker: B, text: "check your chat tab"}
+      - {speaker: A, text: "to buddy list"}
+      - {speaker: B, text: "now we can find you"}
+      - {speaker: A, text: "glad it wasn't a smega"}
+
+  bag_cleanup_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why do I have a bow?"}
+      - {speaker: B, text: "where'd that come from?"}
+      - {speaker: A, text: "for my future archer"}
+      - {speaker: B, text: "keep it then"}
+      - {speaker: A, text: "need an ign first"}
+
+  first_memory_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "tell me about your first equip drop"}
+      - {speaker: B, text: "thought I was rich"}
+      - {speaker: A, text: "then what?"}
+      - {speaker: B, text: "buddy showed me the level"}
+      - {speaker: A, text: "I can picture that"}
+
+  forgotten_alt_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just logged on my pirate"}
+      - {speaker: B, text: "you still have it?"}
+      - {speaker: A, text: "can't read the name"}
+      - {speaker: B, text: "who named it?"}
+      - {speaker: A, text: "me years ago"}
+      - {speaker: B, text: "playing it again?"}
+      - {speaker: A, text: "gotta learn the keys"}
+      - {speaker: B, text: "I'll join you"}
+      - {speaker: A, text: "wait while I rebind"}
+
+  guild_plans_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "we wanna hunt mushmom"}
+      - {speaker: B, text: "time to sign up?"}
+      - {speaker: A, text: "can you wait for it?"}
+      - {speaker: B, text: "free tonight"}
+      - {speaker: A, text: "telling the leader"}
+
+  job_story_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "is cleric fun?"}
+      - {speaker: B, text: "friends needed heals"}
+      - {speaker: A, text: "and now?"}
+      - {speaker: B, text: "always watching party hp"}
+      - {speaker: A, text: "sounds like me"}
+      - {speaker: B, text: "bind heal somewhere comfy"}
+
+  keys_mixup_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "who put jump on this key?"}
+      - {speaker: B, text: "what did you mean to hit?"}
+      - {speaker: A, text: "open chat"}
+      - {speaker: B, text: "those keys are too close"}
+      - {speaker: A, text: "explains the hopping"}
+
+  late_friend_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember we agreed to gear our alts?"}
+      - {speaker: B, text: "coming, I forgot my storage pin"}
+      - {speaker: A, text: "use mine for now"}
+      - {speaker: B, text: "waiting for me?"}
+      - {speaker: A, text: "bring your alt"}
+      - {speaker: B, text: "thanks be right there", emote: 2}
+
+  level_goal_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hoping to farm a scroll while I'm on"}
+      - {speaker: B, text: "almost there?"}
+      - {speaker: A, text: "not one in an hour"}
+      - {speaker: B, text: "I'll take a shift"}
+      - {speaker: A, text: "thanks in advance", emote: 2}
+
+  lucky_spot_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard changing channels brings luck"}
+      - {speaker: B, text: "whose theory this time?"}
+      - {speaker: A, text: "new party member"}
+      - {speaker: B, text: "tried it?"}
+      - {speaker: A, text: "forgot which one"}
+      - {speaker: B, text: "don't get lost"}
+      - {speaker: A, text: "picking my own spot next time"}
+
+  map_photo_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "missing a shot of Ludi"}
+      - {speaker: B, text: "find the blocks"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "lots of colors"}
+      - {speaker: A, text: "rainbow outfit it is"}
+      - {speaker: B, text: "ping when ready"}
+
+  map_tips_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "know El Nath well?"}
+      - {speaker: B, text: "slippery ground"}
+      - {speaker: A, text: "any tips?"}
+      - {speaker: B, text: "wear snowshoes"}
+      - {speaker: A, text: "I'll bring a buddy"}
+
+  missed_whisper_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "afk earlier?"}
+      - {speaker: B, text: "picking hair"}
+      - {speaker: A, text: "wanted you to help me decide"}
+      - {speaker: B, text: "still time?"}
+      - {speaker: A, text: "check mine too"}
+
+  near_miss_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "while you were gone I almost lost the leader"}
+      - {speaker: B, text: "what now?"}
+      - {speaker: A, text: "couldn't keep up"}
+      - {speaker: B, text: "ask lead to wait"}
+      - {speaker: A, text: "gave me a scare", emote: 7}
+      - {speaker: B, text: "I'll walk with you"}
+
+  old_buddy_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your old outfit?"}
+      - {speaker: B, text: "sounds familiar"}
+      - {speaker: A, text: "remember those shoes"}
+      - {speaker: B, text: "gift from a buddy"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "on my alt"}
+      - {speaker: A, text: "wear them again"}
+      - {speaker: B, text: "I'll look later"}
+
+  one_last_run_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "done for today"}
+      - {speaker: B, text: "hold on, get your quest reward"}
+      - {speaker: A, text: "almost forgot"}
+      - {speaker: B, text: "two steps away"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "coming with you"}
+      - {speaker: A, text: "leaving after"}
+      - {speaker: B, text: "ok I'm your witness"}
+
+  party_before_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "didn't forget stars right?"}
+      - {speaker: B, text: "two sets empty"}
+      - {speaker: A, text: "recharge first"}
+      - {speaker: B, text: "give me two minutes"}
+      - {speaker: A, text: "go on, no rush"}
+      - {speaker: B, text: "good call"}
+
+  pet_antics_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "it just lay down"}
+      - {speaker: B, text: "better at breaks than you"}
+      - {speaker: A, text: "how'd you know?"}
+      - {speaker: B, text: "you never stop"}
+      - {speaker: A, text: "alright my bad"}
+
+  quest_count_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just need one screw more"}
+      - {speaker: B, text: "taking a while huh"}
+      - {speaker: A, text: "in a crafting mood"}
+      - {speaker: B, text: "lemme check my bag"}
+      - {speaker: A, text: "one's plenty"}
+
+  returning_player_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "rusty after my break"}
+      - {speaker: B, text: "still know how to invite people?"}
+      - {speaker: A, text: "need buddies first"}
+      - {speaker: B, text: "same old you", emote: 2}
+      - {speaker: A, text: "buddy me?"}
+
+  small_favors_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "what is it?"}
+      - {speaker: A, text: "got the time?"}
+      - {speaker: B, text: "why?"}
+      - {speaker: A, text: "meeting someone"}
+      - {speaker: B, text: "ten minutes left"}
+      - {speaker: A, text: "deal then"}
+      - {speaker: B, text: "I'll remind you"}
+
+  style_check_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thinking of these glasses"}
+      - {speaker: B, text: "looking studious"}
+      - {speaker: A, text: "what goes with it?"}
+      - {speaker: B, text: "carry a book"}
+      - {speaker: A, text: "think I own one"}
+
+  teach_jump_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past the last part?"}
+      - {speaker: B, text: "no rushing"}
+      - {speaker: A, text: "like that?"}
+      - {speaker: B, text: "pause there"}
+      - {speaker: A, text: "see the landing"}
+      - {speaker: B, text: "aim there"}
+      - {speaker: A, text: "that actually helped"}
+
+  tiny_decision_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "help me choose"}
+      - {speaker: B, text: "how about archer?"}
+      - {speaker: A, text: "might forget arrows"}
+      - {speaker: B, text: "I'll save a stack"}
+
+  two_choices_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pick one, new hair or new eyes"}
+      - {speaker: B, text: "voting new hair"}
+      - {speaker: A, text: "how come?", emote: 6}
+      - {speaker: B, text: "can see hair from behind"}
+      - {speaker: A, text: "got a face coupon"}
+      - {speaker: B, text: "knew you'd have a plan"}
+
+  wrong_tab_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my location?"}
+      - {speaker: B, text: "didn't get it"}
+      - {speaker: A, text: "called you over"}
+      - {speaker: B, text: "where'd you send it?"}
+      - {speaker: A, text: "party chat"}
+      - {speaker: B, text: "whole party showed up"}
+      - {speaker: A, text: "pretend it never happened"}
+
+  bag_cleanup_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can I toss this hammer?"}
+      - {speaker: B, text: "what's it for?"}
+      - {speaker: A, text: "from my old warrior"}
+      - {speaker: B, text: "you'd toss that?"}
+      - {speaker: A, text: "back to my warrior it goes"}
+
+  first_memory_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your first mushmom hunt?"}
+      - {speaker: B, text: "fell asleep waiting"}
+      - {speaker: A, text: "anyone help?"}
+      - {speaker: B, text: "someone spammed to wake me"}
+      - {speaker: A, text: "sounds like my first time"}
+
+  guild_plans_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "guild wants to help with job adv"}
+      - {speaker: B, text: "need me?"}
+      - {speaker: A, text: "need a guide"}
+      - {speaker: B, text: "I know the area"}
+      - {speaker: A, text: "deal, watch the time"}
+
+  job_story_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why did you pick fighter?", emote: 6}
+      - {speaker: B, text: "bro played one"}
+      - {speaker: A, text: "how about these days?"}
+      - {speaker: B, text: "I carry him now"}
+      - {speaker: A, text: "might try one"}
+      - {speaker: B, text: "he has spare gear"}
+
+  keys_mixup_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "accidentally used emotes"}
+      - {speaker: B, text: "what were you trying to do?"}
+      - {speaker: A, text: "change music"}
+      - {speaker: B, text: "rebind that quick"}
+      - {speaker: A, text: "kinda in rhythm"}
+
+  late_friend_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "weren't we gonna do the jq?"}
+      - {speaker: B, text: "yep, I checked a guide"}
+      - {speaker: A, text: "taking it seriously"}
+      - {speaker: B, text: "still got time?"}
+      - {speaker: A, text: "show me the first jump"}
+      - {speaker: B, text: "actually coming now"}
+
+  level_goal_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna hit third job today"}
+      - {speaker: B, text: "what's left?"}
+      - {speaker: A, text: "just a sliver"}
+      - {speaker: B, text: "I'll buff you"}
+      - {speaker: A, text: "don't fall asleep on me"}
+
+  lucky_spot_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heard scrolling on an alt brings luck"}
+      - {speaker: B, text: "who told you?"}
+      - {speaker: A, text: "my brother"}
+      - {speaker: B, text: "did it work?"}
+      - {speaker: A, text: "scroll's on main"}
+      - {speaker: B, text: "try storage first"}
+      - {speaker: A, text: "lemme think it over"}
+
+  map_photo_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna take a pic in Sleepywood"}
+      - {speaker: B, text: "quiet place"}
+      - {speaker: A, text: "what should I wear?"}
+      - {speaker: B, text: "bring a chair"}
+      - {speaker: A, text: "lemme check storage"}
+      - {speaker: B, text: "then I'll wait"}
+
+  map_tips_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "grind at Ellinia?"}
+      - {speaker: B, text: "lots of trees"}
+      - {speaker: A, text: "you've been right?"}
+      - {speaker: B, text: "remember which tree"}
+      - {speaker: A, text: "stocking up first"}
+
+  missed_whisper_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why no reply earlier?"}
+      - {speaker: B, text: "was whispering you too"}
+      - {speaker: A, text: "was gonna ask you to come find me"}
+      - {speaker: B, text: "how about now?"}
+      - {speaker: A, text: "here we are"}
+
+  near_miss_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "almost dropped my weapon earlier"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: A, text: "dragged it too far"}
+      - {speaker: B, text: "careful with that"}
+      - {speaker: A, text: "lesson learned"}
+      - {speaker: B, text: "close your bag"}
+
+  old_buddy_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember your old archer?"}
+      - {speaker: B, text: "of course"}
+      - {speaker: A, text: "longest name ever"}
+      - {speaker: B, text: "even I misspell it"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "still have the char"}
+      - {speaker: A, text: "log on and buddy me"}
+      - {speaker: B, text: "I'll check tonight"}
+
+  one_last_run_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gotta log"}
+      - {speaker: B, text: "hold on, buddy me first"}
+      - {speaker: A, text: "room left?"}
+      - {speaker: B, text: "one slot"}
+      - {speaker: A, text: "few more minutes then"}
+      - {speaker: B, text: "sent"}
+      - {speaker: A, text: "ping next time"}
+      - {speaker: B, text: "sure, noted"}
+
+  party_before_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "check arrows before we go"}
+      - {speaker: B, text: "all in storage"}
+      - {speaker: A, text: "grab those"}
+      - {speaker: B, text: "there's still time"}
+      - {speaker: A, text: "waiting at the door"}
+      - {speaker: B, text: "two stacks should do"}
+
+  pet_antics_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "my pet stole the show again"}
+      - {speaker: B, text: "too many accessories"}
+      - {speaker: A, text: "seen that too?"}
+      - {speaker: B, text: "saw it before I saw you"}
+      - {speaker: A, text: "what am I gonna do with it"}
+
+  quest_count_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "still short eight pig heads"}
+      - {speaker: B, text: "another quest?"}
+      - {speaker: A, text: "practically living on pig beach"}
+      - {speaker: B, text: "want help farming?"}
+      - {speaker: A, text: "nah I've accepted my fate"}
+
+  small_favors_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "shoot"}
+      - {speaker: A, text: "teach me to lead"}
+      - {speaker: B, text: "which pq?"}
+      - {speaker: A, text: "KPQ first"}
+      - {speaker: B, text: "starting with stage one"}
+      - {speaker: A, text: "thanks counting on you", emote: 2}
+      - {speaker: B, text: "remember to collect passes"}
+
+  style_check_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thoughts on snowshoes?"}
+      - {speaker: B, text: "off to El Nath?"}
+      - {speaker: A, text: "style me then"}
+      - {speaker: B, text: "a warm jacket"}
+      - {speaker: A, text: "lemme check my bag"}
+
+  teach_jump_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how do I get past this fork?"}
+      - {speaker: B, text: "watch the person above"}
+      - {speaker: A, text: "lemme try"}
+      - {speaker: B, text: "follow their path"}
+      - {speaker: A, text: "oh left"}
+      - {speaker: B, text: "yep avoid the bottom"}
+      - {speaker: A, text: "my turn to teach next time"}
+
+  two_choices_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "two handed sword or one handed?"}
+      - {speaker: B, text: "I'd pick two handed sword"}
+      - {speaker: A, text: "tried it?"}
+      - {speaker: B, text: "big swing looks cool"}
+      - {speaker: A, text: "just got a shield"}
+      - {speaker: B, text: "so you already decided"}
+
+  wrong_tab_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my compliment?"}
+      - {speaker: B, text: "huh? nope", emote: 6}
+      - {speaker: A, text: "rare praise from me"}
+      - {speaker: B, text: "check your chat tab"}
+      - {speaker: A, text: "in alliance chat"}
+      - {speaker: B, text: "they'll remember for me"}
+      - {speaker: A, text: "going into hiding"}
+
+  bag_cleanup_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "found a fishing rod in my bag"}
+      - {speaker: B, text: "keeping it?"}
+      - {speaker: A, text: "goes with my outfit"}
+      - {speaker: B, text: "storage maybe?"}
+      - {speaker: A, text: "lemme show you"}
+
+  first_memory_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "how was your first jump quest?"}
+      - {speaker: B, text: "couldn't make the first jump"}
+      - {speaker: A, text: "how'd it end?"}
+      - {speaker: B, text: "copied the person ahead"}
+      - {speaker: A, text: "lol those were the days", emote: 2}
+
+  guild_plans_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "planning to meet in Hene tonight"}
+      - {speaker: B, text: "can I come?"}
+      - {speaker: A, text: "meet at the park"}
+      - {speaker: B, text: "walking there"}
+      - {speaker: A, text: "ok I'll whisper you"}
+
+  job_story_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "is ice lightning fun?"}
+      - {speaker: B, text: "love freezing mobs"}
+      - {speaker: A, text: "and now?"}
+      - {speaker: B, text: "now I like zapping groups"}
+      - {speaker: A, text: "sounds like me"}
+      - {speaker: B, text: "come see for yourself"}
+
+  keys_mixup_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hit party window by accident again"}
+      - {speaker: B, text: "what did you mean to hit?"}
+      - {speaker: A, text: "check skills"}
+      - {speaker: B, text: "check your layout"}
+      - {speaker: A, text: "closing everything first"}
+
+  late_friend_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember we agreed to travel together?"}
+      - {speaker: B, text: "coming, I was buying a ticket"}
+      - {speaker: A, text: "same as last time"}
+      - {speaker: B, text: "waiting for me?"}
+      - {speaker: A, text: "let's take the next one"}
+      - {speaker: B, text: "ok omw"}
+
+  level_goal_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "gonna try to change looks"}
+      - {speaker: B, text: "how close?"}
+      - {speaker: A, text: "just need shoes"}
+      - {speaker: B, text: "I'll help pick"}
+      - {speaker: A, text: "sure you're in"}
+
+  map_photo_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "missing a shot of El Nath"}
+      - {speaker: B, text: "find deep snow"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "get a beanie"}
+      - {speaker: A, text: "checking for red"}
+      - {speaker: B, text: "ping when ready"}
+
+  map_tips_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "heading to Kerning subway"}
+      - {speaker: B, text: "took my alt there"}
+      - {speaker: A, text: "what should I bring?"}
+      - {speaker: B, text: "keep mobs off you"}
+      - {speaker: A, text: "got it"}
+
+  missed_whisper_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "been calling you"}
+      - {speaker: B, text: "reading skills"}
+      - {speaker: A, text: "hoped you'd buff me"}
+      - {speaker: B, text: "still time?"}
+      - {speaker: A, text: "perfect, about to head out"}
+
+  near_miss_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "while you were gone I almost made that jump"}
+      - {speaker: B, text: "what now?"}
+      - {speaker: A, text: "wrong key at the end"}
+      - {speaker: B, text: "so close"}
+      - {speaker: A, text: "close one"}
+      - {speaker: B, text: "next try for sure"}
+
+  old_buddy_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "remember the old event quest?"}
+      - {speaker: B, text: "sounds familiar"}
+      - {speaker: A, text: "got a special chair"}
+      - {speaker: B, text: "yep that one"}
+      - {speaker: A, text: "still got it?"}
+      - {speaker: B, text: "put it away"}
+      - {speaker: A, text: "bring it next time"}
+      - {speaker: B, text: "I'll look later"}
+
+  party_before_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "didn't forget party right?"}
+      - {speaker: B, text: "no invite here"}
+      - {speaker: A, text: "still in another party?"}
+      - {speaker: B, text: "give me two minutes"}
+      - {speaker: A, text: "go on, no rush"}
+      - {speaker: B, text: "left, inv pls"}
+
+  pet_antics_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "look it jumped with me"}
+      - {speaker: B, text: "jq practice huh"}
+      - {speaker: A, text: "that obvious?"}
+      - {speaker: B, text: "you two been hopping all day"}
+      - {speaker: A, text: "lol same", emote: 2}
+
+  quest_count_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "save me a stack of branches pls"}
+      - {speaker: B, text: "still collecting those?"}
+      - {speaker: A, text: "friend took the same quest"}
+      - {speaker: B, text: "alt might have some"}
+      - {speaker: A, text: "we can turn in together"}
+
+  small_favors_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "can you do me a favor?"}
+      - {speaker: B, text: "what is it?"}
+      - {speaker: A, text: "buddy me"}
+      - {speaker: B, text: "room on your list?"}
+      - {speaker: A, text: "two free slots"}
+      - {speaker: B, text: "request sent"}
+      - {speaker: A, text: "deal then"}
+      - {speaker: B, text: "check for it"}
+
+  style_check_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "trying a straw hat today"}
+      - {speaker: B, text: "vacation look"}
+      - {speaker: A, text: "what's missing?"}
+      - {speaker: B, text: "an umbrella"}
+      - {speaker: A, text: "good call I'll try it"}
+
+  two_choices_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "pick one, park or hunting ground"}
+      - {speaker: B, text: "park for sure"}
+      - {speaker: A, text: "how come?", emote: 6}
+      - {speaker: B, text: "easy to meet there"}
+      - {speaker: A, text: "some want to grind"}
+      - {speaker: B, text: "go with yours then"}
+
+  wrong_tab_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "did you see my goodnight?"}
+      - {speaker: B, text: "didn't get it"}
+      - {speaker: A, text: "said I'm logging off"}
+      - {speaker: B, text: "where'd you send it?"}
+      - {speaker: A, text: "sent to someone logging in"}
+      - {speaker: B, text: "they'll think you're avoiding them"}
+      - {speaker: A, text: "glad it wasn't a smega"}
+
+  bag_cleanup_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why do I have a shield?"}
+      - {speaker: B, text: "where'd that come from?"}
+      - {speaker: A, text: "matches my old party"}
+      - {speaker: B, text: "keep it then"}
+      - {speaker: A, text: "gonna see if he kept his"}
+
+  first_memory_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "tell me about your first Ludi trip"}
+      - {speaker: B, text: "wanted to see everything"}
+      - {speaker: A, text: "then what?"}
+      - {speaker: B, text: "party waited for my pictures"}
+      - {speaker: A, text: "I can picture that"}
+
+  guild_plans_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "we wanna help with quests"}
+      - {speaker: B, text: "time to sign up?"}
+      - {speaker: A, text: "can you collect stuff?"}
+      - {speaker: B, text: "checking my storage"}
+      - {speaker: A, text: "telling the leader"}
+
+  job_story_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "why did you pick fire poison?", emote: 6}
+      - {speaker: B, text: "wanted something unusual"}
+      - {speaker: A, text: "how about these days?"}
+      - {speaker: B, text: "checking resists first"}
+      - {speaker: A, text: "might try one"}
+      - {speaker: B, text: "ask the guild for tips"}
+
+  keys_mixup_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "who put an mp pot on this key?"}
+      - {speaker: B, text: "what were you trying to do?"}
+      - {speaker: A, text: "feed the pet"}
+      - {speaker: B, text: "those keys are too close"}
+      - {speaker: A, text: "still staring at me"}
+
+  late_friend_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "weren't we gonna help newbies?"}
+      - {speaker: B, text: "yep, I was giving directions"}
+      - {speaker: A, text: "already helping huh"}
+      - {speaker: B, text: "still got time?"}
+      - {speaker: A, text: "still waiting on newbies"}
+      - {speaker: B, text: "thanks be right there", emote: 2}
+
+  level_goal_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "hoping to start a guild while I'm on"}
+      - {speaker: B, text: "almost there?"}
+      - {speaker: A, text: "still recruiting"}
+      - {speaker: B, text: "I'll ask around"}
+      - {speaker: A, text: "thanks in advance", emote: 2}
+
+  map_photo_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "wanna take a pic in Aqua"}
+      - {speaker: B, text: "near the fish"}
+      - {speaker: A, text: "what should I wear?"}
+      - {speaker: B, text: "goggles"}
+      - {speaker: A, text: "need to dig around"}
+      - {speaker: B, text: "then I'll wait"}
+
+  map_tips_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "know Sleepywood well?"}
+      - {speaker: B, text: "easier in than out"}
+      - {speaker: A, text: "any tips?"}
+      - {speaker: B, text: "bring a town scroll"}
+      - {speaker: A, text: "I'll bring a buddy"}
+
+  missed_whisper_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "afk earlier?"}
+      - {speaker: B, text: "watching a friend's jq"}
+      - {speaker: A, text: "wanted you to take a pic"}
+      - {speaker: B, text: "how about now?"}
+      - {speaker: A, text: "they're still here"}
+
+  near_miss_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "almost closed the game earlier"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: A, text: "thought it was a window"}
+      - {speaker: B, text: "your party needs you"}
+      - {speaker: A, text: "gave me a scare", emote: 7}
+      - {speaker: B, text: "glad you're here"}
+
+  party_before_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "check pet food before we go"}
+      - {speaker: B, text: "just ran out"}
+      - {speaker: A, text: "it'll get hungry"}
+      - {speaker: B, text: "there's still time"}
+      - {speaker: A, text: "waiting at the door"}
+      - {speaker: B, text: "grabbing my snacks too"}
+
+  pet_antics_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "it just spoke up"}
+      - {speaker: B, text: "you just fed it"}
+      - {speaker: A, text: "how'd you know?"}
+      - {speaker: B, text: "mine chats after eating too"}
+      - {speaker: A, text: "alright my bad"}
+
+  quest_count_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "just need a few leathers more"}
+      - {speaker: B, text: "taking a while huh"}
+      - {speaker: A, text: "saving for an alt"}
+      - {speaker: B, text: "lemme check my bag"}
+      - {speaker: A, text: "save any if you can"}
+
+  style_check_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "thinking of the purple set"}
+      - {speaker: B, text: "bright colors"}
+      - {speaker: A, text: "what goes with it?"}
+      - {speaker: B, text: "dark shoes"}
+      - {speaker: A, text: "think I own one"}
+
+  two_choices_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "scroll it or buy scrolled?"}
+      - {speaker: B, text: "voting scroll it"}
+      - {speaker: A, text: "tried it?"}
+      - {speaker: B, text: "fun clicking yourself"}
+      - {speaker: A, text: "I hate watching fails", emote: 4}
+      - {speaker: B, text: "knew you'd have a plan"}
+
+  chain_quest_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "how many more trips?"}
+      - {speaker: B, text: "another letter"}
+      - {speaker: C, text: "thought we were done"}
+      - {speaker: B, text: "wrong town"}
+      - {speaker: A, text: "check the name"}
+      - {speaker: C, text: "who'll guide?"}
+      - {speaker: A, text: "I'll do it"}
+      - {speaker: B, text: "get the right npc"}
+      - {speaker: C, text: "glad we kept the letter"}
+
+  countdown_joke_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "three two one"}
+      - {speaker: B, text: "wait"}
+      - {speaker: C, text: "why no jump?"}
+      - {speaker: A, text: "what now?"}
+      - {speaker: B, text: "was typing"}
+      - {speaker: C, text: "enter first"}
+      - {speaker: B, text: "ready now"}
+      - {speaker: A, text: "three two one"}
+      - {speaker: C, text: "he jumped"}
+      - {speaker: A, text: "but I forgot"}
+
+  guess_game_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "hp pots"}
+      - {speaker: C, text: "mp pots"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "I bet you throw it"}
+      - {speaker: B, text: "stars"}
+      - {speaker: A, text: "yep need a recharge"}
+
+  lucky_charm_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying scrolling blind for luck"}
+      - {speaker: B, text: "don't misclick"}
+      - {speaker: C, text: "I'm watching"}
+      - {speaker: B, text: "you're making him nervous"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "I will, three"}
+      - {speaker: A, text: "wait where's my mouse"}
+
+  next_stop_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Ludi next"}
+      - {speaker: B, text: "need the tower"}
+      - {speaker: C, text: "need pots"}
+      - {speaker: A, text: "meet outside the shop first"}
+      - {speaker: C, text: "be right out"}
+      - {speaker: B, text: "ok on my way"}
+
+  odd_one_out_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both wear red?"}
+      - {speaker: B, text: "red day remember"}
+      - {speaker: C, text: "in guild notice"}
+      - {speaker: B, text: "didn't read it huh"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "just wear a red hat"}
+
+  photo_fix_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "need a retake"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: C, text: "I blinked"}
+      - {speaker: A, text: "I'll count down"}
+      - {speaker: B, text: "eyes forward"}
+      - {speaker: C, text: "how's that?"}
+      - {speaker: B, text: "eyes open"}
+      - {speaker: A, text: "ok hold it"}
+      - {speaker: C, text: "scared to blink"}
+
+  roll_call_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on lead?"}
+      - {speaker: B, text: "here"}
+      - {speaker: C, text: "aren't I lead?"}
+      - {speaker: A, text: "who has the star?"}
+      - {speaker: B, text: "oh it's on you"}
+      - {speaker: A, text: "ping when sorted"}
+      - {speaker: C, text: "inviting now"}
+
+  split_duties_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on directions today?"}
+      - {speaker: B, text: "I got it"}
+      - {speaker: C, text: "who got lost last time?"}
+      - {speaker: A, text: "then you handle checking the map"}
+      - {speaker: B, text: "I know it now"}
+      - {speaker: C, text: "watching the map"}
+
+  tell_the_story_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me fall"}
+      - {speaker: B, text: "I saw it"}
+      - {speaker: C, text: "all the way from the top"}
+      - {speaker: A, text: "don't tell lead"}
+      - {speaker: B, text: "just noting the time"}
+      - {speaker: C, text: "slow down next time"}
+
+  training_poll_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Ant Tunnel"}
+      - {speaker: B, text: "low on pots"}
+      - {speaker: C, text: "on the island still"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "shop first"}
+      - {speaker: C, text: "switching to main to meet you"}
+      - {speaker: A, text: "ok you two decide"}
+
+  trip_plans_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Ludi"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "tickets first"}
+      - {speaker: A, text: "I'll check time"}
+      - {speaker: B, text: "I'll call everyone"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "watch the entrance"}
+      - {speaker: B, text: "tell me when it's open"}
+
+  what_dropped_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the dagger?"}
+      - {speaker: B, text: "not me"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "what level?"}
+      - {speaker: C, text: "one more for me"}
+      - {speaker: B, text: "let's grind it out"}
+      - {speaker: A, text: "count me in"}
+
+  who_forgot_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot pots?"}
+      - {speaker: B, text: "got mine"}
+      - {speaker: C, text: "think it's me"}
+      - {speaker: A, text: "count before we leave"}
+      - {speaker: B, text: "have a stack"}
+
+  chain_quest_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "how many more trips?"}
+      - {speaker: B, text: "one more npc"}
+      - {speaker: C, text: "thought we were done"}
+      - {speaker: B, text: "another map"}
+      - {speaker: A, text: "done it before"}
+      - {speaker: C, text: "who'll guide?"}
+      - {speaker: A, text: "I'll do it"}
+      - {speaker: B, text: "show us the shortcut"}
+      - {speaker: C, text: "stick together"}
+
+  countdown_joke_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "three two one"}
+      - {speaker: B, text: "wait"}
+      - {speaker: C, text: "no flash?"}
+      - {speaker: A, text: "what now?"}
+      - {speaker: B, text: "scroll's in storage"}
+      - {speaker: C, text: "waiting for it"}
+      - {speaker: B, text: "ready now"}
+      - {speaker: A, text: "three two one"}
+      - {speaker: C, text: "it glowed"}
+      - {speaker: A, text: "did you get a pic?"}
+
+  guess_game_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "scrolls"}
+      - {speaker: C, text: "town scrolls"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "something for crafting"}
+      - {speaker: B, text: "ores"}
+      - {speaker: A, text: "yep off to storage"}
+
+  lucky_charm_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying switching channels for luck"}
+      - {speaker: B, text: "which one?"}
+      - {speaker: C, text: "my birthday channel"}
+      - {speaker: B, text: "what day is it?"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "are we ready?"}
+      - {speaker: A, text: "need the channel first"}
+
+  next_stop_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Hene next"}
+      - {speaker: B, text: "park please"}
+      - {speaker: C, text: "picking up a friend"}
+      - {speaker: A, text: "meet by the entrance first"}
+      - {speaker: C, text: "friend's there too"}
+      - {speaker: B, text: "gimme two minutes"}
+
+  odd_one_out_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both sit down?"}
+      - {speaker: B, text: "sore hands"}
+      - {speaker: C, text: "sore legs"}
+      - {speaker: B, text: "you didn't actually run"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "you stand guard"}
+
+  photo_fix_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "need a retake"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: C, text: "pet blocked me"}
+      - {speaker: A, text: "spread out"}
+      - {speaker: B, text: "putting it away"}
+      - {speaker: C, text: "how's that?"}
+      - {speaker: B, text: "all visible"}
+      - {speaker: A, text: "ok hold it"}
+      - {speaker: C, text: "send me this one"}
+
+  roll_call_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on heals?"}
+      - {speaker: B, text: "me me"}
+      - {speaker: C, text: "still on the wrong char"}
+      - {speaker: A, text: "log cleric"}
+      - {speaker: B, text: "switching now"}
+      - {speaker: A, text: "lmk when ready"}
+      - {speaker: C, text: "waiting to invite"}
+
+  split_duties_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on recruiting today?"}
+      - {speaker: B, text: "I can"}
+      - {speaker: C, text: "got a big buddy list"}
+      - {speaker: A, text: "then you handle whispering buddies"}
+      - {speaker: B, text: "asking at entrance"}
+      - {speaker: C, text: "don't invite twice"}
+
+  tell_the_story_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me ding"}
+      - {speaker: B, text: "I was right there"}
+      - {speaker: C, text: "heard it"}
+      - {speaker: A, text: "don't tell guild pls"}
+      - {speaker: B, text: "why keep quiet?"}
+      - {speaker: C, text: "sneaking past the leader huh"}
+
+  training_poll_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Pig Beach"}
+      - {speaker: B, text: "just left there"}
+      - {speaker: C, text: "crowded?"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "try another channel"}
+      - {speaker: C, text: "I'll scout"}
+      - {speaker: A, text: "let's check together"}
+
+  trip_plans_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Kerning"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "need a leader"}
+      - {speaker: A, text: "I'll lead"}
+      - {speaker: B, text: "adding you"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "call the counts"}
+      - {speaker: B, text: "following your calls"}
+
+  what_dropped_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the hat?"}
+      - {speaker: B, text: "too far away"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "try it on"}
+      - {speaker: C, text: "hair's gone"}
+      - {speaker: B, text: "lol just a face", emote: 2}
+      - {speaker: A, text: "actually suits you"}
+
+  who_forgot_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot arrows?"}
+      - {speaker: B, text: "in my bag"}
+      - {speaker: C, text: "thought I had enough"}
+      - {speaker: A, text: "stock up first"}
+      - {speaker: B, text: "we'll wait"}
+
+  chain_quest_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "how many more trips?"}
+      - {speaker: B, text: "need materials"}
+      - {speaker: C, text: "thought we were done"}
+      - {speaker: B, text: "half done"}
+      - {speaker: A, text: "back to pigs"}
+      - {speaker: C, text: "who'll guide?"}
+      - {speaker: A, text: "I'll do it"}
+      - {speaker: B, text: "I'll loot"}
+      - {speaker: C, text: "counting"}
+
+  guess_game_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "leather"}
+      - {speaker: C, text: "branches"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "Maple Island loot maybe"}
+      - {speaker: B, text: "snail shells"}
+      - {speaker: A, text: "yep all three colors"}
+
+  lucky_charm_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying standing up high for luck"}
+      - {speaker: B, text: "don't fall"}
+      - {speaker: C, text: "I'll catch you"}
+      - {speaker: B, text: "watch your head"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "I will, three"}
+      - {speaker: A, text: "lemme get a grip"}
+
+  next_stop_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Ellinia next"}
+      - {speaker: B, text: "job advance?"}
+      - {speaker: C, text: "wanna see tree houses"}
+      - {speaker: A, text: "meet at the pot shop first"}
+      - {speaker: C, text: "right by it"}
+      - {speaker: B, text: "ok on my way"}
+
+  odd_one_out_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both roll mages?"}
+      - {speaker: B, text: "I want tele"}
+      - {speaker: C, text: "I wanna heal"}
+      - {speaker: B, text: "roles sorted"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "tank for us"}
+
+  photo_fix_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "need a retake"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: C, text: "only got my cape"}
+      - {speaker: A, text: "turn around"}
+      - {speaker: B, text: "turning too"}
+      - {speaker: C, text: "how's that?"}
+      - {speaker: B, text: "front view now"}
+      - {speaker: A, text: "ok hold it"}
+      - {speaker: C, text: "much better"}
+
+  roll_call_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on map duty?"}
+      - {speaker: B, text: "here"}
+      - {speaker: C, text: "minimap's closed"}
+      - {speaker: A, text: "open it now"}
+      - {speaker: B, text: "open already"}
+      - {speaker: A, text: "ping when sorted"}
+      - {speaker: C, text: "I'll point the way"}
+
+  split_duties_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on pots today?"}
+      - {speaker: B, text: "I got it"}
+      - {speaker: C, text: "I have the money"}
+      - {speaker: A, text: "then you handle paying"}
+      - {speaker: B, text: "writing the list"}
+      - {speaker: C, text: "don't forget mp"}
+
+  tell_the_story_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me fail a scroll"}
+      - {speaker: B, text: "I saw it"}
+      - {speaker: C, text: "still waiting on results"}
+      - {speaker: A, text: "don't tell lead"}
+      - {speaker: B, text: "no pics promise"}
+      - {speaker: C, text: "pretending I didn't hear"}
+
+  training_poll_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at El Nath"}
+      - {speaker: B, text: "no snowshoes"}
+      - {speaker: C, text: "me neither"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "shoes first"}
+      - {speaker: C, text: "I know the way"}
+      - {speaker: A, text: "I'm following"}
+
+  trip_plans_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to El Nath"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "need shoes"}
+      - {speaker: A, text: "got a pair"}
+      - {speaker: B, text: "lend me them"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "you lead"}
+      - {speaker: B, text: "don't let me slide off"}
+
+  what_dropped_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the ore?"}
+      - {speaker: B, text: "not me"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "how many more?"}
+      - {speaker: C, text: "two short"}
+      - {speaker: B, text: "got spares"}
+      - {speaker: A, text: "storage trip"}
+
+  who_forgot_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot return scrolls?"}
+      - {speaker: B, text: "got mine"}
+      - {speaker: C, text: "walking home"}
+      - {speaker: A, text: "know how far?"}
+      - {speaker: B, text: "bringing spares"}
+
+  chain_quest_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "how many more trips?"}
+      - {speaker: B, text: "go back for reward"}
+      - {speaker: C, text: "thought we were done"}
+      - {speaker: B, text: "remember to finish"}
+      - {speaker: A, text: "missed it last time"}
+      - {speaker: C, text: "who'll guide?"}
+      - {speaker: A, text: "I'll do it"}
+      - {speaker: B, text: "clear your bags"}
+      - {speaker: C, text: "won't forget now"}
+
+  guess_game_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "hats"}
+      - {speaker: C, text: "weapons"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "something on the back"}
+      - {speaker: B, text: "capes"}
+      - {speaker: A, text: "yep for every outfit"}
+
+  lucky_charm_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying wearing beginner clothes for luck"}
+      - {speaker: B, text: "what weapon?"}
+      - {speaker: C, text: "starter sword"}
+      - {speaker: B, text: "retro"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "are we ready?"}
+      - {speaker: A, text: "still taking off my cape"}
+
+  next_stop_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Perion next"}
+      - {speaker: B, text: "need a weapon"}
+      - {speaker: C, text: "bit short on mesos"}
+      - {speaker: A, text: "meet at storage first"}
+      - {speaker: C, text: "withdrawing now"}
+      - {speaker: B, text: "gimme two minutes"}
+
+  odd_one_out_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both put pets away?"}
+      - {speaker: B, text: "photo time"}
+      - {speaker: C, text: "blocked faces last time"}
+      - {speaker: B, text: "couldn't see my name"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "yours can stay"}
+
+  photo_fix_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "need a retake"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: C, text: "names overlapped"}
+      - {speaker: A, text: "leave a gap"}
+      - {speaker: B, text: "moving right"}
+      - {speaker: C, text: "how's that?"}
+      - {speaker: B, text: "readable now"}
+      - {speaker: A, text: "ok hold it"}
+      - {speaker: C, text: "taking one too"}
+
+  roll_call_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on photos?"}
+      - {speaker: B, text: "me me"}
+      - {speaker: C, text: "he cut me out yesterday"}
+      - {speaker: A, text: "stand in center"}
+      - {speaker: B, text: "closer this way"}
+      - {speaker: A, text: "lmk when ready"}
+      - {speaker: C, text: "get me this time"}
+
+  split_duties_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on photos today?"}
+      - {speaker: B, text: "I can"}
+      - {speaker: C, text: "I want the center"}
+      - {speaker: A, text: "then you handle picking a background"}
+      - {speaker: B, text: "taking a step back"}
+      - {speaker: C, text: "park then"}
+
+  tell_the_story_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me change hair"}
+      - {speaker: B, text: "I was right there"}
+      - {speaker: C, text: "can see past the hat"}
+      - {speaker: A, text: "don't tell guild pls"}
+      - {speaker: B, text: "how do you hide that color?"}
+      - {speaker: C, text: "spotted it right away"}
+
+  training_poll_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Ludi tower"}
+      - {speaker: B, text: "too many floors"}
+      - {speaker: C, text: "know one floor"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "that one then"}
+      - {speaker: C, text: "don't laugh it's floor one"}
+      - {speaker: A, text: "ok you two decide"}
+
+  trip_plans_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Orbis"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "return scrolls"}
+      - {speaker: A, text: "checked my bag"}
+      - {speaker: B, text: "got three"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "bring pots"}
+      - {speaker: B, text: "spare scroll for you"}
+
+  what_dropped_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the scroll?"}
+      - {speaker: B, text: "too far away"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "what stat?"}
+      - {speaker: C, text: "cape int"}
+      - {speaker: B, text: "mage luck"}
+      - {speaker: A, text: "save it carefully"}
+
+  who_forgot_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot chairs?"}
+      - {speaker: B, text: "in my bag"}
+      - {speaker: C, text: "floor's fine"}
+      - {speaker: A, text: "we need a neat picture"}
+      - {speaker: B, text: "everybody stand then"}
+
+  chain_quest_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "how many more trips?"}
+      - {speaker: B, text: "last part"}
+      - {speaker: C, text: "thought we were done"}
+      - {speaker: B, text: "back to the first npc"}
+      - {speaker: A, text: "know that route"}
+      - {speaker: C, text: "who'll guide?"}
+      - {speaker: A, text: "I'll do it"}
+      - {speaker: B, text: "perfect guide"}
+      - {speaker: C, text: "saves checking the map"}
+
+  guess_game_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "apples"}
+      - {speaker: C, text: "cakes"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "pet stuff maybe"}
+      - {speaker: B, text: "pet food"}
+      - {speaker: A, text: "yep overstocked"}
+
+  lucky_charm_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying making a wish for luck"}
+      - {speaker: B, text: "what wish?"}
+      - {speaker: C, text: "don't tell us"}
+      - {speaker: B, text: "covering ears"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "I will, three"}
+      - {speaker: A, text: "slow down"}
+
+  next_stop_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Kerning next"}
+      - {speaker: B, text: "KPQ run?"}
+      - {speaker: C, text: "need more people"}
+      - {speaker: A, text: "meet at the lobby first"}
+      - {speaker: C, text: "recruiting there"}
+      - {speaker: B, text: "ok on my way"}
+
+  odd_one_out_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both leave mesos behind?"}
+      - {speaker: B, text: "spent it on pots"}
+      - {speaker: C, text: "gave mine to my alt"}
+      - {speaker: B, text: "at least I got pots"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "you're paying today"}
+
+  photo_fix_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "need a retake"}
+      - {speaker: B, text: "what happened?"}
+      - {speaker: C, text: "I jumped"}
+      - {speaker: A, text: "all jump"}
+      - {speaker: B, text: "call it"}
+      - {speaker: C, text: "how's that?"}
+      - {speaker: B, text: "ready for your call"}
+      - {speaker: A, text: "ok hold it"}
+      - {speaker: C, text: "three two one jump"}
+
+  roll_call_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on supplies?"}
+      - {speaker: B, text: "here"}
+      - {speaker: C, text: "he has my pots"}
+      - {speaker: A, text: "pass them out"}
+      - {speaker: B, text: "trade me"}
+      - {speaker: A, text: "ping when sorted"}
+      - {speaker: C, text: "got mine"}
+
+  split_duties_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on counting today?"}
+      - {speaker: B, text: "I got it"}
+      - {speaker: C, text: "I lose track"}
+      - {speaker: A, text: "then you handle looting"}
+      - {speaker: B, text: "show me after"}
+      - {speaker: C, text: "sure you count"}
+
+  tell_the_story_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me follow the wrong guy"}
+      - {speaker: B, text: "I saw it"}
+      - {speaker: C, text: "for two whole maps"}
+      - {speaker: A, text: "don't tell lead"}
+      - {speaker: B, text: "didn't read the name?"}
+      - {speaker: C, text: "they dressed the same"}
+
+  training_poll_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Aqua"}
+      - {speaker: B, text: "swimming's awkward"}
+      - {speaker: C, text: "I can swim"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "you lead then"}
+      - {speaker: C, text: "practice near shore first"}
+      - {speaker: A, text: "let's check together"}
+
+  trip_plans_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Perion"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "gear the alt"}
+      - {speaker: A, text: "bringing shield"}
+      - {speaker: B, text: "looking for a sword"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "pick a helmet"}
+      - {speaker: B, text: "one that shows the face"}
+
+  what_dropped_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got last coupon?"}
+      - {speaker: B, text: "not me"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "enough now?"}
+      - {speaker: C, text: "just enough"}
+      - {speaker: B, text: "get the pass"}
+      - {speaker: A, text: "waiting here"}
+
+  who_forgot_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot quest items?"}
+      - {speaker: B, text: "got mine"}
+      - {speaker: C, text: "stored mine"}
+      - {speaker: A, text: "go grab it"}
+      - {speaker: B, text: "storage run too"}
+
+  guess_game_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "arrows"}
+      - {speaker: C, text: "screws"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "he's been fishing"}
+      - {speaker: B, text: "fish"}
+      - {speaker: A, text: "yep fish everywhere"}
+
+  lucky_charm_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying having an audience for luck"}
+      - {speaker: B, text: "should we clap?"}
+      - {speaker: C, text: "quiet first"}
+      - {speaker: B, text: "ok muting"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "are we ready?"}
+      - {speaker: A, text: "both watch carefully"}
+
+  next_stop_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to El Nath next"}
+      - {speaker: B, text: "want snow pics"}
+      - {speaker: C, text: "need shoes"}
+      - {speaker: A, text: "meet in town first"}
+      - {speaker: C, text: "I'll find you after"}
+      - {speaker: B, text: "gimme two minutes"}
+
+  odd_one_out_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both jump down?"}
+      - {speaker: B, text: "saw a drop"}
+      - {speaker: C, text: "thought he was leading"}
+      - {speaker: B, text: "didn't say follow me"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "stay up there"}
+
+  roll_call_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on timer?"}
+      - {speaker: B, text: "me me"}
+      - {speaker: C, text: "I have a timer too"}
+      - {speaker: A, text: "sync up"}
+      - {speaker: B, text: "counting down"}
+      - {speaker: A, text: "lmk when ready"}
+      - {speaker: C, text: "same time now"}
+
+  split_duties_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on newbies today?"}
+      - {speaker: B, text: "I can"}
+      - {speaker: C, text: "just returned, don't know the route"}
+      - {speaker: A, text: "then you handle watching the back"}
+      - {speaker: B, text: "I'll go slow"}
+      - {speaker: C, text: "following the last one"}
+
+  tell_the_story_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me fight a snail"}
+      - {speaker: B, text: "I was right there"}
+      - {speaker: C, text: "snail hit first"}
+      - {speaker: A, text: "don't tell guild pls"}
+      - {speaker: B, text: "I'll back you up"}
+      - {speaker: C, text: "wasn't the snail the victim?"}
+
+  training_poll_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Sleepywood"}
+      - {speaker: B, text: "hits hard"}
+      - {speaker: C, text: "I'll heal"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "Sleepywood then"}
+      - {speaker: C, text: "buying mp first"}
+      - {speaker: A, text: "I'm following"}
+
+  trip_plans_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Ellinia"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "need the right tree"}
+      - {speaker: A, text: "been there"}
+      - {speaker: B, text: "you're in charge"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "check the portals"}
+      - {speaker: B, text: "following behind"}
+
+  what_dropped_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the shoes?"}
+      - {speaker: B, text: "too far away"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "any speed?"}
+      - {speaker: C, text: "checking"}
+      - {speaker: B, text: "try a quick run"}
+      - {speaker: A, text: "I'll be the finish line"}
+
+  who_forgot_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot snacks?"}
+      - {speaker: B, text: "in my bag"}
+      - {speaker: C, text: "just water here"}
+      - {speaker: A, text: "long session today"}
+      - {speaker: B, text: "snack run for me too"}
+
+  guess_game_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "event drops"}
+      - {speaker: C, text: "quest items"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "he sits all day"}
+      - {speaker: B, text: "chairs"}
+      - {speaker: A, text: "you know me lol", emote: 2}
+
+  lucky_charm_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying clicking in our old spot for luck"}
+      - {speaker: B, text: "remember the way?"}
+      - {speaker: C, text: "follow me"}
+      - {speaker: B, text: "this is it"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "I will, three"}
+      - {speaker: A, text: "let me line up first"}
+
+  next_stop_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "let's go to Lith next"}
+      - {speaker: B, text: "check on newbies"}
+      - {speaker: C, text: "getting a ticket"}
+      - {speaker: A, text: "meet by the sea first"}
+      - {speaker: C, text: "pinging you after"}
+      - {speaker: B, text: "ok on my way"}
+
+  odd_one_out_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "why did you both take hats off?"}
+      - {speaker: B, text: "showing my hair"}
+      - {speaker: C, text: "just dyed mine"}
+      - {speaker: B, text: "you went too huh"}
+      - {speaker: A, text: "what about me?"}
+      - {speaker: C, text: "rate our hairstyles"}
+
+  roll_call_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on recruiting?"}
+      - {speaker: B, text: "here"}
+      - {speaker: C, text: "just got a whisper"}
+      - {speaker: A, text: "ask their level"}
+      - {speaker: B, text: "I'll whisper"}
+      - {speaker: A, text: "ping when sorted"}
+      - {speaker: C, text: "waiting for invite"}
+
+  split_duties_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who's on timing today?"}
+      - {speaker: B, text: "I got it"}
+      - {speaker: C, text: "going for a record"}
+      - {speaker: A, text: "then you handle leading"}
+      - {speaker: B, text: "setting stopwatch"}
+      - {speaker: C, text: "get ready"}
+
+  tell_the_story_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "no one saw me make that typo"}
+      - {speaker: B, text: "I saw it"}
+      - {speaker: C, text: "in all chat too"}
+      - {speaker: A, text: "don't tell lead"}
+      - {speaker: B, text: "someone else will tell"}
+      - {speaker: C, text: "lead was right there"}
+
+  training_poll_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Ellinia"}
+      - {speaker: B, text: "just got a quest"}
+      - {speaker: C, text: "same here"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "slimes first"}
+      - {speaker: C, text: "turn in together then grind"}
+      - {speaker: A, text: "ok you two decide"}
+
+  trip_plans_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Lith"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "need a photo spot"}
+      - {speaker: A, text: "I'll bring a chair"}
+      - {speaker: B, text: "I'm taking pics"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "pick the scenery"}
+      - {speaker: B, text: "tell me when ready"}
+
+  what_dropped_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who got the arrows?"}
+      - {speaker: B, text: "not me"}
+      - {speaker: C, text: "right here"}
+      - {speaker: A, text: "for the archer"}
+      - {speaker: C, text: "that's me"}
+      - {speaker: B, text: "switched chars"}
+      - {speaker: A, text: "almost missed that"}
+
+  who_forgot_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "who forgot guild hats?"}
+      - {speaker: B, text: "got mine"}
+      - {speaker: C, text: "wearing the old one"}
+      - {speaker: A, text: "old one's nice"}
+      - {speaker: B, text: "all wear the old one?"}
+
+  guess_game_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "guess what fills my bag"}
+      - {speaker: B, text: "pots"}
+      - {speaker: C, text: "scrolls"}
+      - {speaker: A, text: "both wrong"}
+      - {speaker: B, text: "hint pls"}
+      - {speaker: C, text: "just sold everything"}
+      - {speaker: B, text: "empty slots"}
+      - {speaker: A, text: "finally got it"}
+
+  lucky_charm_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "trying switching mouse for luck"}
+      - {speaker: B, text: "that serious?"}
+      - {speaker: C, text: "I washed my hands too"}
+      - {speaker: B, text: "you guys are committed"}
+      - {speaker: A, text: "who's counting down?"}
+      - {speaker: C, text: "are we ready?"}
+      - {speaker: A, text: "plugging it in"}
+
+  roll_call_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "roll call, who's on guides?"}
+      - {speaker: B, text: "me me"}
+      - {speaker: C, text: "I'm the newbie"}
+      - {speaker: A, text: "follow him"}
+      - {speaker: B, text: "what first?"}
+      - {speaker: A, text: "lmk when ready"}
+      - {speaker: C, text: "how do I open map"}
+
+  training_poll_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "wanna grind at Orbis Tower"}
+      - {speaker: B, text: "my buddy called"}
+      - {speaker: C, text: "room for us?"}
+      - {speaker: A, text: "where do you wanna go then?"}
+      - {speaker: B, text: "let's meet him"}
+      - {speaker: C, text: "following you"}
+      - {speaker: A, text: "let's check together"}
+
+  trip_plans_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "going to Hene"}
+      - {speaker: B, text: "need anything?"}
+      - {speaker: C, text: "still missing a buddy"}
+      - {speaker: A, text: "pinging them"}
+      - {speaker: B, text: "waiting in park"}
+      - {speaker: C, text: "what about me?"}
+      - {speaker: A, text: "help me find them"}
+      - {speaker: B, text: "staying put"}
+
+  four_goodnight_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "bedtime"}
+      - {speaker: B, text: "five more minutes"}
+      - {speaker: C, text: "said that yesterday"}
+      - {speaker: D, text: "then sunrise"}
+      - {speaker: A, text: "who logs first?"}
+      - {speaker: B, text: "closing chat first"}
+
+  four_roles_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for KPQ"}
+      - {speaker: B, text: "I'll hunt ligators"}
+      - {speaker: C, text: "I'll loot"}
+      - {speaker: D, text: "I'll teach combos"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "you lead"}
+      - {speaker: C, text: "and collecting passes"}
+      - {speaker: D, text: "lead watch the doors"}
+      - {speaker: A, text: "then keep an eye on me"}
+
+  guild_vote_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, where to grind today?"}
+      - {speaker: B, text: "Pig Beach"}
+      - {speaker: C, text: "Ant Tunnel"}
+      - {speaker: D, text: "day off"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "rest then"}
+      - {speaker: B, text: "bringing chairs"}
+      - {speaker: D, text: "now we agree"}
+
+  meet_place_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "Hene"}
+      - {speaker: C, text: "Hene too"}
+      - {speaker: D, text: "me too"}
+      - {speaker: A, text: "why can't I see anybody?", emote: 6}
+      - {speaker: B, text: "check channels"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "four different channels lol"}
+
+  preflight_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "everyone ready to go?"}
+      - {speaker: B, text: "pots ready"}
+      - {speaker: C, text: "got scrolls"}
+      - {speaker: D, text: "I'm broke"}
+      - {speaker: A, text: "you again?"}
+      - {speaker: B, text: "bought arrows last time"}
+      - {speaker: C, text: "he's not even an archer"}
+
+  four_goodnight_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "bedtime"}
+      - {speaker: B, text: "one quest turn in"}
+      - {speaker: C, text: "going that way"}
+      - {speaker: D, text: "night guys"}
+      - {speaker: A, text: "sleep after that"}
+      - {speaker: B, text: "gn everyone"}
+
+  four_roles_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for guild photo"}
+      - {speaker: B, text: "camera here"}
+      - {speaker: C, text: "picking a spot"}
+      - {speaker: D, text: "rounding people up"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "count down"}
+      - {speaker: C, text: "and pick an emote"}
+      - {speaker: D, text: "no crying pls"}
+      - {speaker: A, text: "smiles it is"}
+
+  guild_vote_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, what to eat today?"}
+      - {speaker: B, text: "noodles"}
+      - {speaker: C, text: "dumplings"}
+      - {speaker: D, text: "pizza"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "you didn't say who's paying"}
+      - {speaker: B, text: "guild lead pays"}
+      - {speaker: D, text: "lead just logged off"}
+
+  meet_place_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "in the park"}
+      - {speaker: C, text: "at the market"}
+      - {speaker: D, text: "just logged"}
+      - {speaker: A, text: "photo in the park"}
+      - {speaker: B, text: "saving a spot"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "wait for my outfit"}
+
+  preflight_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "everyone ready to go?"}
+      - {speaker: B, text: "ready"}
+      - {speaker: C, text: "same"}
+      - {speaker: D, text: "need a quest"}
+      - {speaker: A, text: "always last"}
+      - {speaker: B, text: "I'll go with him"}
+      - {speaker: C, text: "me too then"}
+
+  four_roles_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for bunny PQ"}
+      - {speaker: B, text: "I'll find seeds"}
+      - {speaker: C, text: "planting"}
+      - {speaker: D, text: "bunny guard"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "guard too"}
+      - {speaker: C, text: "and get cakes"}
+      - {speaker: D, text: "watch where they fall"}
+      - {speaker: A, text: "eyes on the pot"}
+
+  guild_vote_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, what to wear today?"}
+      - {speaker: B, text: "all red"}
+      - {speaker: C, text: "black"}
+      - {speaker: D, text: "starter gear"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "match hats at least"}
+      - {speaker: B, text: "got a red bandana"}
+      - {speaker: D, text: "checking storage"}
+
+  meet_place_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "just got off"}
+      - {speaker: C, text: "still riding"}
+      - {speaker: D, text: "missed it"}
+      - {speaker: A, text: "hold up then"}
+      - {speaker: B, text: "grabbing pots"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "next one for me"}
+
+  preflight_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "everyone ready to go?"}
+      - {speaker: B, text: "bag empty"}
+      - {speaker: C, text: "geared up"}
+      - {speaker: D, text: "no shoes"}
+      - {speaker: A, text: "can you run?"}
+      - {speaker: B, text: "not on ice"}
+      - {speaker: C, text: "let's find snowshoes"}
+
+  four_roles_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for newbie day"}
+      - {speaker: B, text: "skills"}
+      - {speaker: C, text: "routes"}
+      - {speaker: D, text: "pots"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "teach controls"}
+      - {speaker: C, text: "and answer questions"}
+      - {speaker: D, text: "chat first"}
+      - {speaker: A, text: "starting with enter"}
+
+  guild_vote_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, what first today?"}
+      - {speaker: B, text: "jq"}
+      - {speaker: C, text: "quests"}
+      - {speaker: D, text: "gear hunting"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "jump quest then"}
+      - {speaker: B, text: "two votes in one"}
+      - {speaker: D, text: "any equip reward?"}
+
+  meet_place_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "top of the tower"}
+      - {speaker: C, text: "bottom"}
+      - {speaker: D, text: "halfway"}
+      - {speaker: A, text: "meet in the middle"}
+      - {speaker: B, text: "heading down"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "staying here"}
+
+  preflight_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "everyone ready to go?"}
+      - {speaker: B, text: "missing a buddy"}
+      - {speaker: C, text: "just online"}
+      - {speaker: D, text: "got his whisper"}
+      - {speaker: A, text: "invite him first"}
+      - {speaker: B, text: "not lead"}
+      - {speaker: C, text: "passed to you"}
+
+  four_roles_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for alt day"}
+      - {speaker: B, text: "mage here"}
+      - {speaker: C, text: "archer"}
+      - {speaker: D, text: "thief"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "tank for us"}
+      - {speaker: C, text: "and gather mobs"}
+      - {speaker: D, text: "how about warrior"}
+      - {speaker: A, text: "knew it"}
+
+  guild_vote_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, who leads today?"}
+      - {speaker: B, text: "you do it"}
+      - {speaker: C, text: "I wanna try"}
+      - {speaker: D, text: "guild leader"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "vote for me"}
+      - {speaker: B, text: "you got it"}
+      - {speaker: D, text: "aye new leader"}
+
+  meet_place_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "KPQ entrance"}
+      - {speaker: C, text: "next to you"}
+      - {speaker: D, text: "lost here"}
+      - {speaker: A, text: "pick a landmark"}
+      - {speaker: B, text: "by the sewer"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "found you"}
+
+  preflight_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "everyone ready to go?"}
+      - {speaker: B, text: "sp spent"}
+      - {speaker: C, text: "keys ready"}
+      - {speaker: D, text: "rebinding one"}
+      - {speaker: A, text: "which key?"}
+      - {speaker: B, text: "jump I bet"}
+      - {speaker: C, text: "he kept crouching"}
+
+  four_roles_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "splitting jobs for guild meetup"}
+      - {speaker: B, text: "writing notice"}
+      - {speaker: C, text: "timekeeper"}
+      - {speaker: D, text: "picking venue"}
+      - {speaker: A, text: "what's mine?"}
+      - {speaker: B, text: "pick a game"}
+      - {speaker: C, text: "and get prizes"}
+      - {speaker: D, text: "I'll donate a scroll"}
+      - {speaker: A, text: "guess the number then"}
+
+  guild_vote_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, how many PQs today?"}
+      - {speaker: B, text: "one"}
+      - {speaker: C, text: "three"}
+      - {speaker: D, text: "till we sleep"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "one to start"}
+      - {speaker: B, text: "decide after one"}
+      - {speaker: D, text: "grabbing water first"}
+
+  meet_place_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "in the shop"}
+      - {speaker: C, text: "by storage"}
+      - {speaker: D, text: "outside"}
+      - {speaker: A, text: "got pots yet?"}
+      - {speaker: B, text: "one more stack"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "going inside too"}
+
+  guild_vote_7:
+    participants: 4
+    lines:
+      - {speaker: A, text: "vote time, which emblem today?"}
+      - {speaker: B, text: "mushroom"}
+      - {speaker: C, text: "heart"}
+      - {speaker: D, text: "star"}
+      - {speaker: A, text: "three different answers huh"}
+      - {speaker: C, text: "color first"}
+      - {speaker: B, text: "green vote"}
+      - {speaker: D, text: "here we go again"}
+
+  meet_place_7:
+    participants: 4
+    lines:
+      - {speaker: A, text: "where's everybody?"}
+      - {speaker: B, text: "waiting for you"}
+      - {speaker: C, text: "wrong way"}
+      - {speaker: D, text: "look at the map"}
+      - {speaker: A, text: "so many dots"}
+      - {speaker: B, text: "we'll jump together"}
+      - {speaker: C, text: "I'm with you"}
+      - {speaker: D, text: "see three jumpers?"}

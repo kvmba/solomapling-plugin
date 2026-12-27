@@ -52,6 +52,48 @@ RoamerBot:
       - "just wandering"
       - {line: "somebody's gotta clear these {MOB}", emote: 3}
       - "here for the nostalgia, staying for the vibes"
+      - "nostalgia trip to {MAP}, one shot time"
+      - {line: "isn't this my old map, chasing memories", emote: 6}
+      - "nostalgia trip to {MAP}, chasing memories"
+      - "strolling over here"
+      - "back to pick on low mobs, testing my memory"
+      - "missed {MOB}, not here for exp"
+      - {line: "isn't this my old map, one shot time", emote: 6}
+      - "strolling over here, testing my memory"
+      - "hey old spot, chasing memories"
+      - "back to pick on low mobs, not here for exp"
+      - "hey old spot, not here for exp"
+      - "nostalgia trip to {MAP}"
+      - {line: "isn't this my old map, just a few swings", emote: 6}
+      - {line: "back for {MOB}, just a few swings", emote: 2}
+      - "hey old spot, one shot time"
+      - "missed {MOB}"
+      - "missed {MOB}, chasing memories"
+      - "hey old spot"
+      - {line: "back for {MOB}, clearing a lap", emote: 2}
+      - "nostalgia trip to {MAP}, testing my memory"
+      - "back to pick on low mobs, clearing a lap"
+      - {line: "back for {MOB}, one shot time", emote: 2}
+      - "back to pick on low mobs, just a few swings"
+      - "back to pick on low mobs"
+      - {line: "back for {MOB}, testing my memory", emote: 2}
+      - "strolling over here, just a few swings"
+      - "back to pick on low mobs, one shot time"
+      - {line: "back for {MOB}", emote: 2}
+      - "nostalgia trip to {MAP}, not here for exp"
+      - {line: "isn't this my old map, testing my memory", emote: 6}
+      - {line: "isn't this my old map", emote: 6}
+      - "missed {MOB}, clearing a lap"
+      - "strolling over here, chasing memories"
+      - "hey old spot, clearing a lap"
+      - "strolling over here, clearing a lap"
+      - {line: "back for {MOB}, chasing memories", emote: 2}
+      - "missed {MOB}, just a few swings"
+      - "strolling over here, not here for exp"
+      - "nostalgia trip to {MAP}, clearing a lap"
+      - {line: "isn't this my old map, not here for exp", emote: 6}
+      - "hey old spot, just a few swings"
+      - "missed {MOB}, one shot time"
 
   GrindAmbient:
     text:
@@ -90,6 +132,41 @@ RoamerBot:
       - {line: "wonder if {DROP} is worth anything nowadays", emote: 0}
       - "ok this is actually pretty chill"
       - "maybe ill wander somewhere else after"
+      - {line: "easy grind here", emote: 2}
+      - "keeping a {DROP}, now that's a break"
+      - "keeping a {DROP}, forget leveling"
+      - {line: "one hit per {MOB}, forget leveling", emote: 2}
+      - {line: "easy grind here, forget leveling", emote: 2}
+      - "keeping a {DROP}, just messing around"
+      - "these mobs tickle"
+      - "{MAP} hasn't changed, now that's a break"
+      - "these mobs tickle, beats chasing levels"
+      - "no pots needed here, a nice little walk"
+      - {line: "one hit per {MOB}, beats chasing levels", emote: 2}
+      - {line: "one hit per {MOB}, reminds me of my alt", emote: 2}
+      - "{MAP} hasn't changed, forget leveling"
+      - "these mobs tickle, reminds me of my alt"
+      - "no pots needed here, forget leveling"
+      - "no pots needed here, beats chasing levels"
+      - {line: "easy grind here, a nice little walk", emote: 2}
+      - "{MAP} hasn't changed, just messing around"
+      - "keeping a {DROP}, a nice little walk"
+      - "{MAP} hasn't changed, a nice little walk"
+      - "no pots needed here"
+      - "used to run from {MOB}"
+      - "no pots needed here, now that's a break"
+      - "these mobs tickle, now that's a break"
+      - {line: "easy grind here, reminds me of my alt", emote: 2}
+      - {line: "easy grind here, just messing around", emote: 2}
+      - "keeping a {DROP}"
+      - {line: "one hit per {MOB}", emote: 2}
+      - "used to run from {MOB}, beats chasing levels"
+      - "used to run from {MOB}, now that's a break"
+      - "these mobs tickle, a nice little walk"
+      - "used to run from {MOB}, reminds me of my alt"
+      - "used to run from {MOB}, just messing around"
+      - {line: "one hit per {MOB}, just messing around", emote: 2}
+      - "{MAP} hasn't changed"
 
   MapTransition:
     text:
@@ -113,3 +190,23 @@ RoamerBot:
       - "wonder where the wind takes me"
       - "let me go bug a different mob"
       - "enough {MOB} for one day"
+      - {line: "nostalgia trip done, scouting next door", emote: 2}
+      - "seen enough here, off for a stroll"
+      - "leaving the little guys alone, scouting next door"
+      - "leaving the little guys alone, more wandering"
+      - "later {MOB}, more wandering"
+      - "seen enough here, scouting next door"
+      - {line: "nostalgia trip done, looking for old maps", emote: 2}
+      - "time to move, more wandering"
+      - {line: "nostalgia trip done, off for a stroll", emote: 2}
+      - {line: "nostalgia trip done, more wandering", emote: 2}
+      - "time to move, looking for old maps"
+      - "seen enough here, more wandering"
+      - "later {MOB}, scouting next door"
+      - "seen enough here, looking for old maps"
+      - "later {MOB}, looking for old maps"
+      - "later {MOB}, off for a stroll"
+      - "leaving the little guys alone, looking for old maps"
+      - "time to move, off for a stroll"
+      - "time to move, scouting next door"
+      - "leaving the little guys alone, off for a stroll"

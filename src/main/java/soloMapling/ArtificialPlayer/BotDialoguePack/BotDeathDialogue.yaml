@@ -156,6 +156,125 @@ BotDeath:
       - {line: "save it {MOB}, i'm not done with you", emote: 5}
       - {line: "i'm going to respawn SO mad at {MOB}", emote: 5}
       - {line: "tell {MOB} i said it can run but it can't hide", emote: 3}
+      - {line: "finished off by {MOB}, was fine a second ago", emote: 1}
+      - {line: "was about to heal, and I'm toast", emote: 7}
+      - {line: "{MOB} got me again", emote: 5}
+      - {line: "actually dead, wanted two more kills", emote: 7}
+      - {line: "was about to heal, ended up dead", emote: 7}
+      - {line: "fast tomb delivery, mark the spot", emote: 3}
+      - {line: "greedy for loot, now I'm a ghost", emote: 3}
+      - {line: "barely touched {MOB}, ended up dead", emote: 6}
+      - {line: "I'm gone, back to town for real", emote: 7}
+      - {line: "how did I die", emote: 6}
+      - {line: "one pot short, now I'm a ghost", emote: 4}
+      - {line: "I'm gone, rip the grind", emote: 7}
+      - {line: "barely touched {MOB}, now I'm a ghost", emote: 6}
+      - {line: "was about to heal, paid in exp", emote: 7}
+      - {line: "answered one whisper, free trip to town", emote: 5}
+      - {line: "actually dead, back to town for real", emote: 7}
+      - {line: "another tomb, was fine a second ago", emote: 3}
+      - {line: "chat was open, ended up dead", emote: 3}
+      - {line: "answered one whisper, ended up dead", emote: 5}
+      - {line: "chat was open, and I'm toast", emote: 3}
+      - {line: "barely touched {MOB}, instant grave", emote: 6}
+      - {line: "another tomb, wanted two more kills", emote: 3}
+      - {line: "how did I die, was fine a second ago", emote: 6}
+      - {line: "fast tomb delivery, no pics pls", emote: 3}
+      - {line: "one wrong step, now I'm a ghost", emote: 1}
+      - {line: "finished off by {MOB}, couldn't pot", emote: 1}
+      - {line: "rip my exp, wanted two more kills", emote: 4}
+      - {line: "actually dead, no pics pls", emote: 7}
+      - {line: "{MOB} got me again, couldn't pot", emote: 5}
+      - {line: "one pot short, free trip to town", emote: 4}
+      - {line: "chat was open, instant grave", emote: 3}
+      - {line: "rip my exp, I want a rematch", emote: 4}
+      - {line: "how did I die, looked away for a sec", emote: 6}
+      - {line: "how did I die, I want a rematch", emote: 6}
+      - {line: "{MOB} got me again, rip the grind", emote: 5}
+      - {line: "you'll pay {MOB}, rip the grind", emote: 5}
+      - {line: "actually dead, couldn't pot", emote: 7}
+      - {line: "finished off by {MOB}", emote: 1}
+      - {line: "finished off by {MOB}, rip the grind", emote: 1}
+      - {line: "one pot short, paid in exp", emote: 4}
+      - {line: "was about to heal, now I'm a ghost", emote: 7}
+      - {line: "rip my exp", emote: 4}
+      - {line: "fast tomb delivery, rip the grind", emote: 3}
+      - {line: "how did I die, couldn't pot", emote: 6}
+      - {line: "you'll pay {MOB}, I want a rematch", emote: 5}
+      - {line: "fast tomb delivery, I want a rematch", emote: 3}
+      - {line: "fast tomb delivery", emote: 3}
+      - {line: "answered one whisper, instant grave", emote: 5}
+      - {line: "{MOB} got me again, looked away for a sec", emote: 5}
+      - {line: "chat was open, free trip to town", emote: 3}
+      - {line: "I'm gone, mark the spot", emote: 7}
+      - {line: "fast tomb delivery, was fine a second ago", emote: 3}
+      - {line: "chat was open, paid in exp", emote: 3}
+      - {line: "one pot short, ended up dead", emote: 4}
+      - {line: "answered one whisper, and I'm toast", emote: 5}
+      - {line: "finished off by {MOB}, I want a rematch", emote: 1}
+      - {line: "{MOB} got me again, I want a rematch", emote: 5}
+      - {line: "you'll pay {MOB}, back to town for real", emote: 5}
+      - {line: "didn't tank that, mark the spot", emote: 4}
+      - {line: "another tomb, looked away for a sec", emote: 3}
+      - {line: "actually dead, rip the grind", emote: 7}
+      - {line: "you'll pay {MOB}", emote: 5}
+      - {line: "how did I die, wanted two more kills", emote: 6}
+      - {line: "one wrong step, and I'm toast", emote: 1}
+      - {line: "I'm gone, looked away for a sec", emote: 7}
+      - {line: "one wrong step, instant grave", emote: 1}
+      - {line: "I'm gone, was fine a second ago", emote: 7}
+      - {line: "one wrong step, free trip to town", emote: 1}
+      - {line: "greedy for loot, ended up dead", emote: 3}
+      - {line: "didn't tank that", emote: 4}
+      - {line: "actually dead", emote: 7}
+      - {line: "greedy for loot, paid in exp", emote: 3}
+      - {line: "I'm gone, wanted two more kills", emote: 7}
+      - {line: "greedy for loot, instant grave", emote: 3}
+      - {line: "chat was open, now I'm a ghost", emote: 3}
+      - {line: "didn't tank that, I want a rematch", emote: 4}
+      - {line: "barely touched {MOB}, free trip to town", emote: 6}
+      - {line: "didn't tank that, no pics pls", emote: 4}
+      - {line: "you'll pay {MOB}, mark the spot", emote: 5}
+      - {line: "answered one whisper, now I'm a ghost", emote: 5}
+      - {line: "finished off by {MOB}, looked away for a sec", emote: 1}
+      - {line: "rip my exp, mark the spot", emote: 4}
+      - {line: "actually dead, I want a rematch", emote: 7}
+      - {line: "greedy for loot, and I'm toast", emote: 3}
+      - {line: "I'm gone, no pics pls", emote: 7}
+      - {line: "another tomb, no pics pls", emote: 3}
+      - {line: "didn't tank that, couldn't pot", emote: 4}
+      - {line: "how did I die, no pics pls", emote: 6}
+      - {line: "{MOB} got me again, mark the spot", emote: 5}
+      - {line: "barely touched {MOB}, and I'm toast", emote: 6}
+      - {line: "answered one whisper, paid in exp", emote: 5}
+      - {line: "you'll pay {MOB}, couldn't pot", emote: 5}
+      - {line: "didn't tank that, wanted two more kills", emote: 4}
+      - {line: "{MOB} got me again, back to town for real", emote: 5}
+      - {line: "fast tomb delivery, looked away for a sec", emote: 3}
+      - {line: "finished off by {MOB}, wanted two more kills", emote: 1}
+      - {line: "you'll pay {MOB}, wanted two more kills", emote: 5}
+      - {line: "one wrong step, ended up dead", emote: 1}
+      - {line: "didn't tank that, looked away for a sec", emote: 4}
+      - {line: "finished off by {MOB}, no pics pls", emote: 1}
+      - {line: "you'll pay {MOB}, was fine a second ago", emote: 5}
+      - {line: "was about to heal, free trip to town", emote: 7}
+      - {line: "one wrong step, paid in exp", emote: 1}
+      - {line: "greedy for loot, free trip to town", emote: 3}
+      - {line: "actually dead, mark the spot", emote: 7}
+      - {line: "barely touched {MOB}, paid in exp", emote: 6}
+      - {line: "was about to heal, instant grave", emote: 7}
+      - {line: "another tomb", emote: 3}
+      - {line: "another tomb, back to town for real", emote: 3}
+      - {line: "rip my exp, back to town for real", emote: 4}
+      - {line: "fast tomb delivery, back to town for real", emote: 3}
+      - {line: "how did I die, mark the spot", emote: 6}
+      - {line: "rip my exp, couldn't pot", emote: 4}
+      - {line: "one pot short, instant grave", emote: 4}
+      - {line: "rip my exp, no pics pls", emote: 4}
+      - {line: "{MOB} got me again, was fine a second ago", emote: 5}
+      - {line: "another tomb, couldn't pot", emote: 3}
+      - {line: "one pot short, and I'm toast", emote: 4}
+      - {line: "another tomb, rip the grind", emote: 3}
     emote:
       - 5
       - 7
@@ -287,6 +406,115 @@ BotDeath:
       - {line: "i'm not going to let this go {MOB}. months. years", emote: 3}
       - {line: "put it in the books: {MOB} started this", emote: 5}
       - {line: "i'm respawning evil. {MOB} made me this way", emote: 5}
+      - {line: "who brought mobs to town, so embarrassing", emote: 5}
+      - {line: "thought I was in town, so embarrassing", emote: 6}
+      - {line: "where's the safe zone, flat on the floor now", emote: 7}
+      - {line: "thought I could afk, flat on the floor now", emote: 4}
+      - {line: "very public grave, was chatting a second ago", emote: 3}
+      - {line: "died in {MAP}, everyone saw that huh", emote: 7}
+      - {line: "mobs in town seriously, now there's a grave", emote: 7}
+      - {line: "just came for pots, need pots even in town", emote: 3}
+      - {line: "who brought mobs to town, everyone saw that huh", emote: 5}
+      - {line: "died in {MAP}, wasn't even geared", emote: 7}
+      - {line: "town deaths are real, was chatting a second ago", emote: 7}
+      - {line: "just came for pots, shopping is dangerous", emote: 3}
+      - {line: "town deaths are real, so embarrassing", emote: 7}
+      - {line: "who brought {MOB} here, shopping is dangerous", emote: 5}
+      - {line: "one shot in town, who'd expect that", emote: 7}
+      - {line: "thought I was in town, pots weren't ready", emote: 6}
+      - {line: "town isn't safe, pots weren't ready", emote: 6}
+      - {line: "very public grave, a heads up would've been nice", emote: 3}
+      - {line: "lost exp in town, a heads up would've been nice", emote: 4}
+      - {line: "even here there's {MOB}, need pots even in town", emote: 5}
+      - {line: "died in {MAP}, so embarrassing", emote: 7}
+      - {line: "even here there's {MOB}, shopping is dangerous", emote: 5}
+      - {line: "one shot in town, a heads up would've been nice", emote: 7}
+      - {line: "just out for a walk, now there's a grave", emote: 6}
+      - {line: "lost exp in town, so embarrassing", emote: 4}
+      - {line: "died in {MAP}, a heads up would've been nice", emote: 7}
+      - {line: "thought I could afk, need pots even in town", emote: 4}
+      - {line: "one shot in town, wasn't even geared", emote: 7}
+      - {line: "who brought {MOB} here, now there's a grave", emote: 5}
+      - {line: "mobs in town seriously, flat on the floor now", emote: 7}
+      - {line: "just out for a walk, don't afk folks", emote: 6}
+      - {line: "went shopping got a tomb, just wanted a break", emote: 4}
+      - {line: "town deaths are real, who'd expect that", emote: 7}
+      - {line: "even here there's {MOB}, flat on the floor now", emote: 5}
+      - {line: "town isn't safe, just wanted a break", emote: 6}
+      - {line: "even here there's {MOB}, gave up a life for free", emote: 5}
+      - {line: "thought I could afk, now there's a grave", emote: 4}
+      - {line: "thought I was in town, wasn't even geared", emote: 6}
+      - {line: "thought I was in town, just wanted a break", emote: 6}
+      - {line: "lost exp in town, everyone saw that huh", emote: 4}
+      - {line: "went shopping got a tomb, everyone saw that huh", emote: 4}
+      - {line: "went shopping got a tomb, who'd expect that", emote: 4}
+      - {line: "very public grave, everyone saw that huh", emote: 3}
+      - {line: "lost exp in town, just wanted a break", emote: 4}
+      - {line: "who brought mobs to town, just wanted a break", emote: 5}
+      - {line: "very public grave, just wanted a break", emote: 3}
+      - {line: "just came for pots, don't afk folks", emote: 3}
+      - {line: "lost exp in town, wasn't even geared", emote: 4}
+      - {line: "thought I was in town, everyone saw that huh", emote: 6}
+      - {line: "who brought {MOB} here, need pots even in town", emote: 5}
+      - {line: "thought I could afk, gave up a life for free", emote: 4}
+      - {line: "just came for pots, now there's a grave", emote: 3}
+      - {line: "died in {MAP}, pots weren't ready", emote: 7}
+      - {line: "one shot in town, pots weren't ready", emote: 7}
+      - {line: "just came for pots, gave up a life for free", emote: 3}
+      - {line: "town deaths are real, everyone saw that huh", emote: 7}
+      - {line: "just came for pots, flat on the floor now", emote: 3}
+      - {line: "who brought mobs to town, was chatting a second ago", emote: 5}
+      - {line: "town deaths are real, a heads up would've been nice", emote: 7}
+      - {line: "very public grave, so embarrassing", emote: 3}
+      - {line: "town isn't safe, was chatting a second ago", emote: 6}
+      - {line: "died in {MAP}, just wanted a break", emote: 7}
+      - {line: "thought I was in town, a heads up would've been nice", emote: 6}
+      - {line: "who brought {MOB} here, flat on the floor now", emote: 5}
+      - {line: "where's the safe zone, gave up a life for free", emote: 7}
+      - {line: "just out for a walk, gave up a life for free", emote: 6}
+      - {line: "town deaths are real, wasn't even geared", emote: 7}
+      - {line: "mobs in town seriously, gave up a life for free", emote: 7}
+      - {line: "one shot in town, so embarrassing", emote: 7}
+      - {line: "died in {MAP}, who'd expect that", emote: 7}
+      - {line: "who brought mobs to town, pots weren't ready", emote: 5}
+      - {line: "thought I was in town, who'd expect that", emote: 6}
+      - {line: "lost exp in town, who'd expect that", emote: 4}
+      - {line: "just out for a walk, need pots even in town", emote: 6}
+      - {line: "went shopping got a tomb, pots weren't ready", emote: 4}
+      - {line: "town isn't safe, everyone saw that huh", emote: 6}
+      - {line: "thought I could afk, don't afk folks", emote: 4}
+      - {line: "mobs in town seriously, shopping is dangerous", emote: 7}
+      - {line: "went shopping got a tomb, wasn't even geared", emote: 4}
+      - {line: "died in {MAP}, was chatting a second ago", emote: 7}
+      - {line: "thought I was in town, was chatting a second ago", emote: 6}
+      - {line: "mobs in town seriously, don't afk folks", emote: 7}
+      - {line: "where's the safe zone, don't afk folks", emote: 7}
+      - {line: "who brought mobs to town, a heads up would've been nice", emote: 5}
+      - {line: "very public grave, who'd expect that", emote: 3}
+      - {line: "very public grave, pots weren't ready", emote: 3}
+      - {line: "who brought {MOB} here, don't afk folks", emote: 5}
+      - {line: "where's the safe zone, shopping is dangerous", emote: 7}
+      - {line: "town deaths are real, pots weren't ready", emote: 7}
+      - {line: "just out for a walk, shopping is dangerous", emote: 6}
+      - {line: "who brought mobs to town, wasn't even geared", emote: 5}
+      - {line: "just out for a walk, flat on the floor now", emote: 6}
+      - {line: "town isn't safe, who'd expect that", emote: 6}
+      - {line: "went shopping got a tomb, was chatting a second ago", emote: 4}
+      - {line: "one shot in town, just wanted a break", emote: 7}
+      - {line: "mobs in town seriously, need pots even in town", emote: 7}
+      - {line: "even here there's {MOB}, now there's a grave", emote: 5}
+      - {line: "one shot in town, everyone saw that huh", emote: 7}
+      - {line: "even here there's {MOB}, don't afk folks", emote: 5}
+      - {line: "town isn't safe, wasn't even geared", emote: 6}
+      - {line: "who brought mobs to town, who'd expect that", emote: 5}
+      - {line: "who brought {MOB} here, gave up a life for free", emote: 5}
+      - {line: "where's the safe zone, need pots even in town", emote: 7}
+      - {line: "town isn't safe, a heads up would've been nice", emote: 6}
+      - {line: "lost exp in town, pots weren't ready", emote: 4}
+      - {line: "went shopping got a tomb, so embarrassing", emote: 4}
+      - {line: "where's the safe zone, now there's a grave", emote: 7}
+      - {line: "lost exp in town, was chatting a second ago", emote: 4}
+      - {line: "thought I could afk, shopping is dangerous", emote: 4}
     emote:
       - 5
       - 4

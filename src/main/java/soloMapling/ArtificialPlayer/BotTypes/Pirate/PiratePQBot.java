@@ -33,8 +33,8 @@ public class PiratePQBot extends PartyQuestBot {
     private static final String CHEST_KEY_HOLDER = "solomapling.pirate.chestKeyHolder";
     private static final int[] DOOR_KEY_LOOT = {PiratePqData.DOOR_KEY};
     private static final int[][] MEDAL_LOOT_BY_ROUND = {{4001120}, {4001121}, {4001122}};
-    private static final int MEDAL_CHAT_VARIANTS = 20;
-    private static final int FINAL_MEDAL_CHAT_VARIANTS = 10;
+    private static final int MEDAL_CHAT_VARIANTS = 40;
+    private static final int FINAL_MEDAL_CHAT_VARIANTS = 20;
     private EventInstanceManager keyRun;
     // The combat sweep can stand down without scanning the room's reactors every 250 ms.
     private volatile MapleMap waitingAtExit;

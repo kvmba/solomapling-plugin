@@ -22,9 +22,9 @@ public final class PqRecruitMessages {
     }
 
     /** Prefix list size; must match {@code opq.recruit.prefix.N} in BotMessages. */
-    private static final int PREFIXES = 15;
+    private static final int PREFIXES = 30;
     /** Filler list size; must match {@code opq.recruit.filler.N} in BotMessages. */
-    private static final int FILLERS = 9;
+    private static final int FILLERS = 18;
 
     /** Odds of self-tagging with level+job, matching OPQRecruitMessages. */
     private static final double TAG_CHANCE = 0.35;

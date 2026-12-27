@@ -33,7 +33,7 @@ public final class FameMerchantBot extends TownWandererBot {
     private static final long TRADE_TIMEOUT_MS = 60_000;
     private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
     private static final long SOLD_OUT_REMINDER_INTERVAL_MS = MINUTES.toMillis(5);
-    static final int ADVERTISEMENT_VARIANTS = 50;
+    static final int ADVERTISEMENT_VARIANTS = 100;
 
     private final Clock clock;
     // Generated merchants have no persistent character row for the host's famelog.

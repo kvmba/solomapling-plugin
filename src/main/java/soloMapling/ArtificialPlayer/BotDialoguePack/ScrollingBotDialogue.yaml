@@ -124,6 +124,129 @@ ScrollingBot:
       - "every slot is cooperating and i love it"
       - {line: "ok im done. im keeping this forever.", emote: 3}
       - "gonna stop before i jinx it. perfect run."
+      - "it worked guys"
+      - "scroll took, saving a pic"
+      - "sweet another plus, marking this spot"
+      - {line: "this one worked, saving a pic", emote: 2}
+      - {line: "this one worked", emote: 2}
+      - {line: "it lit up, had my eyes shut", emote: 2}
+      - {line: "it actually passed, dare I keep going?", emote: 7}
+      - {line: "didn't expect a pass, keyboard luck", emote: 7}
+      - "it worked guys, marking this spot"
+      - "yay scroll passed, saving a pic"
+      - "was scared to click, it worked lol"
+      - "picked this spot on purpose, scroll was kind"
+      - "closed my eyes, nice another plus"
+      - "scroll took, mesos well spent"
+      - {line: "this one worked, lucky today", emote: 2}
+      - "sweet another plus, had my eyes shut"
+      - {line: "didn't expect a pass, dare I keep going?", emote: 7}
+      - "hand slipped, nice another plus"
+      - "it worked guys, saving a pic"
+      - "was ready to lose it, pass somehow"
+      - "yay scroll passed, lucky today"
+      - {line: "didn't expect a pass, lucky today", emote: 7}
+      - "yay scroll passed, had my eyes shut"
+      - "sweet another plus, checking stats"
+      - "was scared to click, scroll was kind"
+      - "worth buying that scroll, keyboard luck"
+      - "worth buying that scroll"
+      - "sweet another plus, mesos well spent"
+      - "clean pass, lucky today"
+      - {line: "it lit up, mesos well spent", emote: 2}
+      - {line: "didn't expect a pass, saving a pic", emote: 7}
+      - "worth buying that scroll, saving a pic"
+      - {line: "stats went up, dare I keep going?", emote: 2}
+      - "closed my eyes, finally passed one"
+      - "clean pass, keyboard luck"
+      - {line: "it actually passed, marking this spot", emote: 7}
+      - "yay scroll passed, marking this spot"
+      - "picked this spot on purpose, saw the glow"
+      - {line: "didn't expect a pass, can breathe now", emote: 7}
+      - "almost chickened out, it worked lol"
+      - "scroll took, dare I keep going?"
+      - {line: "it actually passed, checking stats", emote: 7}
+      - "closed my eyes, scroll was kind"
+      - "clean pass, can breathe now"
+      - "almost chickened out, saw the glow"
+      - {line: "this one worked, dare I keep going?", emote: 2}
+      - "sweet another plus, saving a pic"
+      - "scroll took, had my eyes shut"
+      - "picked this spot on purpose, nice another plus"
+      - "scroll took"
+      - "was ready to lose it, scroll was kind"
+      - "was ready to lose it, it worked lol"
+      - "picked this spot on purpose, it worked lol"
+      - {line: "didn't expect a pass, checking stats", emote: 7}
+      - "it worked guys, dare I keep going?"
+      - "sweet another plus, keyboard luck"
+      - "yay scroll passed"
+      - "yay scroll passed, mesos well spent"
+      - "almost chickened out, pass somehow"
+      - "sweet another plus"
+      - "it worked guys, checking stats"
+      - "hand slipped, pass somehow"
+      - {line: "it actually passed, lucky today", emote: 7}
+      - "it worked guys, mesos well spent"
+      - {line: "stats went up, can breathe now", emote: 2}
+      - "was scared to click, finally passed one"
+      - {line: "this one worked, marking this spot", emote: 2}
+      - {line: "it lit up, dare I keep going?", emote: 2}
+      - {line: "it lit up, can breathe now", emote: 2}
+      - "clean pass, marking this spot"
+      - "worth buying that scroll, dare I keep going?"
+      - "almost chickened out, scroll was kind"
+      - {line: "it lit up, keyboard luck", emote: 2}
+      - {line: "stats went up, lucky today", emote: 2}
+      - "clean pass, mesos well spent"
+      - "worth buying that scroll, lucky today"
+      - "was scared to click, pass somehow"
+      - {line: "stats went up, checking stats", emote: 2}
+      - {line: "it actually passed, saving a pic", emote: 7}
+      - {line: "stats went up, marking this spot", emote: 2}
+      - "sweet another plus, dare I keep going?"
+      - {line: "it lit up, saving a pic", emote: 2}
+      - {line: "didn't expect a pass, marking this spot", emote: 7}
+      - "it worked guys, had my eyes shut"
+      - "hand slipped, saw the glow"
+      - "worth buying that scroll, had my eyes shut"
+      - "it worked guys, keyboard luck"
+      - "closed my eyes, it worked lol"
+      - "hand slipped, finally passed one"
+      - "hand slipped, scroll was kind"
+      - "was ready to lose it, finally passed one"
+      - "was ready to lose it, saw the glow"
+      - {line: "this one worked, keyboard luck", emote: 2}
+      - {line: "it actually passed", emote: 7}
+      - "clean pass, checking stats"
+      - {line: "stats went up", emote: 2}
+      - {line: "didn't expect a pass", emote: 7}
+      - {line: "this one worked, checking stats", emote: 2}
+      - {line: "stats went up, mesos well spent", emote: 2}
+      - {line: "this one worked, can breathe now", emote: 2}
+      - {line: "it actually passed, can breathe now", emote: 7}
+      - "worth buying that scroll, can breathe now"
+      - "was scared to click, nice another plus"
+      - "closed my eyes, pass somehow"
+      - "worth buying that scroll, checking stats"
+      - "scroll took, can breathe now"
+      - {line: "it lit up, marking this spot", emote: 2}
+      - "was ready to lose it, nice another plus"
+      - "almost chickened out, finally passed one"
+      - "closed my eyes, saw the glow"
+      - "picked this spot on purpose, pass somehow"
+      - "hand slipped, it worked lol"
+      - "clean pass, had my eyes shut"
+      - {line: "stats went up, had my eyes shut", emote: 2}
+      - {line: "it actually passed, mesos well spent", emote: 7}
+      - "almost chickened out, nice another plus"
+      - "scroll took, keyboard luck"
+      - "picked this spot on purpose, finally passed one"
+      - "scroll took, lucky today"
+      - "yay scroll passed, checking stats"
+      - "yay scroll passed, keyboard luck"
+      - "clean pass"
+      - "was scared to click, saw the glow"
     emote: 2
     wait: 1
   ScrollFail:
@@ -250,6 +373,128 @@ ScrollingBot:
       - {line: "im gonna be thinking about this for DAYS", emote: 6}
       - {line: "someone tell me it gets better. [silence]", emote: 7}
       - "going to go sit in a corner and contemplate my life choices"
+      - {line: "this one failed, need a minute", emote: 3}
+      - {line: "wouldn't stick, cursed hands", emote: 3}
+      - "clicked too fast, instant fail"
+      - "just finished bragging, rip another scroll"
+      - {line: "didn't light up, shouldn't have clicked", emote: 3}
+      - {line: "this one failed, shouldn't have clicked", emote: 3}
+      - {line: "there go my mesos, shouldn't have clicked", emote: 4}
+      - "clicked too fast, still no pass"
+      - {line: "whiffed it, shouldn't have clicked", emote: 5}
+      - {line: "ate my scroll again, that hurt", emote: 5}
+      - "stats didn't move, need a minute"
+      - "stats didn't move, shouldn't have clicked"
+      - "waste of mesos, need a minute"
+      - "knew it, instant fail"
+      - "was about to screenshot, no stat gain"
+      - {line: "that failed too, need a minute", emote: 6}
+      - "should've kept my bag closed, rip another scroll"
+      - "waste of mesos, should I stop?"
+      - {line: "that failed too", emote: 6}
+      - "knew it, wasted a scroll"
+      - {line: "whiffed it, trying another spot", emote: 5}
+      - "was about to screenshot, rip another scroll"
+      - "clicked too fast, wasted a scroll"
+      - "clicked too fast, rip another scroll"
+      - "was about to screenshot, still no pass"
+      - {line: "this one failed, should I stop?", emote: 3}
+      - "rip no pass, should I stop?"
+      - {line: "another scroll gone, shouldn't have clicked", emote: 4}
+      - {line: "this one failed, back to farming", emote: 3}
+      - "waste of mesos"
+      - "tried a new spot, rip another scroll"
+      - "tried a new spot, no stat gain"
+      - "was about to screenshot, instant fail"
+      - "knew it, rip another scroll"
+      - {line: "that failed too, cursed hands", emote: 6}
+      - {line: "ate my scroll again, cursed hands", emote: 5}
+      - {line: "wouldn't stick, should I stop?", emote: 3}
+      - "stats didn't move"
+      - {line: "didn't light up, back to farming", emote: 3}
+      - {line: "didn't light up", emote: 3}
+      - "rip no pass, that hurt"
+      - "waste of mesos, back to farming"
+      - "rip no pass, who said this spot was lucky"
+      - {line: "another scroll gone, trying another spot", emote: 4}
+      - "just finished bragging, instant fail"
+      - {line: "there go my mesos, who said this spot was lucky", emote: 4}
+      - {line: "there go my mesos, cursed hands", emote: 4}
+      - {line: "that failed too, rough luck today", emote: 6}
+      - {line: "this one failed, rough luck today", emote: 3}
+      - {line: "there go my mesos", emote: 4}
+      - {line: "there go my mesos, back to farming", emote: 4}
+      - {line: "that failed too, should I stop?", emote: 6}
+      - "knew it, broke my heart"
+      - {line: "whiffed it, need a minute", emote: 5}
+      - {line: "wouldn't stick, trying another spot", emote: 3}
+      - {line: "ate my scroll again, shouldn't have clicked", emote: 5}
+      - {line: "wouldn't stick, that hurt", emote: 3}
+      - {line: "another scroll gone, back to farming", emote: 4}
+      - {line: "ate my scroll again, who said this spot was lucky", emote: 5}
+      - "knew it, no stat gain"
+      - {line: "ate my scroll again", emote: 5}
+      - "clicked too fast, broke my heart"
+      - "should've kept my bag closed, instant fail"
+      - {line: "wouldn't stick, rough luck today", emote: 3}
+      - {line: "ate my scroll again, trying another spot", emote: 5}
+      - {line: "another scroll gone", emote: 4}
+      - {line: "whiffed it", emote: 5}
+      - "waste of mesos, who said this spot was lucky"
+      - {line: "whiffed it, cursed hands", emote: 5}
+      - {line: "didn't light up, rough luck today", emote: 3}
+      - {line: "whiffed it, should I stop?", emote: 5}
+      - "tried a new spot, still no pass"
+      - {line: "another scroll gone, who said this spot was lucky", emote: 4}
+      - {line: "another scroll gone, that hurt", emote: 4}
+      - "rip no pass, rough luck today"
+      - "tried a new spot, wasted a scroll"
+      - {line: "another scroll gone, should I stop?", emote: 4}
+      - "tried a new spot, broke my heart"
+      - {line: "didn't light up, need a minute", emote: 3}
+      - "tried a new spot, instant fail"
+      - "should've kept my bag closed, wasted a scroll"
+      - {line: "wouldn't stick, shouldn't have clicked", emote: 3}
+      - "rip no pass, shouldn't have clicked"
+      - {line: "that failed too, back to farming", emote: 6}
+      - {line: "there go my mesos, rough luck today", emote: 4}
+      - "rip no pass"
+      - {line: "didn't light up, trying another spot", emote: 3}
+      - "just finished bragging, still no pass"
+      - {line: "wouldn't stick", emote: 3}
+      - "stats didn't move, who said this spot was lucky"
+      - "waste of mesos, cursed hands"
+      - {line: "there go my mesos, should I stop?", emote: 4}
+      - "should've kept my bag closed, no stat gain"
+      - "stats didn't move, back to farming"
+      - {line: "this one failed, that hurt", emote: 3}
+      - "stats didn't move, trying another spot"
+      - {line: "ate my scroll again, need a minute", emote: 5}
+      - {line: "whiffed it, rough luck today", emote: 5}
+      - {line: "that failed too, trying another spot", emote: 6}
+      - "just finished bragging, wasted a scroll"
+      - "knew it, still no pass"
+      - {line: "whiffed it, that hurt", emote: 5}
+      - "should've kept my bag closed, still no pass"
+      - {line: "ate my scroll again, back to farming", emote: 5}
+      - {line: "wouldn't stick, who said this spot was lucky", emote: 3}
+      - {line: "another scroll gone, need a minute", emote: 4}
+      - "just finished bragging, broke my heart"
+      - "just finished bragging, no stat gain"
+      - {line: "there go my mesos, that hurt", emote: 4}
+      - "rip no pass, cursed hands"
+      - {line: "didn't light up, who said this spot was lucky", emote: 3}
+      - "stats didn't move, that hurt"
+      - "clicked too fast, no stat gain"
+      - {line: "that failed too, who said this spot was lucky", emote: 6}
+      - {line: "this one failed, trying another spot", emote: 3}
+      - {line: "didn't light up, cursed hands", emote: 3}
+      - "was about to screenshot, broke my heart"
+      - {line: "this one failed", emote: 3}
+      - "waste of mesos, rough luck today"
+      - "should've kept my bag closed, broke my heart"
+      - "waste of mesos, that hurt"
+      - "was about to screenshot, wasted a scroll"
     emote:
       - 4
       - 6
@@ -336,6 +581,85 @@ ScrollingBot:
       - "this equip cost me %PRICE% worth of scrolls so thats what im asking"
       - "S> beautiful piece at %PRICE%. wont last long in this market."
       - "moving this for %PRICE%. getting rid of the temptation to scroll more."
+      - "freshly scrolled %PRICE%"
+      - "selling this for %PRICE%, any takers?"
+      - "asking %PRICE% for this, buyers come"
+      - "selling for scroll funds %PRICE%, send trade"
+      - "gear up for %PRICE%"
+      - "scrolled and selling %PRICE%, buyers come"
+      - "%PRICE% takes this equip, check stats"
+      - "scrolled and selling %PRICE%, trade if interested"
+      - "asking %PRICE% for this"
+      - "S> this one %PRICE%, first come first served"
+      - "asking %PRICE% for this, good for an alt"
+      - "S> fresh scroll job %PRICE%, check the stats first"
+      - "S> this one %PRICE%, check the stats first"
+      - "scrolled and selling %PRICE%, good for an alt"
+      - "gear up for %PRICE%, buyers come"
+      - "selling this for %PRICE%, good for an alt"
+      - "freshly scrolled %PRICE%, check stats"
+      - "%PRICE% takes this equip, good for an alt"
+      - "letting this go at %PRICE%, any takers?"
+      - "S> this one %PRICE%"
+      - "freshly scrolled %PRICE%, trade if interested"
+      - "freshly scrolled %PRICE%, send trade"
+      - "S> fresh scroll job %PRICE%, good for an alt"
+      - "selling this for %PRICE%, trade if interested"
+      - "selling for scroll funds %PRICE%, trade if it fits"
+      - "letting this go at %PRICE%, buyers come"
+      - "letting this go at %PRICE%, send trade"
+      - "S> this one %PRICE%, check stats"
+      - "S> this one %PRICE%, trade if it fits"
+      - "freshly scrolled %PRICE%, check the stats first"
+      - "scrolled and selling %PRICE%, send trade"
+      - "check the stats, selling for %PRICE%"
+      - "S> this one %PRICE%, trade if interested"
+      - "S> this one %PRICE%, any takers?"
+      - "just scrolled it, first %PRICE% takes it"
+      - "letting this go at %PRICE%, good for an alt"
+      - "selling this for %PRICE%"
+      - "S> fresh scroll job %PRICE%, trade if interested"
+      - "selling for scroll funds %PRICE%"
+      - "letting this go at %PRICE%, trade if interested"
+      - "%PRICE% takes this equip, any takers?"
+      - "letting this go at %PRICE%"
+      - "scrolled and selling %PRICE%, check stats"
+      - "gear up for %PRICE%, first come first served"
+      - "selling this for %PRICE%, trade if it fits"
+      - "S> fresh scroll job %PRICE%, trade if it fits"
+      - "letting this go at %PRICE%, first come first served"
+      - "need scroll money, first trade at %PRICE%"
+      - "selling this for %PRICE%, check the stats first"
+      - "S> fresh scroll job %PRICE%, send trade"
+      - "%PRICE% for this, gotta buy more scrolls"
+      - "S> fresh scroll job %PRICE%, check stats"
+      - "selling for scroll funds %PRICE%, buyers come"
+      - "selling for scroll funds %PRICE%, any takers?"
+      - "selling this for %PRICE%, first come first served"
+      - "gear up for %PRICE%, check the stats first"
+      - "scrolled and selling %PRICE%"
+      - "%PRICE% takes this equip, send trade"
+      - "%PRICE% takes this equip, buyers come"
+      - "selling this for %PRICE%, check stats"
+      - "freshly scrolled %PRICE%, any takers?"
+      - "gear up for %PRICE%, trade if interested"
+      - "asking %PRICE% for this, send trade"
+      - "asking %PRICE% for this, trade if it fits"
+      - "freshly scrolled %PRICE%, trade if it fits"
+      - "S> fresh scroll job %PRICE%, buyers come"
+      - "%PRICE% takes this equip, first come first served"
+      - "gear up for %PRICE%, good for an alt"
+      - "asking %PRICE% for this, check the stats first"
+      - "scrolled and selling %PRICE%, trade if it fits"
+      - "gear up for %PRICE%, any takers?"
+      - "freshly scrolled %PRICE%, first come first served"
+      - "asking %PRICE% for this, check stats"
+      - "letting this go at %PRICE%, trade if it fits"
+      - "%PRICE% takes this equip"
+      - "gear up for %PRICE%, check stats"
+      - "S> fresh scroll job %PRICE%"
+      - "%PRICE% takes this equip, check the stats first"
+      - "asking %PRICE% for this, any takers?"
     emote: 2
     wait: 1
   WanderChat:
@@ -458,6 +782,124 @@ ScrollingBot:
       - "window shopping is just another word for torture honestly"
       - {line: "the prices in {REGION} are either too good or too bad, never right", emote: 6}
       - "scrolling takes over ur entire brain. speaking from experience."
+      - "need a quiet spot, my luck's average"
+      - "spent a lot on scrolls"
+      - "need a quiet spot, any recent passes?"
+      - {line: "where'd that equip go, expensive hobby", emote: 6}
+      - "good place to scroll?"
+      - "looking for a lucky spot"
+      - "got a pass near here once, trying one in a bit"
+      - "got distracted in {REGION}, thinking in percentages"
+      - "picking my next equip, no rush to scroll"
+      - "looking for a corner, any recent passes?"
+      - "looking for a corner, let me have my rituals"
+      - "lap before scrolling, clicking after this song"
+      - "doing scroll math, almost clicked wrong"
+      - "got distracted in {REGION}, almost clicked wrong"
+      - "equip tab's full, thinking in percentages"
+      - {line: "testing my luck in {REGION}, let me have my rituals", emote: 2}
+      - "spent a lot on scrolls, gotta do the math"
+      - {line: "where to scroll, let me have my rituals", emote: 3}
+      - {line: "testing my luck in {REGION}", emote: 2}
+      - "heard moving helps, clicking after this song"
+      - {line: "where'd that equip go, taking a closer look", emote: 6}
+      - "looking for a corner, one more lap"
+      - "need a quiet spot, hoping for a good sign"
+      - "spent a lot on scrolls, almost clicked wrong"
+      - "good place to scroll? one more lap"
+      - "looking for a lucky spot, trying one in a bit"
+      - "got distracted in {REGION}"
+      - {line: "where to scroll, any recent passes?", emote: 3}
+      - "spent a lot on scrolls, thinking in percentages"
+      - "doing scroll math, gotta do the math"
+      - "picking my next equip, gotta do the math"
+      - {line: "testing my luck in {REGION}, one more lap", emote: 2}
+      - {line: "where'd that equip go", emote: 6}
+      - "spent a lot on scrolls, expensive hobby"
+      - "heard moving helps, trying one in a bit"
+      - "equip tab's full, taking a closer look"
+      - "heard moving helps, one more lap"
+      - "lucky place in {REGION}? any recent passes?"
+      - "got a pass near here once, clicking after this song"
+      - {line: "testing my luck in {REGION}, any recent passes?", emote: 2}
+      - "got a pass near here once, lend me some luck"
+      - "lucky place in {REGION}?"
+      - "got a pass near here once, let me have my rituals"
+      - "deciding what to scroll"
+      - "lap before scrolling, any recent passes?"
+      - "checking scroll count, gotta do the math"
+      - {line: "where'd that equip go, thinking in percentages", emote: 6}
+      - "lucky place in {REGION}? hoping for a good sign"
+      - "heard moving helps, my luck's average"
+      - "doing scroll math"
+      - "lap before scrolling, one more lap"
+      - "got a pass near here once, one more lap"
+      - "equip tab's full"
+      - "looking for a corner"
+      - "spent a lot on scrolls, no rush to scroll"
+      - "heard moving helps, lend me some luck"
+      - "equip tab's full, gotta do the math"
+      - {line: "where'd that equip go, no rush to scroll", emote: 6}
+      - "picking my next equip, taking a closer look"
+      - "looking for a lucky spot, let me have my rituals"
+      - "need a quiet spot, trying one in a bit"
+      - "looking for a corner, hoping for a good sign"
+      - "lap before scrolling, my luck's average"
+      - {line: "trying my luck in {REGION} after this song", emote: 2}
+      - "lucky place in {REGION}? lend me some luck"
+      - "checking scroll count, thinking in percentages"
+      - {line: "where to scroll, hoping for a good sign", emote: 3}
+      - "lucky place in {REGION}? let me have my rituals"
+      - "looking for a corner, trying one in a bit"
+      - "lap before scrolling, hoping for a good sign"
+      - "good place to scroll? clicking after this song"
+      - {line: "where to scroll", emote: 3}
+      - "need a quiet spot"
+      - "looking for a lucky spot, lend me some luck"
+      - "spent a lot on scrolls, taking a closer look"
+      - "got a pass near here once"
+      - {line: "testing my luck in {REGION}, my luck's average", emote: 2}
+      - "got distracted in {REGION}, expensive hobby"
+      - "heard moving helps"
+      - "lucky place in {REGION}? trying one in a bit"
+      - {line: "where to scroll, trying one in a bit", emote: 3}
+      - "deciding what to scroll, taking a closer look"
+      - "doing scroll math, expensive hobby"
+      - "looking for a corner, my luck's average"
+      - "deciding what to scroll, almost clicked wrong"
+      - "deciding what to scroll, expensive hobby"
+      - "lucky place in {REGION}? clicking after this song"
+      - "picking my next equip, expensive hobby"
+      - "looking for a lucky spot, hoping for a good sign"
+      - "doing scroll math, thinking in percentages"
+      - "good place to scroll? hoping for a good sign"
+      - "picking my next equip, thinking in percentages"
+      - "lap before scrolling"
+      - "good place to scroll? my luck's average"
+      - "got a pass near here once, my luck's average"
+      - "got distracted in {REGION}, gotta do the math"
+      - "checking scroll count, taking a closer look"
+      - "checking scroll count"
+      - "good place to scroll? lend me some luck"
+      - "got distracted in {REGION}, taking a closer look"
+      - "doing scroll math, no rush to scroll"
+      - {line: "where'd that equip go, almost clicked wrong", emote: 6}
+      - "picking my next equip"
+      - {line: "where to scroll, one more lap", emote: 3}
+      - "deciding what to scroll, no rush to scroll"
+      - "lap before scrolling, lend me some luck"
+      - {line: "testing my luck in {REGION}, lend me some luck", emote: 2}
+      - "equip tab's full, almost clicked wrong"
+      - "deciding what to scroll, gotta do the math"
+      - "checking scroll count, no rush to scroll"
+      - "checking scroll count, almost clicked wrong"
+      - "got distracted in {REGION}, no rush to scroll"
+      - "looking for a lucky spot, any recent passes?"
+      - "need a quiet spot, let me have my rituals"
+      - {line: "where to scroll, clicking after this song", emote: 3}
+      - "checking scroll count, expensive hobby"
+      - {line: "where'd that equip go, gotta do the math", emote: 6}
+      - "equip tab's full, expensive hobby"
     emote: [0, 6]
     wait: 1
   PlayerReaction:
@@ -576,5 +1018,119 @@ ScrollingBot:
       - {line: "{PLAYER_NAME} u looking to sell or just browsing like me", emote: 0}
       - {line: "that {PLAYER_WEAPON} screams hours of scrolling work", emote: 2}
       - {line: "ur {PLAYER_NX} expensive but scrolls hit different budget-wise", emote: 6}
+      - "wow {PLAYER_GEAR}, any slots left?"
+      - "hey take a look, where do you scroll?"
+      - "love that {PLAYER_GEAR}, how'd you put it together?"
+      - "yo {PLAYER_JOB}"
+      - "hey take a look, wanna watch me scroll?"
+      - "hey passerby, looking for scrolls too?"
+      - {line: "you're here too", emote: 2}
+      - {line: "decent gear, any scrolls on that?", emote: 2}
+      - {line: "decent gear, can I see the stats?", emote: 2}
+      - "{PLAYER_NAME} nice fit, any scrolls on that?"
+      - "oh someone here, looking for scrolls too?"
+      - "hiya, wanna watch me scroll?"
+      - "oh someone here, what percent scrolls do you use?"
+      - "hiya, looking for scrolls too?"
+      - "that weapon looks good, any scrolls on that?"
+      - "wow {PLAYER_GEAR}, scroll it yourself?"
+      - {line: "nice {PLAYER_WEAPON}, any slots left?", emote: 2}
+      - "hey {PLAYER_NAME}"
+      - {line: "nice {PLAYER_WEAPON}, expensive to scroll?", emote: 2}
+      - "cool weapon, scroll it yourself?"
+      - "hey passerby, how's your luck?"
+      - "noticed your equips, want one too"
+      - "cool weapon, any scrolls on that?"
+      - {line: "nice {PLAYER_WEAPON}, how'd you put it together?", emote: 2}
+      - "that weapon looks good, can I see the stats?"
+      - "yo {PLAYER_JOB}, spare some luck?"
+      - "hey take a look, spare some luck?"
+      - "{PLAYER_NAME} nice fit, any slots left?"
+      - "{PLAYER_NAME} nice fit, how'd you put it together?"
+      - {line: "nice {PLAYER_WEAPON}, can I see the stats?", emote: 2}
+      - "{PLAYER_NAME} quick question, wanna watch me scroll?"
+      - "that weapon looks good, want one too"
+      - {line: "you're here too, where do you scroll?", emote: 2}
+      - "that weapon looks good, studying scrolls here"
+      - {line: "nice {PLAYER_WEAPON}, scroll it yourself?", emote: 2}
+      - "yo {PLAYER_JOB}, does location matter to you?"
+      - "{PLAYER_NAME} nice fit, can I see the stats?"
+      - {line: "interesting set, how'd you put it together?", emote: 6}
+      - "hiya, use dummy scrolls?"
+      - {line: "decent gear, scroll it yourself?", emote: 2}
+      - {line: "interesting set, scroll it yourself?", emote: 6}
+      - "hey take a look, use dummy scrolls?"
+      - {line: "you're here too, what percent scrolls do you use?", emote: 2}
+      - "hey passerby, does location matter to you?"
+      - "hey take a look"
+      - {line: "decent gear, any slots left?", emote: 2}
+      - "hey take a look, what percent scrolls do you use?"
+      - "cool weapon, any slots left?"
+      - "noticed your equips, how'd you put it together?"
+      - "oh someone here, how's your luck?"
+      - "wow {PLAYER_GEAR}, how'd you put it together?"
+      - {line: "interesting set, expensive to scroll?", emote: 6}
+      - "wow {PLAYER_GEAR}, expensive to scroll?"
+      - "noticed your equips, scroll it yourself?"
+      - "cool weapon, how'd you put it together?"
+      - "yo {PLAYER_JOB}, where do you scroll?"
+      - "wow {PLAYER_GEAR}, can I see the stats?"
+      - "that weapon looks good, any slots left?"
+      - "hiya, spare some luck?"
+      - "{PLAYER_NAME} got a lucky scrolling spot?"
+      - "hey passerby, use dummy scrolls?"
+      - "cool weapon, want one too"
+      - "{PLAYER_NAME} quick question, how's your luck?"
+      - "love that {PLAYER_GEAR}, expensive to scroll?"
+      - {line: "interesting set, any scrolls on that?", emote: 6}
+      - "cool weapon, studying scrolls here"
+      - "that weapon looks good, expensive to scroll?"
+      - "hey passerby, where do you scroll?"
+      - "{PLAYER_NAME} nice fit, studying scrolls here"
+      - "oh someone here, use dummy scrolls?"
+      - "noticed your equips, studying scrolls here"
+      - "{PLAYER_NAME} nice fit, want one too"
+      - {line: "nice {PLAYER_WEAPON}, any scrolls on that?", emote: 2}
+      - "hey take a look, does location matter to you?"
+      - "oh someone here"
+      - {line: "decent gear, want one too", emote: 2}
+      - "oh someone here, wanna watch me scroll?"
+      - "hey {PLAYER_NAME}, where do you scroll?"
+      - "yo {PLAYER_JOB}, how's your luck?"
+      - "hey {PLAYER_NAME}, what percent scrolls do you use?"
+      - "{PLAYER_NAME} quick question"
+      - "oh someone here, does location matter to you?"
+      - "{PLAYER_NAME} quick question, looking for scrolls too?"
+      - {line: "decent gear, studying scrolls here", emote: 2}
+      - "hey passerby, spare some luck?"
+      - {line: "you're here too, spare some luck?", emote: 2}
+      - "yo {PLAYER_JOB}, what percent scrolls do you use?"
+      - "love that {PLAYER_GEAR}, can I see the stats?"
+      - "hiya, what percent scrolls do you use?"
+      - "{PLAYER_NAME} quick question, use dummy scrolls?"
+      - "yo {PLAYER_JOB}, looking for scrolls too?"
+      - "hey passerby, wanna watch me scroll?"
+      - {line: "interesting set, can I see the stats?", emote: 6}
+      - "hey {PLAYER_NAME}, wanna watch me scroll?"
+      - "{PLAYER_NAME} nice fit, expensive to scroll?"
+      - "wow {PLAYER_GEAR}, studying scrolls here"
+      - {line: "you're here too, does location matter to you?", emote: 2}
+      - "noticed your equips, expensive to scroll?"
+      - {line: "you're here too, looking for scrolls too?", emote: 2}
+      - "hey {PLAYER_NAME}, does location matter to you?"
+      - "hiya, how's your luck?"
+      - "hey passerby"
+      - "love that {PLAYER_GEAR}, any slots left?"
+      - {line: "you're here too, how's your luck?", emote: 2}
+      - "{PLAYER_NAME} what percent scrolls do you use?"
+      - {line: "interesting set, want one too", emote: 6}
+      - {line: "you're here too, wanna watch me scroll?", emote: 2}
+      - "love that {PLAYER_GEAR}, studying scrolls here"
+      - "hiya, where do you scroll?"
+      - "love that {PLAYER_GEAR}, want one too"
+      - "hey {PLAYER_NAME}, spare some luck?"
+      - "hey {PLAYER_NAME}, use dummy scrolls?"
+      - "noticed your equips, any scrolls on that?"
+      - "yo {PLAYER_JOB}, use dummy scrolls?"
     emote: [0, 2, 5]
     wait: 1

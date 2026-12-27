@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Pins the server-culture persona layer: the spread stays "cheeky-leaning" but not a monolith, the
  * cheek/harsh classifiers bound who escalates, and the light {@code Banter} pool that carries the
- * everyday mouth exists in BOTH languages (the harsh {@code SmackTalk} pool is Chinese-only).
+ * everyday mouth exists in both languages.
  */
 class SocialPersonaTest {
 

@@ -731,7 +731,7 @@ class KerningStageOneTest {
     }
 
     private static void assertInCollectionPool(String actual, String beat, Object... args) {
-        for (int i = 1; i <= 20; i++) {
+        for (int i = 1; i <= 40; i++) {
             if (actual.equals(BotMessages.get("pq.collection." + beat + "." + i, args))) {
                 return;
             }

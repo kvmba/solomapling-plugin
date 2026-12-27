@@ -224,15 +224,15 @@ class BotMessagesTest {
     void everyRecruitLineResolves() {
         for (String tag : new String[]{"en-US", "zh-CN"}) {
             SoloMaplingLanguageConfig.setLanguageTag(tag);
-            for (int i = 0; i < 15; i++) {
+            for (int i = 0; i < 30; i++) {
                 assertFalse(BotMessages.get("opq.recruit.prefix." + i).startsWith("opq."),
                         tag + " missing opq.recruit.prefix." + i);
             }
-            for (int i = 0; i < 30; i++) {
+            for (int i = 0; i < 60; i++) {
                 assertFalse(BotMessages.get("opq.recruit.name." + i).startsWith("opq."),
                         tag + " missing opq.recruit.name." + i);
             }
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < 18; i++) {
                 assertFalse(BotMessages.get("opq.recruit.filler." + i).startsWith("opq."),
                         tag + " missing opq.recruit.filler." + i);
             }

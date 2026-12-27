@@ -74,6 +74,79 @@ BLACKJACK_DEALER:
       - "my hand was completely untouchable"
       - {line: "back to back Ws baby", emote: 2}
       - {line: "absolute dominance right there", emote: 2}
+      - {line: "finally a win, there's my pot money", emote: 2}
+      - "glad I played it safe, mesos secured"
+      - "one win feels good, might quit ahead"
+      - "I've got the higher hand, there's my pot money"
+      - "close win, almost couldn't look"
+      - "glad I played it safe, pay up dealer"
+      - "who doubted me, profit baby"
+      - "who doubted me, pay up dealer"
+      - "right call for once, thanks for the win"
+      - "dealer went easy on me, almost couldn't look"
+      - {line: "finally a win, thought I lost", emote: 2}
+      - "I've got the higher hand, almost couldn't look"
+      - "taking those mesos, worth the wait"
+      - "dealer went easy on me, there's my pot money"
+      - "knew I had a shot, profit baby"
+      - {line: "hey I won, palms are sweaty", emote: 2}
+      - "knew I had a shot, thanks for the win"
+      - "knew I had a shot, pay up dealer"
+      - "who doubted me"
+      - "taking those mesos, get a pic for me"
+      - "right call for once"
+      - {line: "finally a win, might quit ahead", emote: 2}
+      - "close win, might quit ahead"
+      - "close win, palms are sweaty"
+      - "taking those mesos, didn't expect that"
+      - "taking those mesos, thanks dealer"
+      - "glad I played it safe, thanks for the win"
+      - "one win feels good"
+      - {line: "finally a win, thanks dealer", emote: 2}
+      - "knew I had a shot, mesos secured"
+      - {line: "finally a win", emote: 2}
+      - "taking those mesos"
+      - "close win, get a pic for me"
+      - "close win, thanks dealer"
+      - "knew I had a shot, actually won that"
+      - "taking those mesos, thought I lost"
+      - "one win feels good, palms are sweaty"
+      - "knew I had a shot"
+      - "glad I played it safe, profit baby"
+      - "that's my round"
+      - "right call for once, actually won that"
+      - "who doubted me, thanks for the win"
+      - {line: "hey I won, worth the wait", emote: 2}
+      - "that's my round, thanks dealer"
+      - "dealer went easy on me"
+      - "that's my round, didn't expect that"
+      - "one win feels good, worth the wait"
+      - "I've got the higher hand, might quit ahead"
+      - "that's my round, palms are sweaty"
+      - {line: "hey I won, there's my pot money", emote: 2}
+      - "close win, thought I lost"
+      - "taking those mesos, palms are sweaty"
+      - "that's my round, thought I lost"
+      - "who doubted me, mesos secured"
+      - "that's my round, get a pic for me"
+      - "dealer went easy on me, might quit ahead"
+      - "glad I played it safe, actually won that"
+      - "dealer went easy on me, thanks dealer"
+      - "I've got the higher hand, worth the wait"
+      - "one win feels good, there's my pot money"
+      - "who doubted me, actually won that"
+      - {line: "finally a win, almost couldn't look", emote: 2}
+      - "glad I played it safe"
+      - "right call for once, pay up dealer"
+      - "I've got the higher hand, didn't expect that"
+      - "right call for once, mesos secured"
+      - {line: "hey I won, didn't expect that", emote: 2}
+      - "dealer went easy on me, worth the wait"
+      - {line: "hey I won, get a pic for me", emote: 2}
+      - "one win feels good, didn't expect that"
+      - "right call for once, profit baby"
+      - "I've got the higher hand"
+      - "that's my round, almost couldn't look"
     emote:
       - 0
       - 2
@@ -162,6 +235,87 @@ BLACKJACK_DEALER:
       - "my lucky hand showed up at last"
       - "instant victory in two cards"
       - {line: "blessed beyond belief right now", emote: [2, 3]}
+      - {line: "21 already! easy game", emote: 7}
+      - "two cards did it! easy game"
+      - {line: "two card 21! anyone see that?", emote: 2}
+      - "two cards did it! luck kicked in"
+      - {line: "21 already! lemme admire that", emote: 7}
+      - "natural blackjack! saving this one"
+      - {line: "natural 21! nice deal", emote: 7}
+      - {line: "natural 21! didn't even blink", emote: 7}
+      - "haven't looked at dealer, straight to blackjack"
+      - "perfect opener! cards love me"
+      - "was about to count, straight to blackjack"
+      - "two flips in, natural win"
+      - "two cards did it! lemme admire that"
+      - "two cards did it! saving this one"
+      - "two flips in, got a natural"
+      - "natural blackjack! anyone see that?"
+      - {line: "natural 21! saving this one", emote: 7}
+      - "natural blackjack"
+      - "two cards did it"
+      - "perfect opener"
+      - "natural blackjack! didn't even blink"
+      - "haven't looked at dealer, got a natural"
+      - {line: "21 already! anyone see that?", emote: 7}
+      - "was about to count, natural win"
+      - {line: "blackjack baby! nice deal", emote: 2}
+      - "two flips in, straight to blackjack"
+      - "ace with a ten value! easy game"
+      - "haven't looked at dealer, no hits for this 21"
+      - "natural blackjack! lemme admire that"
+      - "haven't looked at dealer, it's 21"
+      - "perfect opener! nice deal"
+      - "perfect opener! no thinking needed"
+      - "just got comfy, no hits for this 21"
+      - {line: "two card 21! didn't even blink", emote: 2}
+      - {line: "blackjack baby! anyone see that?", emote: 2}
+      - {line: "two card 21! luck kicked in", emote: 2}
+      - {line: "blackjack baby! cards love me", emote: 2}
+      - "was ready to hit, straight to blackjack"
+      - "was ready to hit, natural win"
+      - "ace with a ten value"
+      - "just got comfy, it's 21"
+      - "was ready to hit, it's 21"
+      - "ace with a ten value! nice deal"
+      - "was ready to hit, got a natural"
+      - {line: "blackjack baby! saving this one", emote: 2}
+      - {line: "two card 21! easy game", emote: 2}
+      - "natural blackjack! cards love me"
+      - {line: "two card 21", emote: 2}
+      - "perfect opener! luck kicked in"
+      - "just got comfy, straight to blackjack"
+      - "ace with a ten value! lemme admire that"
+      - {line: "natural 21! easy game", emote: 7}
+      - {line: "21 already! nice deal", emote: 7}
+      - {line: "natural 21", emote: 7}
+      - {line: "natural 21! luck kicked in", emote: 7}
+      - {line: "21 already", emote: 7}
+      - "was about to count, got a natural"
+      - {line: "two card 21! cards love me", emote: 2}
+      - {line: "21 already! saving this one", emote: 7}
+      - "was about to count, it's 21"
+      - {line: "21 already! luck kicked in", emote: 7}
+      - {line: "two card 21! no thinking needed", emote: 2}
+      - "two cards did it! nice deal"
+      - "ace with a ten value! saving this one"
+      - "ace with a ten value! anyone see that?"
+      - "was ready to hit, no hits for this 21"
+      - "two cards did it! no thinking needed"
+      - "ace with a ten value! cards love me"
+      - {line: "blackjack baby! didn't even blink", emote: 2}
+      - {line: "blackjack baby! lemme admire that", emote: 2}
+      - "two flips in, it's 21"
+      - "just got comfy, natural win"
+      - "haven't looked at dealer, natural win"
+      - "just got comfy, got a natural"
+      - "perfect opener! easy game"
+      - "was about to count, no hits for this 21"
+      - "perfect opener! didn't even blink"
+      - {line: "natural 21! no thinking needed", emote: 7}
+      - "natural blackjack! no thinking needed"
+      - "two flips in, no hits for this 21"
+      - {line: "two card 21! lemme admire that", emote: 2}
     emote:
       - 2
       - 5
@@ -237,6 +391,73 @@ BLACKJACK_DEALER:
       - "you beat me fair and square there"
       - "next round is mine though. probably."
       - {line: "well played. I genuinely mean it.", emote: 0}
+      - "your round, another hand?"
+      - "your round"
+      - "you got me, nice read"
+      - "I'm paying this one, enjoy the mesos"
+      - "you beat me, another hand?"
+      - "house takes the loss, nice hand"
+      - "house pays up, I'll remember you"
+      - "house takes the loss, hot hand there"
+      - {line: "player wins, nice hand", emote: 2}
+      - "you got me, I'll remember you"
+      - {line: "player wins", emote: 2}
+      - "my hand didn't cut it, I'll remember you"
+      - "my hand didn't cut it, nice read"
+      - "my hand didn't cut it, nice hand"
+      - "house takes the loss, I'll remember you"
+      - "your round, I'll remember you"
+      - "I'm paying this one, I'll remember you"
+      - {line: "player wins, nice read", emote: 2}
+      - "house pays up, share that luck"
+      - "house takes the loss, well played"
+      - {line: "player wins, share that luck", emote: 2}
+      - "you got me"
+      - "you got me, share that luck"
+      - "I'm paying this one, you earned it"
+      - {line: "player wins, you earned it", emote: 2}
+      - "you beat me"
+      - {line: "player wins, well played", emote: 2}
+      - "I'm paying this one"
+      - "your round, nice read"
+      - "I'm paying this one, nice read"
+      - "house pays up, enjoy the mesos"
+      - "house pays up"
+      - "you beat me, nice hand"
+      - "your round, hot hand there"
+      - "house takes the loss"
+      - "you beat me, you earned it"
+      - "house pays up, another hand?"
+      - "you beat me, hot hand there"
+      - "your round, you earned it"
+      - {line: "player wins, I'll remember you", emote: 2}
+      - "my hand didn't cut it, well played"
+      - {line: "player wins, another hand?", emote: 2}
+      - {line: "player wins, enjoy the mesos", emote: 2}
+      - "you got me, hot hand there"
+      - "you beat me, nice read"
+      - "house pays up, hot hand there"
+      - "I'm paying this one, hot hand there"
+      - "your round, enjoy the mesos"
+      - "my hand didn't cut it, share that luck"
+      - "you beat me, well played"
+      - "house takes the loss, nice read"
+      - "I'm paying this one, well played"
+      - "my hand didn't cut it, hot hand there"
+      - "you beat me, enjoy the mesos"
+      - "house takes the loss, enjoy the mesos"
+      - "you got me, enjoy the mesos"
+      - "my hand didn't cut it"
+      - "house pays up, nice hand"
+      - "I'm paying this one, share that luck"
+      - "house pays up, you earned it"
+      - "you got me, you earned it"
+      - "house pays up, well played"
+      - "you got me, nice hand"
+      - "my hand didn't cut it, another hand?"
+      - "you beat me, share that luck"
+      - "house takes the loss, another hand?"
+      - "your round, nice hand"
     emote:
       - 0
       - 4
@@ -357,6 +578,119 @@ BLACKJACK_DEALER:
       - "try again whenever youre ready"
       - "dealer prevails yet again"
       - {line: "the table giveth stamps to dealers", emote: 0}
+      - "misread that huh, wallet took a hit"
+      - "lost that one, lemme count again"
+      - "thought I could turn it around, another loss"
+      - "was laughing a second ago, dealer gets the chips"
+      - {line: "there go my mesos, go easy on me", emote: 4}
+      - "nothing to show for that, thought I had it"
+      - "was ready to cheer, another loss"
+      - "actually lost, sitting one out"
+      - "thought I could turn it around, wallet took a hit"
+      - {line: "feeding the dealer again, expensive lesson", emote: 3}
+      - {line: "not enough points here, sitting one out", emote: 3}
+      - "was laughing a second ago, another loss"
+      - "actually lost, back to farming"
+      - "I'll take the loss, rip pot money"
+      - {line: "house got me, thought I had it", emote: 5}
+      - "I'll take the loss, sitting one out"
+      - "beat by the house, go easy on me"
+      - "actually lost"
+      - {line: "there go my mesos, rough day", emote: 4}
+      - "misread that huh, not laughing now"
+      - "who said easy win, still didn't win"
+      - "I'll take the loss"
+      - "too confident, still didn't win"
+      - "misread that huh, still didn't win"
+      - "actually lost, expensive lesson"
+      - "misread that huh, mesos down the drain"
+      - "too confident, mesos down the drain"
+      - "I'll take the loss, expensive lesson"
+      - {line: "house got me, sitting one out", emote: 5}
+      - "was ready to cheer, mesos down the drain"
+      - "who said easy win, another loss"
+      - {line: "there go my mesos", emote: 4}
+      - {line: "not enough points here, rough day", emote: 3}
+      - "who said easy win, house gets the last laugh"
+      - "nothing to show for that, lemme count again"
+      - {line: "feeding the dealer again, sitting one out", emote: 3}
+      - "I'll take the loss, rough day"
+      - "misread that huh, house gets the last laugh"
+      - "too confident, wallet took a hit"
+      - {line: "feeding the dealer again, go easy on me", emote: 3}
+      - {line: "not enough points here, lemme count again", emote: 3}
+      - "was laughing a second ago, still didn't win"
+      - "beat by the house"
+      - "shouldn't have talked big, not laughing now"
+      - {line: "feeding the dealer again, rip pot money", emote: 3}
+      - "misread that huh, dealer gets the chips"
+      - "nothing to show for that, expensive lesson"
+      - "too confident, another loss"
+      - "actually lost, thought I had it"
+      - {line: "there go my mesos, celebrated too soon", emote: 4}
+      - "shouldn't have talked big, wallet took a hit"
+      - "was ready to cheer, still didn't win"
+      - "who said easy win, wallet took a hit"
+      - "was ready to cheer, house gets the last laugh"
+      - {line: "there go my mesos, lemme count again", emote: 4}
+      - "lost that one, celebrated too soon"
+      - "who said easy win, dealer gets the chips"
+      - "shouldn't have talked big, another loss"
+      - "beat by the house, rip pot money"
+      - "lost that one, sitting one out"
+      - {line: "house got me", emote: 5}
+      - "I'll take the loss, go easy on me"
+      - {line: "house got me, expensive lesson", emote: 5}
+      - "was laughing a second ago, house gets the last laugh"
+      - {line: "not enough points here, expensive lesson", emote: 3}
+      - "thought I could turn it around, still didn't win"
+      - "I'll take the loss, back to farming"
+      - "thought I could turn it around, not laughing now"
+      - "lost that one, expensive lesson"
+      - "nothing to show for that, back to farming"
+      - "who said easy win, not laughing now"
+      - "shouldn't have talked big, house gets the last laugh"
+      - "beat by the house, celebrated too soon"
+      - {line: "not enough points here", emote: 3}
+      - {line: "house got me, celebrated too soon", emote: 5}
+      - "too confident, house gets the last laugh"
+      - {line: "not enough points here, go easy on me", emote: 3}
+      - {line: "there go my mesos, thought I had it", emote: 4}
+      - "was laughing a second ago, mesos down the drain"
+      - "thought I could turn it around, house gets the last laugh"
+      - "was ready to cheer, not laughing now"
+      - "thought I could turn it around, dealer gets the chips"
+      - "beat by the house, thought I had it"
+      - "nothing to show for that, go easy on me"
+      - "shouldn't have talked big, mesos down the drain"
+      - {line: "house got me, rough day", emote: 5}
+      - "nothing to show for that, rough day"
+      - "was ready to cheer, dealer gets the chips"
+      - {line: "feeding the dealer again, celebrated too soon", emote: 3}
+      - {line: "there go my mesos, rip pot money", emote: 4}
+      - {line: "not enough points here, back to farming", emote: 3}
+      - {line: "feeding the dealer again", emote: 3}
+      - "lost that one"
+      - "actually lost, rough day"
+      - "was ready to cheer, wallet took a hit"
+      - "actually lost, lemme count again"
+      - "shouldn't have talked big, still didn't win"
+      - "I'll take the loss, lemme count again"
+      - "nothing to show for that"
+      - "was laughing a second ago, not laughing now"
+      - "too confident, dealer gets the chips"
+      - {line: "house got me, back to farming", emote: 5}
+      - "lost that one, thought I had it"
+      - "nothing to show for that, rip pot money"
+      - {line: "feeding the dealer again, thought I had it", emote: 3}
+      - "lost that one, go easy on me"
+      - "actually lost, celebrated too soon"
+      - "beat by the house, back to farming"
+      - "thought I could turn it around, mesos down the drain"
+      - "lost that one, rip pot money"
+      - "shouldn't have talked big, dealer gets the chips"
+      - "beat by the house, lemme count again"
+      - "beat by the house, rough day"
     emote:
       - 1
       - 4
@@ -459,6 +793,101 @@ BLACKJACK_DEALER:
       - "busted. happens to everyone."
       - {line: "exceeded 21. you know the rule.", emote: 0}
       - "pulled one too many. always the hardest lesson."
+      - "drew again, way over the limit"
+      - {line: "went over, listening next time", emote: 7}
+      - "just wanted one more, sailed past 21"
+      - "greed got me, bad at math"
+      - {line: "instant bust, who told me to hit", emote: 3}
+      - "just wanted one more, straight to bust"
+      - "greed got me, can't look at the dealer"
+      - {line: "one too many, who told me to hit", emote: 3}
+      - "couldn't resist, busted myself"
+      - {line: "busted, bad at math", emote: 4}
+      - "just wanted one more, shot past 21"
+      - "greed got me, shame about that hand"
+      - {line: "instant bust, should've passed", emote: 3}
+      - "greed got me, can't stop hitting"
+      - {line: "over 21, wasted draw", emote: 7}
+      - "drew again, shot past 21"
+      - {line: "that card busted me", emote: 5}
+      - "greed got me, should've passed"
+      - {line: "that card busted me, shame about that hand", emote: 5}
+      - "regretted hitting right away, busted myself"
+      - {line: "one too many, listening next time", emote: 3}
+      - "was hoping for low, sailed past 21"
+      - {line: "busted, should've passed", emote: 4}
+      - "total's too high, bad at math"
+      - {line: "that card busted me, who told me to hit", emote: 5}
+      - {line: "that card busted me, can't look at the dealer", emote: 5}
+      - {line: "went over, should've passed", emote: 7}
+      - {line: "over 21, bad at math", emote: 7}
+      - {line: "went over, shame about that hand", emote: 7}
+      - {line: "instant bust, can't stop hitting", emote: 3}
+      - "lost count, and there's the bust"
+      - "drew again, straight to bust"
+      - "total's too high, who told me to hit"
+      - {line: "instant bust, should've stood", emote: 3}
+      - "was hoping for low, way over the limit"
+      - {line: "one too many, can't look at the dealer", emote: 3}
+      - "total's too high, wasted draw"
+      - "total's too high, should've passed"
+      - "regretted hitting right away, and there's the bust"
+      - "greed got me"
+      - {line: "one too many, should've stood", emote: 3}
+      - "drew again, busted myself"
+      - "regretted hitting right away, straight to bust"
+      - {line: "went over, should've stood", emote: 7}
+      - "couldn't resist, straight to bust"
+      - {line: "busted, listening next time", emote: 4}
+      - {line: "busted, can't stop hitting", emote: 4}
+      - "couldn't resist, way over the limit"
+      - "lost count, shot past 21"
+      - {line: "one too many, shame about that hand", emote: 3}
+      - "couldn't resist, and there's the bust"
+      - "drew again, and there's the bust"
+      - {line: "busted, who told me to hit", emote: 4}
+      - "just wanted one more, and there's the bust"
+      - {line: "instant bust, can't look at the dealer", emote: 3}
+      - "drew again, sailed past 21"
+      - "total's too high, can't stop hitting"
+      - {line: "that card busted me, bad at math", emote: 5}
+      - "regretted hitting right away, sailed past 21"
+      - "greed got me, listening next time"
+      - {line: "instant bust, listening next time", emote: 3}
+      - {line: "over 21, should've passed", emote: 7}
+      - {line: "went over, can't look at the dealer", emote: 7}
+      - "total's too high"
+      - {line: "that card busted me, should've stood", emote: 5}
+      - {line: "went over, bad at math", emote: 7}
+      - {line: "over 21, shame about that hand", emote: 7}
+      - "lost count, way over the limit"
+      - "lost count, straight to bust"
+      - "was hoping for low, straight to bust"
+      - {line: "over 21, listening next time", emote: 7}
+      - {line: "busted, can't look at the dealer", emote: 4}
+      - "regretted hitting right away, way over the limit"
+      - {line: "that card busted me, wasted draw", emote: 5}
+      - "lost count, busted myself"
+      - {line: "that card busted me, can't stop hitting", emote: 5}
+      - "lost count, sailed past 21"
+      - "was hoping for low, busted myself"
+      - {line: "went over, wasted draw", emote: 7}
+      - "just wanted one more, busted myself"
+      - "just wanted one more, way over the limit"
+      - "regretted hitting right away, shot past 21"
+      - "was hoping for low, shot past 21"
+      - {line: "instant bust", emote: 3}
+      - {line: "one too many, can't stop hitting", emote: 3}
+      - "greed got me, wasted draw"
+      - "total's too high, shame about that hand"
+      - "was hoping for low, and there's the bust"
+      - "couldn't resist, sailed past 21"
+      - "couldn't resist, shot past 21"
+      - {line: "over 21, who told me to hit", emote: 7}
+      - "total's too high, should've stood"
+      - {line: "one too many", emote: 3}
+      - {line: "busted, wasted draw", emote: 4}
+      - {line: "over 21, should've stood", emote: 7}
     emote:
       - 4
       - 6
@@ -541,6 +970,81 @@ BLACKJACK_DEALER:
       - "identical hands. feels anticlimactic."
       - "we matched. so what happens now."
       - {line: "a push is just the deck saying maybe.", emote: 6}
+      - "matched the dealer, all that stress for nothing"
+      - {line: "broke even, same score really?", emote: 2}
+      - "I'll take a tie, free practice"
+      - "shake on it dealer, wanted the win though"
+      - "matched the dealer, free practice"
+      - "I'll take a tie"
+      - {line: "a tie huh, we're even", emote: 6}
+      - {line: "no winner today, all that stress for nothing", emote: 3}
+      - "same exact total, rematch?"
+      - {line: "no winner today, rematch?", emote: 3}
+      - "ends in a push, what are the odds"
+      - "same exact total, that's a relief"
+      - "ends in a push, free practice"
+      - "shake on it dealer, free practice"
+      - {line: "broke even, that's a relief", emote: 2}
+      - "same exact total"
+      - "I'll take a tie, rematch?"
+      - "shake on it dealer"
+      - "ends in a push, rematch?"
+      - {line: "no winner today, we're even", emote: 3}
+      - {line: "no winner today, wanted the win though", emote: 3}
+      - "matched the dealer, that's a relief"
+      - {line: "broke even, still got my mesos", emote: 2}
+      - "shake on it dealer, call it a truce"
+      - {line: "broke even, call it a truce", emote: 2}
+      - "shake on it dealer, we're even"
+      - "ends in a push, same score really?"
+      - "shake on it dealer, still got my mesos"
+      - "matched the dealer"
+      - "ends in a push, still got my mesos"
+      - "same exact total, same score really?"
+      - {line: "broke even, what are the odds", emote: 2}
+      - {line: "no winner today, what are the odds", emote: 3}
+      - "I'll take a tie, wanted the win though"
+      - "shake on it dealer, same score really?"
+      - "matched the dealer, wanted the win though"
+      - {line: "no winner today, call it a truce", emote: 3}
+      - "matched the dealer, call it a truce"
+      - "I'll take a tie, that's a relief"
+      - "same exact total, we're even"
+      - {line: "a tie huh, same score really?", emote: 6}
+      - {line: "a tie huh, what are the odds", emote: 6}
+      - "matched the dealer, still got my mesos"
+      - "matched the dealer, what are the odds"
+      - "ends in a push, all that stress for nothing"
+      - {line: "broke even, rematch?", emote: 2}
+      - "matched the dealer, rematch?"
+      - {line: "broke even, we're even", emote: 2}
+      - "I'll take a tie, same score really?"
+      - {line: "a tie huh, that's a relief", emote: 6}
+      - {line: "broke even, all that stress for nothing", emote: 2}
+      - "ends in a push"
+      - "ends in a push, call it a truce"
+      - {line: "no winner today, same score really?", emote: 3}
+      - {line: "a tie huh, call it a truce", emote: 6}
+      - "shake on it dealer, what are the odds"
+      - "I'll take a tie, we're even"
+      - "same exact total, free practice"
+      - {line: "broke even", emote: 2}
+      - "same exact total, wanted the win though"
+      - "I'll take a tie, what are the odds"
+      - {line: "a tie huh, free practice", emote: 6}
+      - "ends in a push, that's a relief"
+      - "same exact total, still got my mesos"
+      - "I'll take a tie, all that stress for nothing"
+      - "shake on it dealer, rematch?"
+      - "ends in a push, wanted the win though"
+      - "matched the dealer, we're even"
+      - {line: "a tie huh, still got my mesos", emote: 6}
+      - "I'll take a tie, still got my mesos"
+      - {line: "a tie huh, wanted the win though", emote: 6}
+      - {line: "no winner today, that's a relief", emote: 3}
+      - {line: "no winner today", emote: 3}
+      - "same exact total, all that stress for nothing"
+      - "same exact total, call it a truce"
     emote:
       - 0
       - 5
@@ -635,6 +1139,94 @@ BLACKJACK_DEALER:
       - "hitting. rng decides now."
       - "another one. that's pretty risky."
       - {line: "one more card. lets pray.", emote: 6}
+      - "one more card"
+      - "hit me, hoping for low"
+      - "hit, hoping for low"
+      - "card please, did the math"
+      - "hit me, not enough yet"
+      - "hit me, worth a try"
+      - {line: "gimme another", emote: 2}
+      - "another for me, be gentle"
+      - "taking a hit, my call"
+      - "deal one more, up to luck"
+      - "I'll draw, not enough yet"
+      - "deal one more, not enough yet"
+      - {line: "gimme another, hoping for low", emote: 2}
+      - "one more card, did the math"
+      - "card please, just don't bust"
+      - "another for me, worth a try"
+      - "one more card, hoping for low"
+      - "card please, not enough yet"
+      - "card please, be gentle"
+      - {line: "gimme another, my call", emote: 2}
+      - "I'll draw, my call"
+      - "another for me, my call"
+      - "taking a hit, just don't bust"
+      - "another for me, up to luck"
+      - "deal one more, hoping for low"
+      - "one more card, my call"
+      - "I'll draw, just don't bust"
+      - "hit me, be gentle"
+      - "I'll draw, did the math"
+      - "hit me, just don't bust"
+      - "card please, worth a try"
+      - "hit, my call"
+      - {line: "gimme another, let's see the next one", emote: 2}
+      - "taking a hit, let's see the next one"
+      - {line: "gimme another, just don't bust", emote: 2}
+      - "I'll draw, worth a try"
+      - "taking a hit, worth a try"
+      - "card please"
+      - "another for me"
+      - "I'll draw, be gentle"
+      - "one more card, just don't bust"
+      - "I'll draw, up to luck"
+      - "hit me, my call"
+      - "I'll draw, hoping for low"
+      - "card please, I'll risk it"
+      - "taking a hit, hoping for low"
+      - "deal one more, did the math"
+      - "hit me, I'll risk it"
+      - "one more card, worth a try"
+      - "hit me, up to luck"
+      - "one more card, not enough yet"
+      - "hit, let's see the next one"
+      - "taking a hit, did the math"
+      - "deal one more"
+      - "another for me, did the math"
+      - "taking a hit, I'll risk it"
+      - "one more card, I'll risk it"
+      - "taking a hit, up to luck"
+      - "deal one more, just don't bust"
+      - {line: "gimme another, did the math", emote: 2}
+      - "card please, let's see the next one"
+      - "hit, I'll risk it"
+      - "deal one more, I'll risk it"
+      - "another for me, hoping for low"
+      - "another for me, not enough yet"
+      - "hit, did the math"
+      - "hit, worth a try"
+      - "hit, be gentle"
+      - {line: "gimme another, be gentle", emote: 2}
+      - "card please, hoping for low"
+      - "another for me, let's see the next one"
+      - "hit, up to luck"
+      - "deal one more, be gentle"
+      - "deal one more, my call"
+      - "hit me, let's see the next one"
+      - {line: "gimme another, up to luck", emote: 2}
+      - "deal one more, worth a try"
+      - "one more card, be gentle"
+      - "hit, just don't bust"
+      - "I'll draw, let's see the next one"
+      - "taking a hit, not enough yet"
+      - "one more card, up to luck"
+      - "another for me, I'll risk it"
+      - "taking a hit"
+      - "deal one more, let's see the next one"
+      - {line: "gimme another, I'll risk it", emote: 2}
+      - {line: "gimme another, not enough yet", emote: 2}
+      - "card please, up to luck"
     emote:
       - 0
       - 2
@@ -730,6 +1322,94 @@ BLACKJACK_DEALER:
       - "stood. now its all on me."
       - "standing pat. that was a good call."
       - {line: "standing there. the tension rises now.", emote: 2}
+      - "that's enough"
+      - "standing here, another feels risky"
+      - "no more for me, I trust this hand"
+      - "I'm standing, betting you're lower"
+      - "no more for me, not risking it"
+      - "keeping these, good as is"
+      - "that's enough, I trust this hand"
+      - "that's enough, rather not bust"
+      - "no hit, show me yours"
+      - "no more for me, another feels risky"
+      - "pass me by, dealer's turn"
+      - "no more for me, rather not bust"
+      - "pass me by"
+      - "no hit, betting you're lower"
+      - "that's enough, not risking it"
+      - "standing here, show me yours"
+      - "standing here, I trust this hand"
+      - "stand on this, dealer's turn"
+      - "stand on this, I trust this hand"
+      - "pass me by, playing safe"
+      - "no more for me, dealer's turn"
+      - "I'm standing, playing safe"
+      - "keeping these, not risking it"
+      - "standing here, playing safe"
+      - "stand stand stand, good as is"
+      - "stand stand stand"
+      - "stand on this, show me yours"
+      - "that's enough, betting you're lower"
+      - "keeping these, dealer's turn"
+      - "no more for me, good as is"
+      - "pass me by, good as is"
+      - "standing here"
+      - "pass me by, betting you're lower"
+      - "keeping these, betting you're lower"
+      - "keeping these, I trust this hand"
+      - "I'm standing, rather not bust"
+      - "sticking with this, good as is"
+      - "I'm standing, show me yours"
+      - "sticking with this, another feels risky"
+      - "pass me by, no greed"
+      - "sticking with this, no greed"
+      - "stand stand stand, show me yours"
+      - "stand on this, another feels risky"
+      - "no more for me, betting you're lower"
+      - "stand stand stand, playing safe"
+      - "that's enough, playing safe"
+      - "sticking with this, betting you're lower"
+      - "no hit, another feels risky"
+      - "no hit, good as is"
+      - "stand stand stand, I trust this hand"
+      - "stand stand stand, rather not bust"
+      - "pass me by, rather not bust"
+      - "no hit, I trust this hand"
+      - "sticking with this, dealer's turn"
+      - "standing here, dealer's turn"
+      - "no more for me"
+      - "standing here, no greed"
+      - "no more for me, no greed"
+      - "I'm standing, another feels risky"
+      - "keeping these"
+      - "stand on this, not risking it"
+      - "stand stand stand, no greed"
+      - "keeping these, playing safe"
+      - "stand on this"
+      - "stand stand stand, dealer's turn"
+      - "pass me by, not risking it"
+      - "I'm standing, no greed"
+      - "sticking with this"
+      - "stand on this, no greed"
+      - "sticking with this, playing safe"
+      - "standing here, good as is"
+      - "sticking with this, I trust this hand"
+      - "no more for me, show me yours"
+      - "no hit, no greed"
+      - "I'm standing"
+      - "stand stand stand, not risking it"
+      - "no hit, dealer's turn"
+      - "that's enough, show me yours"
+      - "keeping these, rather not bust"
+      - "standing here, betting you're lower"
+      - "that's enough, dealer's turn"
+      - "stand on this, playing safe"
+      - "no hit, rather not bust"
+      - "stand stand stand, another feels risky"
+      - "I'm standing, not risking it"
+      - "sticking with this, show me yours"
+      - "stand on this, good as is"
+      - "pass me by, another feels risky"
     emote:
       - 0
       - 3
@@ -835,6 +1515,105 @@ BLACKJACK_DEALER:
       - "dealing is legitimately the best job in maple"
       - "the deck never lies. it confuses everyone though."
       - {line: "another round. the magic continues here.", emote: 2}
+      - "room for a game?"
+      - "no rush from me, think before hitting"
+      - "who's waiting for cards? ask if you're lost"
+      - "quick dealer tip, a push isn't a loss"
+      - "just a game, stand when ready"
+      - "wanna watch? save your pot money"
+      - "don't just watch my hand, watch your own cards"
+      - "who's lucky today? take your time"
+      - "just a game, your hand your call"
+      - "who's taking on the house? watching's fine"
+      - "no rush from me, over 21 busts"
+      - "anyone want a hand? dealing here"
+      - "who's waiting for cards? watch the total"
+      - "think before clicking, think before hitting"
+      - "quick dealer tip, watch your own cards"
+      - "new here? blackjack over here"
+      - "learning blackjack? blackjack over here"
+      - "count at your pace"
+      - "learning blackjack? watching's fine"
+      - "who's lucky today? ask if you're lost"
+      - "wanna watch? watch the total"
+      - "new folks listen up, your hand your call"
+      - "who's taking on the house? dealing here"
+      - "anyone want a hand? watching's fine"
+      - "who's lucky today? dealing here"
+      - "wanna watch? watching's fine"
+      - "who's lucky today? play within your limits"
+      - "count at your pace, stand when ready"
+      - "room for a game? play within your limits"
+      - "just a game, watch your own cards"
+      - "new here? take your time"
+      - "wanna watch?"
+      - "think before clicking, over 21 busts"
+      - "think before clicking, a push isn't a loss"
+      - "who's taking on the house?"
+      - "room for a game? dealing here"
+      - "wanna watch? take your time"
+      - "who's taking on the house? watch the total"
+      - "just a game, over 21 busts"
+      - "new folks listen up"
+      - "who's taking on the house? ask if you're lost"
+      - "who's waiting for cards?"
+      - "who's lucky today?"
+      - "new folks listen up, over 21 busts"
+      - "who's waiting for cards? take your time"
+      - "count at your pace, don't misclick"
+      - "room for a game? blackjack over here"
+      - "wanna watch? ask if you're lost"
+      - "who's waiting for cards? watching's fine"
+      - "don't just watch my hand"
+      - "count at your pace, your hand your call"
+      - "anyone want a hand?"
+      - "just a game, a push isn't a loss"
+      - "count at your pace, watch your own cards"
+      - "don't just watch my hand, your hand your call"
+      - "just a game, don't misclick"
+      - "room for a game? save your pot money"
+      - "no rush from me, don't misclick"
+      - "wanna watch? play within your limits"
+      - "quick dealer tip"
+      - "new here? ask if you're lost"
+      - "new folks listen up, stand when ready"
+      - "quick dealer tip, stand when ready"
+      - "room for a game? watch the total"
+      - "anyone want a hand? play within your limits"
+      - "new folks listen up, a push isn't a loss"
+      - "who's lucky today? blackjack over here"
+      - "new folks listen up, don't misclick"
+      - "just a game"
+      - "no rush from me, stand when ready"
+      - "don't just watch my hand, think before hitting"
+      - "new here? play within your limits"
+      - "anyone want a hand? save your pot money"
+      - "learning blackjack?"
+      - "who's waiting for cards? play within your limits"
+      - "who's taking on the house? take your time"
+      - "quick dealer tip, over 21 busts"
+      - "think before clicking"
+      - "quick dealer tip, think before hitting"
+      - "who's taking on the house? blackjack over here"
+      - "no rush from me, watch your own cards"
+      - "anyone want a hand? blackjack over here"
+      - "new folks listen up, watch your own cards"
+      - "count at your pace, think before hitting"
+      - "quick dealer tip, don't misclick"
+      - "no rush from me"
+      - "learning blackjack? take your time"
+      - "think before clicking, don't misclick"
+      - "new here? save your pot money"
+      - "learning blackjack? ask if you're lost"
+      - "who's waiting for cards? save your pot money"
+      - "new here? dealing here"
+      - "count at your pace, a push isn't a loss"
+      - "learning blackjack? watch the total"
+      - "no rush from me, your hand your call"
+      - "who's lucky today? save your pot money"
+      - "don't just watch my hand, a push isn't a loss"
+      - "don't just watch my hand, over 21 busts"
+      - "think before clicking, your hand your call"
     emote:
       - 0
       - 2
@@ -957,6 +1736,120 @@ BLACKJACK_DEALER:
       - "the energy shifted that round"
       - "i love watching good players think"
       - {line: "thats the kind of hand you remember.", emote: 2}
+      - "hearing everyone count passes the time"
+      - "watching someone hit is more tense than playing"
+      - "waiting for the last card makes me wanna count along"
+      - "with a tricky total, anyone hesitate?"
+      - "sitting at this table made me forget to train"
+      - "before the dealer flips, get nervous too?"
+      - "when you're close to 21, what do you do?"
+      - "watching the dealer card made me miss a whisper"
+      - "watching blackjack made me miss a whisper"
+      - "holding two small cards, how long do you think?"
+      - "sitting at this table passes the time"
+      - "when you get 16, ask a friend?"
+      - "before the dealer flips, trust your gut?"
+      - "seeing a perfect 21 made me miss a whisper"
+      - "watching blackjack is more tense than playing"
+      - "holding two small cards, do you count twice?"
+      - "waiting for the last card passes the time"
+      - "holding an ace, ask a friend?"
+      - "watching the dealer card feels wilder than grinding"
+      - "watching blackjack makes me wanna count along"
+      - "waiting for the last card made me miss a whisper"
+      - "sitting at this table feels wilder than grinding"
+      - "with a tricky total, trust your gut?"
+      - "watching the dealer card passes the time"
+      - "before the dealer flips, ask a friend?"
+      - "before the dealer flips, anyone hesitate?"
+      - "watching blackjack has my palms sweaty"
+      - "watching someone hit made me forget to train"
+      - "holding two small cards, ask a friend?"
+      - "seeing a perfect 21 made me forget to train"
+      - "watching someone hit is pretty entertaining"
+      - "against a high upcard, do you count twice?"
+      - "when you're close to 21, anyone hesitate?"
+      - "against a high upcard, trust your gut?"
+      - "seeing a perfect 21 has my palms sweaty"
+      - "hearing everyone count feels wilder than grinding"
+      - "before the dealer flips, do you count twice?"
+      - "when you get 16, how long do you think?"
+      - "when you get 16, watch how others play?"
+      - "watching someone debate a hit is pretty entertaining"
+      - "sitting at this table is pretty entertaining"
+      - "watching someone debate a hit has my palms sweaty"
+      - "seeing a perfect 21 feels wilder than grinding"
+      - "before the dealer flips, watch how others play?"
+      - "watching someone hit has my palms sweaty"
+      - "when you're close to 21, do you count twice?"
+      - "watching blackjack made me forget to train"
+      - "before the dealer flips, how long do you think?"
+      - "against a high upcard, ask a friend?"
+      - "hearing everyone count is more tense than playing"
+      - "hearing everyone count makes me wanna count along"
+      - "on a cold streak, do you count twice?"
+      - "watching someone hit made me miss a whisper"
+      - "waiting for the last card has my palms sweaty"
+      - "hearing everyone count has my palms sweaty"
+      - "when you get 16, anyone hesitate?"
+      - "watching someone debate a hit made me miss a whisper"
+      - "hearing everyone count is pretty entertaining"
+      - "hearing everyone count made me forget to train"
+      - "against a high upcard, get nervous too?"
+      - "when you get 16, what do you do?"
+      - "seeing a perfect 21 makes me wanna count along"
+      - "when you're close to 21, how long do you think?"
+      - "watching someone debate a hit feels wilder than grinding"
+      - "before the dealer flips, what do you do?"
+      - "watching someone debate a hit is more tense than playing"
+      - "watching the dealer card is pretty entertaining"
+      - "watching blackjack passes the time"
+      - "on a cold streak, ask a friend?"
+      - "seeing a perfect 21 is more tense than playing"
+      - "watching blackjack feels wilder than grinding"
+      - "holding an ace, trust your gut?"
+      - "holding two small cards, watch how others play?"
+      - "holding an ace, watch how others play?"
+      - "on a cold streak, watch how others play?"
+      - "watching blackjack is pretty entertaining"
+      - "waiting for the last card made me forget to train"
+      - "watching someone debate a hit passes the time"
+      - "with a tricky total, how long do you think?"
+      - "when you're close to 21, ask a friend?"
+      - "with a tricky total, do you count twice?"
+      - "on a cold streak, get nervous too?"
+      - "against a high upcard, watch how others play?"
+      - "sitting at this table is more tense than playing"
+      - "holding two small cards, get nervous too?"
+      - "with a tricky total, watch how others play?"
+      - "seeing a perfect 21 passes the time"
+      - "watching the dealer card has my palms sweaty"
+      - "waiting for the last card is more tense than playing"
+      - "on a cold streak, anyone hesitate?"
+      - "when you get 16, do you count twice?"
+      - "holding an ace, how long do you think?"
+      - "with a tricky total, get nervous too?"
+      - "waiting for the last card is pretty entertaining"
+      - "holding an ace, get nervous too?"
+      - "holding an ace, what do you do?"
+      - "watching the dealer card made me forget to train"
+      - "against a high upcard, anyone hesitate?"
+      - "holding two small cards, what do you do?"
+      - "with a tricky total, what do you do?"
+      - "holding two small cards, trust your gut?"
+      - "holding an ace, anyone hesitate?"
+      - "on a cold streak, trust your gut?"
+      - "sitting at this table makes me wanna count along"
+      - "on a cold streak, how long do you think?"
+      - "when you get 16, trust your gut?"
+      - "watching someone hit feels wilder than grinding"
+      - "against a high upcard, what do you do?"
+      - "watching the dealer card makes me wanna count along"
+      - "when you're close to 21, get nervous too?"
+      - "when you're close to 21, trust your gut?"
+      - "sitting at this table made me miss a whisper"
+      - "watching someone debate a hit makes me wanna count along"
+      - "watching someone hit passes the time"
     emote:
       - 0
       - 2

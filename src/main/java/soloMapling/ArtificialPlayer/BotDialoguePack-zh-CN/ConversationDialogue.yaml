@@ -3670,3 +3670,3553 @@ conversations:
       - {speaker: A, text: "我招谁惹谁了", emote: 3}
       - {speaker: B, text: "你站错边了兄弟"}
       - {speaker: C, text: "别拉我下水", emote: 6}
+
+  bag_cleanup_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这蜗牛壳能扔吗"}
+      - {speaker: B, text: "留着干嘛"}
+      - {speaker: A, text: "第一个任务留的"}
+      - {speaker: B, text: "这你也舍得扔"}
+      - {speaker: A, text: "行，留个纪念"}
+
+  cat_typing_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你刚才发的啥"}
+      - {speaker: B, text: "猫从键盘走过去了"}
+      - {speaker: A, text: "替我跟它说收到了"}
+
+  first_memory_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得第一次坐船吗"}
+      - {speaker: B, text: "站船头看云"}
+      - {speaker: A, text: "有人帮你没"}
+      - {speaker: B, text: "旁边的人把我喊进舱了"}
+      - {speaker: A, text: "我当年也差不多"}
+
+  forgotten_alt_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了战士"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "还站在蚂蚁洞"}
+      - {speaker: B, text: "药够吗"}
+      - {speaker: A, text: "剩三瓶"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "补完药就练"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "记得多带红"}
+
+  guild_plans_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "公会说今天拍合照"}
+      - {speaker: B, text: "缺我一个吗"}
+      - {speaker: A, text: "就等你换衣服"}
+      - {speaker: B, text: "我穿会服"}
+      - {speaker: A, text: "好，别忘了时间"}
+
+  job_story_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你当初为啥玩战士", emote: 6}
+      - {speaker: B, text: "小时候觉得剑帅"}
+      - {speaker: A, text: "练到现在了呢"}
+      - {speaker: B, text: "现在喜欢血多"}
+      - {speaker: A, text: "我也想试试"}
+      - {speaker: B, text: "选把顺手的先"}
+
+  keys_mixup_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚把回城卷按出来了"}
+      - {speaker: B, text: "你本来要干嘛"}
+      - {speaker: A, text: "喝药啊"}
+      - {speaker: B, text: "赶紧换个键"}
+      - {speaker: A, text: "人是安全了，就是远点"}
+
+  late_friend_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "不是说好一起练吗"}
+      - {speaker: B, text: "记得，刚才走错图了"}
+      - {speaker: A, text: "发你地图了"}
+      - {speaker: B, text: "我现在来得及吗"}
+      - {speaker: A, text: "我给你留了半张图"}
+      - {speaker: B, text: "这次真马上来"}
+
+  level_goal_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天想升到30"}
+      - {speaker: B, text: "还差多少"}
+      - {speaker: A, text: "还剩半条"}
+      - {speaker: B, text: "我陪你打"}
+      - {speaker: A, text: "你可别先睡着"}
+
+  lucky_spot_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说站屋顶运气好"}
+      - {speaker: B, text: "谁说的"}
+      - {speaker: A, text: "刚砸成的人"}
+      - {speaker: B, text: "有效果吗"}
+      - {speaker: A, text: "上去滑下来了"}
+      - {speaker: B, text: "先练跳跃吧"}
+      - {speaker: A, text: "我再想想"}
+
+  map_photo_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想去射手村拍张照"}
+      - {speaker: B, text: "去公园吧"}
+      - {speaker: A, text: "我穿啥好"}
+      - {speaker: B, text: "带只蘑菇宠物"}
+      - {speaker: A, text: "我得去找一下"}
+      - {speaker: B, text: "那我等你"}
+
+  map_tips_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "去猪海岸练咋样"}
+      - {speaker: B, text: "那儿跑起来挺累"}
+      - {speaker: A, text: "你去过吧"}
+      - {speaker: B, text: "小心铁甲猪"}
+      - {speaker: A, text: "那我先去补给"}
+
+  missed_whisper_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚密你咋没回"}
+      - {speaker: B, text: "刚在整理仓库"}
+      - {speaker: A, text: "本来想喊你帮拿东西"}
+      - {speaker: B, text: "现在行不"}
+      - {speaker: A, text: "刚好空出来了"}
+
+  near_miss_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才差点把卷卖了"}
+      - {speaker: B, text: "发生啥了"}
+      - {speaker: A, text: "清包点太快"}
+      - {speaker: B, text: "好卷存起来"}
+      - {speaker: A, text: "这次记住了"}
+      - {speaker: B, text: "我就锁定几个格子"}
+
+  old_buddy_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得公会第一次合照吗"}
+      - {speaker: B, text: "当然"}
+      - {speaker: A, text: "我那天戴错帽子"}
+      - {speaker: B, text: "我截了好几张"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "应该在旧电脑"}
+      - {speaker: A, text: "找张我戴对的"}
+      - {speaker: B, text: "我晚上去翻"}
+
+  one_last_run_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我得下了"}
+      - {speaker: B, text: "等下，最后一把废都"}
+      - {speaker: A, text: "上把也是最后"}
+      - {speaker: B, text: "这次真最后"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "我去喊队长"}
+      - {speaker: A, text: "打完你催我下"}
+      - {speaker: B, text: "行，记下了"}
+
+  party_before_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "出发前检查下药水"}
+      - {speaker: B, text: "我就剩蓝了"}
+      - {speaker: A, text: "先补红"}
+      - {speaker: B, text: "现在还来得及"}
+      - {speaker: A, text: "我在门口等"}
+      - {speaker: B, text: "带你的一起买"}
+
+  pet_antics_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我家宠物又饿了"}
+      - {speaker: B, text: "你是不是玩忘了"}
+      - {speaker: A, text: "你也碰到过吗"}
+      - {speaker: B, text: "你上一趟就没买粮"}
+      - {speaker: A, text: "真是拿它没办法"}
+
+  quest_count_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我还差两个蜗牛壳"}
+      - {speaker: B, text: "又接了啥任务"}
+      - {speaker: A, text: "昨晚没打够"}
+      - {speaker: B, text: "要不要帮你打"}
+      - {speaker: A, text: "行，蓝的哦"}
+
+  returning_player_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "隔了好久才回来"}
+      - {speaker: B, text: "还记得跳忍耐吗"}
+      - {speaker: A, text: "记得怎么掉下去"}
+      - {speaker: B, text: "我就知道"}
+      - {speaker: A, text: "先带我走一遍"}
+
+  small_favors_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "说吧"}
+      - {speaker: A, text: "帮我拍张照"}
+      - {speaker: B, text: "想在哪"}
+      - {speaker: A, text: "就这儿"}
+      - {speaker: B, text: "那你往左点"}
+      - {speaker: A, text: "谢啦靠你了", emote: 2}
+      - {speaker: B, text: "别闭眼"}
+
+  style_check_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你觉得红帽子怎么样"}
+      - {speaker: B, text: "头上挺抢眼的"}
+      - {speaker: A, text: "你帮我配一下"}
+      - {speaker: B, text: "来件白衣服"}
+      - {speaker: A, text: "等下我翻翻包"}
+
+  teach_jump_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "第一个台子这儿怎么过"}
+      - {speaker: B, text: "先贴边"}
+      - {speaker: A, text: "我试一下"}
+      - {speaker: B, text: "还差一小步"}
+      - {speaker: A, text: "差点下去了"}
+      - {speaker: B, text: "现在跳"}
+      - {speaker: A, text: "下次换我教人"}
+
+  tiny_decision_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "法师怎么样"}
+      - {speaker: A, text: "就怕蓝不够"}
+      - {speaker: B, text: "先把蓝放顺手点"}
+
+  two_choices_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "蘑菇还是猪"}
+      - {speaker: B, text: "我会选蘑菇"}
+      - {speaker: A, text: "有经验吗"}
+      - {speaker: B, text: "我想捡蘑菇盖"}
+      - {speaker: A, text: "我还想打猪头呢"}
+      - {speaker: B, text: "这么说你早决定啦"}
+
+  wrong_tab_1:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我那句密语看见了吗"}
+      - {speaker: B, text: "啊？没啊", emote: 6}
+      - {speaker: A, text: "我说今晚不想练了"}
+      - {speaker: B, text: "你看看频道"}
+      - {speaker: A, text: "发给队长了"}
+      - {speaker: B, text: "他大概懂了"}
+      - {speaker: A, text: "我先躲两天"}
+
+  bag_cleanup_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这帽子能扔吗"}
+      - {speaker: B, text: "留着干嘛"}
+      - {speaker: A, text: "配绿头发挺好看"}
+      - {speaker: B, text: "这你也舍得扔"}
+      - {speaker: A, text: "看来还得染个头"}
+
+  first_memory_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得第一次买宠物吗"}
+      - {speaker: B, text: "名字想了一晚上"}
+      - {speaker: A, text: "有人帮你没"}
+      - {speaker: B, text: "妹妹帮我取了个饭团"}
+      - {speaker: A, text: "我当年也差不多"}
+
+  guild_plans_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "公会说今天换公会标"}
+      - {speaker: B, text: "缺我一个吗"}
+      - {speaker: A, text: "来投票就行"}
+      - {speaker: B, text: "我投蘑菇"}
+      - {speaker: A, text: "好，别忘了时间"}
+
+  job_story_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "当拳手好玩吗"}
+      - {speaker: B, text: "想贴着打"}
+      - {speaker: A, text: "现在呢"}
+      - {speaker: B, text: "习惯跟怪挤一起了"}
+      - {speaker: A, text: "听着挺适合我"}
+      - {speaker: B, text: "别忘了买红"}
+
+  keys_mixup_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚把普通攻击按出来了"}
+      - {speaker: B, text: "刚才想按啥"}
+      - {speaker: A, text: "跟朋友打招呼"}
+      - {speaker: B, text: "赶紧换个键"}
+      - {speaker: A, text: "人家问我打谁呢"}
+
+  late_friend_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得要休息十分钟吗"}
+      - {speaker: B, text: "来了来了，我刷过头了"}
+      - {speaker: A, text: "你这都半小时了"}
+      - {speaker: B, text: "还等我吗"}
+      - {speaker: A, text: "我还没吃完饭"}
+      - {speaker: B, text: "这次真马上来"}
+
+  level_goal_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天想带小号出岛"}
+      - {speaker: B, text: "还差多少"}
+      - {speaker: A, text: "还在打蜗牛"}
+      - {speaker: B, text: "我也建个号陪你"}
+      - {speaker: A, text: "你可别先睡着"}
+
+  map_photo_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还差张明珠港的图"}
+      - {speaker: B, text: "去看海"}
+      - {speaker: A, text: "带啥去"}
+      - {speaker: B, text: "穿新手装"}
+      - {speaker: A, text: "我一直留着"}
+      - {speaker: B, text: "弄好叫我"}
+
+  map_tips_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "去海底练咋样"}
+      - {speaker: B, text: "水下不太习惯"}
+      - {speaker: A, text: "你去过吧"}
+      - {speaker: B, text: "先学怎么游"}
+      - {speaker: A, text: "那我先去补给"}
+
+  missed_whisper_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚密你咋没回"}
+      - {speaker: B, text: "去吃饭了"}
+      - {speaker: A, text: "本来想喊你教我站箱子"}
+      - {speaker: B, text: "还赶得上吗"}
+      - {speaker: A, text: "来得及，等下一轮"}
+
+  near_miss_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你不在的时候我差点把自己说饿了"}
+      - {speaker: B, text: "你又干啥了"}
+      - {speaker: A, text: "一直在聊药水味道"}
+      - {speaker: B, text: "橙汁听着还行"}
+      - {speaker: A, text: "这次记住了"}
+      - {speaker: B, text: "先去吃饭吧"}
+
+  pet_antics_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我家宠物又停在原地了"}
+      - {speaker: B, text: "它在等你回头"}
+      - {speaker: A, text: "你也碰到过吗"}
+      - {speaker: B, text: "你都走过去两回了"}
+      - {speaker: A, text: "真是拿它没办法"}
+
+  quest_count_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我还差几瓶蓝药"}
+      - {speaker: B, text: "又接了啥任务"}
+      - {speaker: A, text: "准备帮新来的备点"}
+      - {speaker: B, text: "要不要帮你打"}
+      - {speaker: A, text: "再带点红的也好"}
+
+  style_check_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你觉得这件长袍怎么样"}
+      - {speaker: B, text: "很适合你"}
+      - {speaker: A, text: "你帮我配一下"}
+      - {speaker: B, text: "挑个小盾牌"}
+      - {speaker: A, text: "等下我翻翻包"}
+
+  two_choices_10:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮忙选，先补药跟先存东西"}
+      - {speaker: B, text: "我会选先补药"}
+      - {speaker: A, text: "为啥呀", emote: 6}
+      - {speaker: B, text: "等下忘了就惨了", emote: 4}
+      - {speaker: A, text: "背包都满了"}
+      - {speaker: B, text: "这么说你早决定啦"}
+
+  bag_cleanup_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "清包翻出平底锅"}
+      - {speaker: B, text: "你打算留着吗"}
+      - {speaker: A, text: "当年打猪就靠它"}
+      - {speaker: B, text: "放仓库啊"}
+      - {speaker: A, text: "拿着去拍张照好了"}
+
+  first_memory_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你第一次进废都组队啥样"}
+      - {speaker: B, text: "连鳄鱼在哪都没看见"}
+      - {speaker: A, text: "最后咋办的"}
+      - {speaker: B, text: "跟队友爬绳才看见"}
+      - {speaker: A, text: "哈哈那会儿真好", emote: 2}
+
+  forgotten_alt_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了法师"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "身上全是矿"}
+      - {speaker: B, text: "仓库号啊"}
+      - {speaker: A, text: "以前是"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "先清完包"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "帮我拿点矿"}
+
+  guild_plans_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "晚上准备一起练小号"}
+      - {speaker: B, text: "我能去吗"}
+      - {speaker: A, text: "你小号多少级"}
+      - {speaker: B, text: "刚转职"}
+      - {speaker: A, text: "行，到时候密你"}
+
+  job_story_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "当法师好玩吗"}
+      - {speaker: B, text: "看别人飞来飞去"}
+      - {speaker: A, text: "现在呢"}
+      - {speaker: B, text: "自己跑图也停不下来"}
+      - {speaker: A, text: "听着挺适合我"}
+      - {speaker: B, text: "蓝药备够"}
+
+  keys_mixup_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "又误按哭脸了"}
+      - {speaker: B, text: "刚才想按啥"}
+      - {speaker: A, text: "给他笑一个"}
+      - {speaker: B, text: "你得看眼键位"}
+      - {speaker: A, text: "怪不得他问我咋了"}
+
+  late_friend_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得要拍照吗"}
+      - {speaker: B, text: "来了来了，我去换衣服了"}
+      - {speaker: A, text: "你已经换第三套了"}
+      - {speaker: B, text: "还等我吗"}
+      - {speaker: A, text: "留了你的位置"}
+      - {speaker: B, text: "行我就来"}
+
+  level_goal_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "等会争取攒够药钱"}
+      - {speaker: B, text: "进度咋样"}
+      - {speaker: A, text: "还没开始"}
+      - {speaker: B, text: "我帮你捡"}
+      - {speaker: A, text: "好，算你一个"}
+
+  lucky_spot_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说穿红色运气好"}
+      - {speaker: B, text: "你又听谁的了"}
+      - {speaker: A, text: "我们队长"}
+      - {speaker: B, text: "那你试了没"}
+      - {speaker: A, text: "红药算吗"}
+      - {speaker: B, text: "那我天天穿红"}
+      - {speaker: A, text: "下次还是自己挑吧"}
+
+  map_photo_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还差张废弃都市的图"}
+      - {speaker: B, text: "屋顶拍好看"}
+      - {speaker: A, text: "带啥去"}
+      - {speaker: B, text: "穿深色的"}
+      - {speaker: A, text: "我小号有"}
+      - {speaker: B, text: "弄好叫我"}
+
+  map_tips_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想去蚂蚁洞"}
+      - {speaker: B, text: "我以前常去"}
+      - {speaker: A, text: "我得准备啥"}
+      - {speaker: B, text: "别一下冲到最里面"}
+      - {speaker: A, text: "好我记着"}
+
+  missed_whisper_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚喊了你半天"}
+      - {speaker: B, text: "切出去查任务"}
+      - {speaker: A, text: "我还想叫你带路呢"}
+      - {speaker: B, text: "还赶得上吗"}
+      - {speaker: A, text: "行我还在这"}
+
+  near_miss_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你不在的时候我差点死在蜗牛手上"}
+      - {speaker: B, text: "你又干啥了"}
+      - {speaker: A, text: "换装备没看血"}
+      - {speaker: B, text: "这事我得截图"}
+      - {speaker: A, text: "还好还好"}
+      - {speaker: B, text: "下次记得叫我"}
+
+  old_buddy_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得咱俩刷的第一件装备吗"}
+      - {speaker: B, text: "有点印象"}
+      - {speaker: A, text: "当时抢着捡"}
+      - {speaker: B, text: "最后在我这"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "仓库里"}
+      - {speaker: A, text: "想看看当年抢的啥"}
+      - {speaker: B, text: "我回头找找"}
+
+  one_last_run_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "今天就这样吧"}
+      - {speaker: B, text: "等下，差一点升级"}
+      - {speaker: A, text: "还差多少"}
+      - {speaker: B, text: "两只怪吧"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "去门口打"}
+      - {speaker: A, text: "就等你叮那声"}
+      - {speaker: B, text: "好，我给你作证"}
+
+  party_before_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你没忘回城卷吧"}
+      - {speaker: B, text: "上张刚用了"}
+      - {speaker: A, text: "商店走一趟"}
+      - {speaker: B, text: "给我两分钟"}
+      - {speaker: A, text: "去吧，不着急"}
+      - {speaker: B, text: "我多带几张"}
+
+  pet_antics_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你看它卡在下面了"}
+      - {speaker: B, text: "你跑太快了"}
+      - {speaker: A, text: "有这么明显吗"}
+      - {speaker: B, text: "我都跟不上你"}
+      - {speaker: A, text: "哈哈都一样", emote: 2}
+
+  quest_count_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我留十个蘑菇盖吧"}
+      - {speaker: B, text: "你昨天不就在收吗"}
+      - {speaker: A, text: "我把一组卖了"}
+      - {speaker: B, text: "我小号可能有"}
+      - {speaker: A, text: "有几个算几个"}
+
+  returning_player_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚登上以前的号"}
+      - {speaker: B, text: "那你还会加点吗"}
+      - {speaker: A, text: "只记得不要乱加"}
+      - {speaker: B, text: "那就好办了"}
+      - {speaker: A, text: "攻略借我看看"}
+
+  small_favors_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "什么忙"}
+      - {speaker: A, text: "看下我伤害"}
+      - {speaker: B, text: "换武器了"}
+      - {speaker: A, text: "刚换的"}
+      - {speaker: B, text: "去打只猪试试"}
+      - {speaker: A, text: "那就这么定啦"}
+      - {speaker: B, text: "我来记数"}
+
+  style_check_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天试了蓝头发"}
+      - {speaker: B, text: "很像法师"}
+      - {speaker: A, text: "还差点啥"}
+      - {speaker: B, text: "拿根冰杖"}
+      - {speaker: A, text: "有道理我去试试"}
+
+  teach_jump_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这段绳子这儿怎么过"}
+      - {speaker: B, text: "跳起来按上"}
+      - {speaker: A, text: "这样吗"}
+      - {speaker: B, text: "别松太早"}
+      - {speaker: A, text: "抓到了"}
+      - {speaker: B, text: "沿着爬上去"}
+      - {speaker: A, text: "我再练两把"}
+
+  tiny_decision_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "这个短发怎么样"}
+      - {speaker: A, text: "会不会显脸圆"}
+      - {speaker: B, text: "圆点也可爱"}
+
+  two_choices_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮忙选，短发跟长发"}
+      - {speaker: B, text: "肯定短发啊"}
+      - {speaker: A, text: "为啥呀", emote: 6}
+      - {speaker: B, text: "戴帽子不挡脸"}
+      - {speaker: A, text: "我平时就不戴帽子"}
+      - {speaker: B, text: "那就按你的来"}
+
+  wrong_tab_2:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我的笑话看见了吗"}
+      - {speaker: B, text: "没收到啊"}
+      - {speaker: A, text: "我打了好长一段"}
+      - {speaker: B, text: "你发到哪了"}
+      - {speaker: A, text: "公会里"}
+      - {speaker: B, text: "全会都在笑"}
+      - {speaker: A, text: "还好不是喇叭"}
+
+  bag_cleanup_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我怎么还有木剑"}
+      - {speaker: B, text: "哪来的"}
+      - {speaker: A, text: "这是刚建号那把"}
+      - {speaker: B, text: "那就留着呗"}
+      - {speaker: A, text: "仓库快成博物馆了"}
+
+  first_memory_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "聊聊你第一次砸卷"}
+      - {speaker: B, text: "攒了好久才敢点"}
+      - {speaker: A, text: "后来呢"}
+      - {speaker: B, text: "让朋友倒数完才贴"}
+      - {speaker: A, text: "这也太有画面了"}
+
+  forgotten_alt_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了弓手"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "还拿着一转的弓"}
+      - {speaker: B, text: "几级了"}
+      - {speaker: A, text: "三十多"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "换把弓再说"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "帮我挑一下"}
+
+  guild_plans_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "大家想教新人跑图"}
+      - {speaker: B, text: "还来得及报名吗"}
+      - {speaker: A, text: "会看地图就行"}
+      - {speaker: B, text: "常走的路我熟"}
+      - {speaker: A, text: "那我跟会长说下"}
+
+  job_story_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你当初为啥玩飞侠", emote: 6}
+      - {speaker: B, text: "看人丢飞镖很酷"}
+      - {speaker: A, text: "练到现在了呢"}
+      - {speaker: B, text: "每次回城都怕忘充"}
+      - {speaker: A, text: "我也想试试"}
+      - {speaker: B, text: "记住补给点"}
+
+  keys_mixup_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "谁把椅子放我这键的"}
+      - {speaker: B, text: "你本来要干嘛"}
+      - {speaker: A, text: "想捡东西"}
+      - {speaker: B, text: "这俩放太近了"}
+      - {speaker: A, text: "东西没捡到，人坐下了"}
+
+  late_friend_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "不是说好做废都吗"}
+      - {speaker: B, text: "记得，刚才找不到入口了"}
+      - {speaker: A, text: "跟着小地图走"}
+      - {speaker: B, text: "我现在来得及吗"}
+      - {speaker: A, text: "队伍差你一个"}
+      - {speaker: B, text: "谢啦这就到", emote: 2}
+
+  level_goal_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想趁上线拿把新弓"}
+      - {speaker: B, text: "快了吧"}
+      - {speaker: A, text: "差一级能拿"}
+      - {speaker: B, text: "我带你去练"}
+      - {speaker: A, text: "那先谢啦", emote: 2}
+
+  lucky_spot_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说先朝左运气好"}
+      - {speaker: B, text: "谁说的"}
+      - {speaker: A, text: "我师父"}
+      - {speaker: B, text: "有效果吗"}
+      - {speaker: A, text: "我左右分不清"}
+      - {speaker: B, text: "左右各试一次"}
+      - {speaker: A, text: "我再想想"}
+
+  map_photo_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想去魔法密林拍张照"}
+      - {speaker: B, text: "树上见"}
+      - {speaker: A, text: "我穿啥好"}
+      - {speaker: B, text: "拿根法杖"}
+      - {speaker: A, text: "我换法师上来"}
+      - {speaker: B, text: "那我等你"}
+
+  map_tips_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "射手村训练场你熟吗"}
+      - {speaker: B, text: "人多时候不好练"}
+      - {speaker: A, text: "有啥要注意的"}
+      - {speaker: B, text: "先问哪层空着"}
+      - {speaker: A, text: "我找个人一起"}
+
+  missed_whisper_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你刚挂机了吧"}
+      - {speaker: B, text: "忙着跟队长说话"}
+      - {speaker: A, text: "找你凑队"}
+      - {speaker: B, text: "现在行不"}
+      - {speaker: A, text: "就差个你"}
+
+  near_miss_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才差点错过升级"}
+      - {speaker: B, text: "发生啥了"}
+      - {speaker: A, text: "朋友一直密我"}
+      - {speaker: B, text: "聊天框缩小点"}
+      - {speaker: A, text: "吓我一跳", emote: 7}
+      - {speaker: B, text: "我帮你留图"}
+
+  old_buddy_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得你做的那张路线图吗"}
+      - {speaker: B, text: "当然"}
+      - {speaker: A, text: "我照着走丢过"}
+      - {speaker: B, text: "后来我改了"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "有个新版"}
+      - {speaker: A, text: "发我新版"}
+      - {speaker: B, text: "我晚上去翻"}
+
+  one_last_run_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我得下了"}
+      - {speaker: B, text: "等下，合个影吧"}
+      - {speaker: A, text: "刚换回装备"}
+      - {speaker: B, text: "就穿这个"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "我把宠物收了"}
+      - {speaker: A, text: "最后一张哦"}
+      - {speaker: B, text: "行，记下了"}
+
+  party_before_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "出发前检查下装备"}
+      - {speaker: B, text: "我还穿着时装拍照那套"}
+      - {speaker: A, text: "把武器换上"}
+      - {speaker: B, text: "现在还来得及"}
+      - {speaker: A, text: "我在门口等"}
+      - {speaker: B, text: "我换完再喊你"}
+
+  pet_antics_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才它不理我了"}
+      - {speaker: B, text: "该换句话说了"}
+      - {speaker: A, text: "6:你怎么知道"}
+      - {speaker: B, text: "你重复了十遍"}
+      - {speaker: A, text: "行吧怪我"}
+
+  quest_count_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "再凑三根树枝就行"}
+      - {speaker: B, text: "弄这么久啊"}
+      - {speaker: A, text: "刚才数错了"}
+      - {speaker: B, text: "我帮你看看包"}
+      - {speaker: A, text: "顺便帮我数数"}
+
+  returning_player_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "好久没玩手生了"}
+      - {speaker: B, text: "还记得走到废都吗"}
+      - {speaker: A, text: "脚比脑子熟"}
+      - {speaker: B, text: "哈哈你没变", emote: 2}
+      - {speaker: A, text: "咱俩走过去"}
+
+  small_favors_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "说吧"}
+      - {speaker: A, text: "帮我认个路"}
+      - {speaker: B, text: "去哪儿"}
+      - {speaker: A, text: "想去港口"}
+      - {speaker: B, text: "我陪你走"}
+      - {speaker: A, text: "谢啦靠你了", emote: 2}
+      - {speaker: B, text: "别落后"}
+
+  style_check_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想换成运动服"}
+      - {speaker: B, text: "像要去跳忍耐"}
+      - {speaker: A, text: "那配啥好"}
+      - {speaker: B, text: "双跑鞋"}
+      - {speaker: A, text: "我好像有一个"}
+
+  teach_jump_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这个窄台子这儿怎么过"}
+      - {speaker: B, text: "先看脚下"}
+      - {speaker: A, text: "我试一下"}
+      - {speaker: B, text: "落地别按方向"}
+      - {speaker: A, text: "这回站住了"}
+      - {speaker: B, text: "记着这个距离"}
+      - {speaker: A, text: "你这教学有用啊"}
+
+  tiny_decision_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "红色怎么样"}
+      - {speaker: A, text: "披风已经红了"}
+      - {speaker: B, text: "穿成一套呗"}
+
+  two_choices_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "法师还是战士"}
+      - {speaker: B, text: "我投法师"}
+      - {speaker: A, text: "有经验吗"}
+      - {speaker: B, text: "瞬移省时间"}
+      - {speaker: A, text: "我喜欢硬扛"}
+      - {speaker: B, text: "我就知道你有主意"}
+
+  wrong_tab_3:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我发的数字看见了吗"}
+      - {speaker: B, text: "啊？没啊", emote: 6}
+      - {speaker: A, text: "是跳箱子的顺序"}
+      - {speaker: B, text: "你看看频道"}
+      - {speaker: A, text: "在普通聊天里"}
+      - {speaker: B, text: "周围人都学会了"}
+      - {speaker: A, text: "假装没发生"}
+
+  bag_cleanup_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这破披风能扔吗"}
+      - {speaker: B, text: "留着干嘛"}
+      - {speaker: A, text: "朋友给的第一件装备"}
+      - {speaker: B, text: "这你也舍得扔"}
+      - {speaker: A, text: "算了还真舍不得"}
+
+  first_memory_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得第一次转职吗"}
+      - {speaker: B, text: "技能点不敢加"}
+      - {speaker: A, text: "有人帮你没"}
+      - {speaker: B, text: "看了三份攻略"}
+      - {speaker: A, text: "我当年也差不多"}
+
+  forgotten_alt_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了飞侠"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "身上没飞镖"}
+      - {speaker: B, text: "放哪儿了"}
+      - {speaker: A, text: "另一个号拿走了"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "想玩刀飞了"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "你也练个飞侠"}
+
+  guild_plans_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "公会说今天办跳跃赛"}
+      - {speaker: B, text: "缺我一个吗"}
+      - {speaker: A, text: "来当裁判行不"}
+      - {speaker: B, text: "这个我会"}
+      - {speaker: A, text: "好，别忘了时间"}
+
+  job_story_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "当弓手好玩吗"}
+      - {speaker: B, text: "喜欢远远射"}
+      - {speaker: A, text: "现在呢"}
+      - {speaker: B, text: "习惯先找站位了"}
+      - {speaker: A, text: "听着挺适合我"}
+      - {speaker: B, text: "别贴脸就好"}
+
+  keys_mixup_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚把大地图按出来了"}
+      - {speaker: B, text: "刚才想按啥"}
+      - {speaker: A, text: "想看背包"}
+      - {speaker: B, text: "赶紧换个键"}
+      - {speaker: A, text: "我还以为切图了"}
+
+  late_friend_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得要交任务吗"}
+      - {speaker: B, text: "来了来了，我数材料呢"}
+      - {speaker: A, text: "我这有多的"}
+      - {speaker: B, text: "还等我吗"}
+      - {speaker: A, text: "到NPC旁边来"}
+      - {speaker: B, text: "这次真马上来"}
+
+  level_goal_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天想把背包清了"}
+      - {speaker: B, text: "还差多少"}
+      - {speaker: A, text: "满满一包"}
+      - {speaker: B, text: "我帮你看哪些能卖"}
+      - {speaker: A, text: "你可别先睡着"}
+
+  lucky_spot_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说站树下运气好"}
+      - {speaker: B, text: "你又听谁的了"}
+      - {speaker: A, text: "一个法师朋友"}
+      - {speaker: B, text: "那你试了没"}
+      - {speaker: A, text: "去了三棵树"}
+      - {speaker: B, text: "你还差一片森林"}
+      - {speaker: A, text: "下次还是自己挑吧"}
+
+  map_photo_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还差张勇士部落的图"}
+      - {speaker: B, text: "岩石上见"}
+      - {speaker: A, text: "带啥去"}
+      - {speaker: B, text: "背把大剑"}
+      - {speaker: A, text: "我去借一把"}
+      - {speaker: B, text: "弄好叫我"}
+
+  map_tips_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "去天空塔练咋样"}
+      - {speaker: B, text: "层数得记清"}
+      - {speaker: A, text: "你去过吧"}
+      - {speaker: B, text: "回去的卷带好"}
+      - {speaker: A, text: "那我先去补给"}
+
+  missed_whisper_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚密你咋没回"}
+      - {speaker: B, text: "忘切频道了"}
+      - {speaker: A, text: "本来想喊你看烟花"}
+      - {speaker: B, text: "还赶得上吗"}
+      - {speaker: A, text: "没啦下回吧"}
+
+  near_miss_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你不在的时候我差点加错点"}
+      - {speaker: B, text: "你又干啥了"}
+      - {speaker: A, text: "点到另一行"}
+      - {speaker: B, text: "幸好没确认"}
+      - {speaker: A, text: "这次记住了"}
+      - {speaker: B, text: "慢慢点哈"}
+
+  old_buddy_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得第一次三转吗"}
+      - {speaker: B, text: "有点印象"}
+      - {speaker: A, text: "你还手写攻略"}
+      - {speaker: B, text: "写了三页"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "在抽屉里"}
+      - {speaker: A, text: "想看看当时的字"}
+      - {speaker: B, text: "我回头找找"}
+
+  one_last_run_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "今天就这样吧"}
+      - {speaker: B, text: "等下，会长要上线了"}
+      - {speaker: A, text: "我等好久了"}
+      - {speaker: B, text: "说马上到"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "我喊他快点"}
+      - {speaker: A, text: "聊两句就走"}
+      - {speaker: B, text: "好，我给你作证"}
+
+  party_before_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你没忘背包空位吧"}
+      - {speaker: B, text: "其他栏全满"}
+      - {speaker: A, text: "任务道具捡不了啊"}
+      - {speaker: B, text: "给我两分钟"}
+      - {speaker: A, text: "去吧，不着急"}
+      - {speaker: B, text: "我去清一下"}
+
+  pet_antics_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我家宠物又挡住我脸了"}
+      - {speaker: B, text: "你又蹲着截图了"}
+      - {speaker: A, text: "你也碰到过吗"}
+      - {speaker: B, text: "你每次发的图都这样"}
+      - {speaker: A, text: "真是拿它没办法"}
+
+  quest_count_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我还差一块矿"}
+      - {speaker: B, text: "又接了啥任务"}
+      - {speaker: A, text: "要做装备"}
+      - {speaker: B, text: "要不要帮你打"}
+      - {speaker: A, text: "别找太久啊"}
+
+  returning_player_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "隔了好久才回来"}
+      - {speaker: B, text: "那你还会打猪吗"}
+      - {speaker: A, text: "看见铁甲的就跑"}
+      - {speaker: B, text: "我就知道"}
+      - {speaker: A, text: "走，带我故地重游"}
+
+  small_favors_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "什么忙"}
+      - {speaker: A, text: "试试能不能组我"}
+      - {speaker: B, text: "你没队了吧"}
+      - {speaker: A, text: "刚退"}
+      - {speaker: B, text: "那我发一次"}
+      - {speaker: A, text: "那就这么定啦"}
+      - {speaker: B, text: "看右边"}
+
+  style_check_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你觉得绿披风怎么样"}
+      - {speaker: B, text: "有弓手那味了"}
+      - {speaker: A, text: "你帮我配一下"}
+      - {speaker: B, text: "戴个羽毛帽"}
+      - {speaker: A, text: "等下我翻翻包"}
+
+  teach_jump_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "移动的这块这儿怎么过"}
+      - {speaker: B, text: "先看它跑一趟"}
+      - {speaker: A, text: "这样吗"}
+      - {speaker: B, text: "等它回来"}
+      - {speaker: A, text: "我好像懂了"}
+      - {speaker: B, text: "对就这个节奏"}
+      - {speaker: A, text: "下次换我教人"}
+
+  tiny_decision_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "周末再打怎么样"}
+      - {speaker: A, text: "到时候人够吗"}
+      - {speaker: B, text: "我去约好"}
+
+  two_choices_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮忙选，爬塔跟回城"}
+      - {speaker: B, text: "我会选爬塔"}
+      - {speaker: A, text: "为啥呀", emote: 6}
+      - {speaker: B, text: "路上还能练点"}
+      - {speaker: A, text: "我快没药了"}
+      - {speaker: B, text: "这么说你早决定啦"}
+
+  wrong_tab_4:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我吐槽的那句看见了吗"}
+      - {speaker: B, text: "没收到啊"}
+      - {speaker: A, text: "我说谁放的怪"}
+      - {speaker: B, text: "你发到哪了"}
+      - {speaker: A, text: "我密会长了"}
+      - {speaker: B, text: "正好让他查"}
+      - {speaker: A, text: "我先躲两天"}
+
+  bag_cleanup_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "清包翻出矿石"}
+      - {speaker: B, text: "你打算留着吗"}
+      - {speaker: A, text: "总觉得以后用得上"}
+      - {speaker: B, text: "放仓库啊"}
+      - {speaker: A, text: "攒一组再看吧"}
+
+  first_memory_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你第一次进公会啥样"}
+      - {speaker: B, text: "第一天都没敢说话"}
+      - {speaker: A, text: "最后咋办的"}
+      - {speaker: B, text: "会长点名我才开口"}
+      - {speaker: A, text: "哈哈那会儿真好", emote: 2}
+
+  forgotten_alt_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了小初心"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "还在岛上"}
+      - {speaker: B, text: "任务做了没"}
+      - {speaker: A, text: "才打几只蜗牛"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "打算一直不转"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "咱们比谁先转"}
+
+  guild_plans_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "晚上准备讲黑历史"}
+      - {speaker: B, text: "我能去吗"}
+      - {speaker: A, text: "你带老截图了吗"}
+      - {speaker: B, text: "我去翻硬盘"}
+      - {speaker: A, text: "行，到时候密你"}
+
+  job_story_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你当初为啥玩海盗", emote: 6}
+      - {speaker: B, text: "想试试新武器"}
+      - {speaker: A, text: "练到现在了呢"}
+      - {speaker: B, text: "两条路线都想玩"}
+      - {speaker: A, text: "我也想试试"}
+      - {speaker: B, text: "一起练新号吧"}
+
+  keys_mixup_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "又误按宠物食品了"}
+      - {speaker: B, text: "你本来要干嘛"}
+      - {speaker: A, text: "想吃个苹果"}
+      - {speaker: B, text: "你得看眼键位"}
+      - {speaker: A, text: "至少有一个吃饱了"}
+
+  late_friend_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "不是说好去找会长吗"}
+      - {speaker: B, text: "记得，刚才切错线了"}
+      - {speaker: A, text: "看清楚公会通知"}
+      - {speaker: B, text: "我现在来得及吗"}
+      - {speaker: A, text: "会长比你还慢"}
+      - {speaker: B, text: "行我就来"}
+
+  level_goal_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "等会争取把这任务交了"}
+      - {speaker: B, text: "进度咋样"}
+      - {speaker: A, text: "剩最后一步"}
+      - {speaker: B, text: "我带你过去"}
+      - {speaker: A, text: "好，算你一个"}
+
+  lucky_spot_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说关音效运气好"}
+      - {speaker: B, text: "谁说的"}
+      - {speaker: A, text: "公会里聊的"}
+      - {speaker: B, text: "有效果吗"}
+      - {speaker: A, text: "没听见成功声"}
+      - {speaker: B, text: "那不是废话吗"}
+      - {speaker: A, text: "我再想想"}
+
+  map_photo_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想去天空之城拍张照"}
+      - {speaker: B, text: "挑个有云的地方"}
+      - {speaker: A, text: "我穿啥好"}
+      - {speaker: B, text: "配白色披风"}
+      - {speaker: A, text: "我刚好有一件"}
+      - {speaker: B, text: "那我等你"}
+
+  map_tips_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想去玩具塔"}
+      - {speaker: B, text: "有的路很绕"}
+      - {speaker: A, text: "我得准备啥"}
+      - {speaker: B, text: "先认层数"}
+      - {speaker: A, text: "好我记着"}
+
+  missed_whisper_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚喊了你半天"}
+      - {speaker: B, text: "去倒水了"}
+      - {speaker: A, text: "我还想叫你打怪呢"}
+      - {speaker: B, text: "现在行不"}
+      - {speaker: A, text: "等我买好药"}
+
+  near_miss_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才差点走回起点"}
+      - {speaker: B, text: "发生啥了"}
+      - {speaker: A, text: "有两个门长一样"}
+      - {speaker: B, text: "我也走反过"}
+      - {speaker: A, text: "还好还好"}
+      - {speaker: B, text: "跟着我走"}
+
+  old_buddy_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得那次跳忍耐吗"}
+      - {speaker: B, text: "当然"}
+      - {speaker: A, text: "你居然一次过", emote: 7}
+      - {speaker: B, text: "录下来了"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "应该还在"}
+      - {speaker: A, text: "我要看慢放"}
+      - {speaker: B, text: "我晚上去翻"}
+
+  one_last_run_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我得下了"}
+      - {speaker: B, text: "等下，我想砸最后一张卷"}
+      - {speaker: A, text: "你别让我点"}
+      - {speaker: B, text: "你负责见证"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "倒数三秒"}
+      - {speaker: A, text: "失败了别赖我"}
+      - {speaker: B, text: "行，记下了"}
+
+  party_before_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "出发前检查下任务"}
+      - {speaker: B, text: "我还没接"}
+      - {speaker: A, text: "先去对话"}
+      - {speaker: B, text: "现在还来得及"}
+      - {speaker: A, text: "我在门口等"}
+      - {speaker: B, text: "我这就过去"}
+
+  pet_antics_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你看它跑到镜头外了"}
+      - {speaker: B, text: "零食没带吧"}
+      - {speaker: A, text: "有这么明显吗"}
+      - {speaker: B, text: "我家的也爱乱跑"}
+      - {speaker: A, text: "哈哈都一样", emote: 2}
+
+  quest_count_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我留几个星光精灵的碎片吧"}
+      - {speaker: B, text: "你昨天不就在收吗"}
+      - {speaker: A, text: "我以为仓库有"}
+      - {speaker: B, text: "我小号可能有"}
+      - {speaker: A, text: "我在这等你"}
+
+  returning_player_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚登上以前的号"}
+      - {speaker: B, text: "还记得用表情吗"}
+      - {speaker: A, text: "手还放在哭脸上"}
+      - {speaker: B, text: "那就好办了"}
+      - {speaker: A, text: "我就会这一个"}
+
+  small_favors_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "说吧"}
+      - {speaker: A, text: "帮我挑个名字"}
+      - {speaker: B, text: "又练小号"}
+      - {speaker: A, text: "是给宠物"}
+      - {speaker: B, text: "那叫糯米"}
+      - {speaker: A, text: "谢啦靠你了", emote: 2}
+      - {speaker: B, text: "不许改成糯米二号"}
+
+  style_check_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天试了全黑"}
+      - {speaker: B, text: "像藏在暗处的飞侠"}
+      - {speaker: A, text: "还差点啥"}
+      - {speaker: B, text: "亮一点的手套"}
+      - {speaker: A, text: "有道理我去试试"}
+
+  teach_jump_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这排障碍这儿怎么过"}
+      - {speaker: B, text: "跟在我后面"}
+      - {speaker: A, text: "我试一下"}
+      - {speaker: B, text: "和我隔一个"}
+      - {speaker: A, text: "刚好躲掉"}
+      - {speaker: B, text: "照这个来"}
+      - {speaker: A, text: "我再练两把"}
+
+  tiny_decision_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "先交任务怎么样"}
+      - {speaker: A, text: "我还想等升级"}
+      - {speaker: B, text: "那就差一点再交"}
+
+  two_choices_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "清任务还是练级"}
+      - {speaker: B, text: "肯定清任务啊"}
+      - {speaker: A, text: "有经验吗"}
+      - {speaker: B, text: "你都接满了"}
+      - {speaker: A, text: "我还真怕跑腿"}
+      - {speaker: B, text: "那就按你的来"}
+
+  wrong_tab_5:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我的练级计划看见了吗"}
+      - {speaker: B, text: "啊？没啊", emote: 6}
+      - {speaker: A, text: "几点去哪都写好了"}
+      - {speaker: B, text: "你看看频道"}
+      - {speaker: A, text: "发给好友了"}
+      - {speaker: B, text: "现在都知道去哪找你"}
+      - {speaker: A, text: "还好不是喇叭"}
+
+  bag_cleanup_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我怎么还有弓"}
+      - {speaker: B, text: "哪来的"}
+      - {speaker: A, text: "给未来的弓手小号的"}
+      - {speaker: B, text: "那就留着呗"}
+      - {speaker: A, text: "得先想好名字"}
+
+  first_memory_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "聊聊你第一次捡到装备"}
+      - {speaker: B, text: "以为自己发财了"}
+      - {speaker: A, text: "后来呢"}
+      - {speaker: B, text: "朋友提醒我看等级"}
+      - {speaker: A, text: "这也太有画面了"}
+
+  forgotten_alt_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚上了海盗"}
+      - {speaker: B, text: "那个号还在"}
+      - {speaker: A, text: "连名字都看不懂"}
+      - {speaker: B, text: "谁起的"}
+      - {speaker: A, text: "以前的我"}
+      - {speaker: B, text: "这回还练吗"}
+      - {speaker: A, text: "先熟悉按键"}
+      - {speaker: B, text: "那我陪你"}
+      - {speaker: A, text: "等我调好键位"}
+
+  guild_plans_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "大家想打蘑菇王"}
+      - {speaker: B, text: "还来得及报名吗"}
+      - {speaker: A, text: "你能蹲点吗"}
+      - {speaker: B, text: "我有空"}
+      - {speaker: A, text: "那我跟会长说下"}
+
+  job_story_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "当牧师好玩吗"}
+      - {speaker: B, text: "朋友说缺个奶"}
+      - {speaker: A, text: "现在呢"}
+      - {speaker: B, text: "现在总盯队伍血条"}
+      - {speaker: A, text: "听着挺适合我"}
+      - {speaker: B, text: "键位得舒服"}
+
+  keys_mixup_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "谁把跳跃放我这键的"}
+      - {speaker: B, text: "刚才想按啥"}
+      - {speaker: A, text: "想打字"}
+      - {speaker: B, text: "这俩放太近了"}
+      - {speaker: A, text: "难怪我蹦半天"}
+
+  late_friend_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得要给小号装备吗"}
+      - {speaker: B, text: "来了来了，我忘仓库密码了"}
+      - {speaker: A, text: "那先用我的"}
+      - {speaker: B, text: "还等我吗"}
+      - {speaker: A, text: "带着你小号来"}
+      - {speaker: B, text: "谢啦这就到", emote: 2}
+
+  level_goal_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想趁上线刷张卷"}
+      - {speaker: B, text: "快了吧"}
+      - {speaker: A, text: "一个小时没见着"}
+      - {speaker: B, text: "我跟你换班"}
+      - {speaker: A, text: "那先谢啦", emote: 2}
+
+  lucky_spot_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说换频道运气好"}
+      - {speaker: B, text: "你又听谁的了"}
+      - {speaker: A, text: "刚认识的队友"}
+      - {speaker: B, text: "那你试了没"}
+      - {speaker: A, text: "我忘了换去哪条"}
+      - {speaker: B, text: "那别走丢了"}
+      - {speaker: A, text: "下次还是自己挑吧"}
+
+  map_photo_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还差张玩具城的图"}
+      - {speaker: B, text: "找那堆积木"}
+      - {speaker: A, text: "带啥去"}
+      - {speaker: B, text: "颜色越多越好"}
+      - {speaker: A, text: "我去配身彩虹装"}
+      - {speaker: B, text: "弄好叫我"}
+
+  map_tips_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "冰封雪域你熟吗"}
+      - {speaker: B, text: "地上挺滑的"}
+      - {speaker: A, text: "有啥要注意的"}
+      - {speaker: B, text: "穿个雪鞋"}
+      - {speaker: A, text: "我找个人一起"}
+
+  missed_whisper_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你刚挂机了吧"}
+      - {speaker: B, text: "我在挑头发"}
+      - {speaker: A, text: "找你给我点意见"}
+      - {speaker: B, text: "还赶得上吗"}
+      - {speaker: A, text: "正好你看看我发型"}
+
+  near_miss_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你不在的时候我差点丢了队长"}
+      - {speaker: B, text: "你又干啥了"}
+      - {speaker: A, text: "我跑太慢"}
+      - {speaker: B, text: "让队长等你"}
+      - {speaker: A, text: "吓我一跳", emote: 7}
+      - {speaker: B, text: "我跟你一起走"}
+
+  old_buddy_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得以前那套衣服吗"}
+      - {speaker: B, text: "有点印象"}
+      - {speaker: A, text: "我一直记得那双鞋"}
+      - {speaker: B, text: "朋友送的"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "在小号那"}
+      - {speaker: A, text: "穿来看看"}
+      - {speaker: B, text: "我回头找找"}
+
+  one_last_run_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "今天就这样吧"}
+      - {speaker: B, text: "等下，拿下任务奖励"}
+      - {speaker: A, text: "我差点忘了"}
+      - {speaker: B, text: "走两步就到"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "我陪你去"}
+      - {speaker: A, text: "拿了我就走"}
+      - {speaker: B, text: "好，我给你作证"}
+
+  party_before_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你没忘飞镖吧"}
+      - {speaker: B, text: "有两组空了"}
+      - {speaker: A, text: "先去充上"}
+      - {speaker: B, text: "给我两分钟"}
+      - {speaker: A, text: "去吧，不着急"}
+      - {speaker: B, text: "还好你提醒了"}
+
+  pet_antics_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才它趴下了"}
+      - {speaker: B, text: "它比你会休息"}
+      - {speaker: A, text: "6:你怎么知道"}
+      - {speaker: B, text: "你都没停过"}
+      - {speaker: A, text: "行吧怪我"}
+
+  quest_count_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "再凑一颗螺丝钉就行"}
+      - {speaker: B, text: "弄这么久啊"}
+      - {speaker: A, text: "又想自己做东西了"}
+      - {speaker: B, text: "我帮你看看包"}
+      - {speaker: A, text: "给我一颗就好"}
+
+  returning_player_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "好久没玩手生了"}
+      - {speaker: B, text: "那你还会组队拉人吗"}
+      - {speaker: A, text: "那得先有朋友"}
+      - {speaker: B, text: "哈哈你没变", emote: 2}
+      - {speaker: A, text: "先加我呗"}
+
+  small_favors_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "什么忙"}
+      - {speaker: A, text: "告诉我几点了"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: A, text: "约了人"}
+      - {speaker: B, text: "你还有十分钟"}
+      - {speaker: A, text: "那就这么定啦"}
+      - {speaker: B, text: "等会儿提醒你"}
+
+  style_check_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想换成这副眼镜"}
+      - {speaker: B, text: "一下子斯文了"}
+      - {speaker: A, text: "那配啥好"}
+      - {speaker: B, text: "拿本书"}
+      - {speaker: A, text: "我好像有一个"}
+
+  teach_jump_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "最后那段这儿怎么过"}
+      - {speaker: B, text: "先别急着跑"}
+      - {speaker: A, text: "这样吗"}
+      - {speaker: B, text: "停一下"}
+      - {speaker: A, text: "我看见落点了"}
+      - {speaker: B, text: "就往那跳"}
+      - {speaker: A, text: "你这教学有用啊"}
+
+  tiny_decision_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你说我该选啥"}
+      - {speaker: B, text: "弓手怎么样"}
+      - {speaker: A, text: "怕老忘带箭"}
+      - {speaker: B, text: "我包里给你留一组"}
+
+  two_choices_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮忙选，换发型跟换脸"}
+      - {speaker: B, text: "我投换发型"}
+      - {speaker: A, text: "为啥呀", emote: 6}
+      - {speaker: B, text: "发型能从背后看见"}
+      - {speaker: A, text: "我刚好有张美容券"}
+      - {speaker: B, text: "我就知道你有主意"}
+
+  wrong_tab_6:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我发的坐标看见了吗"}
+      - {speaker: B, text: "没收到啊"}
+      - {speaker: A, text: "我在喊你过来"}
+      - {speaker: B, text: "你发到哪了"}
+      - {speaker: A, text: "发队伍里了"}
+      - {speaker: B, text: "他们全来了"}
+      - {speaker: A, text: "假装没发生"}
+
+  bag_cleanup_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这锤子能扔吗"}
+      - {speaker: B, text: "留着干嘛"}
+      - {speaker: A, text: "以前战士号拿的"}
+      - {speaker: B, text: "这你也舍得扔"}
+      - {speaker: A, text: "改天还给大号"}
+
+  first_memory_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得第一次打蘑菇王吗"}
+      - {speaker: B, text: "等到趴键盘"}
+      - {speaker: A, text: "有人帮你没"}
+      - {speaker: B, text: "旁边人刷屏叫醒我"}
+      - {speaker: A, text: "我当年也差不多"}
+
+  guild_plans_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "公会说今天帮人转职"}
+      - {speaker: B, text: "缺我一个吗"}
+      - {speaker: A, text: "正好缺个带路的"}
+      - {speaker: B, text: "我熟这块"}
+      - {speaker: A, text: "好，别忘了时间"}
+
+  job_story_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你当初为啥玩剑客", emote: 6}
+      - {speaker: B, text: "我哥以前就玩这个"}
+      - {speaker: A, text: "练到现在了呢"}
+      - {speaker: B, text: "轮到我带他了"}
+      - {speaker: A, text: "我也想试试"}
+      - {speaker: B, text: "他有旧装备"}
+
+  keys_mixup_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我刚把表情按出来了"}
+      - {speaker: B, text: "你本来要干嘛"}
+      - {speaker: A, text: "要切歌"}
+      - {speaker: B, text: "赶紧换个键"}
+      - {speaker: A, text: "还挺合拍"}
+
+  late_friend_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "不是说好陪我跳忍耐吗"}
+      - {speaker: B, text: "记得，刚才去看攻略了"}
+      - {speaker: A, text: "你还挺认真"}
+      - {speaker: B, text: "我现在来得及吗"}
+      - {speaker: A, text: "教我第一跳"}
+      - {speaker: B, text: "这次真马上来"}
+
+  level_goal_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天想练到三转"}
+      - {speaker: B, text: "还差多少"}
+      - {speaker: A, text: "就差一点点"}
+      - {speaker: B, text: "我去给你加状态"}
+      - {speaker: A, text: "你可别先睡着"}
+
+  lucky_spot_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "听说换小号贴运气好"}
+      - {speaker: B, text: "谁说的"}
+      - {speaker: A, text: "我弟说的"}
+      - {speaker: B, text: "有效果吗"}
+      - {speaker: A, text: "卷放大号了"}
+      - {speaker: B, text: "先学会用仓库"}
+      - {speaker: A, text: "我再想想"}
+
+  map_photo_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想去林中之城拍张照"}
+      - {speaker: B, text: "那儿好安静"}
+      - {speaker: A, text: "我穿啥好"}
+      - {speaker: B, text: "带张椅子"}
+      - {speaker: A, text: "等我翻下仓库"}
+      - {speaker: B, text: "那我等你"}
+
+  map_tips_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "去魔法密林练咋样"}
+      - {speaker: B, text: "树洞挺多"}
+      - {speaker: A, text: "你去过吧"}
+      - {speaker: B, text: "记住从哪儿进去"}
+      - {speaker: A, text: "那我先去补给"}
+
+  missed_whisper_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚密你咋没回"}
+      - {speaker: B, text: "我也在密你"}
+      - {speaker: A, text: "本来想喊你过来找我"}
+      - {speaker: B, text: "现在行不"}
+      - {speaker: A, text: "这不就碰上了"}
+
+  near_miss_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才差点把武器扔地上"}
+      - {speaker: B, text: "发生啥了"}
+      - {speaker: A, text: "整理背包拖歪了"}
+      - {speaker: B, text: "这个别开玩笑"}
+      - {speaker: A, text: "这次记住了"}
+      - {speaker: B, text: "先关包吧"}
+
+  old_buddy_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得以前玩的弓手吗"}
+      - {speaker: B, text: "当然"}
+      - {speaker: A, text: "名字特别长"}
+      - {speaker: B, text: "我自己都打不对"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "号还在"}
+      - {speaker: A, text: "上来加个好友"}
+      - {speaker: B, text: "我晚上去翻"}
+
+  one_last_run_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我得下了"}
+      - {speaker: B, text: "等下，好友先加上"}
+      - {speaker: A, text: "还有位置吗"}
+      - {speaker: B, text: "有一个"}
+      - {speaker: A, text: "那再待一小会"}
+      - {speaker: B, text: "发了哈"}
+      - {speaker: A, text: "下次上线喊我"}
+      - {speaker: B, text: "行，记下了"}
+
+  party_before_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "出发前检查下箭"}
+      - {speaker: B, text: "全在仓库"}
+      - {speaker: A, text: "快去拿"}
+      - {speaker: B, text: "现在还来得及"}
+      - {speaker: A, text: "我在门口等"}
+      - {speaker: B, text: "带两组够了"}
+
+  pet_antics_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我家宠物又抢镜了"}
+      - {speaker: B, text: "你给它打扮得太亮了"}
+      - {speaker: A, text: "你也碰到过吗"}
+      - {speaker: B, text: "我先看到它才看到你"}
+      - {speaker: A, text: "真是拿它没办法"}
+
+  quest_count_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我还差八个猪头"}
+      - {speaker: B, text: "又接了啥任务"}
+      - {speaker: A, text: "我都快在猪海岸安家了"}
+      - {speaker: B, text: "要不要帮你打"}
+      - {speaker: A, text: "不用，我已经认命了"}
+
+  small_favors_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "说吧"}
+      - {speaker: A, text: "教我怎么带队"}
+      - {speaker: B, text: "哪个组队"}
+      - {speaker: A, text: "先学废都"}
+      - {speaker: B, text: "从第一关讲"}
+      - {speaker: A, text: "谢啦靠你了", emote: 2}
+      - {speaker: B, text: "先记住收通行证"}
+
+  style_check_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你觉得雪鞋怎么样"}
+      - {speaker: B, text: "准备去雪域啊"}
+      - {speaker: A, text: "你帮我配一下"}
+      - {speaker: B, text: "厚外套"}
+      - {speaker: A, text: "等下我翻翻包"}
+
+  teach_jump_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "这条岔路这儿怎么过"}
+      - {speaker: B, text: "看上面那个人"}
+      - {speaker: A, text: "我试一下"}
+      - {speaker: B, text: "记他走哪条"}
+      - {speaker: A, text: "哦左边"}
+      - {speaker: B, text: "对别走下面"}
+      - {speaker: A, text: "下次换我教人"}
+
+  two_choices_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "双手剑还是单手剑"}
+      - {speaker: B, text: "我会选双手剑"}
+      - {speaker: A, text: "有经验吗"}
+      - {speaker: B, text: "挥起来帅"}
+      - {speaker: A, text: "我才买了盾"}
+      - {speaker: B, text: "这么说你早决定啦"}
+
+  wrong_tab_7:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才我夸你的话看见了吗"}
+      - {speaker: B, text: "啊？没啊", emote: 6}
+      - {speaker: A, text: "我难得夸人"}
+      - {speaker: B, text: "你看看频道"}
+      - {speaker: A, text: "在联盟里"}
+      - {speaker: B, text: "他们会替我记着"}
+      - {speaker: A, text: "我先躲两天"}
+
+  bag_cleanup_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "清包翻出鱼竿"}
+      - {speaker: B, text: "你打算留着吗"}
+      - {speaker: A, text: "穿着时装拿这个好看"}
+      - {speaker: B, text: "放仓库啊"}
+      - {speaker: A, text: "换身衣服给你看"}
+
+  first_memory_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你第一次玩跳跃啥样"}
+      - {speaker: B, text: "第一步都不会跳"}
+      - {speaker: A, text: "最后咋办的"}
+      - {speaker: B, text: "跟着前面的人学的"}
+      - {speaker: A, text: "哈哈那会儿真好", emote: 2}
+
+  guild_plans_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "晚上准备聚在射手村"}
+      - {speaker: B, text: "我能去吗"}
+      - {speaker: A, text: "来公园找我们"}
+      - {speaker: B, text: "我走过去"}
+      - {speaker: A, text: "行，到时候密你"}
+
+  job_story_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "当冰雷好玩吗"}
+      - {speaker: B, text: "喜欢冰住怪"}
+      - {speaker: A, text: "现在呢"}
+      - {speaker: B, text: "现在更爱电一群"}
+      - {speaker: A, text: "听着挺适合我"}
+      - {speaker: B, text: "带你看一圈"}
+
+  keys_mixup_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "又误按组队窗口了"}
+      - {speaker: B, text: "刚才想按啥"}
+      - {speaker: A, text: "想看技能"}
+      - {speaker: B, text: "你得看眼键位"}
+      - {speaker: A, text: "我先把窗口全关了"}
+
+  late_friend_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还记得要一起坐船吗"}
+      - {speaker: B, text: "来了来了，我去买票了"}
+      - {speaker: A, text: "上次你也这样"}
+      - {speaker: B, text: "还等我吗"}
+      - {speaker: A, text: "下班船一起坐"}
+      - {speaker: B, text: "行我就来"}
+
+  level_goal_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "等会争取换个造型"}
+      - {speaker: B, text: "进度咋样"}
+      - {speaker: A, text: "就剩鞋子"}
+      - {speaker: B, text: "我去帮你挑"}
+      - {speaker: A, text: "好，算你一个"}
+
+  map_photo_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "还差张冰封雪域的图"}
+      - {speaker: B, text: "挑个雪厚的地方"}
+      - {speaker: A, text: "带啥去"}
+      - {speaker: B, text: "戴个毛线帽"}
+      - {speaker: A, text: "我看看有没红的"}
+      - {speaker: B, text: "弄好叫我"}
+
+  map_tips_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想去废弃都市地铁"}
+      - {speaker: B, text: "以前我练小号去过"}
+      - {speaker: A, text: "我得准备啥"}
+      - {speaker: B, text: "别让怪贴住了"}
+      - {speaker: A, text: "好我记着"}
+
+  missed_whisper_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚喊了你半天"}
+      - {speaker: B, text: "刚在看技能"}
+      - {speaker: A, text: "我还想叫你帮加个状态呢"}
+      - {speaker: B, text: "还赶得上吗"}
+      - {speaker: A, text: "正好要出门"}
+
+  near_miss_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你不在的时候我差点跳过去了"}
+      - {speaker: B, text: "你又干啥了"}
+      - {speaker: A, text: "最后按反了"}
+      - {speaker: B, text: "就差一点"}
+      - {speaker: A, text: "还好还好"}
+      - {speaker: B, text: "下一次能成"}
+
+  old_buddy_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你还记得当年的活动任务吗"}
+      - {speaker: B, text: "有点印象"}
+      - {speaker: A, text: "你拿了特殊椅子"}
+      - {speaker: B, text: "对，就那张"}
+      - {speaker: A, text: "现在还留着吗"}
+      - {speaker: B, text: "收起来了"}
+      - {speaker: A, text: "下次一起坐"}
+      - {speaker: B, text: "我回头找找"}
+
+  party_before_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你没忘组队吧"}
+      - {speaker: B, text: "我还没看到邀请"}
+      - {speaker: A, text: "你在别的队吧"}
+      - {speaker: B, text: "给我两分钟"}
+      - {speaker: A, text: "去吧，不着急"}
+      - {speaker: B, text: "我退了你拉我"}
+
+  pet_antics_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你看它跟着我跳了"}
+      - {speaker: B, text: "估计你要去跳忍耐了"}
+      - {speaker: A, text: "有这么明显吗"}
+      - {speaker: B, text: "你俩一块蹦半天了"}
+      - {speaker: A, text: "哈哈都一样", emote: 2}
+
+  quest_count_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我留一组树枝吧"}
+      - {speaker: B, text: "你昨天不就在收吗"}
+      - {speaker: A, text: "朋友也接了一样的任务"}
+      - {speaker: B, text: "我小号可能有"}
+      - {speaker: A, text: "正好一块交"}
+
+  small_favors_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮我个忙呗"}
+      - {speaker: B, text: "什么忙"}
+      - {speaker: A, text: "给我加个好友"}
+      - {speaker: B, text: "你那边有空位吗"}
+      - {speaker: A, text: "刚清了两个"}
+      - {speaker: B, text: "发过去了"}
+      - {speaker: A, text: "那就这么定啦"}
+      - {speaker: B, text: "看下收到了没"}
+
+  style_check_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我今天试了草帽"}
+      - {speaker: B, text: "有点度假的感觉"}
+      - {speaker: A, text: "还差点啥"}
+      - {speaker: B, text: "换把伞"}
+      - {speaker: A, text: "有道理我去试试"}
+
+  two_choices_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "帮忙选，公园跟训练场"}
+      - {speaker: B, text: "肯定公园啊"}
+      - {speaker: A, text: "为啥呀", emote: 6}
+      - {speaker: B, text: "大家都找得到"}
+      - {speaker: A, text: "还有人想打怪"}
+      - {speaker: B, text: "那就按你的来"}
+
+  wrong_tab_8:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才那句晚安看见了吗"}
+      - {speaker: B, text: "没收到啊"}
+      - {speaker: A, text: "我说我要下线了"}
+      - {speaker: B, text: "你发到哪了"}
+      - {speaker: A, text: "发给刚上线的人了"}
+      - {speaker: B, text: "人家还以为你躲他"}
+      - {speaker: A, text: "还好不是喇叭"}
+
+  bag_cleanup_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我怎么还有盾牌"}
+      - {speaker: B, text: "哪来的"}
+      - {speaker: A, text: "跟队友一人一个"}
+      - {speaker: B, text: "那就留着呗"}
+      - {speaker: A, text: "我去问问他还有没"}
+
+  first_memory_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "聊聊你第一次去玩具城"}
+      - {speaker: B, text: "看什么都新鲜"}
+      - {speaker: A, text: "后来呢"}
+      - {speaker: B, text: "队伍等我截图"}
+      - {speaker: A, text: "这也太有画面了"}
+
+  guild_plans_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "大家想带人做任务"}
+      - {speaker: B, text: "还来得及报名吗"}
+      - {speaker: A, text: "你负责凑材料行不"}
+      - {speaker: B, text: "我把仓库打开看看"}
+      - {speaker: A, text: "那我跟会长说下"}
+
+  job_story_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你当初为啥玩火毒", emote: 6}
+      - {speaker: B, text: "想玩点不一样的"}
+      - {speaker: A, text: "练到现在了呢"}
+      - {speaker: B, text: "找怪先看抗性"}
+      - {speaker: A, text: "我也想试试"}
+      - {speaker: B, text: "先问问公会"}
+
+  keys_mixup_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "谁把蓝药放我这键的"}
+      - {speaker: B, text: "你本来要干嘛"}
+      - {speaker: A, text: "想给宠物吃饭"}
+      - {speaker: B, text: "这俩放太近了"}
+      - {speaker: A, text: "它还巴巴看着我"}
+
+  late_friend_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "不是说好带新人吗"}
+      - {speaker: B, text: "记得，刚才给人指路了"}
+      - {speaker: A, text: "已经带上了啊"}
+      - {speaker: B, text: "我现在来得及吗"}
+      - {speaker: A, text: "新人们也没齐"}
+      - {speaker: B, text: "谢啦这就到", emote: 2}
+
+  level_goal_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想趁上线建个公会"}
+      - {speaker: B, text: "快了吧"}
+      - {speaker: A, text: "还在找人"}
+      - {speaker: B, text: "我去问朋友"}
+      - {speaker: A, text: "那先谢啦", emote: 2}
+
+  map_photo_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "想去水下拍张照"}
+      - {speaker: B, text: "找个鱼多的地方"}
+      - {speaker: A, text: "我穿啥好"}
+      - {speaker: B, text: "戴个泳镜"}
+      - {speaker: A, text: "我得好好找找"}
+      - {speaker: B, text: "那我等你"}
+
+  map_tips_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "林中之城你熟吗"}
+      - {speaker: B, text: "进去容易出来难"}
+      - {speaker: A, text: "有啥要注意的"}
+      - {speaker: B, text: "别忘回城卷"}
+      - {speaker: A, text: "我找个人一起"}
+
+  missed_whisper_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "你刚挂机了吧"}
+      - {speaker: B, text: "看朋友跳忍耐"}
+      - {speaker: A, text: "找你一起拍照"}
+      - {speaker: B, text: "现在行不"}
+      - {speaker: A, text: "他们还没走"}
+
+  near_miss_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才差点关掉游戏"}
+      - {speaker: B, text: "发生啥了"}
+      - {speaker: A, text: "我以为在关窗口"}
+      - {speaker: B, text: "还有人等你组队呢"}
+      - {speaker: A, text: "吓我一跳", emote: 7}
+      - {speaker: B, text: "回来就好"}
+
+  party_before_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "出发前检查下宠物口粮"}
+      - {speaker: B, text: "刚好没了"}
+      - {speaker: A, text: "它要饿了"}
+      - {speaker: B, text: "现在还来得及"}
+      - {speaker: A, text: "我在门口等"}
+      - {speaker: B, text: "我顺便买点吃的"}
+
+  pet_antics_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "刚才它说话了"}
+      - {speaker: B, text: "你肯定喂过了"}
+      - {speaker: A, text: "6:你怎么知道"}
+      - {speaker: B, text: "我家的吃完也爱说"}
+      - {speaker: A, text: "行吧怪我"}
+
+  quest_count_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "再凑几块皮革就行"}
+      - {speaker: B, text: "弄这么久啊"}
+      - {speaker: A, text: "一直在帮小号攒"}
+      - {speaker: B, text: "我帮你看看包"}
+      - {speaker: A, text: "有的话留着呗"}
+
+  style_check_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "我想换成紫色那套"}
+      - {speaker: B, text: "颜色挺亮"}
+      - {speaker: A, text: "那配啥好"}
+      - {speaker: B, text: "深色鞋子"}
+      - {speaker: A, text: "我好像有一个"}
+
+  two_choices_9:
+    participants: 2
+    lines:
+      - {speaker: A, text: "自己砸还是买成品"}
+      - {speaker: B, text: "我投自己砸"}
+      - {speaker: A, text: "有经验吗"}
+      - {speaker: B, text: "自己点有意思"}
+      - {speaker: A, text: "我看失败会心疼", emote: 4}
+      - {speaker: B, text: "我就知道你有主意"}
+
+  chain_quest_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "还要跑几趟"}
+      - {speaker: B, text: "再送封信"}
+      - {speaker: C, text: "我以为完事了"}
+      - {speaker: B, text: "收件人不在这"}
+      - {speaker: A, text: "先看名字"}
+      - {speaker: C, text: "谁去带路"}
+      - {speaker: A, text: "我去吧"}
+      - {speaker: B, text: "你别走错人"}
+      - {speaker: C, text: "信还在就行"}
+
+  countdown_joke_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "三二一"}
+      - {speaker: B, text: "等等"}
+      - {speaker: C, text: "怎么还没跳"}
+      - {speaker: A, text: "又怎么了"}
+      - {speaker: B, text: "刚才在打字"}
+      - {speaker: C, text: "先回车"}
+      - {speaker: B, text: "好了好了"}
+      - {speaker: A, text: "三二一"}
+      - {speaker: C, text: "这回他跳了"}
+      - {speaker: A, text: "但我忘跳了"}
+
+  guess_game_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "红药"}
+      - {speaker: C, text: "蓝药"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "我猜是能丢的"}
+      - {speaker: B, text: "飞镖"}
+      - {speaker: A, text: "对，快要补了"}
+
+  lucky_charm_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试闭眼砸卷"}
+      - {speaker: B, text: "别点错了"}
+      - {speaker: C, text: "我帮你看"}
+      - {speaker: B, text: "你越看他越抖"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "我来，三"}
+      - {speaker: A, text: "等等我找不到鼠标"}
+
+  next_stop_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去玩具城吧"}
+      - {speaker: B, text: "正好去塔里"}
+      - {speaker: C, text: "我得补药"}
+      - {speaker: A, text: "那先在商店外碰头"}
+      - {speaker: C, text: "买完就来"}
+      - {speaker: B, text: "行我过去"}
+
+  odd_one_out_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都换了红衣服"}
+      - {speaker: B, text: "说好今天穿红的"}
+      - {speaker: C, text: "公会通知写了"}
+      - {speaker: B, text: "你没看吧"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你戴红帽子就行"}
+
+  photo_fix_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚那张不行"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: C, text: "我闭眼了"}
+      - {speaker: A, text: "我倒数啊"}
+      - {speaker: B, text: "这次都看前面"}
+      - {speaker: C, text: "现在呢"}
+      - {speaker: B, text: "眼睛都开着"}
+      - {speaker: A, text: "好别动"}
+      - {speaker: C, text: "我不敢眨了"}
+
+  roll_call_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，带队的在吗"}
+      - {speaker: B, text: "在这"}
+      - {speaker: C, text: "队长不是我吗"}
+      - {speaker: A, text: "你俩谁有星星"}
+      - {speaker: B, text: "哦在你头上"}
+      - {speaker: A, text: "弄好喊我"}
+      - {speaker: C, text: "那我先组人"}
+
+  split_duties_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责带路"}
+      - {speaker: B, text: "我来吧"}
+      - {speaker: C, text: "上次走错的是谁"}
+      - {speaker: A, text: "那你负责看地图"}
+      - {speaker: B, text: "这次我认得路"}
+      - {speaker: C, text: "我开地图盯着"}
+
+  tell_the_story_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才掉下去刚好没人看"}
+      - {speaker: B, text: "我看见了"}
+      - {speaker: C, text: "从最高的地方掉的"}
+      - {speaker: A, text: "别跟队长讲啊"}
+      - {speaker: B, text: "我就记个时间"}
+      - {speaker: C, text: "下回走慢点"}
+
+  training_poll_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去蚂蚁洞练"}
+      - {speaker: B, text: "我药不够"}
+      - {speaker: C, text: "我还在岛上"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "先补药"}
+      - {speaker: C, text: "我下大号接你们"}
+      - {speaker: A, text: "行，听你俩的"}
+
+  trip_plans_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去玩具城"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "先买票"}
+      - {speaker: A, text: "我去问时间"}
+      - {speaker: B, text: "我负责喊人"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你盯着入口"}
+      - {speaker: B, text: "能进了就喊我"}
+
+  what_dropped_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到那把短剑了"}
+      - {speaker: B, text: "不是我"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "几级能用"}
+      - {speaker: C, text: "我还差一级"}
+      - {speaker: B, text: "陪你去练啊"}
+      - {speaker: A, text: "我也来"}
+
+  who_forgot_1:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带药水了"}
+      - {speaker: B, text: "我带了"}
+      - {speaker: C, text: "好像是我"}
+      - {speaker: A, text: "出门前数一遍"}
+      - {speaker: B, text: "我分你一组"}
+
+  chain_quest_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "还要跑几趟"}
+      - {speaker: B, text: "再找一个人"}
+      - {speaker: C, text: "我以为完事了"}
+      - {speaker: B, text: "在另一张图"}
+      - {speaker: A, text: "我接过这个"}
+      - {speaker: C, text: "谁去带路"}
+      - {speaker: A, text: "我去吧"}
+      - {speaker: B, text: "带我们抄近道"}
+      - {speaker: C, text: "跟好了哈"}
+
+  countdown_joke_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "三二一"}
+      - {speaker: B, text: "等等"}
+      - {speaker: C, text: "没看到闪光"}
+      - {speaker: A, text: "又怎么了"}
+      - {speaker: B, text: "卷还在仓库"}
+      - {speaker: C, text: "我等你取"}
+      - {speaker: B, text: "好了好了"}
+      - {speaker: A, text: "三二一"}
+      - {speaker: C, text: "亮了亮了"}
+      - {speaker: A, text: "这回截图没"}
+
+  guess_game_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "卷轴"}
+      - {speaker: C, text: "回城卷"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "打矿的东西"}
+      - {speaker: B, text: "矿石"}
+      - {speaker: A, text: "答对了，我去存"}
+
+  lucky_charm_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试换频道"}
+      - {speaker: B, text: "哪一条"}
+      - {speaker: C, text: "挑我生日那条"}
+      - {speaker: B, text: "你几号生的"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "准备好了没"}
+      - {speaker: A, text: "先说频道啊"}
+
+  next_stop_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去射手村吧"}
+      - {speaker: B, text: "我想去公园"}
+      - {speaker: C, text: "我去接朋友"}
+      - {speaker: A, text: "那先在村口碰头"}
+      - {speaker: C, text: "朋友也在那"}
+      - {speaker: B, text: "等我两分钟"}
+
+  odd_one_out_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都坐下了"}
+      - {speaker: B, text: "手酸"}
+      - {speaker: C, text: "腿酸"}
+      - {speaker: B, text: "你又没真跑"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你负责站岗"}
+
+  photo_fix_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚那张不行"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: C, text: "宠物挡脸了"}
+      - {speaker: A, text: "站开点"}
+      - {speaker: B, text: "我收一下"}
+      - {speaker: C, text: "现在呢"}
+      - {speaker: B, text: "都能看见了"}
+      - {speaker: A, text: "好别动"}
+      - {speaker: C, text: "这张发给我"}
+
+  roll_call_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，补血的在吗"}
+      - {speaker: B, text: "我我我"}
+      - {speaker: C, text: "他还没换号呢"}
+      - {speaker: A, text: "快上牧师"}
+      - {speaker: B, text: "我去换"}
+      - {speaker: A, text: "好了说一声"}
+      - {speaker: C, text: "我等他进组"}
+
+  split_duties_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责喊人"}
+      - {speaker: B, text: "我可以"}
+      - {speaker: C, text: "我好友多"}
+      - {speaker: A, text: "那你负责密好友"}
+      - {speaker: B, text: "我喊门口的"}
+      - {speaker: C, text: "那别拉重复了"}
+
+  tell_the_story_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才升一级刚好没人看"}
+      - {speaker: B, text: "我在旁边呢"}
+      - {speaker: C, text: "我听到声音了"}
+      - {speaker: A, text: "你们别发公会啊"}
+      - {speaker: B, text: "为什么不能说"}
+      - {speaker: C, text: "想偷偷超过会长吧"}
+
+  training_poll_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去猪海岸练"}
+      - {speaker: B, text: "刚从那回来"}
+      - {speaker: C, text: "人是不是很多"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "换条线看看"}
+      - {speaker: C, text: "我去探路"}
+      - {speaker: A, text: "那就一起去看看"}
+
+  trip_plans_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去废都"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "缺个队长"}
+      - {speaker: A, text: "我带吧"}
+      - {speaker: B, text: "那我加你"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你负责报数"}
+      - {speaker: B, text: "我听你指挥"}
+
+  what_dropped_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到那顶帽子了"}
+      - {speaker: B, text: "我离得远"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "戴一下试试"}
+      - {speaker: C, text: "头发全没了"}
+      - {speaker: B, text: "哈哈只剩脸了", emote: 2}
+      - {speaker: A, text: "还真挺合适"}
+
+  who_forgot_2:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带箭了"}
+      - {speaker: B, text: "我包里有"}
+      - {speaker: C, text: "我以为用不完"}
+      - {speaker: A, text: "你去补一下"}
+      - {speaker: B, text: "我们等你"}
+
+  chain_quest_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "还要跑几趟"}
+      - {speaker: B, text: "还缺材料"}
+      - {speaker: C, text: "我以为完事了"}
+      - {speaker: B, text: "只有一半了"}
+      - {speaker: A, text: "回去打猪"}
+      - {speaker: C, text: "谁去带路"}
+      - {speaker: A, text: "我去吧"}
+      - {speaker: B, text: "我去捡"}
+      - {speaker: C, text: "我看数量"}
+
+  guess_game_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "皮"}
+      - {speaker: C, text: "树枝"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "会不会是新手岛的东西"}
+      - {speaker: B, text: "蜗牛壳"}
+      - {speaker: A, text: "没错，三种颜色"}
+
+  lucky_charm_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试站高处"}
+      - {speaker: B, text: "别掉下来"}
+      - {speaker: C, text: "我去下面接"}
+      - {speaker: B, text: "下面小心头"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "我来，三"}
+      - {speaker: A, text: "我先抓稳"}
+
+  next_stop_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去魔法密林吧"}
+      - {speaker: B, text: "找法师转职吗"}
+      - {speaker: C, text: "想去看树屋"}
+      - {speaker: A, text: "那先在杂货店碰头"}
+      - {speaker: C, text: "我就在旁边"}
+      - {speaker: B, text: "行我过去"}
+
+  odd_one_out_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都练法师"}
+      - {speaker: B, text: "我想瞬移"}
+      - {speaker: C, text: "我想补血"}
+      - {speaker: B, text: "这下分工明确了"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你扛怪去"}
+
+  photo_fix_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚那张不行"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: C, text: "我只拍到披风"}
+      - {speaker: A, text: "转个身"}
+      - {speaker: B, text: "我也转"}
+      - {speaker: C, text: "现在呢"}
+      - {speaker: B, text: "这回正面"}
+      - {speaker: A, text: "好别动"}
+      - {speaker: C, text: "好看多了"}
+
+  roll_call_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，看图的在吗"}
+      - {speaker: B, text: "在这"}
+      - {speaker: C, text: "他地图都没开"}
+      - {speaker: A, text: "现在开"}
+      - {speaker: B, text: "开了开了"}
+      - {speaker: A, text: "弄好喊我"}
+      - {speaker: C, text: "我给他指方向"}
+
+  split_duties_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责买药"}
+      - {speaker: B, text: "我来吧"}
+      - {speaker: C, text: "钱都在我这"}
+      - {speaker: A, text: "那你负责付账"}
+      - {speaker: B, text: "那我列清单"}
+      - {speaker: C, text: "别忘了蓝"}
+
+  tell_the_story_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才砸失败刚好没人看"}
+      - {speaker: B, text: "我看见了"}
+      - {speaker: C, text: "我还在等结果呢"}
+      - {speaker: A, text: "别跟队长讲啊"}
+      - {speaker: B, text: "放心没截图"}
+      - {speaker: C, text: "那我假装没听见"}
+
+  training_poll_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去雪域练"}
+      - {speaker: B, text: "没雪鞋"}
+      - {speaker: C, text: "我也没有"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "先去买鞋"}
+      - {speaker: C, text: "我认识路"}
+      - {speaker: A, text: "我跟着走"}
+
+  trip_plans_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去雪域"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "少双鞋"}
+      - {speaker: A, text: "我包里有"}
+      - {speaker: B, text: "借我穿穿"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你带路"}
+      - {speaker: B, text: "我可不想滑下去"}
+
+  what_dropped_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到那颗矿了"}
+      - {speaker: B, text: "不是我"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "还缺几颗"}
+      - {speaker: C, text: "差两颗"}
+      - {speaker: B, text: "我存了点"}
+      - {speaker: A, text: "去仓库吧"}
+
+  who_forgot_3:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带回城卷了"}
+      - {speaker: B, text: "我带了"}
+      - {speaker: C, text: "我打算走回去"}
+      - {speaker: A, text: "你知道多远吗"}
+      - {speaker: B, text: "我多带两张"}
+
+  chain_quest_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "还要跑几趟"}
+      - {speaker: B, text: "得回去领奖"}
+      - {speaker: C, text: "我以为完事了"}
+      - {speaker: B, text: "别忘点完成"}
+      - {speaker: A, text: "上次就漏了"}
+      - {speaker: C, text: "谁去带路"}
+      - {speaker: A, text: "我去吧"}
+      - {speaker: B, text: "先空背包"}
+      - {speaker: C, text: "这回肯定记得"}
+
+  guess_game_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "帽子"}
+      - {speaker: C, text: "武器"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "穿身后的东西"}
+      - {speaker: B, text: "披风"}
+      - {speaker: A, text: "对，各种颜色对着换"}
+
+  lucky_charm_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试穿新手装"}
+      - {speaker: B, text: "那武器呢"}
+      - {speaker: C, text: "新手剑"}
+      - {speaker: B, text: "好怀旧"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "准备好了没"}
+      - {speaker: A, text: "我还在脱披风"}
+
+  next_stop_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去勇士部落吧"}
+      - {speaker: B, text: "我想换武器"}
+      - {speaker: C, text: "还差点钱"}
+      - {speaker: A, text: "那先在仓库碰头"}
+      - {speaker: C, text: "我去取点钱"}
+      - {speaker: B, text: "等我两分钟"}
+
+  odd_one_out_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都把宠物收了"}
+      - {speaker: B, text: "准备拍照"}
+      - {speaker: C, text: "上次它遮脸了"}
+      - {speaker: B, text: "我连名字都没露"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你抱着那只吧"}
+
+  photo_fix_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚那张不行"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: C, text: "名字叠一块了"}
+      - {speaker: A, text: "隔开一个人的位置"}
+      - {speaker: B, text: "我往右"}
+      - {speaker: C, text: "现在呢"}
+      - {speaker: B, text: "我能看清了"}
+      - {speaker: A, text: "好别动"}
+      - {speaker: C, text: "我也截一张"}
+
+  roll_call_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，截图的在吗"}
+      - {speaker: B, text: "我我我"}
+      - {speaker: C, text: "昨天他漏了我"}
+      - {speaker: A, text: "站中间吧"}
+      - {speaker: B, text: "往我这边靠"}
+      - {speaker: A, text: "好了说一声"}
+      - {speaker: C, text: "这次别漏了"}
+
+  split_duties_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责拍照"}
+      - {speaker: B, text: "我可以"}
+      - {speaker: C, text: "我得站中间"}
+      - {speaker: A, text: "那你负责挑背景"}
+      - {speaker: B, text: "我站远点"}
+      - {speaker: C, text: "去公园拍吧"}
+
+  tell_the_story_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才换发型刚好没人看"}
+      - {speaker: B, text: "我在旁边呢"}
+      - {speaker: C, text: "帽子都挡不住"}
+      - {speaker: A, text: "你们别发公会啊"}
+      - {speaker: B, text: "这颜色能藏吗"}
+      - {speaker: C, text: "一眼就认出来了"}
+
+  training_poll_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去玩具塔练"}
+      - {speaker: B, text: "楼层太多"}
+      - {speaker: C, text: "我只熟一层"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "那就那层"}
+      - {speaker: C, text: "别笑，是第一层"}
+      - {speaker: A, text: "行，听你俩的"}
+
+  trip_plans_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去天空城"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "带好回城卷"}
+      - {speaker: A, text: "背包翻过了"}
+      - {speaker: B, text: "我有三张"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你带点药"}
+      - {speaker: B, text: "我分你一张"}
+
+  what_dropped_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到那张卷了"}
+      - {speaker: B, text: "我离得远"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "加什么的"}
+      - {speaker: C, text: "披风智力"}
+      - {speaker: B, text: "法师有福了"}
+      - {speaker: A, text: "留着别手滑"}
+
+  who_forgot_4:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带椅子了"}
+      - {speaker: B, text: "我包里有"}
+      - {speaker: C, text: "我坐地上"}
+      - {speaker: A, text: "合影要整齐啊"}
+      - {speaker: B, text: "那大家都站着"}
+
+  chain_quest_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "还要跑几趟"}
+      - {speaker: B, text: "还有最后一环"}
+      - {speaker: C, text: "我以为完事了"}
+      - {speaker: B, text: "去找开头那位"}
+      - {speaker: A, text: "这路我记得"}
+      - {speaker: C, text: "谁去带路"}
+      - {speaker: A, text: "我去吧"}
+      - {speaker: B, text: "你带队正好"}
+      - {speaker: C, text: "省得查地图"}
+
+  guess_game_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "苹果"}
+      - {speaker: C, text: "蛋糕"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "会不会跟宠物有关"}
+      - {speaker: B, text: "口粮"}
+      - {speaker: A, text: "是啊买多了"}
+
+  lucky_charm_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试先许愿"}
+      - {speaker: B, text: "许什么"}
+      - {speaker: C, text: "说出来不灵"}
+      - {speaker: B, text: "那我捂耳朵"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "我来，三"}
+      - {speaker: A, text: "别数太快"}
+
+  next_stop_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去废弃都市吧"}
+      - {speaker: B, text: "这把组队吗"}
+      - {speaker: C, text: "还要问别人"}
+      - {speaker: A, text: "那先在组队入口碰头"}
+      - {speaker: C, text: "我在那喊人"}
+      - {speaker: B, text: "行我过去"}
+
+  odd_one_out_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都没带钱"}
+      - {speaker: B, text: "刚全买药了"}
+      - {speaker: C, text: "我给小号了"}
+      - {speaker: B, text: "至少我有药"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你今天请客"}
+
+  photo_fix_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚那张不行"}
+      - {speaker: B, text: "怎么了"}
+      - {speaker: C, text: "我正好跳起来"}
+      - {speaker: A, text: "那一起跳"}
+      - {speaker: B, text: "你喊开始"}
+      - {speaker: C, text: "现在呢"}
+      - {speaker: B, text: "等你喊了"}
+      - {speaker: A, text: "好别动"}
+      - {speaker: C, text: "三二一跳"}
+
+  roll_call_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，后勤的在吗"}
+      - {speaker: B, text: "在这"}
+      - {speaker: C, text: "我药在他那"}
+      - {speaker: A, text: "先分一下"}
+      - {speaker: B, text: "找我交易"}
+      - {speaker: A, text: "弄好喊我"}
+      - {speaker: C, text: "我拿到了"}
+
+  split_duties_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责报数"}
+      - {speaker: B, text: "我来吧"}
+      - {speaker: C, text: "我容易记混"}
+      - {speaker: A, text: "那你负责捡东西"}
+      - {speaker: B, text: "捡完给我看"}
+      - {speaker: C, text: "行你数"}
+
+  tell_the_story_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才追错人刚好没人看"}
+      - {speaker: B, text: "我看见了"}
+      - {speaker: C, text: "你跑了两张图"}
+      - {speaker: A, text: "别跟队长讲啊"}
+      - {speaker: B, text: "别人名字没看清吗"}
+      - {speaker: C, text: "谁让他俩穿一样的"}
+
+  training_poll_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去海底练"}
+      - {speaker: B, text: "不太会游"}
+      - {speaker: C, text: "我会呀"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "那你来带路"}
+      - {speaker: C, text: "先去海边练习"}
+      - {speaker: A, text: "那就一起去看看"}
+
+  trip_plans_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去勇士部落"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "给小号换装"}
+      - {speaker: A, text: "我带盾"}
+      - {speaker: B, text: "我找把剑"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你挑头盔"}
+      - {speaker: B, text: "选个能看见脸的"}
+
+  what_dropped_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到最后一张券了"}
+      - {speaker: B, text: "不是我"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "你够了吗"}
+      - {speaker: C, text: "刚好够"}
+      - {speaker: B, text: "快去换证"}
+      - {speaker: A, text: "我等你回来"}
+
+  who_forgot_5:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带任务道具了"}
+      - {speaker: B, text: "我带了"}
+      - {speaker: C, text: "我存在仓库了"}
+      - {speaker: A, text: "那还不去拿"}
+      - {speaker: B, text: "我也去趟仓库"}
+
+  guess_game_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "箭"}
+      - {speaker: C, text: "螺丝钉"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "他这两天一直在钓鱼"}
+      - {speaker: B, text: "鱼"}
+      - {speaker: A, text: "对，全是鱼"}
+
+  lucky_charm_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试让队友围观"}
+      - {speaker: B, text: "需要鼓掌吗"}
+      - {speaker: C, text: "先别吵"}
+      - {speaker: B, text: "行我闭嘴"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "准备好了没"}
+      - {speaker: A, text: "你俩别眨眼"}
+
+  next_stop_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去冰封雪域吧"}
+      - {speaker: B, text: "想去拍雪景"}
+      - {speaker: C, text: "我要换鞋"}
+      - {speaker: A, text: "那先在城里碰头"}
+      - {speaker: C, text: "我换完找你"}
+      - {speaker: B, text: "等我两分钟"}
+
+  odd_one_out_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都跳下去"}
+      - {speaker: B, text: "我看到东西掉了"}
+      - {speaker: C, text: "我以为他带路"}
+      - {speaker: B, text: "我可没说跟我走"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你别下来"}
+
+  roll_call_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，压时间的在吗"}
+      - {speaker: B, text: "我我我"}
+      - {speaker: C, text: "我也开了秒表"}
+      - {speaker: A, text: "你俩对一下"}
+      - {speaker: B, text: "我倒数"}
+      - {speaker: A, text: "好了说一声"}
+      - {speaker: C, text: "两边一样了"}
+
+  split_duties_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责带新人"}
+      - {speaker: B, text: "我可以"}
+      - {speaker: C, text: "我刚回来不认识路"}
+      - {speaker: A, text: "那你负责看好队尾"}
+      - {speaker: B, text: "我走慢一点"}
+      - {speaker: C, text: "我跟着最后一个"}
+
+  tell_the_story_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才被蜗牛撞刚好没人看"}
+      - {speaker: B, text: "我在旁边呢"}
+      - {speaker: C, text: "蜗牛先动手的"}
+      - {speaker: A, text: "你们别发公会啊"}
+      - {speaker: B, text: "我给你作证"}
+      - {speaker: C, text: "受害人是蜗牛吧"}
+
+  training_poll_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去林中练"}
+      - {speaker: B, text: "怪有点疼"}
+      - {speaker: C, text: "我可以帮忙奶"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "那就去林中"}
+      - {speaker: C, text: "等我买点蓝"}
+      - {speaker: A, text: "我跟着走"}
+
+  trip_plans_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去魔法密林"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "得认树洞"}
+      - {speaker: A, text: "我走过"}
+      - {speaker: B, text: "那听你的"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你来认门"}
+      - {speaker: B, text: "我跟你后面"}
+
+  what_dropped_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到掉的鞋子了"}
+      - {speaker: B, text: "我离得远"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "加移速没"}
+      - {speaker: C, text: "我看看"}
+      - {speaker: B, text: "穿上跑两步"}
+      - {speaker: A, text: "我当终点线"}
+
+  who_forgot_6:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带零食了"}
+      - {speaker: B, text: "我包里有"}
+      - {speaker: C, text: "我只有水"}
+      - {speaker: A, text: "今天要玩好久呢"}
+      - {speaker: B, text: "我也去拿吃的"}
+
+  guess_game_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "活动品"}
+      - {speaker: C, text: "任务道具"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "我看他天天坐着"}
+      - {speaker: B, text: "椅子"}
+      - {speaker: A, text: "哈哈你懂我", emote: 2}
+
+  lucky_charm_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试在老地方点"}
+      - {speaker: B, text: "还认得路吗"}
+      - {speaker: C, text: "跟着我"}
+      - {speaker: B, text: "这儿就是了"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "我来，三"}
+      - {speaker: A, text: "站对位置再来"}
+
+  next_stop_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "下个地方去明珠港吧"}
+      - {speaker: B, text: "看看新来的"}
+      - {speaker: C, text: "我去买票"}
+      - {speaker: A, text: "那先在海边碰头"}
+      - {speaker: C, text: "买好密你"}
+      - {speaker: B, text: "行我过去"}
+
+  odd_one_out_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "你俩怎么都把帽子摘了"}
+      - {speaker: B, text: "看看新发型"}
+      - {speaker: C, text: "我刚染完"}
+      - {speaker: B, text: "你也去弄了"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: C, text: "你发型给我们打分"}
+
+  roll_call_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，喊人的在吗"}
+      - {speaker: B, text: "在这"}
+      - {speaker: C, text: "刚好有人问我"}
+      - {speaker: A, text: "先问等级"}
+      - {speaker: B, text: "我来密"}
+      - {speaker: A, text: "弄好喊我"}
+      - {speaker: C, text: "他在等邀请"}
+
+  split_duties_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "今天谁负责看时间"}
+      - {speaker: B, text: "我来吧"}
+      - {speaker: C, text: "我想冲记录"}
+      - {speaker: A, text: "那你负责带队"}
+      - {speaker: B, text: "我设个秒表"}
+      - {speaker: C, text: "都准备好哈"}
+
+  tell_the_story_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚才打错字刚好没人看"}
+      - {speaker: B, text: "我看见了"}
+      - {speaker: C, text: "你打在普通聊天了"}
+      - {speaker: A, text: "别跟队长讲啊"}
+      - {speaker: B, text: "我不说也有人说"}
+      - {speaker: C, text: "队长就在旁边"}
+
+  training_poll_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去魔法密林练"}
+      - {speaker: B, text: "我刚接了任务"}
+      - {speaker: C, text: "我也接了"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "先去打绿水灵"}
+      - {speaker: C, text: "一起交了再练"}
+      - {speaker: A, text: "行，听你俩的"}
+
+  trip_plans_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去明珠港"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "找拍照位置"}
+      - {speaker: A, text: "我带椅子"}
+      - {speaker: B, text: "我拍"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你来选背景"}
+      - {speaker: B, text: "选好叫我"}
+
+  what_dropped_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "刚谁捡到那组箭了"}
+      - {speaker: B, text: "不是我"}
+      - {speaker: C, text: "我这儿呢"}
+      - {speaker: A, text: "给弓手吧"}
+      - {speaker: C, text: "我就是啊"}
+      - {speaker: B, text: "他刚换号"}
+      - {speaker: A, text: "差点没认出"}
+
+  who_forgot_7:
+    participants: 3
+    lines:
+      - {speaker: A, text: "谁忘带公会帽了"}
+      - {speaker: B, text: "我带了"}
+      - {speaker: C, text: "我戴成旧的了"}
+      - {speaker: A, text: "旧的也好看"}
+      - {speaker: B, text: "要不都换旧的"}
+
+  guess_game_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "猜我包里最多的是啥"}
+      - {speaker: B, text: "药"}
+      - {speaker: C, text: "卷"}
+      - {speaker: A, text: "都不对"}
+      - {speaker: B, text: "给个提示"}
+      - {speaker: C, text: "他好像刚卖完东西"}
+      - {speaker: B, text: "空格"}
+      - {speaker: A, text: "终于猜到了"}
+
+  lucky_charm_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "我想试试换鼠标"}
+      - {speaker: B, text: "有这么认真吗"}
+      - {speaker: C, text: "我还洗了手"}
+      - {speaker: B, text: "你们太拼了"}
+      - {speaker: A, text: "那谁来数三二一"}
+      - {speaker: C, text: "准备好了没"}
+      - {speaker: A, text: "插上就好"}
+
+  roll_call_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "点名，教新人的在吗"}
+      - {speaker: B, text: "我我我"}
+      - {speaker: C, text: "我就是新人"}
+      - {speaker: A, text: "跟着他"}
+      - {speaker: B, text: "想学啥先"}
+      - {speaker: A, text: "好了说一声"}
+      - {speaker: C, text: "先教我开地图"}
+
+  training_poll_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "想去天空塔练"}
+      - {speaker: B, text: "朋友刚喊我"}
+      - {speaker: C, text: "能一起吗"}
+      - {speaker: A, text: "那你们想去哪"}
+      - {speaker: B, text: "一起去找他"}
+      - {speaker: C, text: "跟着你走"}
+      - {speaker: A, text: "那就一起去看看"}
+
+  trip_plans_8:
+    participants: 3
+    lines:
+      - {speaker: A, text: "这趟去射手村"}
+      - {speaker: B, text: "还缺啥"}
+      - {speaker: C, text: "队友还没上"}
+      - {speaker: A, text: "我去喊"}
+      - {speaker: B, text: "我到公园等"}
+      - {speaker: C, text: "还有我呢"}
+      - {speaker: A, text: "你陪我去找人"}
+      - {speaker: B, text: "我不乱跑"}
+
+  four_goodnight_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "该睡觉啦"}
+      - {speaker: B, text: "再刷五分钟"}
+      - {speaker: C, text: "昨天也是这句"}
+      - {speaker: D, text: "然后天亮了"}
+      - {speaker: A, text: "这次谁先下"}
+      - {speaker: B, text: "我先关聊天"}
+
+  four_roles_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，废都组队"}
+      - {speaker: B, text: "我打鳄鱼"}
+      - {speaker: C, text: "我帮忙捡"}
+      - {speaker: D, text: "我教站位"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你当队长"}
+      - {speaker: C, text: "还有收通行证"}
+      - {speaker: D, text: "队长别进错门啊"}
+      - {speaker: A, text: "那你们盯着我"}
+
+  guild_vote_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天去哪练"}
+      - {speaker: B, text: "猪海岸"}
+      - {speaker: C, text: "蚂蚁洞"}
+      - {speaker: D, text: "不练"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "那就去歇着吧"}
+      - {speaker: B, text: "我带椅子"}
+      - {speaker: D, text: "这个我同意"}
+
+  meet_place_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "射手村"}
+      - {speaker: C, text: "射手村啊"}
+      - {speaker: D, text: "我也在"}
+      - {speaker: A, text: "为啥一个人都没看见", emote: 6}
+      - {speaker: B, text: "看频道"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "还真是四条线"}
+
+  preflight_1:
+    participants: 4
+    lines:
+      - {speaker: A, text: "出门都检查过没"}
+      - {speaker: B, text: "药齐了"}
+      - {speaker: C, text: "卷带好"}
+      - {speaker: D, text: "我没钱"}
+      - {speaker: A, text: "怎么又是你"}
+      - {speaker: B, text: "上次他买了箭"}
+      - {speaker: C, text: "他又不玩弓"}
+
+  four_goodnight_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "该睡觉啦"}
+      - {speaker: B, text: "等我交个任务"}
+      - {speaker: C, text: "我顺路"}
+      - {speaker: D, text: "我先下了"}
+      - {speaker: A, text: "交完都睡哈"}
+      - {speaker: B, text: "晚安各位"}
+
+  four_roles_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，公会合影"}
+      - {speaker: B, text: "我拍照"}
+      - {speaker: C, text: "我找位置"}
+      - {speaker: D, text: "我去喊人"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你倒数"}
+      - {speaker: C, text: "还有统一表情"}
+      - {speaker: D, text: "别选哭脸"}
+      - {speaker: A, text: "那一起笑"}
+
+  guild_vote_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天吃啥"}
+      - {speaker: B, text: "面"}
+      - {speaker: C, text: "饺子"}
+      - {speaker: D, text: "披萨"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "你只问没说请客"}
+      - {speaker: B, text: "会长请"}
+      - {speaker: D, text: "会长刚下了"}
+
+  meet_place_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "公园"}
+      - {speaker: C, text: "我在市场"}
+      - {speaker: D, text: "我才上线"}
+      - {speaker: A, text: "来公园拍照"}
+      - {speaker: B, text: "我占位置"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "先等我换身衣服"}
+
+  preflight_2:
+    participants: 4
+    lines:
+      - {speaker: A, text: "出门都检查过没"}
+      - {speaker: B, text: "好了"}
+      - {speaker: C, text: "我也好了"}
+      - {speaker: D, text: "等我接个任务"}
+      - {speaker: A, text: "每回都最后一个"}
+      - {speaker: B, text: "我去陪他"}
+      - {speaker: C, text: "那我也接一下"}
+
+  four_roles_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，月妙任务"}
+      - {speaker: B, text: "我找种子"}
+      - {speaker: C, text: "我去种"}
+      - {speaker: D, text: "我守月妙"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你也帮着守"}
+      - {speaker: C, text: "还有捡年糕"}
+      - {speaker: D, text: "看清掉哪儿"}
+      - {speaker: A, text: "好我盯着锅"}
+
+  guild_vote_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天拍照穿啥"}
+      - {speaker: B, text: "全红"}
+      - {speaker: C, text: "黑衣服"}
+      - {speaker: D, text: "新手装"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "能统一帽子就行"}
+      - {speaker: B, text: "我有红头巾"}
+      - {speaker: D, text: "我去仓库翻翻"}
+
+  meet_place_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "刚下船"}
+      - {speaker: C, text: "我还在船上"}
+      - {speaker: D, text: "我没赶上"}
+      - {speaker: A, text: "那先不出发"}
+      - {speaker: B, text: "我去买药"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "我坐下班船"}
+
+  preflight_3:
+    participants: 4
+    lines:
+      - {speaker: A, text: "出门都检查过没"}
+      - {speaker: B, text: "包空了"}
+      - {speaker: C, text: "都穿好了"}
+      - {speaker: D, text: "我忘穿鞋"}
+      - {speaker: A, text: "跑得动不"}
+      - {speaker: B, text: "雪地里悬"}
+      - {speaker: C, text: "给他找双雪鞋"}
+
+  four_roles_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，带新人"}
+      - {speaker: B, text: "我教技能"}
+      - {speaker: C, text: "我管路线"}
+      - {speaker: D, text: "我准备药"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你教操作"}
+      - {speaker: C, text: "还有回答问题"}
+      - {speaker: D, text: "先教怎么打字"}
+      - {speaker: A, text: "行先从回车开始"}
+
+  guild_vote_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天先做什么"}
+      - {speaker: B, text: "跳忍耐"}
+      - {speaker: C, text: "跑任务"}
+      - {speaker: D, text: "打装备"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "先做跳跃任务"}
+      - {speaker: B, text: "这也算兼顾了"}
+      - {speaker: D, text: "那奖励有装备吗"}
+
+  meet_place_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "塔顶"}
+      - {speaker: C, text: "塔底"}
+      - {speaker: D, text: "我在中间"}
+      - {speaker: A, text: "去中间集合"}
+      - {speaker: B, text: "我往下走"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "我站着不动"}
+
+  preflight_4:
+    participants: 4
+    lines:
+      - {speaker: A, text: "出门都检查过没"}
+      - {speaker: B, text: "少个好友"}
+      - {speaker: C, text: "刚上线"}
+      - {speaker: D, text: "他密我了"}
+      - {speaker: A, text: "那先邀进来"}
+      - {speaker: B, text: "我没队长"}
+      - {speaker: C, text: "传给你了"}
+
+  four_roles_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，练小号"}
+      - {speaker: B, text: "我玩法师"}
+      - {speaker: C, text: "弓手"}
+      - {speaker: D, text: "我想飞侠"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你扛怪"}
+      - {speaker: C, text: "还有引怪"}
+      - {speaker: D, text: "要不战士"}
+      - {speaker: A, text: "我就知道"}
+
+  guild_vote_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天谁来带队"}
+      - {speaker: B, text: "你吧"}
+      - {speaker: C, text: "我想试试"}
+      - {speaker: D, text: "让会长来"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "投我一票"}
+      - {speaker: B, text: "那你来"}
+      - {speaker: D, text: "我听新队长的"}
+
+  meet_place_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "废都入口"}
+      - {speaker: C, text: "我在旁边"}
+      - {speaker: D, text: "我找不到人"}
+      - {speaker: A, text: "说个好认的地方"}
+      - {speaker: B, text: "在下水道口等"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "看见你们了"}
+
+  preflight_5:
+    participants: 4
+    lines:
+      - {speaker: A, text: "出门都检查过没"}
+      - {speaker: B, text: "技能点加了"}
+      - {speaker: C, text: "键位好了"}
+      - {speaker: D, text: "等我改个键"}
+      - {speaker: A, text: "哪个键"}
+      - {speaker: B, text: "猜是跳跃"}
+      - {speaker: C, text: "他刚才一直蹲"}
+
+  four_roles_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "分下工，活动聚会"}
+      - {speaker: B, text: "我写通知"}
+      - {speaker: C, text: "我管时间"}
+      - {speaker: D, text: "我选地方"}
+      - {speaker: A, text: "那我呢"}
+      - {speaker: B, text: "你想游戏"}
+      - {speaker: C, text: "还有准备奖品"}
+      - {speaker: D, text: "我出张卷"}
+      - {speaker: A, text: "那玩猜数"}
+
+  guild_vote_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天组队打几轮"}
+      - {speaker: B, text: "一轮"}
+      - {speaker: C, text: "三轮"}
+      - {speaker: D, text: "打到困"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "先来一轮"}
+      - {speaker: B, text: "打一轮再看"}
+      - {speaker: D, text: "我先倒杯水"}
+
+  meet_place_6:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "商店里"}
+      - {speaker: C, text: "我在仓库"}
+      - {speaker: D, text: "在外面"}
+      - {speaker: A, text: "药买好了没"}
+      - {speaker: B, text: "差一组"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "我也进去看看"}
+
+  guild_vote_7:
+    participants: 4
+    lines:
+      - {speaker: A, text: "投票，今天公会图案选啥"}
+      - {speaker: B, text: "蘑菇"}
+      - {speaker: C, text: "爱心"}
+      - {speaker: D, text: "星星"}
+      - {speaker: A, text: "怎么三个人三个想法"}
+      - {speaker: C, text: "颜色先定吧"}
+      - {speaker: B, text: "我投绿色"}
+      - {speaker: D, text: "我又要投不一样的了"}
+
+  meet_place_7:
+    participants: 4
+    lines:
+      - {speaker: A, text: "人都在哪呢"}
+      - {speaker: B, text: "都在等你"}
+      - {speaker: C, text: "你走反了"}
+      - {speaker: D, text: "看地图呀"}
+      - {speaker: A, text: "地图上这么多点"}
+      - {speaker: B, text: "我们一起跳"}
+      - {speaker: C, text: "我跟着你"}
+      - {speaker: D, text: "看见三个跳的没"}

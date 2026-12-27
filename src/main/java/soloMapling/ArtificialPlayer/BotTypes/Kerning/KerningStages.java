@@ -39,7 +39,7 @@ public final class KerningStages {
     static final int[] PASS_LOOT_IDS = {KerningPqData.PASS};
     static final int BOSS_PASSES_WANTED = 10;
     private static final String COUPON_QUESTIONS = "soloMapling.kerning.couponQuestions";
-    private static final int COLLECTION_CHAT_VARIANTS = 20;
+    private static final int COLLECTION_CHAT_VARIANTS = 40;
 
     /** The combat sweep only hunts while this member is short of its assigned coupon count. */
     static boolean needsCoupons(Character bot, CouponRun run) {

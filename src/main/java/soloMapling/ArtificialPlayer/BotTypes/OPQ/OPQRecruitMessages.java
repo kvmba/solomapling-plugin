@@ -24,9 +24,9 @@ public final class OPQRecruitMessages {
 
     private OPQRecruitMessages() {}
 
-    private static final int PREFIXES = 15;
-    private static final int PQ_NAMES = 30;
-    private static final int FILLERS = 9;
+    private static final int PREFIXES = 30;
+    private static final int PQ_NAMES = 60;
+    private static final int FILLERS = 18;
 
     // Odds of self-tagging with level+job, and of shout-capping the whole line
     // (same as MerchantBotMessageCreator). Capping is a no-op for non-Latin scripts.

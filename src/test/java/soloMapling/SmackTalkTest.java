@@ -54,7 +54,7 @@ class SmackTalkTest {
     @Test
     void poolContainsDistinctJabs() {
         List<String> lines = lines();
-        assertTrue(lines.size() >= 30);
+        assertEquals(64, lines.size());
         assertEquals(lines.size(), Set.copyOf(lines).size());
     }
 
@@ -122,11 +122,17 @@ class SmackTalkTest {
     }
 
     @Test
-    void englishPackHasNoSmackTalk() {
+    void englishPackHasDistinctLocalizedJabs() {
         SoloMaplingLanguageConfig.setLanguageTag("en-US");
         var con = BotDialogueHandler.getDialogueCon(PATH, TYPE, NODE);
-        assertTrue(con == null || con.getDialogue().isEmpty(),
-                "English pack has no SmackTalk; a missing node must stay empty, not throw");
+        assertNotNull(con);
+        List<String> lines = con.getDialogue();
+        assertEquals(64, lines.size());
+        assertEquals(lines.size(), Set.copyOf(lines).size());
+        for (String line : lines) {
+            assertTrue(line.contains("you"), line);
+            assertTrue(estimatedWidth(line) <= 60, line);
+        }
     }
 
     /** Display width with each token budgeted as a real item/level name. */

@@ -158,6 +158,150 @@ TrainingBot:
       - {line: "could stay in {MAP} forever honestly", emote: 2}
       - "grinding hits the spot every single time"
       - {line: "{MOB} spawn timing feels like a friend at this point", emote: 6}
+      - "nice spot right here, less walking is good"
+      - "still a bit short on exp, my hand's numb"
+      - {line: "is {DROP} that rare", emote: 3}
+      - "hooked on farming {MOB}, lost track of time"
+      - "nice spot right here, better than the last map"
+      - "found my sweet spot, practice time"
+      - {line: "think something dropped, gotta sort my bag after", emote: 6}
+      - {line: "think something dropped", emote: 6}
+      - {line: "stingy {MOB} today, break after this wave", emote: 3}
+      - "still a bit short on exp, ignoring my exp bar"
+      - "quiet channel, couple more waves"
+      - "fast spawns here, practice time"
+      - "good exp that wave, practice time"
+      - "nothing but junk in my bag, need more pots next time"
+      - "sticking with {MOB} today"
+      - "quiet channel, practice time"
+      - "fast spawns here"
+      - "still a bit short on exp"
+      - "found my sweet spot, saving this map"
+      - "another pile of mesos, rng gonna rng"
+      - "{MAP} is decent exp, wonder when I'll ding"
+      - "one quest drop left, rng gonna rng"
+      - "more {MOB} everywhere, wonder when I'll ding"
+      - "{MAP} is decent exp, ignoring my exp bar"
+      - "memorized the {MOB} spawns, break after this wave"
+      - "more {MOB} everywhere, switching directions"
+      - {line: "getting the hang of {MAP}, pots should last", emote: 2}
+      - {line: "think something dropped, loot lap first", emote: 6}
+      - "another pile of mesos, eyes going blurry"
+      - "memorized the {MOB} spawns, switching directions"
+      - "one quest drop left, checking the ground"
+      - "another pile of mesos, checking the ground"
+      - {line: "is {DROP} that rare, rng gonna rng", emote: 3}
+      - "killed so many, need more pots next time"
+      - "good rotation, might stay longer"
+      - {line: "stingy {MOB} today, pots should last", emote: 3}
+      - "hooked on farming {MOB}, wonder when I'll ding"
+      - {line: "think something dropped, can my pet keep up", emote: 6}
+      - "know this map now, couple more waves"
+      - "good rotation, better than the last map"
+      - "one quest drop left"
+      - "nothing but junk in my bag"
+      - {line: "getting the hang of {MAP}", emote: 2}
+      - "nice spot right here, couple more waves"
+      - {line: "is {DROP} that rare, gotta sort my bag after", emote: 3}
+      - "killed so many, loot lap first"
+      - {line: "stingy {MOB} today, one more lap", emote: 3}
+      - {line: "getting the hang of {MAP}, one more lap", emote: 2}
+      - {line: "stingy {MOB} today", emote: 3}
+      - "quiet channel"
+      - "hooked on farming {MOB}"
+      - "{MAP} is decent exp, my hand's numb"
+      - "more {MOB} everywhere"
+      - "killed so many, can my pet keep up"
+      - {line: "is {DROP} that rare, can my pet keep up", emote: 3}
+      - "found my sweet spot"
+      - {line: "is {DROP} that rare, eyes going blurry", emote: 3}
+      - "sticking with {MOB} today, pots should last"
+      - {line: "getting the hang of {MAP}, my hand's numb", emote: 2}
+      - "quiet channel, bringing my alt too"
+      - "sticking with {MOB} today, ignoring my exp bar"
+      - "another pile of mesos, can my pet keep up"
+      - "memorized the {MOB} spawns"
+      - "just want one {DROP}"
+      - "nice spot right here"
+      - "hooked on farming {MOB}, pots should last"
+      - "killed so many, gotta sort my bag after"
+      - {line: "stingy {MOB} today, switching directions", emote: 3}
+      - "fast spawns here, less walking is good"
+      - "more {MOB} everywhere, checking gains after this"
+      - "{MAP} is decent exp, checking gains after this"
+      - "good rotation"
+      - "sticking with {MOB} today, one more lap"
+      - "fast spawns here, might stay longer"
+      - "nothing but junk in my bag, checking the ground"
+      - "found my sweet spot, might stay longer"
+      - "just want one {DROP}, checking the ground"
+      - "quiet channel, might stay longer"
+      - "stacks of etc already, loot lap first"
+      - "good exp that wave, saving this map"
+      - "more {MOB} everywhere, lost track of time"
+      - {line: "stingy {MOB} today, lost track of time", emote: 3}
+      - {line: "think something dropped, eyes going blurry", emote: 6}
+      - "good exp that wave, less walking is good"
+      - "killed so many, rng gonna rng"
+      - {line: "think I found a good route in {MAP}", emote: 2}
+      - "still a bit short on exp, break after this wave"
+      - "another pile of mesos, need more pots next time"
+      - "got the {MOB} spawns down, time to check exp"
+      - "nothing but junk in my bag, gotta sort my bag after"
+      - "sticking with {MOB} today, lost track of time"
+      - {line: "getting the hang of {MAP}, break after this wave", emote: 2}
+      - "good exp that wave, better than the last map"
+      - "good rotation, bringing my alt too"
+      - "more {MOB} everywhere, my hand's numb"
+      - "nice spot right here, saving this map"
+      - "know this map now"
+      - "memorized the {MOB} spawns, one more lap"
+      - "just want one {DROP}, gotta sort my bag after"
+      - {line: "is {DROP} that rare, need more pots next time", emote: 3}
+      - "good exp that wave, couple more waves"
+      - "one quest drop left, eyes going blurry"
+      - "quiet channel, saving this map"
+      - "hooked on farming {MOB}, my hand's numb"
+      - "just want one {DROP}, eyes going blurry"
+      - {line: "getting the hang of {MAP}, ignoring my exp bar", emote: 2}
+      - "nothing but junk in my bag, can my pet keep up"
+      - "know this map now, less walking is good"
+      - "fast spawns here, couple more waves"
+      - "{MAP} is decent exp, lost track of time"
+      - "know this map now, saving this map"
+      - "good exp that wave"
+      - "fast spawns here, better than the last map"
+      - "hooked on farming {MOB}, one more lap"
+      - "memorized the {MOB} spawns, pots should last"
+      - "stacks of etc already, gotta sort my bag after"
+      - "{MAP} is decent exp"
+      - "stacks of etc already"
+      - "stacks of etc already, need more pots next time"
+      - "memorized the {MOB} spawns, ignoring my exp bar"
+      - "nothing but junk in my bag, loot lap first"
+      - {line: "stingy {MOB} today, wonder when I'll ding", emote: 3}
+      - "stacks of etc already, checking the ground"
+      - "another pile of mesos"
+      - "found my sweet spot, better than the last map"
+      - "still a bit short on exp, checking gains after this"
+      - "good rotation, less walking is good"
+      - "just want one {DROP}, loot lap first"
+      - "just want one {DROP}, rng gonna rng"
+      - "nice spot right here, bringing my alt too"
+      - "know this map now, might stay longer"
+      - {line: "think something dropped, checking the ground", emote: 6}
+      - "still a bit short on exp, wonder when I'll ding"
+      - "found my sweet spot, couple more waves"
+      - "one quest drop left, need more pots next time"
+      - "hooked on farming {MOB}, switching directions"
+      - "killed so many"
+      - "sticking with {MOB} today, break after this wave"
+      - "found my sweet spot, bringing my alt too"
+      - "stacks of etc already, can my pet keep up"
+      - "one quest drop left, loot lap first"
+      - "good rotation, practice time"
+      - "know this map now, bringing my alt too"
+      - "sticking with {MOB} today, switching directions"
     emote:
       - 0
       - 6
@@ -242,6 +386,82 @@ TrainingBot:
       - {line: "lets farm {MOB} and get these levels", emote: 2}
       - "fired up, focused, and ready for exp"
       - {line: "ok {MOB}, the grind starts now", emote: 0}
+      - "these mobs look good, finding a spot"
+      - "music picked, let's get to work"
+      - "trying {MAP}, testing damage"
+      - "hands rested, grind time"
+      - "warming up here, hoping for a level"
+      - "here I come {MOB}, finding a spot"
+      - "grinding {MAP}, clearing right here first"
+      - "bag's empty, going for half a bar"
+      - "gear ready, going for half a bar"
+      - "bag's empty"
+      - "music picked, grind time"
+      - "hands rested, going for half a bar"
+      - "testing exp on {MOB}, full pots let's go"
+      - "keys set, long session today"
+      - "starting here today, full pots let's go"
+      - "warming up here, clearing right here first"
+      - "these mobs look good, checking spawns"
+      - "hands rested"
+      - "starting here today, finding a spot"
+      - {line: "back to {MOB}, testing damage", emote: 2}
+      - "testing exp on {MOB}, timing this"
+      - "gear ready, testing this map"
+      - "trying {MAP}, hoping for a level"
+      - "pots ready, trying to stay out here"
+      - "here I come {MOB}"
+      - "starting here today, hoping for a level"
+      - "pots ready"
+      - "warming up here, one test lap"
+      - "trying {MAP}, full pots let's go"
+      - "music picked"
+      - "starting here today, testing damage"
+      - {line: "back to {MOB}", emote: 2}
+      - {line: "back to {MOB}, hoping for a level", emote: 2}
+      - "gear ready"
+      - "warming up here, checking spawns"
+      - "pots ready, going for half a bar"
+      - "grinding {MAP}, checking spawns"
+      - "warming up here, finding a spot"
+      - "bag's empty, testing this map"
+      - "here I come {MOB}, clearing right here first"
+      - "starting here today, timing this"
+      - "grinding {MAP}, finding a spot"
+      - "hands rested, long session today"
+      - "keys set, trying to stay out here"
+      - "here I come {MOB}, one test lap"
+      - "hands rested, trying to stay out here"
+      - "bag's empty, grind time"
+      - "testing exp on {MOB}"
+      - "these mobs look good, one test lap"
+      - "keys set, testing this map"
+      - "grinding {MAP}, one test lap"
+      - "these mobs look good"
+      - "trying {MAP}, timing this"
+      - "buffs up, grind time"
+      - "buffs up, trying to stay out here"
+      - {line: "back to {MOB}, timing this", emote: 2}
+      - "gear ready, let's get to work"
+      - "keys set, let's get to work"
+      - "grinding {MAP}"
+      - "testing exp on {MOB}, testing damage"
+      - "warming up here"
+      - "trying {MAP}"
+      - "bag's empty, trying to stay out here"
+      - "pots ready, long session today"
+      - "testing exp on {MOB}, hoping for a level"
+      - "starting here today"
+      - "here I come {MOB}, checking spawns"
+      - "pots ready, testing this map"
+      - "buffs up, let's get to work"
+      - {line: "back to {MOB}, full pots let's go", emote: 2}
+      - "music picked, going for half a bar"
+      - "music picked, testing this map"
+      - "pots ready, grind time"
+      - "gear ready, long session today"
+      - "these mobs look good, clearing right here first"
+      - "buffs up, long session today"
     emote:
       - 0
       - 2
@@ -323,6 +543,80 @@ TrainingBot:
       - {line: "level {LEVEL} is where im at now, feeling strong", emote: 2}
       - {line: "ding! level {LEVEL} has been achieved", emote: 2}
       - {line: "getting closer to job adv, hit {LEVEL} today", emote: 3}
+      - "bar's empty again, back to zero"
+      - {line: "lv {LEVEL} baby, saving a pic", emote: 2}
+      - "finally through that level, telling my buddy"
+      - "level up, checking skills"
+      - {line: "that ding feels good, telling my buddy", emote: 2}
+      - {line: "that ding feels good, right back to it", emote: 2}
+      - "ding topped me off, how long to the next one?"
+      - "that's {LEVEL}, goal for tonight done"
+      - {line: "finally {LEVEL}, worth the grind", emote: 7}
+      - {line: "that ding feels good, how long to the next one?", emote: 2}
+      - {line: "lv {LEVEL} baby, worth the grind", emote: 2}
+      - "just dinged, time to spend AP"
+      - "finally through that level, back to zero"
+      - "level up, break time finally"
+      - "level up, love that ding"
+      - "that level took forever, checking new equips"
+      - "more sp to spend, caught it this time"
+      - "just dinged, checking skills"
+      - "more sp to spend, telling my buddy"
+      - "ding topped me off, testing damage now"
+      - "hey I'm {LEVEL}"
+      - "hey I'm {LEVEL}, one hit was all I needed"
+      - "finally through that level, testing damage now"
+      - {line: "hit {LEVEL}", emote: 2}
+      - "hey I'm {LEVEL}, saving a pic"
+      - "more sp to spend, back to zero"
+      - {line: "hit {LEVEL}, goal for tonight done", emote: 2}
+      - "bar's empty again, testing damage now"
+      - "ding topped me off, telling my buddy"
+      - {line: "finally {LEVEL}", emote: 7}
+      - {line: "lv {LEVEL} baby", emote: 2}
+      - "that's {LEVEL}"
+      - "ding topped me off, right back to it"
+      - {line: "lv {LEVEL} baby, love that ding", emote: 2}
+      - "that level took forever, saving a pic"
+      - "more sp to spend"
+      - "was wondering how long"
+      - "that level took forever"
+      - "was wondering how long, how long to the next one?"
+      - {line: "that ding feels good, caught it this time", emote: 2}
+      - "finally through that level"
+      - "ding topped me off"
+      - "more sp to spend, how long to the next one?"
+      - "just dinged, goal for tonight done"
+      - {line: "hit {LEVEL}, worth the grind", emote: 2}
+      - {line: "finally {LEVEL}, one hit was all I needed", emote: 7}
+      - "that's {LEVEL}, checking skills"
+      - "that level took forever, break time finally"
+      - "that's {LEVEL}, checking new equips"
+      - "was wondering how long, testing damage now"
+      - "bar's empty again, caught it this time"
+      - {line: "finally {LEVEL}, love that ding", emote: 7}
+      - "just dinged"
+      - "finally through that level, caught it this time"
+      - "that's {LEVEL}, worth the grind"
+      - {line: "lv {LEVEL} baby, break time finally", emote: 2}
+      - "that level took forever, time to spend AP"
+      - "bar's empty again"
+      - "hey I'm {LEVEL}, love that ding"
+      - {line: "hit {LEVEL}, checking new equips", emote: 2}
+      - "that level took forever, checking skills"
+      - "hey I'm {LEVEL}, break time finally"
+      - "level up, saving a pic"
+      - "was wondering how long, caught it this time"
+      - "was wondering how long, back to zero"
+      - "level up, time to spend AP"
+      - "bar's empty again, right back to it"
+      - {line: "that ding feels good", emote: 2}
+      - {line: "finally {LEVEL}, goal for tonight done", emote: 7}
+      - "more sp to spend, right back to it"
+      - {line: "lv {LEVEL} baby, one hit was all I needed", emote: 2}
+      - "hey I'm {LEVEL}, time to spend AP"
+      - {line: "hit {LEVEL}, one hit was all I needed", emote: 2}
+      - "just dinged, checking new equips"
     emote:
       - 2
       - 3
@@ -414,6 +708,90 @@ TrainingBot:
       - {line: "{MOB} hitting harder than expected", emote: 6}
       - {line: "ok that was my fault, {MOB} didnt even", emote: 7}
       - {line: "potting up, {MOB} surprise attack", emote: 0}
+      - {line: "clipped {MOB} again, gotta move", emote: 3}
+      - {line: "took a hit from {MOB}, where are my pots", emote: 5}
+      - "hp falling fast, need more space"
+      - "missed that dodge, no more standing still"
+      - "answered one whisper, and that hits me"
+      - "hp falling fast, thought I dodged"
+      - {line: "clipped {MOB} again, where are my pots", emote: 3}
+      - {line: "stopped for one sec, walked right into that", emote: 5}
+      - {line: "ow {MOB}, moving a bit", emote: 1}
+      - "still holding the key"
+      - "just grabbing mesos, walked right into that"
+      - "missed that dodge"
+      - "just grabbing mesos, lost a chunk of hp"
+      - {line: "that hit me, moving a bit", emote: 6}
+      - "still holding the key, and that hits me"
+      - "hp falling fast, no more standing still"
+      - "hp falling fast, pot first"
+      - "missed that dodge, greedy hit from me"
+      - {line: "stopped for one sec, now I need a pot", emote: 5}
+      - "took one there, thought I dodged"
+      - "missed that dodge, need more space"
+      - {line: "looked away for a sec, and that hits me", emote: 1}
+      - {line: "stopped for one sec, lost a chunk of hp", emote: 5}
+      - {line: "ow {MOB}, gotta move", emote: 1}
+      - "missed that dodge, pot first"
+      - "just landed, and that hits me"
+      - "just grabbing mesos"
+      - "took one there"
+      - {line: "{MOB} hits that hard, thought I dodged", emote: 7}
+      - {line: "took a hit from {MOB}, moving a bit", emote: 5}
+      - {line: "took a hit from {MOB}, need more space", emote: 5}
+      - "answered one whisper, another hit"
+      - {line: "ow {MOB}, thought I dodged", emote: 1}
+      - {line: "took a hit from {MOB}", emote: 5}
+      - "answered one whisper, walked right into that"
+      - {line: "looked away for a sec, got bumped", emote: 1}
+      - {line: "that hit me", emote: 6}
+      - "just grabbing mesos, now I need a pot"
+      - {line: "looked away for a sec", emote: 1}
+      - "answered one whisper, got bumped"
+      - {line: "clipped {MOB} again, need more space", emote: 3}
+      - "just grabbing mesos, got bumped"
+      - {line: "ouch that hurt, pot first", emote: 1}
+      - "missed that dodge, where are my pots"
+      - "hp falling fast"
+      - {line: "took a hit from {MOB}, gotta move", emote: 5}
+      - {line: "{MOB} hits that hard, moving a bit", emote: 7}
+      - {line: "clipped {MOB} again, greedy hit from me", emote: 3}
+      - "hp falling fast, moving a bit"
+      - "took one there, no more standing still"
+      - {line: "{MOB} hits that hard, gotta move", emote: 7}
+      - "still holding the key, lost a chunk of hp"
+      - {line: "stopped for one sec, another hit", emote: 5}
+      - {line: "ouch that hurt, no more standing still", emote: 1}
+      - "just grabbing mesos, and that hits me"
+      - "took one there, pot first"
+      - {line: "ouch that hurt, need more space", emote: 1}
+      - {line: "looked away for a sec, walked right into that", emote: 1}
+      - {line: "stopped for one sec", emote: 5}
+      - {line: "looked away for a sec, lost a chunk of hp", emote: 1}
+      - "still holding the key, got bumped"
+      - {line: "that hit me, where are my pots", emote: 6}
+      - "just landed, now I need a pot"
+      - "answered one whisper"
+      - {line: "{MOB} hits that hard", emote: 7}
+      - {line: "ouch that hurt, where are my pots", emote: 1}
+      - {line: "looked away for a sec, another hit", emote: 1}
+      - {line: "stopped for one sec, got bumped", emote: 5}
+      - "just landed, another hit"
+      - {line: "clipped {MOB} again, no more standing still", emote: 3}
+      - {line: "took a hit from {MOB}, greedy hit from me", emote: 5}
+      - {line: "clipped {MOB} again", emote: 3}
+      - {line: "{MOB} hits that hard, pot first", emote: 7}
+      - "still holding the key, now I need a pot"
+      - {line: "ouch that hurt, thought I dodged", emote: 1}
+      - "just landed, lost a chunk of hp"
+      - {line: "that hit me, greedy hit from me", emote: 6}
+      - {line: "ouch that hurt", emote: 1}
+      - "still holding the key, walked right into that"
+      - "just landed"
+      - {line: "ow {MOB}, greedy hit from me", emote: 1}
+      - {line: "looked away for a sec, now I need a pot", emote: 1}
+      - {line: "that hit me, gotta move", emote: 6}
+      - "took one there, moving a bit"
     emote:
       - 5
       - 7
@@ -498,6 +876,82 @@ TrainingBot:
       - {line: "need a pot, now", emote: 6}
       - {line: "backing off to heal", emote: 0}
       - {line: "that was way too close", emote: 7}
+      - "hands shaking here, eyes on hp now"
+      - {line: "one missed pot and it's back to town", emote: 4}
+      - "hands shaking here, need a second"
+      - {line: "{MOB} nearly got me, clutch pot", emote: 7}
+      - {line: "one hit from town", emote: 7}
+      - {line: "{MOB} nearly got me, need a second", emote: 7}
+      - {line: "almost tombed, eyes on hp now", emote: 7}
+      - "one more hit back there and I'm down"
+      - {line: "one missed pot and that's it for me", emote: 4}
+      - "survived with a sliver, need a second"
+      - {line: "almost saw my grave, eyes on hp now", emote: 3}
+      - "survived with a sliver, backing up"
+      - "hands shaking here, backing up"
+      - {line: "almost saw my grave", emote: 3}
+      - {line: "almost saw my grave, no more greed", emote: 3}
+      - {line: "one hit from town, almost lost exp", emote: 7}
+      - "half a second slower and it's back to town"
+      - {line: "way too close, backing up", emote: 1}
+      - {line: "one more touch from {MOB} and that's it for me", emote: 7}
+      - {line: "one hit from town, forgot to watch hp", emote: 7}
+      - "half a second slower and goodbye exp"
+      - {line: "one more lag spike and I'm down", emote: 5}
+      - {line: "{MOB} nearly got me, heart's racing", emote: 7}
+      - {line: "almost saw my grave, heart's racing", emote: 3}
+      - "one more hit back there and I'm gone"
+      - {line: "almost tombed, no more greed", emote: 7}
+      - {line: "almost tombed", emote: 7}
+      - {line: "one missed pot and there's my tomb", emote: 4}
+      - {line: "{MOB} nearly got me, forgot to watch hp", emote: 7}
+      - "hands shaking here"
+      - {line: "way too close, eyes on hp now", emote: 1}
+      - {line: "one more touch from {MOB} and I'm gone", emote: 7}
+      - {line: "one more lag spike and goodbye exp", emote: 5}
+      - "hands shaking here, almost lost exp"
+      - {line: "one hit from town, backing up", emote: 7}
+      - {line: "way too close, almost lost exp", emote: 1}
+      - {line: "hp bar almost gone, no more greed", emote: 4}
+      - {line: "one late pot and it's back to town", emote: 3}
+      - {line: "hp bar almost gone, heart's racing", emote: 4}
+      - "one more hit back there and it's back to town"
+      - {line: "way too close, no more greed", emote: 1}
+      - {line: "one missed pot and I'm down", emote: 4}
+      - {line: "almost saw my grave, almost lost exp", emote: 3}
+      - {line: "way too close", emote: 1}
+      - {line: "one more lag spike and I'm gone", emote: 5}
+      - {line: "one more touch from {MOB} and there's my tomb", emote: 7}
+      - "half a second slower and there's my tomb"
+      - {line: "hp bar almost gone", emote: 4}
+      - {line: "{MOB} nearly got me, spamming pots", emote: 7}
+      - {line: "hp bar almost gone, spamming pots", emote: 4}
+      - "survived with a sliver, clutch pot"
+      - {line: "one hit from town, need a second", emote: 7}
+      - "hands shaking here, clutch pot"
+      - {line: "one late pot and there's my tomb", emote: 3}
+      - {line: "hp bar almost gone, need a second", emote: 4}
+      - {line: "almost tombed, backing up", emote: 7}
+      - "survived with a sliver, forgot to watch hp"
+      - "one more hit back there and goodbye exp"
+      - {line: "one hit from town, clutch pot", emote: 7}
+      - {line: "one more lag spike and it's back to town", emote: 5}
+      - {line: "way too close, spamming pots", emote: 1}
+      - "one more hit back there and that's it for me"
+      - "survived with a sliver, heart's racing"
+      - {line: "one late pot and goodbye exp", emote: 3}
+      - {line: "hp bar almost gone, forgot to watch hp", emote: 4}
+      - {line: "{MOB} nearly got me", emote: 7}
+      - {line: "one more lag spike and that's it for me", emote: 5}
+      - "survived with a sliver"
+      - "half a second slower and I'm down"
+      - {line: "one late pot and I'm gone", emote: 3}
+      - "half a second slower and that's it for me"
+      - {line: "one more touch from {MOB} and I'm down", emote: 7}
+      - {line: "almost tombed, almost lost exp", emote: 7}
+      - {line: "almost tombed, clutch pot", emote: 7}
+      - {line: "one missed pot and goodbye exp", emote: 4}
+      - {line: "almost saw my grave, spamming pots", emote: 3}
     emote:
       - 6
       - 7
@@ -619,6 +1073,119 @@ TrainingBot:
       - {line: "plenty of room if we each take a route", emote: 2}
       - "coexisting peacefully over here ^^"
       - {line: "let me know if you want space, {PLAYER_NAME}", emote: 2}
+      - "let's train apart, save some for each other"
+      - "split sides maybe, let's not overlap"
+      - "map taken?"
+      - "{PLAYER_NAME} let's share, save some for each other"
+      - "{PLAYER_NAME} is this taken? wanted a short grind"
+      - "anyone using this bit? looking for a spot"
+      - "take your usual side, I'll move farther"
+      - "mind if I train on the side? can look elsewhere"
+      - "take your usual side, let's not overlap"
+      - "can we split this area?"
+      - "choose your spot first, I'll take leftovers"
+      - "can we split this area? just checking"
+      - "choose your spot first, say if we overlap"
+      - "take your usual side"
+      - "can we split this area? I can stay on the edge"
+      - "map taken? looking for a spot"
+      - "map taken? don't wanna ks"
+      - "mind if I train on the side?"
+      - "anyone using this bit? don't wanna ks"
+      - "share {MAP}? wanted a short grind"
+      - "keep your rotation, I'll move farther"
+      - "pick a side"
+      - "choose your spot first, no ksing from me"
+      - "room for both here, I'll stay clear"
+      - "let's train apart, I'll move farther"
+      - "split sides maybe"
+      - "split sides maybe, save some for each other"
+      - "mind if I train on the side? don't wanna ks"
+      - "saving this spot? looking for a spot"
+      - "pick a side, say if we overlap"
+      - "{PLAYER_NAME} let's share, I'll stay clear"
+      - "saving this spot? thought I'd ask first"
+      - "take your usual side, save some for each other"
+      - "{PLAYER_NAME} let's share, say if we overlap"
+      - "{PLAYER_NAME} is this taken? looking for a spot"
+      - "saving this spot? just me here"
+      - "soloing the map or sharing? thought I'd ask first"
+      - "can we split this area? looking for a spot"
+      - "using the whole map? don't wanna ks"
+      - "split sides maybe, I'll stay clear"
+      - "{PLAYER_NAME} is this taken? can look elsewhere"
+      - "split sides maybe, I'll take leftovers"
+      - "room for both here, I'll fill the gap"
+      - "saving this spot? I can stay on the edge"
+      - "using the whole map? just me here"
+      - "share {MAP}? can look elsewhere"
+      - "saving this spot?"
+      - "hey {PLAYER_JOB} is this spot free? just me here"
+      - "using the whole map?"
+      - "hey {PLAYER_JOB} mind if I take the far end?"
+      - "{PLAYER_NAME} let's share, I'll move farther"
+      - "room for both here, I'll take leftovers"
+      - "let's train apart"
+      - "{PLAYER_NAME} is this taken? I'll leave your side alone"
+      - "saving this spot? don't wanna ks"
+      - "can we split this area? I'll leave your side alone"
+      - "map taken? I'll leave your side alone"
+      - "using the whole map? wanted a short grind"
+      - "keep your rotation, I'll take leftovers"
+      - "map taken? just me here"
+      - "pick a side, I'll fill the gap"
+      - "hey {PLAYER_JOB} you using this spot too?"
+      - "keep your rotation, no ksing from me"
+      - "choose your spot first, I'll fill the gap"
+      - "choose your spot first"
+      - "soloing the map or sharing? wanted a short grind"
+      - "let's train apart, I'll stay clear"
+      - "mind if I train on the side? just checking"
+      - "soloing the map or sharing?"
+      - "can we split this area? don't wanna ks"
+      - "room for both here, no ksing from me"
+      - "pick a side, save some for each other"
+      - "room for both here"
+      - "keep your rotation, say if we overlap"
+      - "share {MAP}? thought I'd ask first"
+      - "let's train apart, say if we overlap"
+      - "hey {PLAYER_JOB} is this spot free? can look elsewhere"
+      - "mind if I train on the side? looking for a spot"
+      - "share {MAP}? I'll leave your side alone"
+      - "soloing the map or sharing? just me here"
+      - "using the whole map? I can stay on the edge"
+      - "split sides maybe, I'll move farther"
+      - "room for both here, save some for each other"
+      - "using the whole map? thought I'd ask first"
+      - "let's train apart, no ksing from me"
+      - "let's train apart, let's not overlap"
+      - "map taken? I can stay on the edge"
+      - "hey {PLAYER_JOB} is this spot free? wanted a short grind"
+      - "{PLAYER_NAME} let's share, no ksing from me"
+      - "anyone using this bit? thought I'd ask first"
+      - "anyone using this bit?"
+      - "choose your spot first, let's not overlap"
+      - "mind if I train on the side? I'll leave your side alone"
+      - "saving this spot? I'll leave your side alone"
+      - "anyone using this bit? just me here"
+      - "pick a side, no ksing from me"
+      - "keep your rotation, I'll fill the gap"
+      - "anyone using this bit? I can stay on the edge"
+      - "soloing the map or sharing? just checking"
+      - "take your usual side, I'll fill the gap"
+      - "pick a side, I'll take leftovers"
+      - "{PLAYER_NAME} let's share, let's not overlap"
+      - "{PLAYER_NAME} let's share"
+      - "room for both here, say if we overlap"
+      - "hey {PLAYER_JOB} is this spot free?"
+      - "share {MAP}?"
+      - "{PLAYER_NAME} is this taken?"
+      - "share {MAP}? just checking"
+      - "soloing the map or sharing? can look elsewhere"
+      - "{PLAYER_NAME} is this taken? just checking"
+      - "pick a side, I'll stay clear"
+      - "keep your rotation"
+      - "take your usual side, I'll stay clear"
     emote:
       - 0
       - 2
@@ -734,6 +1301,113 @@ TrainingBot:
       - "u clearly love this game"
       - {line: "I should look for a {PLAYER_GEAR} sometime", emote: 0}
       - "u make grinding look like art"
+      - "love that pet name, want one too"
+      - "already lv {PLAYER_LEVEL}, any training tips?"
+      - "your pet's so cute, where'd you get it?"
+      - "those colors suits you really well"
+      - "that piece of gear, {PLAYER_GEAR} gets my vote"
+      - "that {PLAYER_GEAR} looks so good"
+      - {line: "{PLAYER_PET} is adorable, wanna get a pic", emote: 2}
+      - "your pet's so cute, want one too"
+      - "nice pet, wanna get a pic"
+      - "those colors gets my vote"
+      - "wow that {PLAYER_NX} looks sick"
+      - "you look like a pro, I need to step up"
+      - "nice pet, want one too"
+      - "your outfit suits you really well"
+      - "smooth {PLAYER_JOB} play"
+      - "your outfit is classy"
+      - "your weapon suits you really well"
+      - "wow that {PLAYER_NX} is pretty rare"
+      - "your fit is pretty rare"
+      - {line: "that {PLAYER_WEAPON} is pretty rare", emote: 2}
+      - "{PLAYER_NAME} your look looks so good"
+      - "those colors looks better than I expected"
+      - "wow that {PLAYER_NX} looks so good"
+      - "your weapon looks so good"
+      - "that piece of gear, {PLAYER_GEAR} is pretty rare"
+      - "your fit looks so good"
+      - "solid gear, show me a trick?"
+      - "that {PLAYER_GEAR} is classy"
+      - "{PLAYER_NAME} your look suits you really well"
+      - "love that pet name"
+      - "your pet's clever, got distracted watching"
+      - {line: "{PLAYER_PET} is adorable, almost stopped to stare", emote: 2}
+      - "nice weapon, goal for my alt"
+      - "solid gear, any training tips?"
+      - "you look like a pro, goal for my alt"
+      - "your pet's so cute, wanna get a pic"
+      - "you look like a pro, any training tips?"
+      - "your fit has that old school feel"
+      - "that piece of gear, {PLAYER_GEAR} suits you really well"
+      - "{PLAYER_NAME} you level fast, show me a trick?"
+      - "smooth {PLAYER_JOB} play, any training tips?"
+      - "your outfit stands out so much"
+      - "nice weapon, show me a trick?"
+      - "those colors looks sick"
+      - "your pet's clever, want one too"
+      - "{PLAYER_NAME} you level fast, any training tips?"
+      - "that {PLAYER_GEAR} is pretty rare"
+      - "your fit looks better than I expected"
+      - "you look like a pro, show me a trick?"
+      - "already lv {PLAYER_LEVEL}"
+      - "{PLAYER_NAME} you level fast, impressive stuff"
+      - "already lv {PLAYER_LEVEL}, goal for my alt"
+      - "solid gear"
+      - "your weapon has that old school feel"
+      - "solid gear, impressive stuff"
+      - "that piece of gear, {PLAYER_GEAR} stands out so much"
+      - "your pet's clever, almost stopped to stare"
+      - "nice weapon"
+      - {line: "that {PLAYER_WEAPON} is classy", emote: 2}
+      - {line: "pet's keeping up nicely, wanna get a pic", emote: 2}
+      - "{PLAYER_NAME} your look has that old school feel"
+      - "{PLAYER_NAME} your look looks sick"
+      - "your weapon looks sick"
+      - "that {PLAYER_GEAR} has that old school feel"
+      - "nice pet, got distracted watching"
+      - {line: "{PLAYER_PET} is adorable, got distracted watching", emote: 2}
+      - "your pet's so cute, got distracted watching"
+      - "your weapon looks better than I expected"
+      - "smooth {PLAYER_JOB} play, show me a trick?"
+      - "smooth {PLAYER_JOB} play, impressive stuff"
+      - "smooth {PLAYER_JOB} play, I need to step up"
+      - {line: "that {PLAYER_WEAPON} stands out so much", emote: 2}
+      - "your outfit gets my vote"
+      - "nice weapon, I need to step up"
+      - "already lv {PLAYER_LEVEL}, show me a trick?"
+      - "your pet's clever, wanna get a pic"
+      - {line: "that {PLAYER_WEAPON} gets my vote", emote: 2}
+      - {line: "{PLAYER_PET} is adorable, want one too", emote: 2}
+      - "nice pet, where'd you get it?"
+      - {line: "pet's keeping up nicely", emote: 2}
+      - {line: "pet's keeping up nicely, almost stopped to stare", emote: 2}
+      - "you look like a pro, impressive stuff"
+      - "that piece of gear, {PLAYER_GEAR} is classy"
+      - {line: "{PLAYER_PET} is adorable, where'd you get it?", emote: 2}
+      - "nice pet, almost stopped to stare"
+      - "your pet's clever"
+      - "wow that {PLAYER_NX} has that old school feel"
+      - "your pet's so cute"
+      - "love that pet name, almost stopped to stare"
+      - "love that pet name, where'd you get it?"
+      - "already lv {PLAYER_LEVEL}, I need to step up"
+      - "{PLAYER_NAME} your look looks better than I expected"
+      - "love that pet name, wanna get a pic"
+      - "you look like a pro"
+      - "{PLAYER_NAME} you level fast, I need to step up"
+      - {line: "pet's keeping up nicely, got distracted watching", emote: 2}
+      - "your fit looks sick"
+      - "{PLAYER_NAME} you level fast"
+      - "solid gear, goal for my alt"
+      - "those colors is classy"
+      - "that {PLAYER_GEAR} stands out so much"
+      - {line: "{PLAYER_PET} is adorable", emote: 2}
+      - "wow that {PLAYER_NX} looks better than I expected"
+      - {line: "pet's keeping up nicely, where'd you get it?", emote: 2}
+      - "nice weapon, impressive stuff"
+      - "{PLAYER_NAME} you level fast, goal for my alt"
+      - "nice weapon, any training tips?"
     emote:
       - 2
       - 0
@@ -827,6 +1501,92 @@ TrainingBot:
       - "pot shortage activated, heading back"
       - {line: "I could get to this {REGION} shop in my sleep", emote: 6}
       - "restocking ritual engaged"
+      - {line: "almost out of pots again", emote: 3}
+      - "restock time, extra stack this time"
+      - "where to restock in {REGION}? been looking around"
+      - {line: "almost out of pots again, can't skimp now", emote: 3}
+      - "need more pots, selling junk too"
+      - "need more pots, caught it early"
+      - "shop this way? stocking up"
+      - "need more town scrolls"
+      - "any pot shop nearby? stocking up"
+      - "low on hp pots, buying some now"
+      - "running low on meds, checking the pot shop"
+      - "where to restock in {REGION}?"
+      - "anyone know the pot shop? want some for the road"
+      - "not enough supplies, need a shop trip"
+      - "shop this way? want some for the road"
+      - "few mp pots left, buying some now"
+      - "any pot shop nearby? forgot the way again"
+      - "where to restock in {REGION}? stocking up"
+      - "general store nearby? a little low on pots"
+      - "anyone know the pot shop?"
+      - "running low on meds"
+      - "general store nearby?"
+      - "need more pots, buying some now"
+      - "few mp pots left, caught it early"
+      - "running low on meds, selling junk too"
+      - "general store nearby? been looking around"
+      - "need more town scrolls, checking mesos first"
+      - "need more town scrolls, selling junk too"
+      - "few mp pots left, need a shop trip"
+      - "need more pots, checking the pot shop"
+      - "not enough supplies, buying some now"
+      - "low on hp pots, checking mesos first"
+      - "shop this way?"
+      - "any pots here?"
+      - "running low on meds, checking mesos first"
+      - "low on hp pots"
+      - "restock time, caught it early"
+      - "anyone know the pot shop? a little low on pots"
+      - "need more town scrolls, topping off first"
+      - "need more pots, can't skimp now"
+      - "need more town scrolls, extra stack this time"
+      - "pot bill's climbing, checking the pot shop"
+      - {line: "almost out of pots again, checking the pot shop", emote: 3}
+      - "pot bill's climbing, checking mesos first"
+      - "few mp pots left, can't skimp now"
+      - "low on hp pots, need a shop trip"
+      - "pot bill's climbing"
+      - "anyone know the pot shop? forgot the way again"
+      - "any pot shop nearby? a little low on pots"
+      - "running low on meds, extra stack this time"
+      - "not enough supplies, topping off first"
+      - "any pot shop nearby? been looking around"
+      - {line: "almost out of pots again, checking mesos first", emote: 3}
+      - "shop this way? forgot the way again"
+      - "anyone know the pot shop? stocking up"
+      - "any pots here? been looking around"
+      - "low on hp pots, topping off first"
+      - "where to restock in {REGION}? a little low on pots"
+      - "not enough supplies, extra stack this time"
+      - "general store nearby? want some for the road"
+      - "restock time"
+      - "general store nearby? stocking up"
+      - "any pots here? a little low on pots"
+      - "few mp pots left"
+      - "any pots here? stocking up"
+      - "need more town scrolls, need a shop trip"
+      - "few mp pots left, topping off first"
+      - "where to restock in {REGION}? want some for the road"
+      - "not enough supplies"
+      - {line: "almost out of pots again, selling junk too", emote: 3}
+      - "restock time, buying some now"
+      - "anyone know the pot shop? been looking around"
+      - "any pot shop nearby?"
+      - "not enough supplies, caught it early"
+      - "any pots here? want some for the road"
+      - "low on hp pots, can't skimp now"
+      - "pot bill's climbing, selling junk too"
+      - "general store nearby? forgot the way again"
+      - "restock time, need a shop trip"
+      - "running low on meds, can't skimp now"
+      - "shop this way? been looking around"
+      - "need more pots"
+      - "restock time, topping off first"
+      - "pot bill's climbing, extra stack this time"
+      - "low on hp pots, caught it early"
+      - "any pots here? forgot the way again"
     emote:
       - 0
       - 4
@@ -900,6 +1660,66 @@ TrainingBot:
       - "someone's waiting in town for these mats, brb dropping them off"
       - "keep hitting the wrong skill, fixing my keys in town. brb"
       - "parking in town while i grab a drink, back for more in a bit!"
+      - "quick trip to town, save my spot"
+      - "town trip to sell junk, keep the party up"
+      - "town trip to sell junk, save my spot"
+      - "storing scrolls in town, lmk if you move"
+      - "selling gear in town, keep grinding"
+      - "turning a quest in back in town, save my spot"
+      - "town trip to sell junk, don't kick pls"
+      - "selling gear in town, don't kick pls"
+      - "quick trip to town, keep grinding"
+      - "quick trip to town, whisper if needed"
+      - "town trip to sell junk, lmk if you move"
+      - "brb getting speed pills in town, keep the party up"
+      - "back to town for a new weapon, lmk if you move"
+      - "back to town for a new weapon, brb"
+      - "turning a quest in back in town, don't kick pls"
+      - "heading back for pots, no need to follow"
+      - "brb getting speed pills in town, lmk if you move"
+      - "town trip to sell junk, brb"
+      - "town run for mesos, keep the party up"
+      - "storing scrolls in town, brb"
+      - "heading back for pots, lmk if you move"
+      - "turning a quest in back in town, keep grinding"
+      - "town trip to sell junk, keep grinding"
+      - "back to town for a new weapon, keep the party up"
+      - "storing scrolls in town, whisper if needed"
+      - "turning a quest in back in town, no need to follow"
+      - "brb getting speed pills in town, don't stop for me"
+      - "turning a quest in back in town, lmk if you move"
+      - "brb getting speed pills in town, no need to follow"
+      - "heading back for pots, save my spot"
+      - "heading back for pots, whisper if needed"
+      - "back to town for a new weapon, don't kick pls"
+      - "brb getting speed pills in town, whisper if needed"
+      - "storing scrolls in town, save my spot"
+      - "town run for mesos, don't kick pls"
+      - "storing scrolls in town, keep grinding"
+      - "heading back for pots, don't stop for me"
+      - "heading back for pots, brb"
+      - "selling gear in town, no need to follow"
+      - "turning a quest in back in town, keep the party up"
+      - "town run for mesos, no need to follow"
+      - "brb getting speed pills in town, brb"
+      - "back to town for a new weapon, save my spot"
+      - "town run for mesos, whisper if needed"
+      - "quick trip to town, keep the party up"
+      - "town trip to sell junk, no need to follow"
+      - "quick trip to town, no need to follow"
+      - "back to town for a new weapon, don't stop for me"
+      - "selling gear in town, lmk if you move"
+      - "quick trip to town, don't kick pls"
+      - "storing scrolls in town, don't kick pls"
+      - "quick trip to town, don't stop for me"
+      - "town run for mesos, don't stop for me"
+      - "selling gear in town, don't stop for me"
+      - "storing scrolls in town, don't stop for me"
+      - "heading back for pots, keep the party up"
+      - "selling gear in town, save my spot"
+      - "town run for mesos, keep grinding"
+      - "back to town for a new weapon, whisper if needed"
+      - "selling gear in town, brb"
     wait: 0
 
   MapTransition:
@@ -983,6 +1803,85 @@ TrainingBot:
       - "looking for better conditions elsewhere"
       - {line: "got comfortable here, gonna try a different map", emote: 0}
       - "fresh legs fresh map fresh mobs"
+      - "later {MAP}"
+      - "trying the next map, more mobs there?"
+      - "done here for now, back if I'm lost"
+      - "trying the next map"
+      - "change of scenery"
+      - "switching spots, more mobs there?"
+      - "looking for another grind map, more mobs there?"
+      - "leaving {MAP}, testing the exp"
+      - "leaving {MAP}, lmk if you find a spot"
+      - "later {MAP}, testing the exp"
+      - "later {MAP}, back if I'm lost"
+      - "leaving {MAP}, hope there's room"
+      - "switching spots"
+      - "looking for another grind map, need different mobs"
+      - "change of scenery, hope there's room"
+      - "changing maps, back if I'm lost"
+      - "switching spots, checking if next one's free"
+      - "switching spots, might be faster"
+      - "done here for now, checking directions"
+      - "looking for another grind map"
+      - "change of scenery, checking if next one's free"
+      - "change of scenery, checking directions"
+      - "change of scenery, might be faster"
+      - "trying the next map, might be faster"
+      - "done with this map"
+      - "switching spots, scouting first"
+      - "trying the next map, checking if next one's free"
+      - "changing maps"
+      - "later {MAP}, need different mobs"
+      - "changing maps, lmk if you find a spot"
+      - "changing maps, more mobs there?"
+      - "done with this map, hope there's room"
+      - "change of scenery, scouting first"
+      - "change of scenery, testing the exp"
+      - "looking for another grind map, lmk if you find a spot"
+      - "done with this map, might be faster"
+      - "done here for now, need different mobs"
+      - "changing maps, hope there's room"
+      - "trying the next map, testing the exp"
+      - "done with this map, scouting first"
+      - "later {MAP}, more mobs there?"
+      - "leaving {MAP}, checking if next one's free"
+      - "done here for now"
+      - "leaving {MAP}"
+      - "done with this map, more mobs there?"
+      - "done with this map, testing the exp"
+      - "done with this map, need different mobs"
+      - "done with this map, lmk if you find a spot"
+      - "trying the next map, scouting first"
+      - "changing maps, might be faster"
+      - "done here for now, lmk if you find a spot"
+      - "switching spots, checking directions"
+      - "done with this map, back if I'm lost"
+      - "later {MAP}, hope there's room"
+      - "done here for now, testing the exp"
+      - "done here for now, more mobs there?"
+      - "looking for another grind map, might be faster"
+      - "switching spots, testing the exp"
+      - "looking for another grind map, checking if next one's free"
+      - "trying the next map, back if I'm lost"
+      - "later {MAP}, checking if next one's free"
+      - "leaving {MAP}, might be faster"
+      - "leaving {MAP}, scouting first"
+      - "switching spots, back if I'm lost"
+      - "changing maps, checking if next one's free"
+      - "looking for another grind map, hope there's room"
+      - "changing maps, scouting first"
+      - "done here for now, hope there's room"
+      - "change of scenery, need different mobs"
+      - "looking for another grind map, checking directions"
+      - "leaving {MAP}, back if I'm lost"
+      - "trying the next map, checking directions"
+      - "change of scenery, lmk if you find a spot"
+      - "leaving {MAP}, checking directions"
+      - "trying the next map, need different mobs"
+      - "later {MAP}, checking directions"
+      - "switching spots, lmk if you find a spot"
+      - "changing maps, need different mobs"
+      - "looking for another grind map, scouting first"
     emote:
       - 0
       - 6
@@ -1070,6 +1969,85 @@ TrainingBot:
       - "the ache is everywhere but the focus is unbreakable"
       - {line: "my fingers are done before my exp bar is", emote: 4}
       - "just... keep... clicking..."
+      - {line: "almost hit the wrong key, kinda need a break", emote: 6}
+      - {line: "eyes going blurry, long level huh", emote: 4}
+      - "lost count of waves, slow wave for me"
+      - {line: "almost hit the wrong key", emote: 6}
+      - "nearly asleep, might chill in town"
+      - {line: "eyes going blurry, fingers slowing down", emote: 4}
+      - {line: "eyes going blurry, time to stretch", emote: 4}
+      - {line: "almost hit the wrong key, taking it easy", emote: 6}
+      - "nearly asleep, might play standing up"
+      - {line: "know {MAP} by heart, water after this wave", emote: 3}
+      - "numb from farming {MOB}, taking it easy"
+      - "nearly asleep, water after this wave"
+      - "been here too long, might play standing up"
+      - "been here too long, time to stretch"
+      - {line: "almost hit the wrong key, fingers slowing down", emote: 6}
+      - "lost count of waves, might chill in town"
+      - {line: "eyes going blurry, kinda need a break", emote: 4}
+      - "numb from farming {MOB}, fingers slowing down"
+      - "nearly asleep, fingers slowing down"
+      - "tired of watching exp, time to stretch"
+      - {line: "hands getting sore, taking it easy", emote: 3}
+      - "nearly asleep, kinda need a break"
+      - "numb from farming {MOB}, slow wave for me"
+      - "numb from farming {MOB}, time to stretch"
+      - "numb from farming {MOB}, kinda need a break"
+      - "tired of watching exp, slow wave for me"
+      - "numb from farming {MOB}, music maybe"
+      - {line: "hands getting sore, might play standing up", emote: 3}
+      - {line: "hands getting sore, water after this wave", emote: 3}
+      - {line: "hands getting sore", emote: 3}
+      - {line: "eyes going blurry, might play standing up", emote: 4}
+      - "lost count of waves, fingers slowing down"
+      - {line: "eyes going blurry, slow wave for me", emote: 4}
+      - "been here too long, water after this wave"
+      - {line: "know {MAP} by heart, might play standing up", emote: 3}
+      - {line: "know {MAP} by heart, slow wave for me", emote: 3}
+      - {line: "almost hit the wrong key, long level huh", emote: 6}
+      - {line: "know {MAP} by heart", emote: 3}
+      - "lost count of waves, might play standing up"
+      - {line: "know {MAP} by heart, kinda need a break", emote: 3}
+      - "tired of watching exp"
+      - "numb from farming {MOB}, long level huh"
+      - "been here too long, fingers slowing down"
+      - {line: "hands getting sore, fingers slowing down", emote: 3}
+      - {line: "almost hit the wrong key, music maybe", emote: 6}
+      - "tired of watching exp, water after this wave"
+      - {line: "eyes going blurry, might chill in town", emote: 4}
+      - "nearly asleep, time to stretch"
+      - "nearly asleep, slow wave for me"
+      - {line: "hands getting sore, time to stretch", emote: 3}
+      - "tired of watching exp, kinda need a break"
+      - {line: "know {MAP} by heart, might chill in town", emote: 3}
+      - {line: "eyes going blurry, water after this wave", emote: 4}
+      - "numb from farming {MOB}"
+      - {line: "almost hit the wrong key, might play standing up", emote: 6}
+      - "lost count of waves, taking it easy"
+      - "been here too long, taking it easy"
+      - "nearly asleep"
+      - "nearly asleep, taking it easy"
+      - {line: "eyes going blurry", emote: 4}
+      - "tired of watching exp, might chill in town"
+      - "been here too long, might chill in town"
+      - {line: "know {MAP} by heart, time to stretch", emote: 3}
+      - "lost count of waves"
+      - "been here too long"
+      - "been here too long, music maybe"
+      - {line: "hands getting sore, music maybe", emote: 3}
+      - "tired of watching exp, taking it easy"
+      - "tired of watching exp, music maybe"
+      - {line: "hands getting sore, might chill in town", emote: 3}
+      - "tired of watching exp, long level huh"
+      - "lost count of waves, water after this wave"
+      - "lost count of waves, long level huh"
+      - "been here too long, kinda need a break"
+      - {line: "know {MAP} by heart, music maybe", emote: 3}
+      - {line: "almost hit the wrong key, slow wave for me", emote: 6}
+      - {line: "know {MAP} by heart, long level huh", emote: 3}
+      - "lost count of waves, music maybe"
+      - {line: "hands getting sore, long level huh", emote: 3}
     emote:
       - 0
       - 4
@@ -1124,6 +2102,53 @@ TrainingBot:
       - {line: "i miss the laughter during the boring kills lol", emote: 4}
       - {line: "the game goes on but not the same way it used to", emote: 4}
       - {line: "sometimes levels feel like im chasing something i already lost", emote: 4}
+      - "remember my first shroom, alt still wears my old gear"
+      - {line: "zoned out grinding, alt still wears my old gear", emote: 1}
+      - "thinking of my old party, used to save every pot"
+      - "remember my second job adv, used to save every pot"
+      - "remember my first shroom, good memories"
+      - "miss Maple Island, alt still wears my old gear"
+      - "been ages since my old maps, wonder if my buddies still play"
+      - "when that music kicked in, levels took ages back then"
+      - "when that music kicked in, used to save every pot"
+      - "remember my second job adv, levels took ages back then"
+      - "miss Maple Island, used to race for mesos"
+      - "remember my second job adv, good memories"
+      - "remember my first shroom, wonder if my buddies still play"
+      - "remember my second job adv, gonna dig up screenshots"
+      - "when that music kicked in, good memories"
+      - "saw some old gear, alt still wears my old gear"
+      - "saw some old gear, good memories"
+      - "when that music kicked in, gonna dig up screenshots"
+      - "when that music kicked in, alt still wears my old gear"
+      - "been ages since my old maps, used to race for mesos"
+      - "remember my first shroom, used to race for mesos"
+      - {line: "zoned out grinding, wonder if my buddies still play", emote: 1}
+      - "saw some old gear, levels took ages back then"
+      - "been ages since my old maps, used to save every pot"
+      - "remember my first shroom, used to save every pot"
+      - "been ages since my old maps, alt still wears my old gear"
+      - {line: "zoned out grinding, levels took ages back then", emote: 1}
+      - {line: "zoned out grinding, good memories", emote: 1}
+      - "when that music kicked in, used to race for mesos"
+      - "been ages since my old maps, good memories"
+      - {line: "zoned out grinding, gonna dig up screenshots", emote: 1}
+      - {line: "zoned out grinding, used to race for mesos", emote: 1}
+      - "miss Maple Island, used to save every pot"
+      - "remember my first shroom, levels took ages back then"
+      - "thinking of my old party, used to race for mesos"
+      - "saw some old gear, gonna dig up screenshots"
+      - "thinking of my old party, gonna dig up screenshots"
+      - "thinking of my old party, alt still wears my old gear"
+      - "remember my second job adv, used to race for mesos"
+      - "saw some old gear, used to save every pot"
+      - "thinking of my old party, wonder if my buddies still play"
+      - "saw some old gear, wonder if my buddies still play"
+      - "thinking of my old party, levels took ages back then"
+      - "remember my second job adv, wonder if my buddies still play"
+      - "miss Maple Island, good memories"
+      - "been ages since my old maps, gonna dig up screenshots"
+      - "miss Maple Island, gonna dig up screenshots"
     emote:
       - 0
       - 4
@@ -1233,6 +2258,108 @@ TrainingBot:
       - {line: "hey there, out to get some exp?", emote: 2}
       - "this map just got more fun"
       - "alright alright, lets make this a vibe"
+      - {line: "yo {PLAYER_JOB}, party coming too?", emote: 2}
+      - "{PLAYER_NAME} hey, what level you aiming for?"
+      - "hiya there, looking for me?"
+      - "hey just saw you, quest brought you here?"
+      - "{PLAYER_NAME} hey, know this map well?"
+      - {line: "heya, thought you were passing by", emote: 2}
+      - "hiya there, bit busy here"
+      - "hey there, missed chat earlier"
+      - "hi was watching exp, you training here?"
+      - {line: "heya, here to train too?", emote: 2}
+      - "yo, wanna grind together?"
+      - "oh hi, here to train too?"
+      - "hey there, here to train too?"
+      - "hey fellow {PLAYER_JOB}, quest brought you here?"
+      - {line: "yo {PLAYER_JOB}", emote: 2}
+      - "hi was watching exp, know this map well?"
+      - {line: "hi hi, what's up?", emote: 2}
+      - "hey there, just grinding"
+      - "hiya there, good time for a breather"
+      - "hey just saw you"
+      - "hiya there"
+      - "hey fellow {PLAYER_JOB}"
+      - "hi {PLAYER_NAME}, know this map well?"
+      - "hi {PLAYER_NAME}, got enough pots?"
+      - "hi was watching exp"
+      - "{PLAYER_NAME} hey, you training here?"
+      - "hey you're here, lemme loot real quick"
+      - "hi was watching exp, quest brought you here?"
+      - "oh hi, looking for me?"
+      - "hey hey, looking for me?"
+      - {line: "hi hi, missed chat earlier", emote: 2}
+      - "here, looking for me?"
+      - "hi {PLAYER_NAME}"
+      - "hey just saw you, know this map well?"
+      - {line: "hi hi, thought you were passing by", emote: 2}
+      - "hey just saw you, what level you aiming for?"
+      - "hey just saw you, you training here?"
+      - {line: "hi hi, just grinding", emote: 2}
+      - "hey hey, wanna grind together?"
+      - "hey just saw you, party coming too?"
+      - {line: "yo {PLAYER_JOB}, got enough pots?", emote: 2}
+      - {line: "hi hi, here to train too?", emote: 2}
+      - "I'm here, bit busy here"
+      - "hey there, thought you were passing by"
+      - "{PLAYER_NAME} hey"
+      - "here, wanna grind together?"
+      - "hi {PLAYER_NAME}, what level you aiming for?"
+      - "yo, good time for a breather"
+      - "hey you're here, looking for me?"
+      - "{PLAYER_NAME} hey, got enough pots?"
+      - "hiya, thought you were passing by"
+      - "yo, lemme loot real quick"
+      - "hiya there, wanna grind together?"
+      - "hey you're here"
+      - "hi {PLAYER_NAME}, quest brought you here?"
+      - "hey fellow {PLAYER_JOB}, you training here?"
+      - "oh hi, just grinding"
+      - "hey hey, lemme loot real quick"
+      - "hey there, what's up?"
+      - "hey bud, what's up?"
+      - {line: "heya, what's up?", emote: 2}
+      - "here, lemme loot real quick"
+      - "hey bud, here to train too?"
+      - "hey you're here, bit busy here"
+      - "hey hey, bit busy here"
+      - {line: "yo {PLAYER_JOB}, what level you aiming for?", emote: 2}
+      - "hiya, just grinding"
+      - "hey bud, just grinding"
+      - "here, good time for a breather"
+      - "oh hi, missed chat earlier"
+      - {line: "yo {PLAYER_JOB}, know this map well?", emote: 2}
+      - "hey just saw you, got enough pots?"
+      - "hey you're here, good time for a breather"
+      - "I'm here, wanna grind together?"
+      - "hey bud, missed chat earlier"
+      - "I'm here, lemme loot real quick"
+      - "hi {PLAYER_NAME}, party coming too?"
+      - "hey fellow {PLAYER_JOB}, what level you aiming for?"
+      - "{PLAYER_NAME} hey, quest brought you here?"
+      - "hey fellow {PLAYER_JOB}, party coming too?"
+      - "hiya, what's up?"
+      - "hiya there, lemme loot real quick"
+      - "hey you're here, wanna grind together?"
+      - {line: "heya, missed chat earlier", emote: 2}
+      - "here, bit busy here"
+      - "hi was watching exp, party coming too?"
+      - "I'm here, looking for me?"
+      - "I'm here, good time for a breather"
+      - "oh hi, what's up?"
+      - "hiya, missed chat earlier"
+      - "hiya, here to train too?"
+      - "{PLAYER_NAME} hey, party coming too?"
+      - "hi was watching exp, got enough pots?"
+      - "hey hey, good time for a breather"
+      - {line: "heya, just grinding", emote: 2}
+      - "hey bud, thought you were passing by"
+      - "hi was watching exp, what level you aiming for?"
+      - {line: "yo {PLAYER_JOB}, you training here?", emote: 2}
+      - "oh hi, thought you were passing by"
+      - "yo, looking for me?"
+      - "hey fellow {PLAYER_JOB}, know this map well?"
+      - "yo, bit busy here"
     emote:
       - 0
       - 2
@@ -1383,6 +2510,148 @@ TrainingBot:
       - {line: "hey there, good luck with your next level", emote: 2}
       - "the map energy just leveled up"
       - "ya were just here doing our thing ^^"
+      - "almost missed you, leaving after I level"
+      - "just passing this spot, still farming"
+      - "hey another player, looking for a map?"
+      - "shifting over a bit, back to grinding"
+      - "came from over there huh, looking for a map?"
+      - "came from over there huh, I'll make room"
+      - "just passing this spot"
+      - "shifting over a bit, almost at my level"
+      - "there you are, watch your hp"
+      - "was looking for mobs, leaving after I level"
+      - "hey passerby, need a hand?"
+      - "shifting over a bit, leaving after I level"
+      - "was looking for mobs"
+      - "just passing this spot, gonna grab a drop"
+      - "saw you {PLAYER_NAME}, go ahead if passing through"
+      - "quick hello, still farming"
+      - "shifting over a bit"
+      - "you're here too, looking for someone?"
+      - "there you are"
+      - "hey another player, I'll make room"
+      - "coming through, watching spawns"
+      - {line: "oh a {PLAYER_JOB}, got a party here?", emote: 2}
+      - {line: "oh a {PLAYER_JOB}, grinding too?", emote: 2}
+      - "quick hello, back to grinding"
+      - "oh hey, got a party here?"
+      - "hey passerby, got a party here?"
+      - "quick hello, almost at my level"
+      - "hey another player, here for a quest?"
+      - "oh hey, here for a quest?"
+      - "saw you {PLAYER_NAME}"
+      - "there you are, looking for someone?"
+      - "coming through, back to grinding"
+      - "you're here too, go ahead if passing through"
+      - "coming through, leaving after I level"
+      - "just passing this spot, holler if needed"
+      - {line: "oh a {PLAYER_JOB}, looking for a map?", emote: 2}
+      - "oh hey, I'll make room"
+      - "came from over there huh, in a hurry?"
+      - "hey passerby, in a hurry?"
+      - "was looking for mobs, back to grinding"
+      - "was looking for mobs, gonna grab a drop"
+      - "you're here too, here for a quest?"
+      - "oh hey, looking for someone?"
+      - "there you are, I'll make room"
+      - "wow lv {PLAYER_LEVEL}, looking for someone?"
+      - "wow lv {PLAYER_LEVEL}, I'll make room"
+      - "quick hello, holler if needed"
+      - "oh company, looking for someone?"
+      - "coming through"
+      - "was looking for mobs, do your thing"
+      - "came from over there huh, go ahead if passing through"
+      - "oh company, grinding too?"
+      - {line: "oh a {PLAYER_JOB}, in a hurry?", emote: 2}
+      - "shifting over a bit, still farming"
+      - "shifting over a bit, watching spawns"
+      - "oh company, got a party here?"
+      - "hey another player"
+      - "oh company, here for a quest?"
+      - "carry on, gonna grab a drop"
+      - "you first, watching spawns"
+      - "came from over there huh, watch your hp"
+      - "quick hello, watching spawns"
+      - "oh company, watch your hp"
+      - "oh hey, need a hand?"
+      - "oh hey, go ahead if passing through"
+      - "almost missed you, back to grinding"
+      - "hey another player, need a hand?"
+      - "coming through, almost at my level"
+      - "oh hey, watch your hp"
+      - "oh company, looking for a map?"
+      - "hey another player, got a party here?"
+      - "oh company"
+      - "you're here too, grinding too?"
+      - "was looking for mobs, still farming"
+      - "you first, still farming"
+      - "wow lv {PLAYER_LEVEL}, here for a quest?"
+      - "almost missed you, gonna grab a drop"
+      - "oh company, in a hurry?"
+      - "was looking for mobs, watching spawns"
+      - "hey passerby, I'll make room"
+      - "wow lv {PLAYER_LEVEL}"
+      - "quick hello, leaving after I level"
+      - "wow lv {PLAYER_LEVEL}, in a hurry?"
+      - {line: "oh a {PLAYER_JOB}, need a hand?", emote: 2}
+      - "quick hello"
+      - "carry on, do your thing"
+      - "carry on, leaving after I level"
+      - "wow lv {PLAYER_LEVEL}, go ahead if passing through"
+      - "you first, leaving after I level"
+      - "carry on, back to grinding"
+      - "just passing this spot, watching spawns"
+      - "just passing this spot, do your thing"
+      - "hey passerby, go ahead if passing through"
+      - "you first, do your thing"
+      - "hey passerby, grinding too?"
+      - "you first, gonna grab a drop"
+      - "shifting over a bit, gonna grab a drop"
+      - "almost missed you, holler if needed"
+      - "wow lv {PLAYER_LEVEL}, grinding too?"
+      - "you're here too, watch your hp"
+      - "oh hey, grinding too?"
+      - "there you are, got a party here?"
+      - "almost missed you"
+      - "saw you {PLAYER_NAME}, here for a quest?"
+      - "hey passerby"
+      - "hey passerby, looking for a map?"
+      - "just passing this spot, almost at my level"
+      - {line: "oh a {PLAYER_JOB}, I'll make room", emote: 2}
+      - "quick hello, gonna grab a drop"
+      - "there you are, go ahead if passing through"
+      - "saw you {PLAYER_NAME}, in a hurry?"
+      - "hey another player, go ahead if passing through"
+      - "almost missed you, do your thing"
+      - "saw you {PLAYER_NAME}, got a party here?"
+      - "coming through, still farming"
+      - "hey another player, looking for someone?"
+      - "there you are, need a hand?"
+      - "came from over there huh, here for a quest?"
+      - "was looking for mobs, almost at my level"
+      - "you're here too"
+      - "there you are, looking for a map?"
+      - "just passing this spot, back to grinding"
+      - "wow lv {PLAYER_LEVEL}, watch your hp"
+      - "coming through, holler if needed"
+      - "coming through, do your thing"
+      - "saw you {PLAYER_NAME}, grinding too?"
+      - "you first, holler if needed"
+      - "shifting over a bit, holler if needed"
+      - "you're here too, need a hand?"
+      - "carry on, holler if needed"
+      - "quick hello, do your thing"
+      - "you first, almost at my level"
+      - "carry on, still farming"
+      - "came from over there huh"
+      - "came from over there huh, looking for someone?"
+      - "saw you {PLAYER_NAME}, watch your hp"
+      - "came from over there huh, need a hand?"
+      - "saw you {PLAYER_NAME}, looking for a map?"
+      - "you're here too, in a hurry?"
+      - "almost missed you, watching spawns"
+      - "carry on, almost at my level"
+      - "almost missed you, still farming"
     emote:
       - 0
       - 2
@@ -1534,6 +2803,149 @@ TrainingBot:
       - {line: "got time for a look around before I go back to grinding", emote: 0}
       - "just absorbing the world"
       - "letting the path decide"
+      - "feeling good today, checking quests"
+      - "resting my hands, looking for friends"
+      - "new area for me, wonder what level's ahead"
+      - "first walk in ages, pots later"
+      - "where'd that portal go, gonna wander a bit"
+      - "walking around {MAP}, roaming is nice too"
+      - "took the long way huh, where to train?"
+      - "new area for me, lemme check the route"
+      - "did a lap of {MAP}, lemme check the route"
+      - "thinking as I walk, loving the music"
+      - "where am I now, lemme check the route"
+      - "enough grinding for now, looking for fun"
+      - "thinking as I walk, one level left today"
+      - "thinking as I walk, looking for fun"
+      - "where'd that portal go, remembering the way"
+      - "took the long way huh, lemme check the route"
+      - "dizzy from traveling, remembering the way"
+      - "where am I now, asking guildies"
+      - "resting my hands, roaming is nice too"
+      - "no hurry to grind, pots later"
+      - {line: "been here before, remembering the way", emote: 6}
+      - "resting my hands, loving the music"
+      - "enough grinding for now, want a new grind spot"
+      - "where am I now"
+      - "no rush this trip, pots later"
+      - "new area for me"
+      - "back in {MAP}, wonder what level's ahead"
+      - "where am I now, gonna wander a bit"
+      - "resting my hands, pots later"
+      - "thinking as I walk, roaming is nice too"
+      - "took the long way huh"
+      - "back in {MAP}, asking guildies"
+      - "where am I now, gotta come back later"
+      - "no hurry to grind, looking for fun"
+      - {line: "been here before, looking for a quiet map", emote: 6}
+      - "new area for me, good maps are hard to find"
+      - "resting my hands, checking quests"
+      - "checking this way, looking for a quiet map"
+      - "feeling good today, one level left today"
+      - "walking around {MAP}"
+      - "checking this way"
+      - "first walk in ages, roaming is nice too"
+      - "checking this way, good maps are hard to find"
+      - "first walk in ages, loving the music"
+      - "dizzy from traveling, gotta come back later"
+      - "did a lap of {MAP}, looking for a quiet map"
+      - "feeling good today, loving the music"
+      - "back in {MAP}, where to train?"
+      - "dizzy from traveling, where to train?"
+      - "no rush this trip"
+      - "new area for me, any guides?"
+      - "twisty little map, lemme check the route"
+      - "took the long way huh, good maps are hard to find"
+      - "twisty little map, gonna wander a bit"
+      - "did a lap of {MAP}, any guides?"
+      - "back in {MAP}"
+      - "first walk in ages, one level left today"
+      - "dizzy from traveling, wonder what level's ahead"
+      - "walking around {MAP}, looking for fun"
+      - "no hurry to grind"
+      - {line: "been here before, any guides?", emote: 6}
+      - "first walk in ages, looking for friends"
+      - "checking this way, asking guildies"
+      - "took the long way huh, gonna wander a bit"
+      - "where am I now, remembering the way"
+      - "dizzy from traveling, gonna wander a bit"
+      - "twisty little map, gotta come back later"
+      - "did a lap of {MAP}"
+      - "walking around {MAP}, one level left today"
+      - "thinking as I walk, want a new grind spot"
+      - "enough grinding for now, roaming is nice too"
+      - "back in {MAP}, good maps are hard to find"
+      - "dizzy from traveling"
+      - {line: "been here before, gonna wander a bit", emote: 6}
+      - "thinking as I walk, checking quests"
+      - "first walk in ages, looking for fun"
+      - "walking around {MAP}, checking quests"
+      - "where'd that portal go, wonder what level's ahead"
+      - "feeling good today, looking for friends"
+      - "walking around {MAP}, looking for friends"
+      - "no rush this trip, loving the music"
+      - "feeling good today"
+      - "back in {MAP}, gotta come back later"
+      - "new area for me, where to train?"
+      - "resting my hands, one level left today"
+      - "enough grinding for now, one level left today"
+      - "where'd that portal go"
+      - "feeling good today, looking for fun"
+      - "no rush this trip, one level left today"
+      - "twisty little map, remembering the way"
+      - "feeling good today, want a new grind spot"
+      - "resting my hands, want a new grind spot"
+      - "new area for me, looking for a quiet map"
+      - "no hurry to grind, loving the music"
+      - "no hurry to grind, checking quests"
+      - {line: "been here before, lemme check the route", emote: 6}
+      - "no hurry to grind, want a new grind spot"
+      - "back in {MAP}, looking for a quiet map"
+      - "checking this way, gotta come back later"
+      - "first walk in ages, checking quests"
+      - "twisty little map, any guides?"
+      - "took the long way huh, looking for a quiet map"
+      - "where'd that portal go, gotta come back later"
+      - "first walk in ages"
+      - "checking this way, where to train?"
+      - "where'd that portal go, where to train?"
+      - "where am I now, any guides?"
+      - "checking this way, wonder what level's ahead"
+      - {line: "been here before", emote: 6}
+      - "where'd that portal go, looking for a quiet map"
+      - "did a lap of {MAP}, where to train?"
+      - "twisty little map"
+      - "new area for me, asking guildies"
+      - {line: "been here before, good maps are hard to find", emote: 6}
+      - "dizzy from traveling, asking guildies"
+      - "checking this way, remembering the way"
+      - "enough grinding for now, loving the music"
+      - "did a lap of {MAP}, gotta come back later"
+      - "enough grinding for now, pots later"
+      - "resting my hands"
+      - "did a lap of {MAP}, wonder what level's ahead"
+      - "no rush this trip, looking for fun"
+      - "feeling good today, roaming is nice too"
+      - "no hurry to grind, roaming is nice too"
+      - "thinking as I walk"
+      - "took the long way huh, remembering the way"
+      - "no rush this trip, checking quests"
+      - "took the long way huh, any guides?"
+      - "no hurry to grind, looking for friends"
+      - {line: "been here before, wonder what level's ahead", emote: 6}
+      - "walking around {MAP}, pots later"
+      - "where'd that portal go, asking guildies"
+      - "enough grinding for now"
+      - "back in {MAP}, any guides?"
+      - "dizzy from traveling, good maps are hard to find"
+      - "no rush this trip, looking for friends"
+      - "did a lap of {MAP}, good maps are hard to find"
+      - "thinking as I walk, pots later"
+      - "twisty little map, asking guildies"
+      - "checking this way, lemme check the route"
+      - "no rush this trip, want a new grind spot"
+      - "walking around {MAP}, want a new grind spot"
+      - "enough grinding for now, looking for friends"
     emote:
       - 0
       - 6
@@ -1656,6 +3068,120 @@ TrainingBot:
       - "ur actually the best"
       - "ok that was chef's kiss"
       - {line: "nice to have someone to talk to while I grind", emote: 2}
+      - "there's a reaction, teach me that"
+      - "did I see that right, do it again"
+      - "there's a reaction, almost used a pot"
+      - {line: "nice face, where are my emote keys?", emote: 2}
+      - "quick face change, almost used a pot"
+      - "quick face change, caught a glimpse"
+      - {line: "that's funny, taking that as a cheer", emote: 2}
+      - "fast fingers, almost forgot my hp"
+      - "that emote, almost forgot my hp"
+      - {line: "lol saw that, lemme try one too", emote: 2}
+      - "there's a reaction, taking that as a cheer"
+      - {line: "that startled me, lemme try one too", emote: 7}
+      - "quick face change, lemme finish this wave"
+      - {line: "secret signal huh, lemme finish this wave", emote: 6}
+      - "fast fingers, lemme try one too"
+      - {line: "secret signal huh, caught a glimpse", emote: 6}
+      - {line: "calling me, where are my emote keys?", emote: 6}
+      - {line: "lol saw that, teach me that", emote: 2}
+      - "that emote, where are my emote keys?"
+      - {line: "secret signal huh, do it again", emote: 6}
+      - "quick face change, taking that as a cheer"
+      - {line: "that's funny, almost forgot my hp", emote: 2}
+      - "there's a reaction, still grinding here"
+      - {line: "that's funny, do it again", emote: 2}
+      - {line: "nice face, almost forgot my hp", emote: 2}
+      - {line: "that startled me, do it again", emote: 7}
+      - "that emote, do it again"
+      - {line: "secret signal huh, where are my emote keys?", emote: 6}
+      - "did I see that right, lemme finish this wave"
+      - {line: "that startled me, where are my emote keys?", emote: 7}
+      - {line: "calling me, lemme finish this wave", emote: 6}
+      - "that emote, taking that as a cheer"
+      - {line: "that startled me, almost used a pot", emote: 7}
+      - "did I see that right, taking that as a cheer"
+      - {line: "calling me, do it again", emote: 6}
+      - {line: "that's funny, lemme finish this wave", emote: 2}
+      - "fast fingers, got distracted"
+      - "there's a reaction, got distracted"
+      - {line: "that's funny, teach me that", emote: 2}
+      - {line: "lol saw that, got distracted", emote: 2}
+      - {line: "secret signal huh, taking that as a cheer", emote: 6}
+      - "quick face change, teach me that"
+      - "did I see that right, still grinding here"
+      - "fast fingers, almost used a pot"
+      - {line: "nice face, do it again", emote: 2}
+      - "quick face change, still grinding here"
+      - {line: "secret signal huh, lemme try one too", emote: 6}
+      - "that emote, caught a glimpse"
+      - {line: "lol saw that, still grinding here", emote: 2}
+      - "did I see that right, almost forgot my hp"
+      - "did I see that right, teach me that"
+      - "there's a reaction, do it again"
+      - "that emote, almost used a pot"
+      - {line: "nice face, teach me that", emote: 2}
+      - {line: "nice face, taking that as a cheer", emote: 2}
+      - {line: "that's funny, still grinding here", emote: 2}
+      - {line: "that startled me, almost forgot my hp", emote: 7}
+      - "did I see that right, caught a glimpse"
+      - {line: "lol saw that, almost forgot my hp", emote: 2}
+      - {line: "that startled me, lemme finish this wave", emote: 7}
+      - "fast fingers, still grinding here"
+      - {line: "that startled me, caught a glimpse", emote: 7}
+      - {line: "lol saw that, where are my emote keys?", emote: 2}
+      - "did I see that right, where are my emote keys?"
+      - {line: "that startled me, still grinding here", emote: 7}
+      - {line: "calling me, almost forgot my hp", emote: 6}
+      - "that emote, lemme finish this wave"
+      - {line: "nice face, almost used a pot", emote: 2}
+      - "did I see that right, lemme try one too"
+      - {line: "calling me, taking that as a cheer", emote: 6}
+      - {line: "nice face, lemme finish this wave", emote: 2}
+      - {line: "secret signal huh, teach me that", emote: 6}
+      - "fast fingers, caught a glimpse"
+      - "quick face change, lemme try one too"
+      - {line: "nice face, still grinding here", emote: 2}
+      - "did I see that right, got distracted"
+      - {line: "nice face, got distracted", emote: 2}
+      - {line: "lol saw that, taking that as a cheer", emote: 2}
+      - {line: "that's funny, where are my emote keys?", emote: 2}
+      - "quick face change, almost forgot my hp"
+      - "fast fingers, lemme finish this wave"
+      - {line: "secret signal huh, still grinding here", emote: 6}
+      - {line: "secret signal huh, got distracted", emote: 6}
+      - "that emote, lemme try one too"
+      - {line: "calling me, teach me that", emote: 6}
+      - {line: "that startled me, teach me that", emote: 7}
+      - "quick face change, got distracted"
+      - "there's a reaction, lemme try one too"
+      - {line: "calling me, lemme try one too", emote: 6}
+      - {line: "secret signal huh, almost forgot my hp", emote: 6}
+      - {line: "lol saw that, do it again", emote: 2}
+      - "there's a reaction, lemme finish this wave"
+      - "quick face change, do it again"
+      - {line: "that's funny, lemme try one too", emote: 2}
+      - {line: "calling me, got distracted", emote: 6}
+      - "that emote, got distracted"
+      - {line: "that startled me, taking that as a cheer", emote: 7}
+      - {line: "calling me, almost used a pot", emote: 6}
+      - "fast fingers, do it again"
+      - {line: "that's funny, caught a glimpse", emote: 2}
+      - {line: "secret signal huh, almost used a pot", emote: 6}
+      - {line: "lol saw that, lemme finish this wave", emote: 2}
+      - {line: "that's funny, almost used a pot", emote: 2}
+      - {line: "lol saw that, caught a glimpse", emote: 2}
+      - {line: "nice face, caught a glimpse", emote: 2}
+      - "fast fingers, taking that as a cheer"
+      - "there's a reaction, caught a glimpse"
+      - {line: "calling me, still grinding here", emote: 6}
+      - "did I see that right, almost used a pot"
+      - "that emote, teach me that"
+      - {line: "that's funny, got distracted", emote: 2}
+      - {line: "nice face, lemme try one too", emote: 2}
+      - "fast fingers, where are my emote keys?"
+      - "there's a reaction, where are my emote keys?"
     emote:
       - 2
       - 6
@@ -1678,6 +3204,18 @@ TrainingBot:
       - {line: "solid session so far, {MAP} never lets me down", emote: 2}
       - "u know, mobs die, exp goes up, life is simple"
       - {line: "almost leveled actually! few more {MOB} should do it", emote: 2}
+      - "{MAP} works for me, could stay awhile"
+      - "{MOB} gives good exp, staying till I ding"
+      - "good spawn rate, wanna train too?"
+      - "exp's decent here, wanna train too?"
+      - "{MOB} gives good exp, pots add up though"
+      - "exp's decent here, pots add up though"
+      - "good spawn rate, could stay awhile"
+      - "{MAP} works for me, pots add up though"
+      - "{MOB} gives good exp, wanna train too?"
+      - "good spawn rate, staying till I ding"
+      - "{MAP} works for me, staying till I ding"
+      - "exp's decent here, could stay awhile"
     emote:
       - 2
       - 0
@@ -1703,6 +3241,24 @@ TrainingBot:
       - "aye, count me in. i know where the good spawns are"
       - "sure! fair warning i steal kills by accident lol, invite me"
       - {line: "yoo a party?! inv mee, been waiting for an excuse to leave this map", emote: 2}
+      - "inv if there's room, share the exp"
+      - "count me in, good spot here"
+      - "sure let's grind, {PLAYER_NAME} you lead"
+      - "add me, share the exp"
+      - "send an invite, still fighting {MOB}"
+      - "let's party, share the exp"
+      - {line: "party up, good spot here", emote: 2}
+      - "inv if there's room, {PLAYER_NAME} you lead"
+      - "sure let's grind, share the exp"
+      - "count me in, still fighting {MOB}"
+      - {line: "party up, still fighting {MOB}", emote: 2}
+      - "inv me, good spot here"
+      - "let's party, {PLAYER_NAME} you lead"
+      - "send an invite, good spot here"
+      - "add me, {PLAYER_NAME} you lead"
+      - "inv me, still fighting {MOB}"
+      - "let's party, still fighting {MOB}"
+      - "send an invite, {PLAYER_NAME} you lead"
     emote:
       - 2
       - 3
@@ -1732,6 +3288,28 @@ TrainingBot:
       - "cant, im already carrying a guildie's alt on my back"
       - "pass, last time i partied i spent 20 min explaining the map"
       - {line: "aw i wish, but im parked here till i hit {LEVEL}. ask later?", emote: 4}
+      - "no party for me, thanks for asking"
+      - "no party for me, try another player"
+      - "solo for now, try another player"
+      - "{PLAYER_NAME} I'll pass, try another player"
+      - "short grind here, don't wait up"
+      - "skipping party, don't wait up"
+      - "{PLAYER_NAME} I'll pass, another time"
+      - "skipping party, sorry bud"
+      - "short grind here, sorry bud"
+      - "still farming {MOB}, another time"
+      - "short grind here, thanks for asking"
+      - "skipping party, thanks for asking"
+      - "no party for me, another time"
+      - "{PLAYER_NAME} I'll pass, thanks for asking"
+      - "{PLAYER_NAME} I'll pass, don't wait up"
+      - "skipping party, another time"
+      - "still farming {MOB}, try another player"
+      - "short grind here, try another player"
+      - "still farming {MOB}, sorry bud"
+      - "solo for now, don't wait up"
+      - "no party for me, sorry bud"
+      - "solo for now, another time"
     emote:
       - 0
       - 4
@@ -1748,6 +3326,14 @@ TrainingBot:
       - "invite accepted, lets make these mobs regret spawning"
       - {line: "nice, a party! ok {PLAYER_NAME}, watch this", emote: 3}
       - "joined! grinding together > grinding alone"
+      - "in the party, let's grind"
+      - "party set, which side's mine?"
+      - "in the party, what's the plan?"
+      - "{PLAYER_NAME} I'm in, let's grind"
+      - "party set, what's the plan?"
+      - "{PLAYER_NAME} I'm in, which side's mine?"
+      - "in the party, which side's mine?"
+      - "party set, let's grind"
     emote:
       - 2
     wait: 1
@@ -1762,6 +3348,14 @@ TrainingBot:
       - "following! if this new spot is worse im blaming u lol"
       - {line: "yep gimme a sec... ok lets move ^^", emote: 2}
       - "deal, ive been curious whats past this map anyway"
+      - "following you, where to train?"
+      - "sure {PLAYER_NAME}, wait after portals"
+      - "following you, wait after portals"
+      - "sure {PLAYER_NAME}, you go first"
+      - "following you, you go first"
+      - "coming along, where to train?"
+      - "coming along, you go first"
+      - "coming along, wait after portals"
     emote:
       - 2
     wait: 1
@@ -1774,6 +3368,12 @@ TrainingBot:
       - "gotta be party members first, send the invite!"
       - {line: "im not following a stranger lol, party invite first ^^", emote: 3}
       - "ask me to party first, THEN we talk field trips"
+      - "gotta party first, then I can follow"
+      - "{PLAYER_NAME} send party first, then lead on"
+      - "gotta party first, or I'll lose you"
+      - "gotta party first, then lead on"
+      - "invite me first, or I'll lose you"
+      - "invite me first, then I can follow"
     emote:
       - 0
       - 2
@@ -1787,6 +3387,12 @@ TrainingBot:
       - "already in! short memory much? lol"
       - {line: "we ARE a party, now get over here n grind", emote: 2}
       - "cant join twice, thats not how parties work xD"
+      - "we're partied, joined a bit ago"
+      - "I'm in already, forgot?"
+      - "{PLAYER_NAME} check party, no reinvite needed"
+      - "{PLAYER_NAME} check party, joined a bit ago"
+      - "I'm in already, no reinvite needed"
+      - "{PLAYER_NAME} check party, forgot?"
     emote:
       - 3
       - 2
@@ -1800,6 +3406,12 @@ TrainingBot:
       - "peace! ill be here, as always lol"
       - {line: "cya around {PLAYER_NAME} ^^", emote: 2}
       - "later! swing by if u change ur mind about that party"
+      - "see ya, back to grinding"
+      - "good drops to you, finishing this wave"
+      - "good drops to you, exp time"
+      - "later {PLAYER_NAME}, clearing my side"
+      - "see ya, chat later"
+      - "later {PLAYER_NAME}, off to train"
     emote:
       - 2
       - 0
@@ -1823,6 +3435,20 @@ TrainingBot:
       - {line: "pausing real quick, hands need a rest", emote: 4}
       - "brb refilling my drink"
       - {line: "ok 5 min break... fine, 1 min break", emote: 6}
+      - "replying to a message, back to training soon"
+      - "getting water, brb"
+      - "hand break, back to training soon"
+      - "pausing here, still online"
+      - "replying to a message, still online"
+      - "getting water, still online"
+      - "hand break, won't be long"
+      - "getting water, won't be long"
+      - "afk a bit, brb"
+      - "hand break, brb"
+      - "afk a bit, back to training soon"
+      - "pausing here, back to training soon"
+      - "replying to a message, brb"
+      - "pausing here, won't be long"
     emote:
       - 0
       - 4
@@ -1841,6 +3467,16 @@ TrainingBot:
       - "alright, focus time again"
       - {line: "im back babyyy", emote: 2}
       - "ok break's over, these levels wont grind themselves"
+      - "done with my drink, level time"
+      - "back again, back to mobs"
+      - "rested up, let's train"
+      - "back again, level time"
+      - "rested up, back to mobs"
+      - "back at keys, let's train"
+      - "back at keys, level time"
+      - "done with my drink, let's train"
+      - "back again, let's train"
+      - "done with my drink, back to mobs"
     emote:
       - 2
       - 0
@@ -1859,6 +3495,16 @@ TrainingBot:
       - "back soon"
       - "brb food"
       - "stretching"
+      - "water break, whisper me"
+      - "resting fingers, short break"
+      - "away a sec, whisper me"
+      - "water break, brb"
+      - "away a sec, brb"
+      - "resting fingers, whisper me"
+      - "afk here, brb"
+      - "afk here, whisper me"
+      - "water break, short break"
+      - "away a sec, short break"
     emote:
       - 0
     wait: 1
@@ -1907,6 +3553,45 @@ TrainingBot_Warrior:
       - {line: "taking hits from {MOB} and not even caring, high hp builds rule", emote: 0}
       - {line: "{MOB} can barely dent me. warrior tax is worth it for this.", emote: 3}
       - {line: "watching {MOB} bounce off my hp like nothing, warrior life is good", emote: 2}
+      - "up close with {MOB}, melee suits me"
+      - "warrior cardio, hit a whole bunch"
+      - "big hp feels good, watch this swing"
+      - {line: "love a good crowd, melee suits me", emote: 2}
+      - {line: "warrior life up close, melee suits me", emote: 3}
+      - "warrior cardio, watch this swing"
+      - {line: "love a good crowd, can tank a hit", emote: 2}
+      - {line: "love a good crowd, hit a whole bunch", emote: 2}
+      - "grouping mobs up, can tank a hit"
+      - {line: "warrior life up close, saves me running", emote: 3}
+      - "grouping mobs up, melee suits me"
+      - "warrior cardio, just don't miss"
+      - {line: "warrior life up close, hit a whole bunch", emote: 3}
+      - {line: "warrior life up close, can tank a hit", emote: 3}
+      - "warrior cardio, can tank a hit"
+      - "grouping mobs up, hit a whole bunch"
+      - {line: "love a good crowd, watch this swing", emote: 2}
+      - {line: "warrior life up close, just don't miss", emote: 3}
+      - {line: "love a good crowd, feels good", emote: 2}
+      - "big hp feels good, feels good"
+      - "up close with {MOB}, hit a whole bunch"
+      - "grouping mobs up, just don't miss"
+      - "big hp feels good, melee suits me"
+      - "bringing {MOB} closer, can tank a hit"
+      - "up close with {MOB}, can tank a hit"
+      - "big hp feels good, just don't miss"
+      - "bringing {MOB} closer, saves me running"
+      - "grouping mobs up, saves me running"
+      - "bringing {MOB} closer, melee suits me"
+      - "warrior cardio, saves me running"
+      - "warrior cardio, feels good"
+      - "up close with {MOB}, feels good"
+      - "bringing {MOB} closer, watch this swing"
+      - {line: "warrior life up close, watch this swing", emote: 3}
+      - "bringing {MOB} closer, feels good"
+      - "up close with {MOB}, just don't miss"
+      - {line: "love a good crowd, just don't miss", emote: 2}
+      - "up close with {MOB}, saves me running"
+      - "big hp feels good, saves me running"
     emote:
       - 3
       - 0
@@ -1955,6 +3640,45 @@ TrainingBot_Mage:
       - {line: "i am running low on mp from blasting {MOB} but do i stop? no", emote: 5}
       - {line: "teleport past {MOB}, cast behind them, they don't even know what happened", emote: 3}
       - {line: "{MOB} sees me and doesn't realize the cast is already going lol", emote: 3}
+      - "tele'd by {MOB}, need a good pot stack"
+      - "tele into a cast, fast lap"
+      - "mp drops so fast, need a good pot stack"
+      - "mp drops so fast, beats walking"
+      - "telecasting here, watching my mp"
+      - "tele'd by {MOB}, fast lap"
+      - "tele'd by {MOB}, nice mobility"
+      - "tele into a cast, watching my mp"
+      - "tele into a cast, can't stop moving"
+      - {line: "mages live on mp pots, beats walking", emote: 3}
+      - "tele'd by {MOB}, eats mp"
+      - "mp drops so fast, eats mp"
+      - {line: "mages live on mp pots, watching my mp", emote: 3}
+      - "telecasting here, beats walking"
+      - {line: "tele dodged it, watching my mp", emote: 2}
+      - {line: "mages live on mp pots, can't stop moving", emote: 3}
+      - "telecasting here, need a good pot stack"
+      - "telecasting here, fast lap"
+      - "mp drops so fast, watching my mp"
+      - "mage farming here, can't stop moving"
+      - {line: "tele dodged it, nice mobility", emote: 2}
+      - "mage farming here, nice mobility"
+      - "tele'd by {MOB}, beats walking"
+      - "tele into a cast, nice mobility"
+      - {line: "mages live on mp pots, eats mp", emote: 3}
+      - "tele into a cast, need a good pot stack"
+      - "telecasting here, eats mp"
+      - {line: "tele dodged it, need a good pot stack", emote: 2}
+      - {line: "mages live on mp pots, nice mobility", emote: 3}
+      - "mage farming here, need a good pot stack"
+      - "mp drops so fast, can't stop moving"
+      - "mage farming here, eats mp"
+      - {line: "tele dodged it, can't stop moving", emote: 2}
+      - "tele into a cast, beats walking"
+      - {line: "tele dodged it, eats mp", emote: 2}
+      - "mp drops so fast, fast lap"
+      - "mage farming here, beats walking"
+      - {line: "mages live on mp pots, fast lap", emote: 3}
+      - "tele'd by {MOB}, watching my mp"
     emote:
       - 3
       - 0
@@ -2003,6 +3727,45 @@ TrainingBot_Thief:
       - {line: "haste active, zoomed past {MOB} without taking a single hit", emote: 3}
       - {line: "dark sight thru the {MOB} spawn, they dont even notice me lol", emote: 3}
       - {line: "{MOB} aggros me and i just dodge the whole thing, thief builds are so fun", emote: 2}
+      - {line: "dodged that one, another round", emote: 2}
+      - "sneaking by the edge, close one"
+      - "circling {MOB}, close one"
+      - {line: "thank god for avoid, good thing I'm quick", emote: 3}
+      - "circling {MOB}, another round"
+      - "sneaking by the edge, in the groove"
+      - "circling {MOB}, saved a pot"
+      - "sneaking by the edge, good thing I'm quick"
+      - "circling {MOB}, in the groove"
+      - "thief speed is nice, close one"
+      - {line: "dodged that one, in the groove", emote: 2}
+      - "slipped past {MOB}, good thing I'm quick"
+      - {line: "thank god for avoid, love the speed", emote: 3}
+      - "slipped past {MOB}, saved a pot"
+      - "thief agility ftw, close one"
+      - "thief agility ftw, good thing I'm quick"
+      - "thief agility ftw, saved a pot"
+      - "slipped past {MOB}, love the speed"
+      - "thief agility ftw, can't get touched"
+      - "sneaking by the edge, can't get touched"
+      - {line: "thank god for avoid, saved a pot", emote: 3}
+      - {line: "dodged that one, good thing I'm quick", emote: 2}
+      - {line: "thank god for avoid, can't get touched", emote: 3}
+      - "thief speed is nice, in the groove"
+      - "sneaking by the edge, another round"
+      - {line: "dodged that one, love the speed", emote: 2}
+      - "slipped past {MOB}, another round"
+      - "sneaking by the edge, love the speed"
+      - "circling {MOB}, love the speed"
+      - "thief speed is nice, another round"
+      - "thief agility ftw, another round"
+      - {line: "dodged that one, can't get touched", emote: 2}
+      - "thief speed is nice, good thing I'm quick"
+      - "slipped past {MOB}, can't get touched"
+      - {line: "thank god for avoid, in the groove", emote: 3}
+      - "slipped past {MOB}, in the groove"
+      - "thief speed is nice, saved a pot"
+      - "thief agility ftw, love the speed"
+      - {line: "thank god for avoid, close one", emote: 3}
     emote:
       - 3
       - 0
@@ -2051,6 +3814,45 @@ TrainingBot_Bowman:
       - {line: "strafe kiting {MOB} around the whole platform, not a scratch taken", emote: 2}
       - {line: "eye of amazon up, watching {MOB} from the other side of the map lol", emote: 3}
       - {line: "hurricane into the {MOB} pack, they never stood a chance ^^", emote: 2}
+      - "shooting from back here, no more bumps"
+      - "keeping {MOB} away, room to back up"
+      - {line: "archers love long ledges, positioning matters", emote: 2}
+      - {line: "archers love long ledges, couple extra shots", emote: 2}
+      - "shooting from back here, melee is trouble"
+      - "keeping range, positioning matters"
+      - "firing before they close in, perfect spot"
+      - "can hit {MOB} from here, love that accuracy"
+      - "firing before they close in, love that accuracy"
+      - "keeping range, love that accuracy"
+      - "keeping {MOB} away, melee is trouble"
+      - "staying at max range, love that accuracy"
+      - "can hit {MOB} from here, couple extra shots"
+      - {line: "archers love long ledges, room to back up", emote: 2}
+      - "can hit {MOB} from here, no more bumps"
+      - {line: "archers love long ledges, perfect spot", emote: 2}
+      - "keeping range, melee is trouble"
+      - "can hit {MOB} from here, positioning matters"
+      - {line: "archers love long ledges, no more bumps", emote: 2}
+      - "staying at max range, melee is trouble"
+      - "keeping {MOB} away, couple extra shots"
+      - "firing before they close in, room to back up"
+      - "staying at max range, couple extra shots"
+      - "can hit {MOB} from here, perfect spot"
+      - "keeping {MOB} away, positioning matters"
+      - "staying at max range, no more bumps"
+      - "staying at max range, room to back up"
+      - "firing before they close in, melee is trouble"
+      - "shooting from back here, room to back up"
+      - "firing before they close in, positioning matters"
+      - "staying at max range, perfect spot"
+      - "keeping {MOB} away, love that accuracy"
+      - "keeping range, perfect spot"
+      - "shooting from back here, perfect spot"
+      - {line: "archers love long ledges, love that accuracy", emote: 2}
+      - "keeping range, couple extra shots"
+      - "keeping range, no more bumps"
+      - "keeping {MOB} away, no more bumps"
+      - "shooting from back here, positioning matters"
     emote:
       - 3
       - 0

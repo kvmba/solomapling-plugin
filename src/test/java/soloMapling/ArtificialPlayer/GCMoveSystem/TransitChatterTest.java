@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 class TransitChatterTest {
 
-    private static final int LINES_PER_SET = 100;
+    private static final int LINES_PER_SET = 200;
 
     // Every set GCTravel can ask for: the two wait sets, the seven ride sets, the attack shouts.
     private static final List<String> SETS = List.of(
@@ -77,7 +77,7 @@ class TransitChatterTest {
     }
 
     @Test
-    void everySetHasExactlyOneHundredLinesInBothLanguages() {
+    void everySetHasExactlyTwoHundredLinesInBothLanguages() {
         for (String tag : new String[]{"en-US", "zh-CN"}) {
             SoloMaplingLanguageConfig.setLanguageTag(tag);
             for (String set : SETS) {

@@ -90,10 +90,10 @@ class PqStageChatTest {
     }
 
     @Test
-    void genericPoolShipsAtLeastTwoHundredLines() {
+    void genericPoolShipsAtLeastFourHundredLines() {
         Map<String, Integer> sizes = poolSizes();
         int total = sumFor(sizes, "generic");
-        assertTrue(total >= 200, "generic pools must ship at least 200 lines, found " + total);
+        assertTrue(total >= 400, "generic pools must ship at least 400 lines, found " + total);
         // Every beat must be drawable: a run with a silent beat is a run with a dead beat.
         for (PartyQuestBot.Beat beat : PartyQuestBot.Beat.values()) {
             Integer count = sizes.get("pq.chat.generic." + beat.name().toLowerCase());
@@ -103,7 +103,7 @@ class PqStageChatTest {
     }
 
     @Test
-    void everySpawnedQuestShipsAnExclusivePoolOfFifty() {
+    void everySpawnedQuestShipsAnExclusivePoolOfOneHundred() {
         Map<String, Integer> sizes = poolSizes();
         for (String quest : spawnedQuestNames()) {
             // Orbis is played by the OPQ orchestrator with its own phase chatter, not this
@@ -112,7 +112,7 @@ class PqStageChatTest {
                 continue;
             }
             int total = sumFor(sizes, quest);
-            assertEquals(50, total, quest + " exclusive pool must ship 50 lines");
+            assertEquals(100, total, quest + " exclusive pool must ship 100 lines");
         }
     }
 
@@ -141,8 +141,8 @@ class PqStageChatTest {
 
     @Test
     void collectionPoolsHaveDistinctLocalizedLinesForEveryVariant() {
-        var pools = Map.of("start", 20, "remaining", 20, "done", 20,
-                "pirate.remaining", 20, "pirate.close", 10, "pirate.done", 10);
+        var pools = Map.of("start", 40, "remaining", 40, "done", 40,
+                "pirate.remaining", 40, "pirate.close", 20, "pirate.done", 20);
         for (String language : List.of("en", "zh-CN")) {
             SoloMaplingLanguageConfig.setLanguageTag(language);
             BotMessages.invalidate();

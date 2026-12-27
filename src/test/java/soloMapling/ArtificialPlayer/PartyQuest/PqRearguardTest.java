@@ -297,7 +297,9 @@ class PqRearguardTest {
         Character character = addOrbisBot(mapId);
         List<String> advanceLines = List.of(
                 BotMessages.get("pq.chat.OrbisPQ.advance.1"), BotMessages.get("pq.chat.OrbisPQ.advance.2"),
-                BotMessages.get("pq.chat.OrbisPQ.advance.3"), BotMessages.get("pq.chat.OrbisPQ.advance.4"));
+                BotMessages.get("pq.chat.OrbisPQ.advance.3"), BotMessages.get("pq.chat.OrbisPQ.advance.4"),
+                BotMessages.get("pq.chat.OrbisPQ.advance.5"), BotMessages.get("pq.chat.OrbisPQ.advance.6"),
+                BotMessages.get("pq.chat.OrbisPQ.advance.7"), BotMessages.get("pq.chat.OrbisPQ.advance.8"));
 
         clear();
         clear();

@@ -424,7 +424,11 @@ public final class BotBuffRequestHandler {
             "好了！", "没问题~", "搞定！", "来嘞~", "给你加好了", "拿去用吧",
             "收到！", "这就安排~", "好了，收好", "buff来咯", "加好了，冲吧", "嗯，给你了",
             "行，拿好~", "有了！", "妥了", "拿去吧，加油", "好嘞~", "给你满上",
-            "OK，加好了", "搞定，走起", "拿好了哈", "已加，注意时间", "来，加好了", "给你挂上了"
+            "OK，加好了", "搞定，走起", "拿好了哈", "已加，注意时间", "来，加好了", "给你挂上了",
+            "看下右上角，有了吧", "补好啦，开刷", "赶上了没？", "加上了，别跑太快哈", "给你续了下", "有啦，去吧",
+            "趁热多刷两波", "这下舒服了吧", "蹭到了没", "齐活，走你", "刚给你补上", "好了，祝爆好东西",
+            "看见图标没？", "加过啦，放心冲", "顺手给你也补了", "趁状态还在快去练", "这波应该吃到了", "好了哈，练级愉快",
+            "看下状态栏", "加完咯，我也去练了", "没蹭到再喊我", "这就有了嘿嘿", "补了一手，走吧", "吃到没兄弟"
     };
 
     private static final String[] REACT_LINES_EN = {
@@ -432,7 +436,13 @@ public final class BotBuffRequestHandler {
             "Sure thing~", "All yours!", "Consider it done!", "Buffed up!", "Enjoy!", "That's you sorted~",
             "Ready to go!", "All done~", "Here's a little something", "Take it~", "You're good to go!",
             "Done and dusted", "Popped it on~", "Happy grinding!", "There we are~", "You got it!",
-            "Sorted!", "Have at it!"
+            "Sorted!", "Have at it!",
+            "did you get it?", "check top right", "fresh buff for ya", "go get that level",
+            "got you too", "that reach you?", "topped you up", "should be on now",
+            "go make it count", "there, try that", "good for another round", "hope it helps!",
+            "buff's up, gl", "caught you just in time", "go grind while it's fresh", "got the icon?",
+            "one for you too", "lemme know if it missed", "you're covered", "ok go go",
+            "back to grinding we go", "that should do it", "check your buffs real quick", "go get those drops"
     };
 
     private static String reactLine() {

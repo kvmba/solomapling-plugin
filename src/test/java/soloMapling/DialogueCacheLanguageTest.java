@@ -3,12 +3,16 @@ package soloMapling;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
+import soloMapling.ArtificialPlayer.DialoguePackPaths;
 import soloMapling.Environment.SoloMaplingLanguageConfig;
+
+import java.io.StringReader;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mockStatic;
 
 /**
  * Dialogue caches must be namespaced by language.
@@ -30,28 +34,35 @@ class DialogueCacheLanguageTest {
         BotDialogueHandler.invalidateDialogueCache();
     }
 
+    // Both shipped packs now have SmackTalk. Simulate a pack missing that node for the cache tests.
+    private static void assertMissingInEnglish() {
+        SoloMaplingLanguageConfig.setLanguageTag("en-US");
+        try (var paths = mockStatic(DialoguePackPaths.class)) {
+            paths.when(() -> DialoguePackPaths.openDialogueReader(PATH))
+                    .thenReturn(new StringReader("SocialBot: {}"));
+            assertNull(BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk"));
+        }
+    }
+
     @Test
     void nodeAbsentInEnglishIsFoundAfterSwitchingToChinese() {
-        SoloMaplingLanguageConfig.setLanguageTag("en-US");
-        // Prime the cache with the miss: the English pack has no SmackTalk.
-        BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
+        BotDialogueHandler.invalidateDialogueCache();
+        assertMissingInEnglish();
 
         SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
         var con = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
-        assertNotNull(con, "a cached miss must not leak across languages");
+        assertNotNull(con);
         assertFalse(con.getDialogue().isEmpty());
     }
 
     @Test
     void nodePresentInChineseIsAbsentAfterSwitchingToEnglish() {
+        BotDialogueHandler.invalidateDialogueCache();
         SoloMaplingLanguageConfig.setLanguageTag("zh-CN");
         var zh = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
         assertNotNull(zh);
 
-        SoloMaplingLanguageConfig.setLanguageTag("en-US");
-        var en = BotDialogueHandler.getDialogueCon(PATH, TYPE, "SmackTalk");
-        assertTrue(en == null || en.getDialogue().isEmpty(),
-                "English pack has no SmackTalk; must not inherit the zh-CN node");
+        assertMissingInEnglish();
     }
 
     @Test
