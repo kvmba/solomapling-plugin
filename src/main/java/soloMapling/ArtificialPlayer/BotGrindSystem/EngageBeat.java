@@ -127,7 +127,7 @@ final class EngageBeat {
     // true if a skill-move fired (movement is issued); false = the caller walks. Gated to TELEPORT/FLASH_JUMP
     // styles, a min distance, and a cadence floor so it doesn't machine-gun.
     boolean skillMoveToward(Character chr, int tx, int ty) {
-        if (b.style != MovementStyle.TELEPORT && b.style != MovementStyle.FLASH_JUMP) {
+        if (b.sealed || (b.style != MovementStyle.TELEPORT && b.style != MovementStyle.FLASH_JUMP)) {
             return false;
         }
         if (now() < nextSkillMoveMs) {

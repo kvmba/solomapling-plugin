@@ -255,7 +255,7 @@ public final class BotBuffRequestHandler {
 
     private static boolean canAutoCast(BotSM behavior) {
         return behavior == null || (behavior.getRunning() && behavior.getState() != BotSM.BotState.TRADING
-                && !behavior.status().blocksAttack());
+                && !behavior.status().blocksSkills());
     }
 
     private static boolean isCasterPresent(Character bot, MapleMap map, Party party) {

@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.BotAttackSystem;
 
 import org.gms.client.BuffStat;
 import org.gms.client.Character;
+import org.gms.client.Disease;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
@@ -37,6 +38,7 @@ import org.gms.net.server.world.World;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
+import org.gms.server.life.MobSkill;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterDropEntry;
 import org.gms.server.life.MonsterInformationProvider;
@@ -63,6 +65,7 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.TownWandererBot;
 import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -473,9 +476,80 @@ class BotCombatRulesTest {
         when(mob.isAttackedBy(bot)).thenReturn(true);
     }
 
+    @ParameterizedTest
+    @CsvSource({"HERO, SWORD1H", "SHADOWER, DAGGER_THIEVES", "BUCCANEER, KNUCKLE"})
+    void sealLimitsMeleeToOneBasicHitUntilCured(Job job, WeaponType weapon) throws Exception {
+        Monster first = placeBot(job, 120, 3);
+        var status = new BotDebuffState(bot);
+        try (var statuses = mockStatic(BotDebuffState.class);
+             var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(weapon);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
+            assertTrue(status.apply(Disease.SEAL, mock(MobSkill.class)));
+            assertFalse(BotAttackDriver.hasAoeAttack(bot));
+            assertEquals(List.of(first), BotAttackDriver.targetsInReach(bot));
+            assertTrue(BotAttackDriver.botAttack(bot).damage() > 0);
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), argThat(hits ->
+                            hits.size() == 1 && hits.get(first).size() == 1),
+                    eq(0), eq(0), anyInt(), anyInt(), anyInt(), anyShort(), isNull()));
+
+            status.clearAll();
+            resetSwingTimer();
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), anyMap(), intThat(id -> id > 0),
+                    anyInt(), anyInt(), anyInt(), anyInt(), anyShort(), any()));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"HUNTER, BOW", "MARKSMAN, CROSSBOW", "HERMIT, CLAW", "CORSAIR, GUN"})
+    void sealedRangedJobsKeepTheirWeaponProjectileAndReach(Job job, WeaponType weapon) {
+        Monster mob = placeBot(job, 120, 1);
+        when(mob.getPosition()).thenReturn(new Point(350, 0));
+        var status = new BotDebuffState(bot);
+        try (var statuses = mockStatic(BotDebuffState.class);
+             var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(weapon);
+             var movement = mockStatic(GCMovement.class);
+             var coins = mockStatic(BotShadowMeso.class);
+             var web = mockStatic(BotShadowWeb.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
+            assertTrue(status.apply(Disease.SEAL, mock(MobSkill.class)));
+            assertTrue(BotAttackDriver.canReach(bot, mob));
+            assertTrue(BotAttackDriver.firingPositions(bot, mob).contains(bot.getPosition()));
+            assertFalse(BotAttackDriver.hasAoeAttack(bot));
+            assertTrue(BotAttackDriver.botAttack(bot).damage() > 0);
+            int ammo = BotAttackData.projectileFor(weapon, bot);
+            strikes.verify(() -> BotAttackEffects.rangedStrike(eq(bot), argThat(hits -> hits.get(mob).size() == 1),
+                    eq(0), eq(0), eq(ammo), anyInt(), anyInt(), anyInt(), anyShort(), isNull()));
+            coins.verifyNoInteractions();
+            web.verifyNoInteractions();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MAGICIAN, SEAL", "BISHOP, SEAL", "BLAZEWIZARD3, SEAL", "EVAN10, SEAL",
+            "FIGHTER, STUN", "HUNTER, SEDUCE"})
+    void sealStillStopsMagesAndNeverOverridesImmobilization(Job job, Disease disease) {
+        Monster mob = placeBot(job, 120, 1);
+        var status = new BotDebuffState(bot);
+        try (var statuses = mockStatic(BotDebuffState.class);
+             var weapons = weapon(WeaponType.WAND);
+             var movement = mockStatic(GCMovement.class)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
+            assertTrue(status.apply(Disease.SEAL, mock(MobSkill.class)));
+            if (disease != Disease.SEAL) assertTrue(status.apply(disease, mock(MobSkill.class)));
+            assertFalse(BotAttackDriver.canReach(bot, mob));
+            assertFalse(BotAttackDriver.botAttack(bot).hit());
+        }
+    }
+
     @Test
-    void aProtectedBossStillBlocksRestAndMakesASealedBotRetreat() {
-        Monster boss = placeBot(Job.WARRIOR, 29, 1);
+    void aProtectedBossStillBlocksRestAndMakesASealedMageRetreat() {
+        Monster boss = placeBot(Job.MAGICIAN, 29, 1);
         when(boss.getId()).thenReturn(6090001);
         when(map.getId()).thenReturn(-BOT_ID); // Keep the cached rest radius local to this test map.
         when(map.getAllMonsters()).thenReturn(List.of(boss));

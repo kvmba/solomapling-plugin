@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.BotStatusSystem;
 
 import org.gms.client.Character;
 import org.gms.client.Disease;
+import org.gms.client.Job;
 import org.gms.server.life.MobSkill;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
@@ -129,14 +130,22 @@ public final class BotDebuffState {
         return anyMatching(BotDebuffTable::freezes);
     }
 
-    /** SEAL prevents attacks while still allowing a walking retreat. */
+    /** SEAL leaves physical weapon attacks available. */
     public boolean isSealed() {
         return has(Disease.SEAL);
     }
 
-    /** Frozen or sealed: the bot cannot swing. */
-    public boolean blocksAttack() {
-        return anyMatching(BotDebuffTable::blocksAttack);
+    /** The mage job family includes Blaze Wizards and Evans as well as adventurers. */
+    public boolean sealPreventsAttack(Job job) {
+        return isSealed() && job.getJobNiche() == Job.MAGICIAN.getJobNiche();
+    }
+
+    public boolean blocksAttack(Job job) {
+        return isFrozen() || sealPreventsAttack(job);
+    }
+
+    public boolean blocksSkills() {
+        return anyMatching(BotDebuffTable::blocksSkills);
     }
 
     /** Ground speed scale while SLOW is up (1.0 = normal). */

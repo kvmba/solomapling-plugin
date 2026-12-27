@@ -125,7 +125,11 @@ public final class BotAttackDriver {
         return enabler == 0 || BotAuraState.isMorphedAs(bot, enabler);
     }
 
-    private static BotAttackConfig.JobAttacks availableAttacks(Character bot, WeaponType weapon, long now) {
+    private static BotAttackConfig.JobAttacks availableAttacks(Character bot, WeaponType weapon, long now,
+                                                              BotDebuffState status) {
+        if (status != null && status.isSealed()) {
+            return BotAttackConfig.basicAttack(weapon);
+        }
         Map<Integer, Long> timers = nextSkillByBot.getOrDefault(bot.getId(), Map.of());
         return BotAttackConfig.resolveAvailable(bot.getJob(), weapon, bot.getLevel(), profile -> {
             int skillId = profile.skillFor(weapon);
@@ -281,10 +285,10 @@ public final class BotAttackDriver {
         if (bot == null || bot.getMap() == null || GCMovement.isClimbing(bot)
                 || GCMovement.isPortalArriving(bot)) return List.of();
         BotDebuffState status = BotDebuffState.of(bot);
-        if (status != null && status.blocksAttack()) return List.of();
+        if (status != null && status.blocksAttack(bot.getJob())) return List.of();
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
         long now = System.currentTimeMillis();
-        BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, now);
+        BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, now, status);
         AttackSelection selection = selectAttack(bot, weapon,
                 attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO, now);
         return selection == null ? List.of() : selection.targets();
@@ -327,7 +331,9 @@ public final class BotAttackDriver {
     }
 
     private static BotAttackProfile primaryProfile(Character bot, WeaponType weapon) {
-        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis());
+        BotDebuffState status = BotDebuffState.of(bot);
+        if (status != null && status.sealPreventsAttack(bot.getJob())) return null;
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis(), status);
         if (atks.single() != null) {
             return atks.single();
         }
@@ -341,7 +347,8 @@ public final class BotAttackDriver {
             return false;
         }
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis());
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis(),
+                BotDebuffState.of(bot));
         return atks.aoe() != null || atks.ultimate() != null;
     }
 
@@ -359,11 +366,9 @@ public final class BotAttackDriver {
         if (GCMovement.isPortalArriving(bot)) {
             return AttackResult.miss("entering map");
         }
-        // A mob debuff can disarm the bot: STUN/SEDUCE pin it entirely and SEAL blocks skills, so no
-        // swing fires. Forced attacks (the !bot attack GM test) bypass this so a dev can still probe a
-        // debuffed bot; organic swings (botAttack) honour it.
+        // Forced GM attacks bypass the combat restrictions.
         BotDebuffState status = BotDebuffState.of(bot);
-        if (!force && status != null && status.blocksAttack()) {
+        if (!force && status != null && status.blocksAttack(bot.getJob())) {
             return AttackResult.miss("debuffed: cannot attack");
         }
         int botId = bot.getId();
@@ -384,7 +389,8 @@ public final class BotAttackDriver {
 
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
         BotAttackConfig.JobAttacks atks = force
-                ? BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel()) : availableAttacks(bot, weapon, now);
+                ? BotAttackConfig.resolve(bot.getJob(), weapon, bot.getLevel())
+                : availableAttacks(bot, weapon, now, status);
         if (force) {
             BotAttackProfile requested = switch (choice) {
                 case SINGLE -> atks.single();
@@ -420,7 +426,7 @@ public final class BotAttackDriver {
         // choices keep probing the regular slots. On a null result nothing was spent, so the
         // regular swing below runs as if this call never happened. A prepared Assassinate keeps its
         // swing instead of breaking Dark Sight by detonating money bags.
-        if (choice == Choice.AUTO && profile != BotAttackConfig.ASSASSINATE) {
+        if (choice == Choice.AUTO && profile.skillId != 0 && profile != BotAttackConfig.ASSASSINATE) {
             Monster focus = targets.getFirst();
             BotMesoBomb.Blast blast = BotMesoBomb.tryDetonate(bot, facingLeft, focus);
             if (blast != null) {
@@ -637,7 +643,7 @@ public final class BotAttackDriver {
         if (nearest == null) return null;
         boolean targetOnLeft = nearest.getPosition().x < botPos.x;
         BotAttackProfile profile = primary;
-        if (choice == Choice.AUTO) {
+        if (choice == Choice.AUTO && primary.skillId != 0) {
             if (primary.skillFor(weapon) == Bandit.SAVAGE_BLOW && canCast(bot, Shadower.ASSASSINATE)
                     && canReachWithAssassinate(bot, weapon, nearest, targetOnLeft, now)) {
                 return new AttackSelection(BotAttackConfig.ASSASSINATE, List.of(nearest), targetOnLeft, false);

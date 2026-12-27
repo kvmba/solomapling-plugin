@@ -179,6 +179,7 @@ class LpqReviewRegressionTest {
     @ParameterizedTest
     @CsvSource({
             "CLOSE, 0, 0, 300",
+            "RANGED, 0, 2060000, 325",       // Basic bow shot
             "RANGED, 3001005, 2060000, 325", // Double Shot
             "RANGED, 4001344, 2070000, 325", // Lucky Seven
             "RANGED, 3111004, 2060000, 300", // Arrow Rain: no horizontal flight
@@ -204,7 +205,8 @@ class LpqReviewRegressionTest {
         try (var timer = mockStatic(BotTiming.class)) {
             var result = switch (route) {
                 case CLOSE -> BotAttackEffects.meleeStrike(bot, hits, skill, 0, 5, 0, 4, (short) 300);
-                case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skill, 1, projectile, 22, 0, 4, (short) 300);
+                case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skill, skill == 0 ? 0 : 1,
+                        projectile, 22, 0, 4, (short) 300);
                 case MAGIC -> BotAttackEffects.magicStrike(bot, hits, skill, 1, 28, 0, 4, (short) 300);
             };
             if (impactDelay == 0) {
@@ -1282,12 +1284,56 @@ class LpqReviewRegressionTest {
         createBot(map, new Point(0, 0), Job.HUNTER);
         Monster target = monster(9300170, 99130, new Point(200, 0));
         inject(map, target);
-        var status = mock(soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState.class);
-        when(status.blocksAttack()).thenReturn(true);
-        try (var statuses = mockStatic(soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState.class)) {
-            statuses.when(() -> soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState.of(bot)).thenReturn(status);
+        var status = new BotDebuffState(null);
+        assertTrue(status.apply(Disease.STUN, mock(MobSkill.class)));
+        try (var statuses = mockStatic(BotDebuffState.class)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
             assertFalse(BotAttackDriver.canReach(bot, target));
             assertFalse(BotAttackDriver.botAttack(bot).hit());
+        }
+    }
+
+    private Runnable startChase(MapleMap map, Monster mob, GrindBrain brain) throws Exception {
+        inject(map, mob);
+        ObserverTracker.markObservedNow(map);
+        if (brain == null) return () -> PqActions.seekAndAttack(bot);
+        brain.forceStyle(GrindStyle.ROAM);
+        brain.start(bot);
+        BotContactDamage.registerRetaliation(bot.getId(), mob.getObjectId());
+        return () -> brain.tick(bot);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void sealedDragonKnightClosesToBasicReachInGrindAndPartyQuests(boolean grinding) throws Exception {
+        MapleMap map = map(922019969);
+        floor(map, 1, -500, 0, 600);
+        createBot(map, new Point(0, 0), Job.DRAGONKNIGHT);
+        when(bot.getLevel()).thenReturn(120);
+        Monster mob = monster(9300170, 99133, new Point(300, 0));
+        GrindBrain brain = grinding ? new GrindBrain(null) : null;
+        Runnable fight = startChase(map, mob, brain);
+        var status = new BotDebuffState(null);
+        try (var statuses = mockStatic(BotDebuffState.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> PENDING)) {
+            statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
+            fight.run();
+            assertEquals(new Point(300, 0), state.moveTarget);
+            when(mob.getPosition()).thenReturn(new Point(100, 0));
+            assertTrue(CombatSpacing.approachX(bot) >= 100);
+            assertTrue(status.apply(Disease.SEAL, mock(MobSkill.class)));
+            fight.run();
+            assertEquals(new Point(100, 0), state.moveTarget, "inside Crusher reach but outside a basic swing");
+            when(mob.getPosition()).thenReturn(new Point(50, -70));
+            fight.run();
+            assertEquals(new Point(50, 0), state.moveTarget, "the target is still above basic swing height");
+            when(mob.getPosition()).thenReturn(new Point(60, 0));
+            fight.run();
+            strikes.verify(() -> BotAttackEffects.meleeStrike(eq(bot), anyMap(), eq(0), eq(0),
+                    anyInt(), anyInt(), anyInt(), anyShort(), isNull()));
+        } finally {
+            if (grinding) brain.release(bot);
+            GCMovement.clearBotContactState(bot.getId());
         }
     }
 
@@ -1295,27 +1341,19 @@ class LpqReviewRegressionTest {
     @CsvSource({
             "true, -500, false", "false, -500, false", "true, 0, false", "false, 0, false", "true, -500, true"
     })
-    void sealReplacesAnActiveChaseWithASafeRetreat(boolean grinding, int leftEdge, boolean swapStyle)
+    void sealReplacesAMageChaseWithASafeRetreat(boolean grinding, int leftEdge, boolean swapStyle)
             throws Exception {
         MapleMap map = map(922019970 + leftEdge);
         floor(map, 1, leftEdge, 0, 600);
-        createBot(map, new Point(0, 0), Job.FIGHTER);
-        Monster mob = monster(9300170, 99133, new Point(300, 0));
-        inject(map, mob);
-        ObserverTracker.markObservedNow(map);
-
-        GrindBrain brain = new GrindBrain(null);
-        if (grinding) {
-            brain.forceStyle(GrindStyle.ROAM);
-            brain.start(bot);
-            BotContactDamage.registerRetaliation(bot.getId(), mob.getObjectId());
-        }
-        Runnable fight = grinding ? () -> brain.tick(bot) : () -> PqActions.seekAndAttack(bot);
+        createBot(map, new Point(0, 0), Job.MAGICIAN);
+        Monster mob = monster(9300170, 99133, new Point(500, 0));
+        GrindBrain brain = grinding ? new GrindBrain(null) : null;
+        Runnable fight = startChase(map, mob, brain);
         var status = new BotDebuffState(null);
         try (var statuses = mockStatic(BotDebuffState.class)) {
             statuses.when(() -> BotDebuffState.of(bot)).thenReturn(status);
             fight.run();
-            assertEquals(new Point(300, 0), state.moveTarget);
+            assertEquals(new Point(500, 0), state.moveTarget);
 
             when(mob.getPosition()).thenReturn(new Point(60, 0));
             Monster other = monster(9300170, 99134, new Point(-80, 0));
@@ -1347,10 +1385,11 @@ class LpqReviewRegressionTest {
             }
 
             status.clearAll();
-            when(mob.getPosition()).thenReturn(new Point(300, 0));
+            when(mob.getPosition()).thenReturn(new Point(500, 0));
             fight.run();
-            assertEquals(new Point(300, 0), state.moveTarget, "normal combat resumes after a cure");
+            assertEquals(new Point(500, 0), state.moveTarget, "normal combat resumes after a cure");
         } finally {
+            if (grinding) brain.release(bot);
             GCMovement.clearBotContactState(bot.getId());
         }
     }

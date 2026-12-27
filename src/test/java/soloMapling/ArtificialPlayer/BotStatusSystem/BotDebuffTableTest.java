@@ -17,12 +17,12 @@ class BotDebuffTableTest {
     }
 
     @Test
-    void sealDisarmsWithoutFreezing() {
+    void sealBlocksSkillsWithoutFreezing() {
         assertTrue(BotDebuffTable.seals(Disease.SEAL));
-        assertTrue(BotDebuffTable.blocksAttack(Disease.SEAL));
-        assertTrue(BotDebuffTable.blocksAttack(Disease.STUN));   // frozen also disarms
-        assertFalse(BotDebuffTable.blocksAttack(Disease.SLOW));  // slowed can still swing
-        assertFalse(BotDebuffTable.blocksAttack(Disease.DARKNESS));
+        assertTrue(BotDebuffTable.blocksSkills(Disease.SEAL));
+        assertTrue(BotDebuffTable.blocksSkills(Disease.STUN));
+        assertFalse(BotDebuffTable.blocksSkills(Disease.SLOW));
+        assertFalse(BotDebuffTable.blocksSkills(Disease.DARKNESS));
     }
 
     @Test
@@ -39,7 +39,7 @@ class BotDebuffTableTest {
 
     @Test
     void unrelatedDiseasesGateNothing() {
-        assertFalse(BotDebuffTable.blocksAttack(Disease.CURSE));
+        assertFalse(BotDebuffTable.blocksSkills(Disease.CURSE));
         assertFalse(BotDebuffTable.freezes(Disease.CURSE));
         assertFalse(BotDebuffTable.slows(Disease.CURSE));
         assertFalse(BotDebuffTable.isDebuff(Disease.NULL));

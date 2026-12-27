@@ -2422,7 +2422,7 @@ public final class PqActions {
             state.lastChaseGoal = state.escapeGoal;
             return;
         }
-        if (status != null && status.isSealed()) {
+        if (status != null && status.sealPreventsAttack(bot.getJob())) {
             if (state.retreatInProgress(bot, pos)) {
                 return;
             }

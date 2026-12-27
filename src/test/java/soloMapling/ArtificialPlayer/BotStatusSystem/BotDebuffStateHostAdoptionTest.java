@@ -108,7 +108,7 @@ class BotDebuffStateHostAdoptionTest {
 
         s.tickAt(1_000_000L);
 
-        assertTrue(s.blocksAttack(), "the enemy's Seal must disarm the bot, not just draw an icon");
+        assertTrue(s.blocksSkills(), "the enemy's Seal must disable skills");
         assertEquals(1, s.size());
     }
 
@@ -219,7 +219,7 @@ class BotDebuffStateHostAdoptionTest {
         BotDebuffState s = new BotDebuffState(chr);
         long t0 = 7_000_000L;
         s.tickAt(t0); // adopts, and arms the sync window
-        assertTrue(s.blocksAttack());
+        assertTrue(s.blocksSkills());
 
         // An all-cure (a quest script's dispelDebuffs, the match-end sweep) clears the engine's copy.
         // A bot keeps fighting only until the next scheduled read - 250 ms, six times finer than the
@@ -229,7 +229,7 @@ class BotDebuffStateHostAdoptionTest {
         s.tickAt(t0 + 100L);
         s.tickAt(t0 + BotDebuffTable.HOST_SYNC_INTERVAL_MS);
 
-        assertFalse(s.blocksAttack(), "the cure must clear the mirror on the next sync");
+        assertFalse(s.blocksSkills(), "the cure must clear the mirror on the next sync");
         assertEquals(0, s.size());
     }
 
@@ -246,7 +246,7 @@ class BotDebuffStateHostAdoptionTest {
         when(chr.getAllDiseases()).thenReturn(hostHolding(Disease.SEAL, 60_000L));
         s.tickAt(t0 + BotDebuffTable.HOST_SYNC_INTERVAL_MS);
 
-        assertTrue(s.blocksAttack(), "the Seal is adopted on the first sync after the window");
+        assertTrue(s.blocksSkills(), "the Seal is adopted on the first sync after the window");
     }
 
     @Test
@@ -303,10 +303,8 @@ class BotDebuffStateHostAdoptionTest {
         s.tickAt(t0);
 
         // At the cap the question is only WHICH two survive. The engine's copy is already on every
-        // observer's client (the engine broadcast the give frame and will not cancel it for us), so
-        // dropping it would reproduce the original defect in a corner: a bot visibly wearing a Seal
-        // while it keeps swinging. The simulated entry is the one whose cancel is ours to send.
-        assertTrue(s.blocksAttack(), "the engine-applied Seal must be honoured at the cap");
+        // observer's client. The simulated entry is the one whose cancel is ours to send.
+        assertTrue(s.isSealed(), "the engine-applied Seal must be honoured at the cap");
         assertEquals(BotDebuffTable.MAX_ACTIVE, s.size(), "still at most two live diseases");
     }
 }

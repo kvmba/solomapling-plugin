@@ -76,6 +76,9 @@ public final class BotAttackConfig {
 
     private static final Map<Job, JobAttacks> BY_JOB = new EnumMap<>(Job.class);
 
+    private static final JobAttacks BASIC_MELEE = new JobAttacks(BotAttackProfile.basicSwing(), null, null);
+    private static final JobAttacks BASIC_RANGED = new JobAttacks(ranged(0, 1), null, null);
+
     // 1st-job rogue basics - chosen by weapon, since the Thief job alone is ambiguous.
     private static final BotAttackProfile ROGUE_CLAW = ranged(Rogue.LUCKY_SEVEN, 2);
     private static final BotAttackProfile ROGUE_DAGGER = melee(Rogue.DOUBLE_STAB, 2);
@@ -190,6 +193,10 @@ public final class BotAttackConfig {
         return level >= (skillId == Magician.MAGIC_CLAW ? floor + 1 : floor);
     }
 
+    static JobAttacks basicAttack(WeaponType weapon) {
+        return BotAttackData.projectileFor(weapon) != 0 ? BASIC_RANGED : BASIC_MELEE;
+    }
+
     public static JobAttacks resolve(Job job, WeaponType weapon, int level) {
         return resolve(job, weapon, level, profile -> true, false);
     }
@@ -242,7 +249,7 @@ public final class BotAttackConfig {
         // This is what lets a sub-level-10 beginner bot fight with the sword the decorator gives
         // it - the basic attack it would make before any job skills.
         if (single == null && aoe == null && ultimate == null) {
-            single = BotAttackProfile.basicSwing();
+            return BASIC_MELEE;
         }
         return new JobAttacks(single, aoe, ultimate);
     }

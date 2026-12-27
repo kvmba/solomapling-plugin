@@ -105,7 +105,7 @@ public abstract class BotSM implements EventSubscriber {
     protected final PublicMapDefense defense = new PublicMapDefense();
 
     /**
-     * This bot's live mob-debuffs (STUN/SEDUCE freeze, SEAL disarm, SLOW, WEAKEN, DARKNESS, POISON).
+     * This bot's live mob-debuffs (STUN/SEDUCE freeze, SEAL blocks skills, SLOW, WEAKEN, DARKNESS, POISON).
      * Read by the movement / attack / contact-damage layers via {@code BotDebuffState.of(chr)}; the
      * behaviour rule for each disease lives once, in BotDebuffTable.
      */

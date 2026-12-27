@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.BotStatusSystem;
 
 import org.gms.client.Disease;
+import org.gms.client.Job;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,7 +23,7 @@ class BotDebuffStateTest {
 
         assertEquals(0, s.size());
         assertFalse(s.isFrozen());
-        assertFalse(s.blocksAttack());
+        assertFalse(s.blocksSkills());
         assertEquals(1.0, s.moveFactor());
         assertEquals(1.0, s.outFactor());
         assertEquals(1.0, s.takenFactor());
@@ -35,16 +36,20 @@ class BotDebuffStateTest {
         assertTrue(s.apply(Disease.STUN, LONG, 1, null));
 
         assertTrue(s.isFrozen());
-        assertTrue(s.blocksAttack());
+        assertTrue(s.blocksSkills());
+        assertTrue(s.blocksAttack(Job.FIGHTER));
     }
 
     @Test
-    void sealDisarmsWithoutFreezing() {
+    void sealBlocksSkillsAndLeavesPhysicalAttacksAvailable() {
         BotDebuffState s = new BotDebuffState(null);
         s.apply(Disease.SEAL, LONG, 1, null);
 
         assertFalse(s.isFrozen());
-        assertTrue(s.blocksAttack());
+        assertTrue(s.blocksSkills());
+        assertFalse(s.blocksAttack(Job.FIGHTER));
+        assertTrue(s.blocksAttack(Job.MAGICIAN));
+        assertTrue(s.blocksAttack(Job.BISHOP));
     }
 
     @Test
@@ -55,7 +60,7 @@ class BotDebuffStateTest {
         assertTrue(s.moveFactor() < 1.0);
         assertEquals(1.0, s.outFactor());
         assertEquals(1.0, s.takenFactor());
-        assertFalse(s.blocksAttack());
+        assertFalse(s.blocksSkills());
     }
 
     @Test
@@ -65,7 +70,7 @@ class BotDebuffStateTest {
 
         assertTrue(s.outFactor() < 1.0);
         assertTrue(s.takenFactor() > 1.0);
-        assertFalse(s.blocksAttack());
+        assertFalse(s.blocksSkills());
     }
 
     @Test
@@ -129,7 +134,7 @@ class BotDebuffStateTest {
         assertTrue(s.apply(Disease.CURSE, LONG, 1, null)); // still counted (its packet gets cancelled)
 
         assertTrue(s.has(Disease.CURSE));
-        assertFalse(s.blocksAttack());
+        assertFalse(s.blocksSkills());
         assertFalse(s.isFrozen());
         assertEquals(1.0, s.moveFactor());
     }

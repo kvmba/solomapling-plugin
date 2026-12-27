@@ -74,6 +74,7 @@ public final class GrindBrain {
     private int approachX = -1;              // lazy attack-reach cache
     private int approachY = -1;
     private boolean approachArcLimited = false; // lazy: the primary shot cannot climb straight up/down
+    boolean sealed;
     MovementStyle style = MovementStyle.PLANTED;
     float fjCap = 1f;                        // level-tier flash-jump dash cap (FlashJumpTiers)
     long attackWalkLockUntil = 0L;           // hold walking until this time after a swing (bypassed by blink/dash)
@@ -191,13 +192,18 @@ public final class GrindBrain {
         // (the driver's freeze hold only covers driver-issued movement).
         BotDebuffState status = BotDebuffState.of(chr);
         if (status != null && status.isFrozen()) return;
+        boolean nowSealed = status != null && status.isSealed();
+        if (sealed != nowSealed) {
+            sealed = nowSealed;
+            approachX = -1; // Recompute the chase distance when switching between skills and basic attacks.
+        }
         escapeGoal = CombatSpacing.escapeCorner(chr, escapeGoal);
         if (escapeGoal != null) {
             sealedRetreatGoal = null;
             recordRetreat(chr);
             return;
         }
-        if (status != null && status.isSealed()) {
+        if (status != null && status.sealPreventsAttack(chr.getJob())) {
             retreatWhileSealed(chr);
             return;
         }
@@ -487,10 +493,11 @@ public final class GrindBrain {
         GrindStrategy fresh = strategyFor(forced != null ? forced : GrindStylePolicy.natural(p, style));
         strategy = fresh;
         BotDebuffState status = BotDebuffState.of(chr);
-        if (status == null || !status.isSealed()) {
+        if (status != null && status.isFrozen()) return;
+        if (status == null || !status.sealPreventsAttack(chr.getJob())) {
             stopSealedRetreat(chr);
             fresh.start(chr);
-        } else if (!status.isFrozen()) {
+        } else {
             retreatWhileSealed(chr);
         }
     }
@@ -590,8 +597,10 @@ public final class GrindBrain {
     boolean inAttackRange(Character chr, Monster mob) {
         if (approachX < 0) {
             approachX = CombatSpacing.approachX(chr);
-            approachY = CombatSpacing.approachY(chr);
             approachArcLimited = BotAttackDriver.isArcLimited(chr);
+            // The normal 90px tolerance exceeds a basic swing's box, whose bottom edge is exclusive.
+            approachY = sealed && !approachArcLimited
+                    ? BotAttackDriver.attackReachY(chr) - 1 : CombatSpacing.approachY(chr);
         }
         Point pos = chr.getPosition();
         Point mp = mob.getPosition();

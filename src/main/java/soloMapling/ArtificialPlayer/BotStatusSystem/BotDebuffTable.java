@@ -67,13 +67,12 @@ public final class BotDebuffTable {
         return d == Disease.STUN || d == Disease.SEDUCE;
     }
 
-    /** SEALED (SEAL): the bot cannot attack, but may still walk. */
+    /** SEAL disables skills while allowing movement and ordinary weapon attacks. */
     public static boolean seals(Disease d) {
         return d == Disease.SEAL;
     }
 
-    /** Any disease that disarms the bot (frozen also disarms). */
-    public static boolean blocksAttack(Disease d) {
+    public static boolean blocksSkills(Disease d) {
         return freezes(d) || seals(d);
     }
 

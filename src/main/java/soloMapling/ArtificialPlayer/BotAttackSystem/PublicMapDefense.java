@@ -72,7 +72,7 @@ public final class PublicMapDefense {
             chaseGoal = escapeGoal;
             return true;
         }
-        if (status.blocksAttack() || GCMovement.isAttacking(bot)
+        if (status.sealPreventsAttack(bot.getJob()) || GCMovement.isAttacking(bot)
                 || System.currentTimeMillis() < BotAttackDriver.nextAttackEpochMs(bot.getId())) return true;
 
         if (BotAttackDriver.botAttack(bot).hit()) {

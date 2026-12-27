@@ -147,11 +147,9 @@ public final class BotEnergyCharge {
         if (now < nextRetaliationByBot.getOrDefault(bot.getId(), 0L)) {
             return false;
         }
-        // The attack layer's own rule, applied here too: a bot pinned by STUN/SEDUCE or sealed cannot
-        // strike back. The movement layer still lets a frozen bot be touched (and hurt), so this is the
-        // only place that keeps a stunned brawler from retaliating.
+        // Energy Charge is a skill even when triggered by contact.
         BotDebuffState status = BotDebuffState.of(bot);
-        if (status != null && status.blocksAttack()) {
+        if (status != null && status.blocksSkills()) {
             return false;
         }
         nextRetaliationByBot.put(bot.getId(), now + RETALIATION_COOLDOWN_MS);

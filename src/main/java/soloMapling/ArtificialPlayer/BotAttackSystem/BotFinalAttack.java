@@ -53,12 +53,9 @@ public final class BotFinalAttack {
         if (bot.getMap() == null || !bot.isAlive() || !target.isAlive() || GCMovement.isClimbing(bot)) {
             return;
         }
-        // A mob debuff that disarms the bot (STUN/SEDUCE/SEAL) also disarms the follow-up: it is a
-        // swing like any other, so it honours the same gate as BotAttackDriver.attack - and the grind
-        // watchdogs' "a frozen bot lands no hits" assumption stays true. Placed before the cooldown
-        // stamp so a disarmed roll does not eat the 1s trigger cooldown either.
+        // A seal can land between the original swing and this follow-up skill.
         BotDebuffState status = BotDebuffState.of(bot);
-        if (status != null && status.blocksAttack()) {
+        if (status != null && status.blocksSkills()) {
             return;
         }
         Skill skill = SkillFactory.getSkill(skillId);
