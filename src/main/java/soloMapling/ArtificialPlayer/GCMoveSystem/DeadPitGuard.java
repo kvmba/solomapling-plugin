@@ -477,9 +477,16 @@ final class DeadPitGuard {
                                                     BotMovementProfile profile,
                                                     Map<Integer, Integer> roots) {
         Point from;
-        if (rope.x() >= loX - BotPhysicsEngine.cfg.ROPE_GRAB_X
-                && rope.x() <= hiX + BotPhysicsEngine.cfg.ROPE_GRAB_X) {
-            from = new Point(Math.clamp(rope.x(), loX, hiX), floorY);
+        int reach = BotPhysicsEngine.cfg.ROPE_GRAB_X;
+        if (rope.x() >= loX - reach && rope.x() <= hiX + reach) {
+            if (loX != hiX && surface.getY1() != surface.getY2()) {
+                // Only the part of the slope inside the grip column can serve as a launch.
+                int lowerX = surface.getY1() > surface.getY2() ? surface.getX1() : surface.getX2();
+                int x = Math.clamp(lowerX, rope.x() - reach, rope.x() + reach);
+                from = new Point(x, surfaceYAt(surface, x));
+            } else {
+                from = new Point(Math.clamp(rope.x(), loX, hiX), floorY);
+            }
         } else {
             Point step = BotPhysicsEngine.findGroundPoint(map, new Point(rope.x(), floorY));
             if (step == null || Math.abs(step.y - floorY) > BotPhysicsEngine.cfg.MAX_SLOPE_UP) {
@@ -491,12 +498,12 @@ final class DeadPitGuard {
             }
             from = step;
         }
-        if (Math.abs(from.x - rope.x()) <= BotPhysicsEngine.cfg.ROPE_GRAB_X) {
+        if (BotPhysicsEngine.tooFarAboveRope(from, rope)) return false;
+        if (Math.abs(from.x - rope.x()) <= reach) {
             if (from.y >= BotPhysicsEngine.firstClimbableY(rope) && from.y <= rope.bottomY()) {
                 return true; // 1. direct grab within the rope's climbable span
             }
-            if (from.y < rope.topY()
-                    && rope.topY() - from.y <= BotPhysicsEngine.cfg.MAX_SNAP_DROP) {
+            if (from.y < rope.topY()) {
                 return true; // 2. top-attach: the executor's own snap band at the head
             }
         }
@@ -507,7 +514,7 @@ final class DeadPitGuard {
         // Mirroring the preconditions keeps the verdict faithful to the engine's model AND keeps
         // the sims off the pair-product's hot path (the heuristic is pure arithmetic).
         if (!surface.isForbidFallDown()
-                && Math.abs(from.x - rope.x()) <= BotPhysicsEngine.cfg.ROPE_GRAB_X
+                && Math.abs(from.x - rope.x()) <= reach
                 && from.y <= rope.topY() + BotMovementManager.cfg.JUMP_Y_THRESH
                 && BotPhysicsEngine.simulateTopRopeEntryGrab(map, from, rope) != null) {
             return true; // 3. crouch-drop catches the head (the graph's canTopStep)

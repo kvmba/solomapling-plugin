@@ -30,6 +30,70 @@ class RopeGrabSweepTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"211000000,270,-38,-175", "221024400,188,29,1334"})
+    void noVerticalShortcutToAHangingRopeOrLadder(int mapId, int floorId, int x, int topY) {
+        var map = BotNavigationMapLoader.loadMapGeometry(mapId);
+        var graph = BotNavigationGraphProvider.getGraph(map);
+        int floor = graph.regionIdByFootholdId.get(floorId);
+        int rope = graph.findRopeRegionId(new Point(x, topY));
+        assertTrue(rope >= 0);
+        assertFalse(graph.getOutgoing(floor).stream().anyMatch(edge ->
+                edge.toRegionId == rope && edge.launchStepX == 0));
+    }
+
+    @Test
+    void topEntryChecksTheLiveHeightAtTheEdgeOfTheGrip() {
+        var map = map(1, false);
+        var rope = new Rope(-100, 16, 120, true);
+        map.addRope(rope);
+        Point feet = new Point(-92, 0);
+        var state = standingAt(map, feet);
+        assertNotNull(BotPhysicsEngine.simulateTopRopeEntryGrab(map, feet, rope));
+        BotPhysicsEngine.queueTopRopeEntry(state, state.bot, rope, BotPhysicsEngine.firstClimbableY(rope));
+        state.bot.setPosition(new Point(-92, -1));
+        BotPhysicsEngine.beginTopRopeEntry(state, state.bot);
+        assertFalse(state.climbing);
+        assertFalse(state.ropeEntryPending);
+        assertEquals(new Point(-92, -1), state.bot.getPosition());
+        assertNull(BotPhysicsEngine.simulateTopRopeEntryGrab(map, state.bot.getPosition(), rope));
+    }
+
+    @Test
+    void verticalEntryCannotFallBackToAJumpWhenTheBotIsTooHigh() {
+        var map = map(1, false);
+        map.addRope(new Rope(-100, 16, 180, false));
+        var graph = BotNavigationGraphProvider.rebuildGraph(map);
+        var edge = graph.getOutgoing(graph.regionIdByFootholdId.get(1)).stream()
+                .filter(e -> e.type == BotNavigationGraph.EdgeType.CLIMB && e.launchStepX == 0)
+                .findFirst().orElseThrow();
+        var state = standingAt(map, new Point(edge.startPoint.x, -1));
+        state.navEdge = edge;
+        state.navTargetRegionId = edge.toRegionId;
+        assertFalse(BotNavigationManager.tryExecuteCommittedEdgeAfterGroundMovement(state, edge.endPoint));
+        BotPhysicsEngine.teleportTo(state, state.bot, edge.startPoint);
+        assertTrue(BotNavigationManager.tryExecuteCommittedEdgeAfterGroundMovement(state, edge.endPoint));
+        assertTrue(state.climbing);
+    }
+
+    @Test
+    void fallbackCanStillDropThroughThePlatformPastAnUnreachableRopeHead() {
+        var map = map(1, false);
+        map.addRope(new Rope(-100, 17, 180, false));
+        var state = standingAt(map, new Point(-100, 0));
+        assertTrue(BotFallbackMovementManager.tryImmediateAction(state, state.bot.getPosition(), new Point(-100, 146)));
+        assertTrue(state.downJumpPending);
+    }
+
+    @Test
+    void fallbackCanWalkDownASlopeIntoTopGrabRange() {
+        var map = BotNavigationMapLoader.loadMapGeometry(120000000);
+        Point feet = new Point(1559, -654);
+        var state = standingAt(map, feet);
+        assertEquals(new Point(1545, feet.y),
+                BotFallbackMovementManager.resolveSteeringTarget(state, feet, new Point(1500, -535)));
+    }
+
+    @ParameterizedTest
     @CsvSource({"1,true", "-1,false"})
     void bakeAndDriverCatchBetweenSamplesInBothDirections(int direction, boolean ladder) {
         MapleMap map = map(direction, false);
@@ -130,12 +194,16 @@ class RopeGrabSweepTest {
         assertEquals(target, state.climbRope);
     }
 
-    private static BotMovementState jump(MapleMap map, Point launch, Rope target, int stepX) {
+    private static BotMovementState standingAt(MapleMap map, Point launch) {
         var bot = new CharacterDouble(920700, map, null, null);
         var state = new BotMovementState(bot, null);
-        state.movementProfile = BotMovementProfile.base();
         BotPhysicsEngine.teleportTo(state, bot, launch);
-        BotMovementManager.jumpToRope(state, bot, target, stepX);
+        return state;
+    }
+
+    private static BotMovementState jump(MapleMap map, Point launch, Rope target, int stepX) {
+        var state = standingAt(map, launch);
+        BotMovementManager.jumpToRope(state, state.bot, target, stepX);
         return state;
     }
 

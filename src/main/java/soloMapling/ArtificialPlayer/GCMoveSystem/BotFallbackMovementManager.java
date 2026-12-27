@@ -347,7 +347,10 @@ final class BotFallbackMovementManager {
                 if (rope.bottomY() <= botPos.y + BotPhysicsEngine.cfg.MAX_SNAP_DROP) {
                     continue;
                 }
-                if (rope.topY() > botPos.y + BotPhysicsEngine.cfg.MAX_SLOPE_UP) {
+                // The walk to the rope can descend a slope. Enforce the grab limit at the column.
+                if (dx <= BotPhysicsEngine.cfg.ROPE_GRAB_X
+                        ? BotPhysicsEngine.tooFarAboveRope(botPos, rope)
+                        : rope.topY() > botPos.y + BotPhysicsEngine.cfg.MAX_SLOPE_UP) {
                     continue;
                 }
                 if (rope.bottomY() < targetPos.y - BotMovementManager.cfg.FOLLOW_Y_CAP) {
@@ -376,7 +379,7 @@ final class BotFallbackMovementManager {
         return botPos != null
                 && rope != null
                 && Math.abs(botPos.x - rope.x()) <= BotPhysicsEngine.cfg.ROPE_GRAB_X
-                && botPos.y >= rope.topY() - BotPhysicsEngine.cfg.MAX_SNAP_DROP
+                && !BotPhysicsEngine.tooFarAboveRope(botPos, rope)
                 && botPos.y <= rope.bottomY() + BotPhysicsEngine.cfg.MAX_SNAP_DROP;
     }
 

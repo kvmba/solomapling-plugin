@@ -436,6 +436,13 @@ final class BotNavigationManager {
                 return new NavigationDirective(rawTargetPos, true);
             }
             int targetRegionId = resolveTargetRegionId(graph, entry, bot.getMap(), rawTargetPos);
+            // A touch portal is on this ladder. A route via the floor and back can climb
+            // straight past the trigger between travel polls.
+            if (entry.moveTargetOnRope && entry.climbing && startRegionId >= 0
+                    && startRegionId == targetRegionId && rawTargetPos.equals(entry.moveTarget)) {
+                clearNavigation(entry);
+                return new NavigationDirective(rawTargetPos, false);
+            }
             Point pathTargetPos = adjustPathTarget(entry, graph, targetRegionId, rawTargetPos);
 
             // Stale-edge give-up: a committed edge whose position gate (jump-pos/drop-pos/
@@ -2400,22 +2407,27 @@ final class BotNavigationManager {
         return Math.abs(botPos.x - rope.x()) <= BotMovementManager.cfg.ROPE_GRAB_X
                 && edge.endPoint.y == BotPhysicsEngine.firstClimbableY(rope)
                 && botPos.y < rope.topY()
-                && rope.topY() - botPos.y <= BotPhysicsEngine.cfg.MAX_SNAP_DROP;
+                && !BotPhysicsEngine.tooFarAboveRope(botPos, rope);
     }
 
     private static boolean canGrabRopeFromTopPlatform(BotNavigationGraph.Edge edge, Point botPos, Rope rope) {
         return edge.startPoint.y <= rope.topY() + BotMovementManager.cfg.JUMP_Y_THRESH
-                && Math.abs(botPos.x - rope.x()) <= BotMovementManager.cfg.ROPE_GRAB_X;
+                && Math.abs(botPos.x - rope.x()) <= BotMovementManager.cfg.ROPE_GRAB_X
+                && !BotPhysicsEngine.tooFarAboveRope(botPos, rope);
     }
 
     private static boolean canExecuteClimbEntryFromCurrentPosition(MapleMap map,
                                                                    Point botPos,
                                                                    BotNavigationGraph.Edge edge,
                                                                    Rope rope) {
-        return rope != null && (canGrabRopeAtCurrentPosition(botPos, rope)
+        // Reject the whole vertical entry before it can fall through to a ground jump.
+        if (rope == null || edge.launchStepX == 0 && BotPhysicsEngine.tooFarAboveRope(botPos, rope)) {
+            return false;
+        }
+        return canGrabRopeAtCurrentPosition(botPos, rope)
                 || canAttachToRopeFromTopPlatform(edge, botPos, rope)
                 || canGrabRopeFromTopPlatform(edge, botPos, rope)
-                || canExecuteGroundRopeJumpEntryFromCurrentPosition(botPos, edge));
+                || canExecuteGroundRopeJumpEntryFromCurrentPosition(botPos, edge);
     }
 
     private static boolean canExecuteGroundRopeJumpEntryFromCurrentPosition(Point botPos,

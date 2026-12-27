@@ -72,11 +72,15 @@ public class DeadPitRopeMountSemanticsTest {
      * the straight drop is out — the verdict can only come from the rope rule.
      */
     private static MapleMap platformWithRope(int mapId, int ropeTop, int ropeBottom) {
+        return platformWithRope(mapId, ropeTop, ropeBottom, 0);
+    }
+
+    private static MapleMap platformWithRope(int mapId, int ropeTop, int ropeBottom, int rightY) {
         MapleMap map = new MapleMap(mapId, 0, 0, 922010000, 0.0f);
         map.setMapLineBoundings(-1000, 600, -265, 265);
         FootholdTree tree = new FootholdTree(new Point(-265, -100), new Point(265, 600));
         tree.insert(new Foothold(new Point(-265, -200), new Point(265, -200), 3)); // world beyond apex
-        Foothold platform = new Foothold(new Point(-265, 0), new Point(265, 0), 1);
+        Foothold platform = new Foothold(new Point(-265, 0), new Point(265, rightY), 1);
         platform.setForbidFallDown(true);
         tree.insert(platform);
         map.setFootholds(tree);
@@ -87,6 +91,13 @@ public class DeadPitRopeMountSemanticsTest {
     private static boolean platformLivable(MapleMap map) {
         Foothold platform = BotPhysicsEngine.findGroundFoothold(map, new Point(0, 0));
         return DeadPitGuard.isLivableSurface(map, platform, BotMovementProfile.base());
+    }
+
+    @Test
+    void aSlopeOnlyOffersAnExitWithinTheRopeColumn() {
+        // The low end is 2 px above the head in both cases, but 430 px away from it.
+        org.junit.jupiter.api.Assertions.assertFalse(platformLivable(platformWithRope(922011974, 2, 267, -26)));
+        org.junit.jupiter.api.Assertions.assertTrue(platformLivable(platformWithRope(922011975, 2, 267, -18)));
     }
 
     @Test

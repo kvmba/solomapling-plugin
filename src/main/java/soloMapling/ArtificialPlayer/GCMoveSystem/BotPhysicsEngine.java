@@ -1133,7 +1133,7 @@ final class BotPhysicsEngine {
             return;
         }
         Point position = bot.getPosition();
-        if (position == null || Math.abs(position.x - rope.x()) > cfg.ROPE_GRAB_X) {
+        if (position == null || Math.abs(position.x - rope.x()) > cfg.ROPE_GRAB_X || tooFarAboveRope(position, rope)) {
             syncCharacterState(entry);
             return;
         }
@@ -2036,8 +2036,14 @@ final class BotPhysicsEngine {
         return simulateRopeGrab(map, from, -jumpForcePerTick(profile), stepX, targetRope, 0L);
     }
 
-    // The graph uses this reach probe for a top-of-rope attachment, a separate CLIMB action.
+    // WZ heads sit 1–5 px below their platform, up to 16 px on slopes within the grab column
+    // (120000000, x=1545). A longer fall cannot be executed as a one-tick top attachment.
+    static boolean tooFarAboveRope(Point feet, Rope rope) {
+        return rope.topY() - feet.y > cfg.MAX_SNAP_DROP;
+    }
+
     static Point simulateTopRopeEntryGrab(MapleMap map, Point from, Rope targetRope) {
+        if (tooFarAboveRope(from, targetRope)) return null;
         return simulateRopeGrab(map, from, -downJumpForcePerTick(), 0, targetRope, TOP_ROPE_GRAB_GRACE_MS);
     }
 
@@ -2287,6 +2293,7 @@ final class BotPhysicsEngine {
     }
 
     static int estimateTopRopeEntryGrabTimeMs(MapleMap map, Point from, Rope targetRope) {
+        if (tooFarAboveRope(from, targetRope)) return Integer.MAX_VALUE;
         return estimateRopeGrabTimeMs(map, from, -downJumpForcePerTick(), 0, targetRope, TOP_ROPE_GRAB_GRACE_MS);
     }
 
