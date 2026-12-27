@@ -24,23 +24,23 @@ path already accepts CJK:
 
 Each entry is a standalone nickname with a real-player feel: everyday handles (`半糖乌龙`,
 `小熊不困`), Maple references (`只想穿浴袍`, `刷不到锅盖`), short full-name-style IDs
-(`林知夏`, `周予安`) and playful one-liners (`蓝药当水喝`). The list holds exactly 10,000
+(`林知夏`, `周予安`) and playful one-liners (`蓝药当水喝`). The list holds exactly 20,000
 names, all pure Chinese, with the requested length mix:
 
 | Length | Share | Count |
 |--------|-------|-------|
-| 3 chars | 5% | 500 |
-| 4 chars | 15% | 1,500 |
-| 5 chars | 50% | 5,000 |
-| 6 chars | 30% | 3,000 |
+| 3 chars | 5% | 1,000 |
+| 4 chars | 15% | 3,000 |
+| 5 chars | 50% | 10,000 |
+| 6 chars | 30% | 6,000 |
 
 Draws hand out each curated name once per sweep. When the pool is exhausted it reshuffles and
 reuses the authored names; it never appends a number to a stem. Numbered IDs such as
 `半糖乌龙123` are deliberately banned: they are the single clearest "this is a bot" tell.
 
-The English fallback in `FMNameDesc/` follows the same policy: 10,000 pure-letter names,
-8–12 characters, no digits, symbols, or underscores. That keeps the en-US pool from falling
-back to numbered variants when a large world exhausts the old 1,600-name list.
+The English fallback in `FMNameDesc/` holds 20,000 names of 8–12 ASCII letters, with
+20%, 28%, 26%, 17% and 9% at each length respectively. Both lists must be unique
+ignoring case, as the loader discards duplicates.
 
 **Job category** — a role word (`圣骑士`, `大主教`, `魔法师`, `弓箭手`, `飞侠`, `海盗` …) claims a
 class, but a bot's name and its class used to be rolled independently, so ~36% of names landed on

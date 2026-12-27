@@ -70,8 +70,7 @@ class BotNamePoolConcurrencyTest {
         }
         int expected = threads * perThread;
         assertEquals(expected, sum, "a thread lost names under contention");
-        // The pool is 10,000 names and we draw 960, so any duplicate means the index was
-        // incremented non-atomically.
+        // The draws fit within one sweep, so a duplicate would indicate a race.
         assertEquals(expected, all.size(), "the same name was handed to two threads");
     }
 
@@ -162,7 +161,7 @@ class BotNamePoolConcurrencyTest {
             pool.shutdownNow();
         }
         assertTrue(bad.isEmpty(), "category-inconsistent draws: " + bad);
-        // 640 draws against a ~10k pool: the shared cursor must not repeat a name across categories.
+        // The shared cursor must not repeat a name across categories.
         assertEquals(total.get(), drawn.size(), "a name was handed to more than one draw");
     }
 }

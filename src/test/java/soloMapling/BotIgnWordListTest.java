@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -89,18 +90,16 @@ class BotIgnWordListTest {
         assertEquals(0, cjk, "en-US should not draw Chinese names, got: " + drawn);
     }
 
-    // The en-US fallback is a real 10,000-name pool too, not a small seed list that forces the
-    // server to manufacture numbered variants. Names are ASCII letters only: no digits, spaces,
-    // underscores, or CJK. The 8/9/10/11/12 shape mirrors how real English Maple IGNs cluster.
+    // The en-US pack uses ASCII letters only, with 20/28/26/17/9% of names at lengths 8 to 12.
     @Test
     void englishListHasRequestedSizeAndShape() throws IOException {
         List<String> names = read(ENGLISH);
-        assertEquals(10_000, names.size(), "the en-US IGN pool should hold 10,000 names");
-        assertEquals(2_000, names.stream().filter(n -> n.length() == 8).count());
-        assertEquals(2_800, names.stream().filter(n -> n.length() == 9).count());
-        assertEquals(2_600, names.stream().filter(n -> n.length() == 10).count());
-        assertEquals(1_700, names.stream().filter(n -> n.length() == 11).count());
-        assertEquals(900, names.stream().filter(n -> n.length() == 12).count());
+        assertEquals(20_000, names.size(), "en-US IGN pool size");
+        assertEquals(4_000, names.stream().filter(n -> n.length() == 8).count());
+        assertEquals(5_600, names.stream().filter(n -> n.length() == 9).count());
+        assertEquals(5_200, names.stream().filter(n -> n.length() == 10).count());
+        assertEquals(3_400, names.stream().filter(n -> n.length() == 11).count());
+        assertEquals(1_800, names.stream().filter(n -> n.length() == 12).count());
         for (String name : names) {
             assertTrue(name.matches("[A-Za-z]{8,12}"),
                     "English IGN '" + name + "' must be 8-12 ASCII letters");
@@ -186,21 +185,19 @@ class BotIgnWordListTest {
         }
     }
 
-    // The list is sized to the server's needs: 10,000 names, with the requested 3/4/5/6-char
-    // mix of 5/15/50/30%. This is the shape the zh-CN pack promises; the pool no longer pads
-    // short lists with numbered variants, so the curated names have to carry the full load.
+    // The zh-CN pack keeps 5/15/50/30% of names at lengths 3 to 6.
     @Test
     void listHasRequestedSizeAndLengthMix() throws IOException {
         List<String> names = read(LOCALIZED);
-        assertEquals(10_000, names.size(), "the zh-CN IGN pool should hold 10,000 names");
+        assertEquals(20_000, names.size(), "zh-CN IGN pool size");
         long three = names.stream().filter(n -> n.length() == 3).count();
         long four = names.stream().filter(n -> n.length() == 4).count();
         long five = names.stream().filter(n -> n.length() == 5).count();
         long six = names.stream().filter(n -> n.length() == 6).count();
-        assertEquals(500, three, "3-char names should be 5% of the pool");
-        assertEquals(1_500, four, "4-char names should be 15% of the pool");
-        assertEquals(5_000, five, "5-char names should be 50% of the pool");
-        assertEquals(3_000, six, "6-char names should be 30% of the pool");
+        assertEquals(1_000, three, "3-char names should be 5% of the pool");
+        assertEquals(3_000, four, "4-char names should be 15% of the pool");
+        assertEquals(10_000, five, "5-char names should be 50% of the pool");
+        assertEquals(6_000, six, "6-char names should be 30% of the pool");
     }
 
     // Mirrors CompanionProvisioningInput.STROKE_DECORATION. These sit inside the CJK block, so a
@@ -275,11 +272,13 @@ class BotIgnWordListTest {
     }
 
     @Test
-    void namesAreUnique() throws IOException {
-        List<String> names = read(LOCALIZED);
-        Set<String> unique = new HashSet<>(names);
-        assertEquals(names.size(), unique.size(),
-                "duplicated names shrink the pool and make bots share identities");
+    void namesAreUniqueIgnoringCase() throws IOException {
+        for (String path : List.of(LOCALIZED, ENGLISH)) {
+            Set<String> unique = new HashSet<>();
+            for (String name : read(path)) {
+                assertTrue(unique.add(name.toLowerCase(Locale.ROOT)), () -> "Duplicate IGN: " + name);
+            }
+        }
     }
 
     // Mirrors FMShopDescGen.displayWidth(): CJK counts as two cells.
