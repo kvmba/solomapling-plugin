@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
+import org.gms.extension.event.MonsterAttackEvent;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.MapObject;
@@ -23,27 +24,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.random.RandomGenerator;
 
-// Makes a bot visibly take damage from mobs - contact/touch damage and fall damage - with organic
-// knockback and a broadcast hurt packet. Artificial players lose real server-side HP from mob contact,
-// with an MVP 1-HP floor that avoids running the host's client-oriented death flow for a headless
-// character. Extracted and trimmed from
-// GreenCatMS's BotCombatManager (HP loss,
-// death/revive, danger-assessment, and the STANCE knockback roll all removed) and rebound from the
-// donor's BotEntry onto this package's BotMovementState. Credit: NutNNut.
-//
-// Lives in GCMoveSystem (not a sibling package) because it reads/writes package-private
-// BotMovementState fields and calls package-private BotPhysicsEngine / BotMovementManager methods -
-// the same way the donor kept its combat manager beside the physics it drives.
-//
-// Scaling: three stacked levers keep this ~free for thousands of bots. (1) The LOD gate - a bot whose
-// map has no real player does one cached boolean check and returns. (2) The 1.5s i-frame window after
-// each hit. (3) A nearby-only mob query (the swept foot-box, grown by a margin) instead of scanning
-// every mob on the map. On top of that, the last landed hit is registered per bot (one map entry,
-// refreshed in place) for the grind layer's retaliate-when-hit beat (GrindBrain.tryRetaliate).
-//
-// Entry points: tickMobDamage (once per bot per tick, from GCMovementDriver) and applyFallDamage
-// (from BotPhysicsEngine at the landing transition). Everything else is private.
+// Damage and recoil for headless characters. Adapted from GreenCatMS's BotCombatManager (NutNNut).
 final class BotContactDamage {
 
     private static final Logger log = LoggerFactory.getLogger(BotContactDamage.class);
@@ -51,7 +34,7 @@ final class BotContactDamage {
     private static final Map<Integer, Long> NEXT_DIAGNOSTIC_AT = new ConcurrentHashMap<>();
 
     // Retaliate-when-hit register: the last mob that actually hurt each bot (oid + epoch-ms it goes
-    // stale). Fed by applyMobHit (a landed or lethal hit), read by the grind layer's retaliation
+    // stale). Fed by applyMobHits (a landed or lethal hit), read by the grind layer's retaliation
     // beat, cleared on despawn. One map entry per bot, refreshed in place on repeat hits.
     private static final Map<Integer, Attacker> LAST_ATTACKER_BY_BOT = new ConcurrentHashMap<>();
 
@@ -89,7 +72,7 @@ final class BotContactDamage {
     private static final float KNOCKBACK_HSPEED       = 1.5f;
     private static final float KNOCKBACK_VFORCE       = 3.5f;
     private static final int   MOB_TOUCH_SWEEP_HEIGHT = 50;   // touch box height above the feet
-    private static final int   MOB_HIT_COOLDOWN_MS    = 2500; // i-frames after any hit
+    private static final int   MOB_HIT_COOLDOWN_MS    = 2500;
     // How long the last attacker stays a retaliation candidate after the hit that registered it.
     // A mob drifts ~100-160px/s, so 15s keeps it within about two screens of the touch point - long
     // enough for the grind tick (250ms) to pick it up through a walk-lock / swing cooldown, short
@@ -108,9 +91,7 @@ final class BotContactDamage {
     // per-tick contact check on an observed map does not allocate a fresh List each time.
     private static final List<MapObjectType> MONSTER_TYPES = List.of(MapObjectType.MONSTER);
 
-    // Damage number is scaled off physical attack. All artificial-player types apply the same roll to
-    // real HP through resolveMobHitDamage, so TrainingBot and persistent companion semantics agree.
-    private static final double DMG_FACTOR  = 0.5;   // multiplier on mob.getPADamage()
+    private static final double DMG_FACTOR  = 0.5;
     private static final double DMG_SPREAD  = 0.20;  // +/- random variance around the scaled value
 
     // A bot already scraping the floor that gets hit again has had its chance to drink: this is
@@ -139,11 +120,18 @@ final class BotContactDamage {
     private static final float FALL_KNEE_SHARPNESS    = 0.013f; // 1/px - larger = sharper knee
     private static final float FALL_DMG_PER_PX_TAIL   = 0.0024f;// linear tail slope (dmg/px)
 
-    // Per bot per tick: if a hostile mob is touching the bot, apply a hit. LOD-gated (skips entirely
-    // when no real player shares the bot's map) and i-frame-gated. Called from GCMovementDriver.tick.
+    record PendingAttack(MonsterAttackEvent event, long startedAtMs) {}
+    record MobHit(Monster mob, int damageFrom, int power, int originX, double distanceSq) {}
+
+    // The same movement tick arbitrates attacks reaching their impact frame and body contact.
     static void tickMobDamage(BotMovementState entry, Character bot) {
+        tickMobDamage(entry, bot, ThreadLocalRandom.current());
+    }
+
+    static void tickMobDamage(BotMovementState entry, Character bot, RandomGenerator random) {
         if (!GCMovement.isMapObserved(bot.getMap())) {
             entry.mobHitCooldownMs = 0; // reset i-frames so the first hit on re-entry is instant
+            entry.pendingMobAttacks.clear();
             // No tile of the walk that happened while nobody watched may survive into the next
             // observed tick: unobserved bots are advanced ANALYTICALLY (tryCoarseAdvance writes the
             // body straight to an interpolated point, and an idle/heartbeat tick can be 1-4s of
@@ -169,7 +157,11 @@ final class BotContactDamage {
             // cannot attack from inside a hide). The hurt i-frames keep ageing so the window never
             // resumes stale after the hide drops, and the finally below keeps the swept box
             // current so a long hidden stretch cannot leave a stale sweep behind.
-            if (BotAuraState.isMonsterImmune(bot)) {
+            boolean immune = BotAuraState.isMonsterImmune(bot);
+            if (!entry.pendingMobAttacks.isEmpty()) {
+                collectAttacks(entry, bot, botPos, !immune && entry.mobHitCooldownMs <= 0);
+            }
+            if (immune) {
                 entry.mobHitCooldownMs = BotMovementManager.tickDown(entry.mobHitCooldownMs);
                 return;
             }
@@ -182,7 +174,8 @@ final class BotContactDamage {
                 retaliateWhileInvulnerable(entry, bot);
                 return;
             }
-            Rectangle query = new Rectangle(getBotTouchBounds(entry, bot));
+            Rectangle feet = getBotTouchBounds(entry, bot);
+            Rectangle query = new Rectangle(feet);
             query.grow(MOB_QUERY_MARGIN, MOB_QUERY_MARGIN);
             Monster nearby = null;
             for (MapObject obj : bot.getMap().getMapObjectsInRect(query, MONSTER_TYPES)) {
@@ -191,24 +184,65 @@ final class BotContactDamage {
                     continue;
                 }
                 nearby = mob;
-                if (isMobTouchingBot(entry, bot, mob)) {
-                    diagnose(bot, mob, "CONTACT", getBotTouchBounds(entry, bot));
-                    // A mob without an active controller can still land a debuff on contact.
-                    BotDebuffApplier.consider(bot, mob);
-                    // A charged brawler (Energy Charge) retaliates on contact: the mob takes a real
-                    // hit. The zone is the same one that just touched the bot, so no second scan.
-                    if (BotEnergyCharge.claimRetaliationBeat(bot)) {
-                        BotEnergyCharge.strike(bot, mob);
-                    }
-                    applyMobHit(entry, bot, mob);
-                    return;
+                Point pos = mob.getPosition();
+                if (touchesLowerHalf(feet, BotMobHitboxProvider.getMobBounds(mob.getId(), pos, mob.isFacingLeft()))) {
+                    consider(entry, mob, -1, mob.getPADamage(), pos.x, pos.distanceSq(botPos));
                 }
             }
-            diagnose(bot, nearby, nearby == null ? "NO_NEARBY_MOB" : "NO_OVERLAP",
-                    getBotTouchBounds(entry, bot));
+            if (entry.nearestHits.isEmpty()) {
+                diagnose(bot, nearby, nearby == null ? "NO_NEARBY_MOB" : "NO_OVERLAP", feet);
+                return;
+            }
+            MobHit first = entry.nearestHits.getFirst();
+            diagnose(bot, first.mob(), first.damageFrom() == -1 ? "CONTACT" : "ATTACK", feet);
+            applyMobHits(entry, bot, random);
         } finally {
+            entry.nearestHits.clear();
             rememberMobTouchCheck(entry, bot, botPos);
         }
+    }
+
+    private static void collectAttacks(BotMovementState entry, Character bot, Point feet, boolean vulnerable) {
+        long now = MovementClock.nowMs();
+        MapleMap map = bot.getMap();
+        for (var it = entry.pendingMobAttacks.iterator(); it.hasNext(); ) {
+            PendingAttack pending = it.next();
+            MonsterAttackEvent event = pending.event();
+            Monster mob = event.monster();
+            if (event.map() != map || !isHostileLivingMonster(mob)) {
+                it.remove();
+                continue;
+            }
+            var attack = BotMobHitboxProvider.attack(mob.getId(), event.attackIndex());
+            if (attack != null && now - pending.startedAtMs() < attack.delayMs()) continue;
+            // Consume the impact even if the bot dodged it or was invulnerable on this frame.
+            it.remove();
+            if (!vulnerable || attack == null
+                    || !attack.hits(feet.x - event.x(), feet.y - event.y(), MOB_TOUCH_SWEEP_HEIGHT, event.facingLeft())
+                    || map.getMonsterByOid(mob.getObjectId()) != mob) {
+                continue;
+            }
+            consider(entry, mob, event.attackIndex(), attack.attackPower(mob), event.x(),
+                    mob.getPosition().distanceSq(feet));
+        }
+    }
+
+    // Attacks are collected before contact. An attacking body can only hit once on the same tick.
+    private static void consider(BotMovementState entry, Monster mob, int from, int power, int originX, double distanceSq) {
+        var hits = entry.nearestHits;
+        if (!hits.isEmpty()) {
+            double nearest = hits.getFirst().distanceSq();
+            if (distanceSq > nearest) return;
+            if (distanceSq < nearest) {
+                hits.clear();
+            } else {
+                for (MobHit hit : hits) {
+                    if (hit.damageFrom() == -1) break; // the map scan visits each body only once
+                    if (hit.mob() == mob) return;
+                }
+            }
+        }
+        hits.add(new MobHit(mob, from, power, originX, distanceSq));
     }
 
     /*
@@ -260,49 +294,38 @@ final class BotContactDamage {
                 mob == null ? null : BotMobHitboxProvider.getMobBounds(mob));
     }
 
-    // Apply one contact hit from the mob (or a miss flash).
-    private static void applyMobHit(BotMovementState entry, Character bot, Monster mob) {
+    private static void applyMobHits(BotMovementState entry, Character bot, RandomGenerator random) {
         double missChance = isThief(bot) ? THIEF_MISS_CHANCE : BASE_MISS_CHANCE;
-        int dmg = ThreadLocalRandom.current().nextDouble() < missChance ? 0 : rollMobDamage(mob);
-        // WEAKEN (from a mob debuff) makes the bot soak more: scale the rolled hit before the floor /
-        // lethality policy runs, so the extra damage can still finish a bot already at the health floor.
-        dmg = scaleTakenDamage(bot, dmg);
-        MobHitKnockback kb = resolveMobHitKnockback(bot.getPosition(), mob.getPosition());
-        MobHitDamage resolved =
-                resolveMobHitDamage(bot.getHp(), dmg, bot.getCurrentMaxHp());
-        if (resolved.lethal()) {
-            // Beyond saving. Whoever owns this bot's lifecycle takes it from here; if no bot
-            // behaviour is driving it, fall through and leave it pinned at the floor rather
-            // than at zero with nobody to stand it back up.
-            BotDeath owner = BotDeath.of(bot);
-            if (owner != null) {
-                owner.kill();
+        MobHitKnockback recoil = null;
+        int botX = bot.getPosition().x;
+        for (MobHit hit : entry.nearestHits) {
+            Monster mob = hit.mob();
+            if (hit.damageFrom() == -1) {
+                BotDebuffApplier.consider(bot, mob);
+                if (BotEnergyCharge.claimRetaliationBeat(bot)) BotEnergyCharge.strike(bot, mob);
             }
-            // Still show the number that did it. Deliberately not the shared applyDamage:
-            // that also poses the bot as combat-alerted and launches it into the air, and a
-            // corpse should do neither.
-            bot.getMap().broadcastMessage(bot,
-                    PacketCreator.damagePlayer(-1, mob.getId(), bot.getId(), resolved.broadcastDamage(),
-                            0, kb.direction(), false, 0, false, 0, 0, 0), false);
-            entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
+            int rolled = random.nextDouble() < missChance ? 0 : rollMobDamage(hit.power(), random);
+            MobHitDamage resolved = resolveMobHitDamage(bot.getHp(), scaleTakenDamage(bot, rolled), bot.getCurrentMaxHp());
+            MobHitKnockback kb = resolveMobHitKnockback(botX, hit.originX());
+            if (resolved.lethal()) {
+                BotDeath owner = BotDeath.of(bot);
+                if (owner != null) owner.kill();
+            } else if (resolved.hpDamage() > 0) {
+                bot.safeAddHP(-resolved.hpDamage());
+                bot.updatePartyMemberHP();
+            }
+            broadcastDamage(bot, hit.damageFrom(), mob.getId(), resolved.broadcastDamage(), kb.direction());
+            if (resolved.broadcastDamage() == 0) continue;
             registerRetaliation(bot.getId(), mob.getObjectId());
-            return;
+            if (resolved.lethal()) {
+                entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
+                return;
+            }
+            if (recoil == null) recoil = kb;
         }
-        if (resolved.hpDamage() > 0) {
-            // safeAddHP is the host Character path: it atomically keeps HP above zero, updates the
-            // stat, and runs HP-change hooks. The precomputed cap also makes this behavior explicit
-            // and testable rather than delegating the MVP floor entirely to host internals.
-            bot.safeAddHP(-resolved.hpDamage());
-            // The headless BotClient intentionally drops the bot's own STAT_CHANGED packet. Publish
-            // party HP directly after the mutation so a real party member can observe the new value;
-            // Character.hpChangeAction's deferred map callback is not a reliable UI path here.
-            bot.updatePartyMemberHP();
-        }
-        applyDamage(entry, bot, resolved.broadcastDamage(), -1, mob.getId(),
-                kb.direction(), kb.airVelX());
-        // Landed hit -> the grind layer may retaliate against this mob (a miss flash doesn't count:
-        // the bot never registered the touch).
-        registerRetaliation(bot.getId(), mob.getObjectId());
+        // Tied attackers roll independently, then share one recoil and one invulnerability window.
+        if (recoil == null) markAlerted(entry);
+        else reactToHit(entry, bot, recoil.airVelX());
     }
 
     /**
@@ -350,10 +373,10 @@ final class BotContactDamage {
                 && ThreadLocalRandom.current().nextDouble() < FLOOR_HIT_DEATH_CHANCE;
     }
 
-    // Lightweight touch-damage roll: no defense math yet; artificial-player HP policy is applied separately.
-    private static int rollMobDamage(Monster mob) {
-        double base = Math.max(1, mob.getPADamage()) * DMG_FACTOR;
-        double spread = 1.0 + ThreadLocalRandom.current().nextDouble(-DMG_SPREAD, DMG_SPREAD);
+    // Contact and active attacks share the same spread and HP policy.
+    private static int rollMobDamage(int power, RandomGenerator random) {
+        double base = Math.max(1, power) * DMG_FACTOR;
+        double spread = 1.0 + random.nextDouble(-DMG_SPREAD, DMG_SPREAD);
         return (int) Math.max(1, Math.round(base * spread));
     }
 
@@ -387,7 +410,8 @@ final class BotContactDamage {
         }
         int dirSign = entry.facingDir >= 0 ? 1 : -1;
         int airVelX = Math.round(-dirSign * scaledOpenStoryStep(KNOCKBACK_HSPEED));
-        applyDamage(entry, bot, dmg, -3, 0, 0, airVelX);
+        broadcastDamage(bot, -3, 0, dmg, 0);
+        reactToHit(entry, bot, airVelX);
     }
 
     static int fallDamageFromDistance(float distancePx) {
@@ -400,26 +424,16 @@ final class BotContactDamage {
         return (int) Math.max(1, Math.round(dmg));
     }
 
-    // Core: broadcast the DAMAGE_PLAYER hurt packet, start the i-frame cooldown, set the alert pose,
-    // and apply knockback. Shared by mob-touch (damageFrom=-1) and fall (damageFrom=-3). No HP loss
-    // and no death - bots stay alive; this renders the hit only. A dmg <= 0 call is a MISS flash
-    // (broadcast, no recoil).
-    private static void applyDamage(BotMovementState entry, Character bot, int dmg,
-                                    int damageFrom, int monsterId,
-                                    int broadcastDirection, int knockbackAirVelX) {
-        Point botPos = bot.getPosition();
-
+    private static void broadcastDamage(Character bot, int damageFrom, int monsterId, int dmg, int direction) {
         bot.getMap().broadcastMessage(bot,
-                PacketCreator.damagePlayer(damageFrom, monsterId, bot.getId(), Math.max(0, dmg), 0,
-                        broadcastDirection, false, 0, false, 0, 0, 0), false);
+                PacketCreator.damagePlayer(damageFrom, monsterId, bot.getId(), dmg, 0,
+                        direction, false, 0, false, 0, 0, 0), false);
+    }
 
+    static void reactToHit(BotMovementState entry, Character bot, int knockbackAirVelX) {
         entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
         markAlerted(entry);
-
-        if (dmg <= 0 || !shouldApplyMobKnockback(entry, bot)) {
-            return; // miss flash, climbing, or a warrior who braced - no recoil
-        }
-        applyKnockbackMotion(entry, knockbackAirVelX);
+        if (shouldApplyMobKnockback(entry, bot)) applyKnockbackMotion(entry, knockbackAirVelX);
     }
 
     static void applyKnockbackMotion(BotMovementState entry, int knockbackAirVelX) {
@@ -462,7 +476,7 @@ final class BotContactDamage {
         if (entry.climbing) {
             return false;
         }
-        // Warriors significantly resist knockback (the damage number still broadcasts from applyDamage;
+        // Warriors significantly resist knockback (the damage number still broadcasts;
         // only the recoil is suppressed). Thieves are handled earlier as a higher miss chance, and a
         // miss never reaches here; mage / bowman / pirate / beginner are standard.
         if (isWarrior(bot) && ThreadLocalRandom.current().nextDouble() < WARRIOR_KB_RESIST) {
@@ -479,8 +493,8 @@ final class BotContactDamage {
         return bot != null && bot.getJob() != null && bot.getJob().getJobNiche() == NICHE_THIEF;
     }
 
-    private static MobHitKnockback resolveMobHitKnockback(Point botPos, Point attackOrigin) {
-        boolean attackFromRight = attackOrigin.x > botPos.x;
+    private static MobHitKnockback resolveMobHitKnockback(int botX, int attackX) {
+        boolean attackFromRight = attackX > botX;
         int direction = attackFromRight ? 0 : 1;
         int airVelX = Math.round((attackFromRight ? -1f : 1f) * scaledOpenStoryStep(KNOCKBACK_HSPEED));
         return new MobHitKnockback(direction, airVelX);

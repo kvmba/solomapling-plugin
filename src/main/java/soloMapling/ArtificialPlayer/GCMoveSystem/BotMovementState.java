@@ -6,8 +6,10 @@ import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Rope;
 
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
@@ -154,8 +156,10 @@ class BotMovementState {
     // slowed bot — only the live step sees the bonus.
     int dashSpeedBonus = 0;
 
-    // ── Contact-damage state (cosmetic for ambience bots; real HP for rostered companions) ──
-    int mobHitCooldownMs = 0;             // i-frame countdown after a contact/fall hit
+    // Host movement packets can arrive concurrently. Only the movement tick mutates nearestHits.
+    final ConcurrentLinkedQueue<BotContactDamage.PendingAttack> pendingMobAttacks = new ConcurrentLinkedQueue<>();
+    final ArrayList<BotContactDamage.MobHit> nearestHits = new ArrayList<>(0);
+    int mobHitCooldownMs = 0;             // shared by landed attacks, contact and falls
     Point lastMobTouchCheckPos = null;    // previous-tick foot pos for the swept anti-tunnel AABB
     int lastMobTouchMapId = -1;           // invalidates the sweep across a map change
 

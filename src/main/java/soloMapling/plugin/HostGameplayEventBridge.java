@@ -4,10 +4,12 @@ import org.gms.extension.event.CharacterChatEvent;
 import org.gms.extension.event.CharacterDirectChatEvent;
 import org.gms.extension.event.CharacterMapEnteredEvent;
 import org.gms.extension.event.ChatType;
+import org.gms.extension.event.MonsterAttackEvent;
 import org.gms.extension.event.PartyQuestStageClearedEvent;
 import org.gms.extension.event.PartyQuestStageWrongEvent;
 import org.gms.extension.api.HostRuntime;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisStages;
+import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.PartyQuest.PartyQuestBot;
 import soloMapling.ArtificialPlayer.PartyQuest.PositionCombination;
 import soloMapling.server.EventMessageSystem.EventBus;
@@ -34,6 +36,7 @@ public final class HostGameplayEventBridge {
         runtime.events().subscribe(CharacterMapEnteredEvent.class, HostGameplayEventBridge::onMapEntered);
         runtime.events().subscribe(CharacterChatEvent.class, HostGameplayEventBridge::onChat);
         runtime.events().subscribe(CharacterDirectChatEvent.class, HostGameplayEventBridge::onDirectChat);
+        runtime.events().subscribe(MonsterAttackEvent.class, GCMovement::onMonsterAttack);
         runtime.events().subscribe(PartyQuestStageClearedEvent.class, event -> {
             OrbisStages.onStageCleared(event);
             PartyQuestBot.sayStageClearLine(event.instance(), event.map());

@@ -2,6 +2,7 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
 import org.gms.constants.game.CharacterStance;
+import org.gms.extension.event.MonsterAttackEvent;
 import org.gms.net.packet.Packet;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
@@ -270,6 +271,17 @@ public final class GCMovement {
     static BotMovementState stateOf(Character bot) {
         BotMovementState st = bot == null ? null : STATES.get(bot.getId());
         return st != null && st.bot == bot ? st : null;
+    }
+
+    /** The controller thread only queues the action. Movement ticks own hit detection and HP. */
+    public static void onMonsterAttack(MonsterAttackEvent attack) {
+        BotContactDamage.PendingAttack pending = null;
+        for (Character bot : attack.map().getAllPlayers()) {
+            BotMovementState st = stateOf(bot);
+            if (st == null || st.tickStopped || st.resting || bot.getChair() > 0 || bot.getHp() <= 0) continue;
+            if (pending == null) pending = new BotContactDamage.PendingAttack(attack, MovementClock.nowMs());
+            st.pendingMobAttacks.add(pending);
+        }
     }
 
     /** Pull a background movement deadline forward without starting a second tick chain. */

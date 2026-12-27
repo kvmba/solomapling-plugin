@@ -15,6 +15,7 @@ import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -22,30 +23,44 @@ import static soloMapling.ArtificialPlayer.GCMoveSystem.BotWzXml.findNamedChild;
 import static soloMapling.ArtificialPlayer.GCMoveSystem.BotWzXml.getIntAttribute;
 import static soloMapling.ArtificialPlayer.GCMoveSystem.BotWzXml.getIntValue;
 
-// Loads a mob's body hitbox (lt/rb bounds) from its WZ Mob/%07d.img.xml and maps it to world
-// coordinates around the mob's position (mirrored when facing left). One rectangle is cached per
-// distinct mob id - bounded by monster species, not by mob/bot count - and the cache is cleared if
-// the WZ root path changes. Used by the bot contact-damage overlap check.
+// Read body and attack geometry together, once per WZ monster template.
 // Extracted from GreenCatMS and converted from a getInstance() singleton to all-static. Credit: NutNNut.
 final class BotMobHitboxProvider {
     private static final Logger log = LoggerFactory.getLogger(BotMobHitboxProvider.class);
 
-    // Sentinel stored when a mob has no usable hitbox frame, so we don't re-parse/re-log every tick
-    // for mobs we already know are unresolvable.
-    private static final Rectangle UNRESOLVED_BOUNDS = new Rectangle(Integer.MIN_VALUE, 0, 0, 0);
+    private record Model(Rectangle body, Attack[] attacks) {}
+    private static final Model MISSING = new Model(null, new Attack[0]);
+
+    record Attack(int delayMs, boolean magic, int power, int left, int top, int right, int bottom, int radius) {
+        // WZ attack ranges face left. Test the bot's vertical body segment at impact.
+        boolean hits(int x, int y, int height, boolean facingLeft) {
+            if (!facingLeft) x = -x;
+            if (radius > 0) {
+                int dx = x - left;
+                int dy = Math.clamp(top, y - height, y) - top;
+                return (long) dx * dx + (long) dy * dy <= (long) radius * radius;
+            }
+            return x >= left && x <= right && y >= top && y - height <= bottom;
+        }
+
+        int attackPower(Monster mob) {
+            if (power > 0) return power;
+            return magic ? mob.getStats().getMADamage() : mob.getPADamage();
+        }
+    }
 
     // Body-pose frame groups only. Attack/hit frames can embed weapon-swing extents that would
     // inflate the body rect; flying mobs expose fly/0 instead of stand/0.
     private static final String[] FRAME_GROUP_FALLBACK = {"stand", "move", "fly"};
 
-    private static final Map<Integer, Rectangle> boundsByMobId = new ConcurrentHashMap<>();
+    private static final Map<Integer, Model> models = new ConcurrentHashMap<>();
     // The WZ mob root, resolved once per process. WZ files are immutable while the server runs
     // (no runtime add/remove), and WZFiles.getFile() reads a Spring-bound config property that is
     // only set at startup, so this value cannot change under us. Resolving it is expensive -
     // a Spring getBean(), two Path.of allocations and a Files.exists() stat syscall (measured
     // ~1.9us) - and getMobBounds() used to pay that on EVERY call, i.e. per candidate mob per
     // contact tick. Resolved lazily under MOB_ROOT_LOCK, which is never held across a
-    // boundsByMobId update.
+    // models update.
     private static volatile Path mobRoot = null;
     /** Guards {@link #mobRoot} only; never held while a mapping function runs. */
     private static final Object MOB_ROOT_LOCK = new Object();
@@ -62,20 +77,25 @@ final class BotMobHitboxProvider {
     }
 
     static Rectangle getMobBounds(int mobId, Point position, boolean facingLeft) {
-        mobRoot(); // resolve once, OUTSIDE the map's computeIfAbsent (see mobRoot())
-        Rectangle modelBounds = boundsByMobId.computeIfAbsent(mobId, BotMobHitboxProvider::loadMobBounds);
-        if (modelBounds == UNRESOLVED_BOUNDS) {
-            return null;
-        }
+        Rectangle bounds = model(mobId).body();
+        return bounds == null ? null : calculateWorldBounds(bounds, position, facingLeft);
+    }
 
-        return calculateWorldBounds(modelBounds, position, facingLeft);
+    static Attack attack(int mobId, int index) {
+        Attack[] attacks = model(mobId).attacks();
+        return index < attacks.length ? attacks[index] : null;
+    }
+
+    private static Model model(int mobId) {
+        mobRoot();
+        return models.computeIfAbsent(mobId, BotMobHitboxProvider::loadModel);
     }
 
     /**
      * The WZ mob root, resolved once per process (see the field note).
      *
-     * <p>Called before {@code boundsByMobId.computeIfAbsent} on purpose: the mapping function
-     * ({@code loadMobBounds}) reads this too, and ConcurrentHashMap forbids re-entering its own
+     * <p>Called before {@code models.computeIfAbsent} on purpose: the mapping function
+     * ({@code loadModel}) reads this too, and ConcurrentHashMap forbids re-entering its own
      * update path from a mapping function. Resolving first keeps the two locks disjoint.
      */
     private static Path mobRoot() {
@@ -91,29 +111,48 @@ final class BotMobHitboxProvider {
         }
     }
 
-    private static Rectangle loadMobBounds(int mobId) {
+    private static Model loadModel(int mobId) {
         Path mobFile = resolveMobFile(mobId);
         if (mobFile == null) {
             log.debug("Bot mob hitbox: no WZ file for mob {} - caching miss", mobId);
-            return UNRESOLVED_BOUNDS;
+            return MISSING;
         }
 
         Document document = parseXmlDocument(mobFile);
         if (document == null) {
-            return UNRESOLVED_BOUNDS;
+            return MISSING;
         }
 
-        Rectangle bounds = loadFrameBounds(document.getDocumentElement());
-        if (bounds == null) {
-            log.debug("Bot mob hitbox: no lt/rb bounds on any of {} for mob {} - caching miss",
-                    String.join(",", FRAME_GROUP_FALLBACK), mobId);
-            return UNRESOLVED_BOUNDS;
+        Element root = document.getDocumentElement();
+        Element linked = resolveLinkedRoot(root);
+        var attacks = new ArrayList<Attack>();
+        for (int n = 1; ; n++) {
+            String name = "attack" + n;
+            Element action = findNamedChild(root, name);
+            if (action == null && linked != root) action = findNamedChild(linked, name);
+            if (action == null) break;
+            attacks.add(readAttack(findNamedChild(action, "info")));
         }
-        return bounds;
+        return new Model(loadFrameBounds(linked), attacks.toArray(Attack[]::new));
     }
 
-    private static Rectangle loadFrameBounds(Element root) {
-        Element linkedRoot = resolveLinkedRoot(root);
+    private static Attack readAttack(Element info) {
+        Element range = findNamedChild(info, "range");
+        int delay = getIntValue(findNamedChild(info, "attackAfter"), 0);
+        boolean magic = getIntValue(findNamedChild(info, "magic"), 0) != 0;
+        int power = getIntValue(findNamedChild(info, magic ? "MADamage" : "PADamage"), 0);
+        Rectangle box = toBounds(findNamedChild(range, "lt"), findNamedChild(range, "rb"));
+        if (box != null) {
+            return new Attack(delay, magic, power, box.x, box.y, box.x + box.width, box.y + box.height, 0);
+        }
+        Element center = findNamedChild(range, "sp");
+        int radius = getIntValue(findNamedChild(range, "r"), 0);
+        if (center == null || radius <= 0) return null;
+        return new Attack(delay, magic, power, getIntAttribute(center, "x", 0),
+                getIntAttribute(center, "y", 0), 0, 0, radius);
+    }
+
+    private static Rectangle loadFrameBounds(Element linkedRoot) {
         for (String frameGroup : FRAME_GROUP_FALLBACK) {
             Element group = findNamedChild(linkedRoot, frameGroup);
             if (group == null) {

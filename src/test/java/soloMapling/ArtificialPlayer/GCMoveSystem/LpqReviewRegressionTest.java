@@ -2583,10 +2583,7 @@ class LpqReviewRegressionTest {
             assertTrue(GCMovement.teleport(bot, x, -211));
             assertEquals(new Point(x, -211), bot.getPosition(), "a real blink can land on the wall column");
         }
-        Method damage = BotContactDamage.class.getDeclaredMethod("applyDamage", BotMovementState.class,
-                Character.class, int.class, int.class, int.class, int.class, int.class);
-        damage.setAccessible(true);
-        damage.invoke(null, state, bot, 10, -1, 9300010, dir > 0 ? 1 : 0, dir * 9);
+        BotContactDamage.reactToHit(state, bot, dir * 9);
         for (int frame = 0; frame < 80 && state.inAir; frame++) {
             BotMovementManager.tickAirborne(state, bot.getPosition());
             MovementClock.advance(50);

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /**
  * Pins the retaliate-when-hit register's contract: a landed mob hit is remembered per bot inside the
  * memory window, a repeat hit refreshes it in place (never grows the map), and despawn cleanup drops
- * it. The registration itself is fed by {@code BotContactDamage.applyMobHit}; the grind brain's
+ * it. The registration itself is fed by {@code BotContactDamage.applyMobHits}; the grind brain's
  * retaliate beat reads it through {@code GCMovement.lastAttackerOid}.
  */
 class BotContactDamageRetaliationRegisterTest {

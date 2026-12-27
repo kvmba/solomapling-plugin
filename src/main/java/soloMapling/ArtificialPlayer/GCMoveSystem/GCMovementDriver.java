@@ -371,6 +371,7 @@ final class GCMovementDriver {
         // killed mid-rest must stop resting. This branch does their job better — it is the
         // stricter one — so let it win.
         if (bot.getHp() <= 0) {
+            entry.pendingMobAttacks.clear();
             // The host can zero a bot outside the damage layer: a map's WZ decHP field (Aqua
             // Road's underwater breathing damage, El Nath's cold) calls Character.addHP
             // directly. Adopt it here — the fastest path that runs for every moving bot — so
@@ -403,6 +404,7 @@ final class GCMovementDriver {
             // that grounds it. Clear the chair and fall through instead so the bot lands, then the chair
             // hold (or nothing) re-engages on solid ground.
             if (GCMovement.isGrounded(entry)) {
+                entry.pendingMobAttacks.clear();
                 return;
             }
             MovementCommands.botCancelChair(bot);
@@ -412,6 +414,7 @@ final class GCMovementDriver {
         // broadcast — never run nav / steering / player-reaction / contact-knockback below, any of which
         // could dislodge it. Set on arrival by GrindBreakRoutine, cleared on break end (and leaveGrind).
         if (entry.resting) {
+            entry.pendingMobAttacks.clear();
             if (entry.climbing) {
                 BotPhysicsEngine.holdClimb(entry, bot);
             } else {
@@ -1079,6 +1082,8 @@ final class GCMovementDriver {
         // Publish only after arrival is armed. Map identity also detects moves between two
         // instances with the same id; a second warp mid-handler remains pending for the next tick.
         MapleMap map = bot.getMap();
+        // A round trip can complete before the next damage tick. Keep only new-map windups.
+        entry.pendingMobAttacks.removeIf(attack -> attack.event().map() != map);
         // A new-map command may already have arrived before this tick. Cancel only old-map
         // intent; clearing unconditionally would also discard that valid new walk and callback.
         if (entry.moveTargetMap != map) {
