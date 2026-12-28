@@ -22,6 +22,7 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceConfig;
 import soloMapling.ArtificialPlayer.BotTownSystem.TownPresenceSampler;
 import soloMapling.ArtificialPlayer.BotTypes.Blackjack.BlackjackDealerBot;
+import soloMapling.ArtificialPlayer.BotTypes.FameBuyerBot;
 import soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot;
 import soloMapling.ArtificialPlayer.BotTypes.SocialBot;
 import soloMapling.ArtificialPlayer.ConversationManager;
@@ -38,7 +39,6 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -561,7 +561,7 @@ public class EnvironmentManager {
                 BotTypeManager.BotType.GACHA_BOT);
     }
 
-    private static synchronized void spawnFameMerchants(List<TownPresenceConfig.TownEntry> towns) {
+    static synchronized void spawnFameMerchants(List<TownPresenceConfig.TownEntry> towns) {
         // These main towns are outside the default ambient-town plan.
         Set<Integer> standaloneTowns = Set.of(MapId.MUSHROOM_TOWN, MapId.AMHERST, MapId.SOUTHPERRY,
                 HENESYS, MapId.LITH_HARBOUR, MapId.EREVE, MapId.RIEN, MapId.NEO_CITY, MapId.AMORIA);
@@ -573,14 +573,19 @@ public class EnvironmentManager {
         }
 
         // !env loadenv can rerun the wave. Existing merchants still own their fame cooldowns.
-        Set<Integer> occupied = new HashSet<>();
+        var sellers = new HashMap<Integer, Integer>();
+        var buyers = new HashMap<Integer, Integer>();
         for (BotSM bot : CharacterStorage.getAllBots().values()) {
             if (bot instanceof FameMerchantBot merchant) {
-                occupied.add(merchant.getHomeMapId());
+                sellers.merge(merchant.getHomeMapId(), 1, Integer::sum);
+            } else if (bot instanceof FameBuyerBot buyer) {
+                buyers.merge(buyer.getHomeMapId(), 1, Integer::sum);
             }
         }
         for (int mapId : cityMaps) {
-            if (occupied.contains(mapId)) {
+            int selling = sellers.getOrDefault(mapId, 0);
+            int buying = buyers.getOrDefault(mapId, 0);
+            if (selling > 0 && selling == buying) {
                 continue;
             }
             try {
@@ -592,9 +597,16 @@ public class EnvironmentManager {
                 if (returnMapId != mapId && cityMaps.contains(returnMapId) && !standaloneTowns.contains(mapId)) {
                     continue; // A park, hall or annex of another town in the plan.
                 }
-                int count = spawnTownCohort(map, 2 * random().nextInt(1, 5), FameMerchantBot.MIN_SELLER_LEVEL, 70,
-                        BotTypeManager.BotType.FAME_MERCHANT_BOT, 0);
-                debugprint(fmt("TownPresence: {} fame merchants on map {}", count, mapId));
+                int target = selling == 0 && buying == 0 ? 2 * random().nextInt(1, 5) : Math.max(selling, buying);
+                if (selling < target) {
+                    selling += spawnTownCohort(map, target - selling, FameMerchantBot.MIN_SELLER_LEVEL, 70,
+                            BotTypeManager.BotType.FAME_MERCHANT_BOT, 0);
+                }
+                if (buying < selling) {
+                    buying += spawnTownCohort(map, selling - buying, FameMerchantBot.MIN_SELLER_LEVEL, 70,
+                            BotTypeManager.BotType.FAME_BUYER_BOT, 0);
+                }
+                debugprint(fmt("TownPresence: {} fame sellers and {} buyers on map {}", selling, buying, mapId));
             } catch (RuntimeException e) {
                 debugprint(fmt("TownPresence: could not place fame merchants on map {} ({})", mapId, e.toString()));
             }
@@ -632,7 +644,7 @@ public class EnvironmentManager {
         int mapId = map.getId();
         Point anchor = map.getPortal(0).getPosition();
         boolean floorOnly = type == BotTypeManager.BotType.GACHA_BOT
-                || type == BotTypeManager.BotType.FAME_MERCHANT_BOT;
+                || type == BotTypeManager.BotType.FAME_MERCHANT_BOT || type == BotTypeManager.BotType.FAME_BUYER_BOT;
         // Sample once so scrolling and social bots share the same spacing rules.
         List<Point> spots = TownPresenceSampler.sample(map, anchor, n,
                 TownPresenceConfig.overridesFor(mapId), floorOnly);
@@ -1254,7 +1266,8 @@ public class EnvironmentManager {
                 .filter(chr -> {
                     if (!isBot(chr)) return false;
                     BotSM bot = getBotById(chr.getId());
-                    return bot != null && !(bot instanceof FameMerchantBot) && bot.isAvailableForAmbientActions();
+                    return bot != null && !(bot instanceof FameMerchantBot) && !(bot instanceof FameBuyerBot)
+                            && bot.isAvailableForAmbientActions();
                 })
                 .map(Character::getId)
                 .collect(Collectors.toList());

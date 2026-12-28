@@ -157,6 +157,23 @@ trade.wants_separator: ", "
 trade.wants_quantity: "{0}x {1}"
 trade.wants_nothing: "nothing specific"
 
+# Fame buyer
+fame_buyer.advertise_1: "B> fame {0} each, just hit the + on my profile :)"
+fame_buyer.advertise_2: "Still got your fame for today? Fame me for {0}!"
+fame_buyer.advertise_3: "Buying fame for {0}, stand close and I'll drop the mesos for you"
+fame_buyer.advertise_4: "Need fame for my gear, paying {0} for +1"
+fame_buyer.advertise_5: "B> +1 fame {0}, no need to trade me first"
+fame_buyer.advertise_6: "Anyone passing by wanna fame me? Paying {0}!"
+fame_buyer.advertise_7: "Buying fame {0}, stay close for a tax-free meso bag"
+fame_buyer.advertise_8: "Anyone selling fame? I'll pay {0} for a point"
+fame_buyer.advertise_9: "B> fame {0}, stick around to pick up your mesos!"
+fame_buyer.advertise_10: "Help my fame out T_T paying {0} for +1"
+fame_buyer.advertise_11: "{0} for your daily fame, click the + by my name"
+fame_buyer.advertise_12: "B> fame {0}, I'll trade if you're far away, tax on you"
+fame_buyer.dropped: "Thanks for the fame! I dropped {0} mesos at your feet. Only you can pick them up!"
+fame_buyer.trade: "Thanks for the fame! {0} mesos before tax. Leave your side empty and confirm :)"
+fame_buyer.direct: "Just fame me, no trade needed. Stand close and I'll drop a meso bag only you can pick up!"
+
 # Fame merchant
 fame_merchant.advertise_1: "S> my daily fame {0}, just trade me if you need :)"
 fame_merchant.advertise_2: "anyone one fame short for gear? still got mine, {0}, hit trade"

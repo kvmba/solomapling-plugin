@@ -23,15 +23,15 @@ import static java.util.concurrent.TimeUnit.MINUTES;
 
 public final class FameMerchantBot extends TownWandererBot {
     public static final int MIN_SELLER_LEVEL = 15;
-    private static final int MAX_FAME = 30_000;
+    static final int MAX_FAME = 30_000;
     private static final int MIN_PRICE = 100_000;
     private static final int PRICE_STEP = 10_000;
     private static final int PRICE_OPTIONS = 6;
-    private static final long PRICE_REFRESH_INTERVAL_MS = HOURS.toMillis(2);
+    static final long PRICE_REFRESH_INTERVAL_MS = HOURS.toMillis(2);
     private static final long DAILY_COOLDOWN_MS = DAYS.toMillis(1);
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
-    private static final long TRADE_TIMEOUT_MS = 60_000;
-    private static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
+    static final long TRADE_TIMEOUT_MS = 60_000;
+    static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
     private static final long SOLD_OUT_REMINDER_INTERVAL_MS = MINUTES.toMillis(5);
     static final int ADVERTISEMENT_VARIANTS = 100;
 
@@ -47,8 +47,11 @@ public final class FameMerchantBot extends TownWandererBot {
     private long tradeDeadline;
 
     public FameMerchantBot(Character character) {
-        this(character, MIN_PRICE + ThreadLocalRandom.current().nextInt(PRICE_OPTIONS) * PRICE_STEP,
-                Clock.systemUTC());
+        this(character, rollSalePrice(), Clock.systemUTC());
+    }
+
+    static int rollSalePrice() {
+        return MIN_PRICE + ThreadLocalRandom.current().nextInt(PRICE_OPTIONS) * PRICE_STEP;
     }
 
     FameMerchantBot(Character character, int price, Clock clock) {
@@ -241,7 +244,7 @@ public final class FameMerchantBot extends TownWandererBot {
     }
 
     // GMS083 uses the lower character ID's Trade monitor for both confirmation and cancellation.
-    private static Trade tradeLock(Trade sale, Trade payment) {
+    static Trade tradeLock(Trade sale, Trade payment) {
         return sale.getChr().getId() < payment.getChr().getId() ? sale : payment;
     }
 
