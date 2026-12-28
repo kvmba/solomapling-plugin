@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -85,6 +86,30 @@ final class GCWorldGraph {
     static int[] portalNeighbors(int mapId) {
         Map<Integer, int[]> g = edges; // read the volatile directly — do NOT force a build
         return g == null ? EMPTY : g.getOrDefault(mapId, EMPTY);
+    }
+
+    // Only substitute a real two-portal connection. Scheduled rides, scripted gates and
+    // destinations whose return depends on the arrival map have their own travel rules.
+    static boolean connectsViaPortals(int from, int via, int to) {
+        return !THROUGH_ONLY_IF_DESTINATION.contains(via)
+                && Arrays.binarySearch(portalNeighbors(from), via) >= 0
+                && Arrays.binarySearch(portalNeighbors(via), to) >= 0;
+    }
+
+    // Equal-length paths can land on different floors. Keep the original hop first
+    // and avoid loading any intermediate geometry when there is no choice to make.
+    static List<Integer> portalPassages(int from, int next, int to, boolean multipleDoors) {
+        if (!connectsViaPortals(from, next, to)) return List.of();
+        List<Integer> choices = List.of();
+        for (int via : portalNeighbors(from)) {
+            if (via == next || !connectsViaPortals(from, via, to)) continue;
+            if (choices.isEmpty()) {
+                choices = new ArrayList<>();
+                choices.add(next);
+            }
+            choices.add(via);
+        }
+        return choices.isEmpty() && multipleDoors ? List.of(next) : choices;
     }
 
     static int mapCount() {

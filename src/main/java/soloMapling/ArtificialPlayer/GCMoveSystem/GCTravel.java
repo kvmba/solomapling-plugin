@@ -1,6 +1,7 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
+import org.gms.constants.id.MapId;
 import org.gms.net.server.Server;
 import org.gms.scripting.event.EventManager;
 import org.gms.server.maps.Foothold;
@@ -15,8 +16,10 @@ import soloMapling.BotLogger;
 import soloMapling.Environment.BotMessages;
 
 import java.awt.Point;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -25,6 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /*
  * Cross-map travel executor (the "GCTravel" half). Layers a coarse hop-by-hop orchestrator on top
@@ -451,13 +455,22 @@ final class GCTravel {
         PortalApproach approach = trip.portalApproach;
         if (approach == null || !approach.portal().getPortalStatus()) {
             approach = findPortalApproach(map, nextHop, bot.getPosition());
+            if (approach != null && !approach.touchOnRope() && !map.isSwim() && isDirectPortal(approach.portal())) {
+                Portal door = selectWalkPortal(trip, map, approach.portal());
+                if (door == null) {
+                    // Give an async graph load a bounded wait without blocking the shared poller.
+                    if (nowMs() - trip.hopStartAtMs < HOP_STUCK_MS) return;
+                } else if (door != approach.portal()) {
+                    approach = new PortalApproach(door, door.getPosition(), false);
+                }
+            }
             trip.portalApproach = approach;
         }
         if (approach != null) {
             Portal portal = approach.portal();
             Point touchTrigger = approach.touchOnRope() ? portal.getPosition() : null;
-            approachAndAct(trip, bot, approach.goal(), nextHop, touchTrigger,
-                    "portal " + portal.getId() + " -> map " + nextHop,
+            approachAndAct(trip, bot, approach.goal(), portal.getTargetMapId(), touchTrigger,
+                    "portal " + portal.getId() + " -> map " + portal.getTargetMapId(),
                     () -> GCPortals.enter(bot, portal));
             return;
         }
@@ -1088,6 +1101,103 @@ final class GCTravel {
             }
         }
         return null;
+    }
+
+    private static boolean isDirectPortal(Portal portal) {
+        return portal.getTargetMapId() != MapId.NONE && portal.getType() != Portal.DOOR_PORTAL
+                && portal.getScriptName() == null;
+    }
+
+    // A spawn portal may be hundreds of pixels above its projected navigation region.
+    private static boolean canWalkToPortal(MapleMap map, Portal portal, Predicate<Point> reachable) {
+        if (!isDirectPortal(portal) || !portal.getPortalStatus()) return false;
+        Point trigger = portal.getPosition();
+        Point floor = BotPhysicsEngine.findGroundPoint(map, trigger);
+        return floor != null && Math.abs(floor.y - trigger.y) <= ENTER_Y && reachable.test(floor);
+    }
+
+    private static BotNavigationGraph travelGraph(MapleMap map, BotMovementProfile profile) {
+        BotNavigationGraph graph = BotNavigationGraphProvider.peekGraph(map, profile);
+        if (graph == null) BotNavigationGraphProvider.warmGraphAsync(map, profile);
+        return graph;
+    }
+
+    // The world route collapses parallel doors into a single map hop. Keep the named
+    // landing that can reach the following exit, e.g. the upper floor of Another Entrance.
+    private static Portal selectWalkPortal(Trip trip, MapleMap map, Portal first) {
+        int next = first.getTargetMapId();
+        var portals = map.getPortals();
+        var neighbors = new HashSet<Integer>();
+        var parallel = new HashSet<Integer>();
+        for (Portal p : portals) {
+            int id = p.getTargetMapId();
+            if (isDirectPortal(p) && id != map.getId() && !neighbors.add(id)) parallel.add(id);
+        }
+        if (parallel.isEmpty() && neighbors.size() < 2) return first;
+        int onward = trip.nextHopIndex + 1 < trip.route.size() ? trip.route.get(trip.nextHopIndex + 1) : MapId.NONE;
+        var passages = onward == MapId.NONE ? List.<Integer>of()
+                : GCWorldGraph.portalPassages(map.getId(), next, onward, parallel.contains(next));
+        if (parallel.isEmpty() && passages.isEmpty()) return first;
+
+        BotMovementState state = GCMovement.stateOf(trip.bot);
+        BotNavigationGraph here = travelGraph(map, state.movementProfile);
+        if (here == null) return null;
+        var capabilities = BotMovementCapabilities.of(trip.bot);
+        var reachable = GCMovement.reachableFrom(here, map, trip.bot.getPosition(), capabilities);
+        Portal direct = null;
+        for (Portal p : portals) {
+            if (p.getTargetMapId() == next && canWalkToPortal(map, p, reachable)) {
+                direct = p;
+                break;
+            }
+        }
+        for (int via : passages) {
+            if (via == next && direct == null) continue;
+            MapleMap to = trip.bot.getWarpMap(via);
+            if (to == null || to.isSwim()) {
+                if (via == next) return direct;
+                continue;
+            }
+            BotNavigationGraph there = travelGraph(to, state.movementProfile);
+            if (there == null) return null;
+            for (Portal p : portals) {
+                if (p.getTargetMapId() != via || !canWalkToPortal(map, p, reachable)) continue;
+                Portal landing = to.getPortal(p.getTarget());
+                if (landing == null) continue;
+                var walk = GCMovement.reachableFrom(there, to, landing.getPosition(), capabilities);
+                for (Portal exit : to.getPortals()) {
+                    if (exit.getTargetMapId() == onward && canWalkToPortal(to, exit, walk)) return p;
+                }
+            }
+        }
+        return direct != null ? direct : findReentry(state, first, here, reachable, capabilities, parallel);
+    }
+
+    // Already on the wrong floor. A neighboring map can connect two otherwise
+    // isolated platforms. Verify both walks before leaving; the new map replans the route.
+    private static Portal findReentry(BotMovementState state, Portal first, BotNavigationGraph here,
+                                      Predicate<Point> reachable, BotMovementCapabilities capabilities,
+                                      Set<Integer> parallel) {
+        MapleMap map = state.bot.getMap();
+        for (Portal out : map.getPortals()) {
+            if (!parallel.contains(out.getTargetMapId()) || !canWalkToPortal(map, out, reachable)
+                    || !GCWorldGraph.connectsViaPortals(map.getId(), out.getTargetMapId(), map.getId())) continue;
+            MapleMap via = state.bot.getWarpMap(out.getTargetMapId());
+            if (via == null || via.isSwim()) continue;
+            Portal arrival = via.getPortal(out.getTarget());
+            if (arrival == null) continue;
+            BotNavigationGraph bridge = travelGraph(via, state.movementProfile);
+            if (bridge == null) return null;
+            var across = GCMovement.reachableFrom(bridge, via, arrival.getPosition(), capabilities);
+            for (Portal back : via.getPortals()) {
+                if (back.getTargetMapId() != map.getId() || !canWalkToPortal(via, back, across)) continue;
+                Portal landing = map.getPortal(back.getTarget());
+                if (landing == null || reachable.test(landing.getPosition())) continue;
+                var afterReturn = GCMovement.reachableFrom(here, map, landing.getPosition(), capabilities);
+                if (canWalkToPortal(map, first, afterReturn)) return out;
+            }
+        }
+        return first;
     }
 
     // Several touch portals may lead to the same map. Use one that overlaps a climbable

@@ -1783,7 +1783,12 @@ public final class GCMovement {
     public static java.util.function.Predicate<Point> reachableFrom(Character bot) {
         MapleMap map = bot.getMap();
         BotNavigationGraph graph = BotNavigationGraphProvider.getGraph(map, BotMovementProfile.fromCharacter(bot));
-        var regions = reachableRegions(graph, map, bot.getPosition(), BotMovementCapabilities.of(bot));
+        return reachableFrom(graph, map, bot.getPosition(), BotMovementCapabilities.of(bot));
+    }
+
+    static java.util.function.Predicate<Point> reachableFrom(BotNavigationGraph graph, MapleMap map,
+                                                              Point start, BotMovementCapabilities capabilities) {
+        var regions = reachableRegions(graph, map, start, capabilities);
         return point -> regions.contains(graph.findRegionId(map, point));
     }
 
