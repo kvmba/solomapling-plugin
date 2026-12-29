@@ -1078,7 +1078,7 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"-1777,-801,true,1703,-1717,false", "-1777,-801,true,1703,-1717,true",
+    @CsvSource({"-1777,-801,true,1355,-1717,false", "-1777,-801,true,1355,-1717,true",
             "-2521,-270,false,500,-2615,false", "-2521,-270,false,500,-2615,true"})
     void orbisReachesTheRecordBoxAfterATrapHitOnARopeOrPlatform(
             int x, int y, boolean climbing, int phaseMs, int boxX, boolean recoil) {

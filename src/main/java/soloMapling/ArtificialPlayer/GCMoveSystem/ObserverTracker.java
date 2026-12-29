@@ -80,9 +80,19 @@ final class ObserverTracker {
 
     // Treat this map instance as FULL immediately, regardless of the 1s poll.
     static void markObservedNow(MapleMap map) {
+        markObservedNow(map, false);
+    }
+
+    static void markObservedNow(MapleMap map, boolean playerEntered) {
         long now = MovementClock.nowMs();
         forcedFull.put(map, now + FORCE_TTL_MS);
-        observeTraps(map, now);
+        // A player can return to an empty room before the poll discards its clock.
+        // Only the first real entrant starts a fresh animation for the room.
+        if (playerEntered && traps.containsKey(map) && map.getRealPlayers().size() == 1) {
+            traps.put(map, new BotMapTrapProvider(map.getTraps(), now));
+        } else {
+            observeTraps(map, now);
+        }
     }
 
     private static void observeTraps(MapleMap map, long now) {

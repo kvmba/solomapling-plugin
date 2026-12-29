@@ -9,6 +9,9 @@ import java.util.List;
 
 /** The host owns the immutable layout. Each observed instance has its own animation clock. */
 final class BotMapTrapProvider {
+    // Both javelin templates omit moveP. The client defaults one full rotation to 5000 ms.
+    private static final int JAVELIN_PERIOD_MS = 5_000;
+
     private final List<MapTrap> traps;
     private final long startedAt;
 
@@ -27,16 +30,23 @@ final class BotMapTrapProvider {
         long start = sweep ? previousMs - startedAt : end;
         Point from = sweep ? previous : current;
         for (int i = 0; i < traps.size(); i++) {
-            MapTrap trap = traps.get(i);
-            if (!touches(trap, from, current, start, end)) continue;
-            int width = trap.template().moveW();
-            boolean left = width == 0 ? current.x < trap.x() : width * Math.sin(end * .001) > 0;
-            return new Hit(trap.template().damage(), left ? 0 : 1);
+            Hit hit = contact(traps.get(i), from, current, start, end);
+            if (hit != null) return hit;
         }
         return null;
     }
 
-    private static boolean touches(MapTrap trap, Point from, Point to, long start, long end) {
+    private static int javelinOffset(int width, long elapsedMs) {
+        double angle = (elapsedMs % JAVELIN_PERIOD_MS) * (Math.TAU / JAVELIN_PERIOD_MS);
+        return (int) Math.round(width * Math.cos(angle));
+    }
+
+    private static Hit javelinHit(MapTrap.Template template, long elapsedMs) {
+        boolean left = (template.moveW() > 0) == (elapsedMs % JAVELIN_PERIOD_MS < JAVELIN_PERIOD_MS / 2);
+        return new Hit(template.damage(), left ? 0 : 1);
+    }
+
+    private static Hit contact(MapTrap trap, Point from, Point to, long start, long end) {
         int x0 = from.x - trap.x(), x1 = to.x - trap.x();
         int y0 = from.y - trap.y(), y1 = to.y - trap.y();
         var template = trap.template();
@@ -44,13 +54,26 @@ final class BotMapTrapProvider {
         int width = template.moveW();
         if (Math.max(y0, y1) < bounds.top() || Math.min(y0, y1) > bounds.bottom() + BotContactDamage.MOB_TOUCH_SWEEP_HEIGHT
                 || Math.max(x0, x1) < bounds.left() - Math.abs(width)
-                || Math.min(x0, x1) > bounds.right() + Math.abs(width)) return false;
+                || Math.min(x0, x1) > bounds.right() + Math.abs(width)) return null;
 
         int span = (int) (end - start);
         if (width != 0) {
-            // Horizontal javelins have no explicit moveP. Approximate their displacement in seconds.
-            return intersects(bounds, x0 - width * Math.cos(start * .001), y0,
-                    x1 - width * Math.cos(end * .001), y1, span, 0, span + 1);
+            int first = x0 - javelinOffset(width, start);
+            int last = span == 0 ? first : x1 - javelinOffset(width, end);
+            int afterTurn = (int) (end % (JAVELIN_PERIOD_MS / 2));
+            if (afterTurn >= span) {
+                return intersects(bounds, first, y0, last, y1, span, 0, span + 1) ? javelinHit(template, end) : null;
+            }
+            // Check the incoming segment first. The exact turn belongs to the outgoing segment.
+            int beforeTurn = span - afterTurn;
+            // Divide last so an exact pixel boundary stays exact (e.g. 25 * 28 / 50).
+            double turnX = x0 + (double) (x1 - x0) * beforeTurn / span - javelinOffset(width, start + beforeTurn);
+            double turnY = y0 + (double) (y1 - y0) * beforeTurn / span;
+            if (intersects(bounds, first, y0, turnX, turnY, beforeTurn, 0, beforeTurn)) {
+                return javelinHit(template, start);
+            }
+            return intersects(bounds, turnX, turnY, last, y1, afterTurn, 0, afterTurn + 1)
+                    ? javelinHit(template, end) : null;
         }
 
         List<Frame> frames = template.frames();
@@ -63,7 +86,7 @@ final class BotMapTrapProvider {
             Frame frame = frames.get(i);
             int until = cycle + frame.endMs();
             if (frame.hitbox() != null && intersects(frame.hitbox(), x0, y0, x1, y1, span, offset, until)) {
-                return true;
+                return new Hit(template.damage(), x1 < 0 ? 0 : 1);
             }
             offset = until;
             if (++i == frames.size()) {
@@ -71,7 +94,7 @@ final class BotMapTrapProvider {
                 cycle += period;
             }
         }
-        return false;
+        return null;
     }
 
     // Clip the time the feet spend inside each axis to the frame's [from, until) interval.

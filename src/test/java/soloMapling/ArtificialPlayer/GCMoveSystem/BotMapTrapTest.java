@@ -91,16 +91,57 @@ class BotMapTrapTest {
     void afterAnInterruptedTickOnlyTheCurrentJavelinPositionCanHit() {
         Point feet = new Point(-1777, -801);
         assertNull(traps.firstHit(feet, feet, 1000, 2200));
-        assertNotNull(traps.firstHit(feet, feet, 1000, 1703));
+        assertNotNull(traps.firstHit(feet, feet, 1000, 1355));
+        assertNull(traps.firstHit(feet, feet, 1000, 1703));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,500,0", "625,354,0", "1000,155,0", "1250,0,0", "2500,-500,1",
+            "3000,-405,1", "3750,0,1", "5000,500,0", "10000,500,0"})
+    void javelinsFollowTheClientPixelPositionsAndReverseEveryHalfCycle(long ms, int offset, int direction) {
+        assertJavelinAt(-1711 + offset, -801, ms, direction);
+        assertJavelinAt(-1713 - offset, -715, ms, 1 - direction);
+    }
+
+    private static void assertJavelinAt(int x, int y, long ms, int direction) {
+        var hit = new BotMapTrapProvider.Hit(1, direction);
+        for (int side : new int[]{-1, 1}) {
+            assertEquals(hit, traps.firstHit(null, new Point(x + side * 11, y), -1, ms));
+            assertNull(traps.firstHit(null, new Point(x + side * 12, y), -1, ms));
+        }
     }
 
     @ParameterizedTest
     @CsvSource({"-1711,-801,0", "-1713,-715,1"})
     void oppositeJavelinsCrossAStationaryBotBetweenSamples(int x, int y, int direction) {
         Point feet = new Point(x, y);
-        assertNull(traps.firstHit(null, feet, 0, 1546));
-        assertNull(traps.firstHit(null, feet, 0, 1596));
-        assertEquals(new BotMapTrapProvider.Hit(1, direction), traps.firstHit(feet, feet, 1546, 1596));
+        assertNull(traps.firstHit(null, feet, 0, 1225));
+        assertNull(traps.firstHit(null, feet, 0, 1275));
+        assertEquals(new BotMapTrapProvider.Hit(1, direction), traps.firstHit(feet, feet, 1225, 1275));
+        assertEquals(new BotMapTrapProvider.Hit(1, 1 - direction), traps.firstHit(feet, feet, 3725, 3775));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2500,-2222", "5000,-1200"})
+    void javelinReachesItsLastPixelBetweenTicksAcrossATurn(int turn, int rim) {
+        Point feet = new Point(rim, -801);
+        assertNull(traps.firstHit(null, feet, -1, turn - 40));
+        assertNull(traps.firstHit(null, feet, -1, turn + 40));
+        assertNotNull(traps.firstHit(feet, feet, turn - 40, turn + 40));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2500,-2203,6,0", "5000,-1219,-6,1"})
+    void recoilFollowsTheJavelinWhenContactOccursWithinTheTick(int turn, int x, int step, int incoming) {
+        // The falling bot clips the top corner and leaves the box before the javelin turns.
+        Point from = new Point(x, -814);
+        Point to = new Point(x + step, -804);
+        var hit = new BotMapTrapProvider.Hit(1, incoming);
+        assertEquals(hit, traps.firstHit(from, to, turn - 40, turn + 10));
+        assertEquals(hit, traps.firstHit(from, to, turn - 50, turn));
+        // Falling 25 px over 50 ms reaches the top edge exactly 28 ms in, at the turn.
+        assertEquals(new BotMapTrapProvider.Hit(1, 1 - incoming), traps.firstHit(
+                new Point(x, -826), new Point(x, -801), turn - 28, turn + 22));
     }
 
     private static MapleMap musicInstance() {
@@ -108,6 +149,28 @@ class BotMapTrapTest {
         when(map.getId()).thenReturn(MUSIC);
         when(map.getTraps()).thenReturn(layout);
         return map;
+    }
+
+    @Test
+    void onlyTheFirstPlayerReenteringBeforeTheNextPollRestartsTheRoomClock() {
+        MapleMap map = musicInstance();
+        Character first = mock(Character.class);
+        Character second = mock(Character.class);
+        when(map.getRealPlayers()).thenReturn(List.of(first));
+        GCMovement.markObservedNow(map);
+        MovementClock.advance(1250);
+        ObserverTracker.markObservedNow(map); // A bot joins the first player.
+        when(map.getRealPlayers()).thenReturn(List.of(first, second));
+        GCMovement.markObservedNow(map);
+        long now = MovementClock.nowMs();
+        Point center = new Point(-1711, -801);
+        assertNotNull(ObserverTracker.traps(map).firstHit(null, center, -1, now));
+
+        // Both players left, then one came back while the old provider was still retained.
+        when(map.getRealPlayers()).thenReturn(List.of(first));
+        GCMovement.markObservedNow(map);
+        assertNull(ObserverTracker.traps(map).firstHit(null, center, -1, now));
+        assertNotNull(ObserverTracker.traps(map).firstHit(null, new Point(-1211, -801), -1, now));
     }
 
     @Test
