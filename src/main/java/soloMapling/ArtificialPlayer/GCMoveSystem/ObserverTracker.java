@@ -76,10 +76,23 @@ final class ObserverTracker {
     // same tick instead of waiting up to one poll. Short TTL (> POLL_MS) so the poll takes back over.
     private static final long FORCE_TTL_MS = 2_000;
     private static final Map<MapleMap, Long> forcedFull = new ConcurrentHashMap<>();
+    private static final Map<MapleMap, BotMapTrapProvider> traps = new ConcurrentHashMap<>();
 
     // Treat this map instance as FULL immediately, regardless of the 1s poll.
     static void markObservedNow(MapleMap map) {
-        forcedFull.put(map, MovementClock.nowMs() + FORCE_TTL_MS);
+        long now = MovementClock.nowMs();
+        forcedFull.put(map, now + FORCE_TTL_MS);
+        observeTraps(map, now);
+    }
+
+    private static void observeTraps(MapleMap map, long now) {
+        if (!map.getTraps().isEmpty()) {
+            traps.computeIfAbsent(map, m -> new BotMapTrapProvider(m.getTraps(), now));
+        }
+    }
+
+    static BotMapTrapProvider traps(MapleMap map) {
+        return traps.get(map);
     }
 
     private static boolean forced(MapleMap map) {
@@ -214,6 +227,9 @@ final class ObserverTracker {
         DWELL.observe(observed, now);
         forcedFull.entrySet().removeIf(e -> e.getValue() < now);
 
+        // A later observer or another bot entering the room must not restart its animation.
+        traps.keySet().removeIf(map -> !full.contains(map) && !forcedFull.containsKey(map));
+        for (MapleMap map : full) observeTraps(map, now);
         fullMaps = full.isEmpty() ? Set.of() : Set.copyOf(full);
         haloMaps = halo.isEmpty() ? Set.of() : Set.copyOf(halo);
         publicMobCounts.keySet().retainAll(full);

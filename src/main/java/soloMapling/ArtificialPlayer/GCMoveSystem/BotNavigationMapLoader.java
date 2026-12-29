@@ -8,6 +8,7 @@ import org.gms.provider.wz.WZFiles;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.FootholdTree;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.maps.MapTrap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.PortalFactory;
 import org.gms.server.maps.Rope;
@@ -41,7 +42,8 @@ final class BotNavigationMapLoader {
             monsterRate = (Float) mobRate.getData();
         }
 
-        MapleMap map = new MapleMap(mapId, 0, 0, DataTool.getInt("returnMap", infoData, mapId), monsterRate);
+        MapleMap map = new MapleMap(mapId, 0, 0, DataTool.getInt("returnMap", infoData, mapId), monsterRate,
+                MapTrap.fromMapData(mapData));
         map.setFieldLimit(DataTool.getInt(infoData.getChildByPath("fieldLimit"), 0));
         map.setSwim(DataTool.getInt(infoData.getChildByPath("swim"), 0) != 0);
         loadBounds(map, mapData, infoData);

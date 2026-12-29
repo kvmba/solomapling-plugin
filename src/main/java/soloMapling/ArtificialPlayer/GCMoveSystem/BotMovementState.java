@@ -159,8 +159,9 @@ class BotMovementState {
     // Host movement packets can arrive concurrently. Only the movement tick mutates nearestHits.
     final ConcurrentLinkedQueue<BotContactDamage.PendingAttack> pendingMobAttacks = new ConcurrentLinkedQueue<>();
     final ArrayList<BotContactDamage.MobHit> nearestHits = new ArrayList<>(0);
-    int mobHitCooldownMs = 0;             // shared by landed attacks, contact and falls
+    int mobHitCooldownMs = 0;             // shared by landed attacks, contact, traps and falls
     Point lastMobTouchCheckPos = null;    // previous-tick foot pos for the swept anti-tunnel AABB
+    long lastTrapCheckMs = -1;            // only consecutive vulnerable samples may sweep a trap
     int lastMobTouchMapId = -1;           // invalidates the sweep across a map change
 
     MapleMap lastMap = null;              // last map instance processed by the driver
@@ -307,6 +308,11 @@ class BotMovementState {
     BotMovementState(Character bot, Character owner) {
         this.bot = bot;
         this.owner = owner;
+    }
+
+    void suspendContactChecks() {
+        pendingMobAttacks.clear();
+        lastMobTouchCheckPos = null;
     }
 
     boolean isPortalArriving() {

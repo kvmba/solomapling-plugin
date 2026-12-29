@@ -371,7 +371,7 @@ final class GCMovementDriver {
         // killed mid-rest must stop resting. This branch does their job better — it is the
         // stricter one — so let it win.
         if (bot.getHp() <= 0) {
-            entry.pendingMobAttacks.clear();
+            entry.suspendContactChecks();
             // The host can zero a bot outside the damage layer: a map's WZ decHP field (Aqua
             // Road's underwater breathing damage, El Nath's cold) calls Character.addHP
             // directly. Adopt it here — the fastest path that runs for every moving bot — so
@@ -404,7 +404,7 @@ final class GCMovementDriver {
             // that grounds it. Clear the chair and fall through instead so the bot lands, then the chair
             // hold (or nothing) re-engages on solid ground.
             if (GCMovement.isGrounded(entry)) {
-                entry.pendingMobAttacks.clear();
+                entry.suspendContactChecks();
                 return;
             }
             MovementCommands.botCancelChair(bot);
@@ -414,7 +414,7 @@ final class GCMovementDriver {
         // broadcast — never run nav / steering / player-reaction / contact-knockback below, any of which
         // could dislodge it. Set on arrival by GrindBreakRoutine, cleared on break end (and leaveGrind).
         if (entry.resting) {
-            entry.pendingMobAttacks.clear();
+            entry.suspendContactChecks();
             if (entry.climbing) {
                 BotPhysicsEngine.holdClimb(entry, bot);
             } else {

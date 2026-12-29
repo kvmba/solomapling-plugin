@@ -85,6 +85,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1034,6 +1035,67 @@ class PqParkDoorExecutionSimTest {
             bot.updateState();
             assertEquals(hidden, member.getMap());
         }
+    }
+
+    private static Sim musicRoomSim(int x, int y, boolean climbing, int phaseMs) {
+        int id = OrbisPqData.STAGE_MUSIC;
+        assumeTrue(wzAvailable(id), "GMS083 Map.wz needed");
+        MapleMap room = realRoom(id);
+        BotNavigationGraphProvider.getGraph(room, BotMovementProfile.base());
+        var pos = new AtomicReference<>(new Point(x, y));
+        var bot = new CharacterDouble(BOT_ID, room, pos::get, pos::set) {
+            int hp = 5000;
+            @Override public int getCurrentMaxHp() { return 5000; }
+            @Override public int getHp() { return hp; }
+            @Override public int safeAddHP(int delta) { hp += delta; return delta; }
+            @Override public void updatePartyMemberHP() {}
+        };
+        Sim sim = registerSim(bot, room, pos.get(), pos);
+        var state = sim.st();
+        state.alertResetScheduled = true;
+        if (climbing) {
+            var rope = room.getRopes().stream().filter(r -> r.x() == x).findFirst().orElseThrow();
+            BotPhysicsEngine.attachToRope(state, bot, rope, y);
+        }
+        ObserverTracker.markObservedNow(room);
+        MovementClock.advance(phaseMs);
+        return sim;
+    }
+
+    @Test
+    void orbisRopeRestDoesNotReplayAPassingJavelinOnRelease() {
+        Sim sim = musicRoomSim(-1777, -801, true, 1000);
+        Character bot = sim.st().bot;
+        tickN(sim, 1);
+        GCMovement.setRestHold(bot, true);
+        GCMovement.stop(bot);
+        tickN(sim, 23);
+        assertTrue(sim.st().climbing);
+        GCMovement.setRestHold(bot, false);
+        GCMovement.dismountRope(bot, 0);
+        tickN(sim, 1);
+        assertEquals(5000, bot.getHp());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1777,-801,true,1703,-1717,false", "-1777,-801,true,1703,-1717,true",
+            "-2521,-270,false,500,-2615,false", "-2521,-270,false,500,-2615,true"})
+    void orbisReachesTheRecordBoxAfterATrapHitOnARopeOrPlatform(
+            int x, int y, boolean climbing, int phaseMs, int boxX, boolean recoil) {
+        Sim sim = musicRoomSim(x, y, climbing, phaseMs);
+        var state = sim.st();
+        Character bot = state.bot;
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(bot, boxX, -907, () -> arrived.set(true));
+        RandomGenerator random = mock(RandomGenerator.class);
+        when(random.nextDouble()).thenReturn(recoil ? 0.9 : 0.5);
+        BotContactDamage.tickMobDamage(state, bot, random);
+        assertEquals(4999, bot.getHp());
+        assertEquals(climbing && !recoil, state.climbing);
+        assertEquals(recoil, state.inAir);
+        for (int i = 0; i < 800 && !arrived.get(); i++) tickN(sim, 1);
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(bot));
+        assertEquals(-907, sim.p().y);
     }
 
     @ParameterizedTest

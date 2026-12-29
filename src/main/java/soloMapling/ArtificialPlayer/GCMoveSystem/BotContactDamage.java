@@ -71,7 +71,9 @@ final class BotContactDamage {
     // Knockback / i-frame tunables (OpenStory Player::damage: hspeed +/-1.5, vforce -= 3.5).
     private static final float KNOCKBACK_HSPEED       = 1.5f;
     private static final float KNOCKBACK_VFORCE       = 3.5f;
-    private static final int   MOB_TOUCH_SWEEP_HEIGHT = 50;   // touch box height above the feet
+    static final int MOB_TOUCH_SWEEP_HEIGHT = 50;   // touch box height above the feet
+    private static final int FIELD_DAMAGE = -3;
+    private static final double TRAP_DAMAGE_ONLY_CHANCE = 0.80;
     private static final int   MOB_HIT_COOLDOWN_MS    = 2500;
     // How long the last attacker stays a retaliation candidate after the hit that registered it.
     // A mob drifts ~100-160px/s, so 15s keeps it within about two screens of the touch point - long
@@ -131,7 +133,6 @@ final class BotContactDamage {
     static void tickMobDamage(BotMovementState entry, Character bot, RandomGenerator random) {
         if (!GCMovement.isMapObserved(bot.getMap())) {
             entry.mobHitCooldownMs = 0; // reset i-frames so the first hit on re-entry is instant
-            entry.pendingMobAttacks.clear();
             // No tile of the walk that happened while nobody watched may survive into the next
             // observed tick: unobserved bots are advanced ANALYTICALLY (tryCoarseAdvance writes the
             // body straight to an interpolated point, and an idle/heartbeat tick can be 1-4s of
@@ -139,7 +140,7 @@ final class BotContactDamage {
             // Left in place it makes the first sweep after a player walks in one room-wide AABB -
             // measured on LPQ 922010506: bot on the box ledge at (-83,-630), guard at (-80,-441),
             // the sweep read as a body passing through the golem and took ~500 HP off a hidden thief.
-            entry.lastMobTouchCheckPos = null;
+            entry.suspendContactChecks();
             diagnose(bot, null, "MAP_UNOBSERVED", null);
             return;
         }
@@ -150,6 +151,7 @@ final class BotContactDamage {
             return;
         }
         Point botPos = bot.getPosition();
+        long trapCheckMs = -1;
         try {
             // 隐身术 / 橡木桶伪装: while a hide aura is up the bot is invisible to monsters (the
             // official rule for both skills), so the whole interaction short-circuits - no touch
@@ -174,7 +176,8 @@ final class BotContactDamage {
                 retaliateWhileInvulnerable(entry, bot);
                 return;
             }
-            Rectangle feet = getBotTouchBounds(entry, bot);
+            Point previous = previousFeet(entry, bot);
+            Rectangle feet = getBotTouchBounds(previous, botPos);
             Rectangle query = new Rectangle(feet);
             query.grow(MOB_QUERY_MARGIN, MOB_QUERY_MARGIN);
             Monster nearby = null;
@@ -190,6 +193,15 @@ final class BotContactDamage {
                 }
             }
             if (entry.nearestHits.isEmpty()) {
+                BotMapTrapProvider traps = ObserverTracker.traps(bot.getMap());
+                if (traps != null) {
+                    trapCheckMs = MovementClock.nowMs();
+                    var hit = traps.firstHit(previous, botPos, entry.lastTrapCheckMs, trapCheckMs);
+                    if (hit != null) {
+                        applyTrapHit(entry, bot, hit, random);
+                        return;
+                    }
+                }
                 diagnose(bot, nearby, nearby == null ? "NO_NEARBY_MOB" : "NO_OVERLAP", feet);
                 return;
             }
@@ -199,6 +211,7 @@ final class BotContactDamage {
         } finally {
             entry.nearestHits.clear();
             rememberMobTouchCheck(entry, bot, botPos);
+            entry.lastTrapCheckMs = trapCheckMs;
         }
     }
 
@@ -258,7 +271,7 @@ final class BotContactDamage {
         if (!BotEnergyCharge.claimRetaliationBeat(bot)) {
             return;
         }
-        Rectangle query = new Rectangle(getBotTouchBounds(entry, bot));
+        Rectangle query = getBotTouchBounds(previousFeet(entry, bot), bot.getPosition());
         query.grow(MOB_QUERY_MARGIN, MOB_QUERY_MARGIN);
         for (MapObject obj : bot.getMap().getMapObjectsInRect(query, MONSTER_TYPES)) {
             Monster mob = (Monster) obj;
@@ -294,6 +307,32 @@ final class BotContactDamage {
                 mob == null ? null : BotMobHitboxProvider.getMobBounds(mob));
     }
 
+    private static MobHitDamage applyDamage(Character bot, int damage) {
+        MobHitDamage resolved = resolveMobHitDamage(bot.getHp(), damage, bot.getCurrentMaxHp());
+        if (resolved.lethal()) {
+            BotDeath owner = BotDeath.of(bot);
+            if (owner != null) owner.kill();
+        } else if (resolved.hpDamage() > 0) {
+            bot.safeAddHP(-resolved.hpDamage());
+            bot.updatePartyMemberHP();
+        }
+        return resolved;
+    }
+
+    private static void applyTrapHit(BotMovementState entry, Character bot, BotMapTrapProvider.Hit hit,
+                                     RandomGenerator random) {
+        MobHitDamage resolved = applyDamage(bot, hit.damage());
+        broadcastDamage(bot, FIELD_DAMAGE, 0, resolved.broadcastDamage(), hit.direction());
+        entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
+        if (resolved.lethal() || random.nextDouble() < TRAP_DAMAGE_ONLY_CHANCE) return;
+        int velocity = Math.round(scaledOpenStoryStep(KNOCKBACK_HSPEED));
+        if (applyKnockbackMotion(entry, hit.direction() == 0 ? -velocity : velocity)) {
+            // A rejected recoil must preserve the rope grab that makes the original jump safe.
+            entry.climbUpIntent = false;
+            markAlerted(entry);
+        }
+    }
+
     private static void applyMobHits(BotMovementState entry, Character bot, RandomGenerator random) {
         double missChance = isThief(bot) ? THIEF_MISS_CHANCE : BASE_MISS_CHANCE;
         MobHitKnockback recoil = null;
@@ -305,15 +344,8 @@ final class BotContactDamage {
                 if (BotEnergyCharge.claimRetaliationBeat(bot)) BotEnergyCharge.strike(bot, mob);
             }
             int rolled = random.nextDouble() < missChance ? 0 : rollMobDamage(hit.power(), random);
-            MobHitDamage resolved = resolveMobHitDamage(bot.getHp(), scaleTakenDamage(bot, rolled), bot.getCurrentMaxHp());
+            MobHitDamage resolved = applyDamage(bot, scaleTakenDamage(bot, rolled));
             MobHitKnockback kb = resolveMobHitKnockback(botX, hit.originX());
-            if (resolved.lethal()) {
-                BotDeath owner = BotDeath.of(bot);
-                if (owner != null) owner.kill();
-            } else if (resolved.hpDamage() > 0) {
-                bot.safeAddHP(-resolved.hpDamage());
-                bot.updatePartyMemberHP();
-            }
             broadcastDamage(bot, hit.damageFrom(), mob.getId(), resolved.broadcastDamage(), kb.direction());
             if (resolved.broadcastDamage() == 0) continue;
             registerRetaliation(bot.getId(), mob.getObjectId());
@@ -410,7 +442,7 @@ final class BotContactDamage {
         }
         int dirSign = entry.facingDir >= 0 ? 1 : -1;
         int airVelX = Math.round(-dirSign * scaledOpenStoryStep(KNOCKBACK_HSPEED));
-        broadcastDamage(bot, -3, 0, dmg, 0);
+        broadcastDamage(bot, FIELD_DAMAGE, 0, dmg, 0);
         reactToHit(entry, bot, airVelX);
     }
 
@@ -436,7 +468,7 @@ final class BotContactDamage {
         if (shouldApplyMobKnockback(entry, bot)) applyKnockbackMotion(entry, knockbackAirVelX);
     }
 
-    static void applyKnockbackMotion(BotMovementState entry, int knockbackAirVelX) {
+    static boolean applyKnockbackMotion(BotMovementState entry, int knockbackAirVelX) {
         Character bot = entry.bot;
         MapleMap map = bot.getMap();
         Point from = bot.getPosition();
@@ -447,7 +479,7 @@ final class BotContactDamage {
         if (validate) {
             var capabilities = BotMovementCapabilities.of(bot);
             if (!safeKnockbackLanding(entry, map, from, vVel, hVel, capabilities)) {
-                if (hVel == 0 || !safeKnockbackLanding(entry, map, from, vVel, 0, capabilities)) return;
+                if (hVel == 0 || !safeKnockbackLanding(entry, map, from, vVel, 0, capabilities)) return false;
                 hVel = 0;
             }
         }
@@ -461,6 +493,7 @@ final class BotContactDamage {
             entry.pendingFlashJump = false;
         }
         BotMovementManager.broadcastMovement(entry);
+        return true;
     }
 
     private static boolean safeKnockbackLanding(BotMovementState entry, MapleMap map, Point from, float vVel,
@@ -519,7 +552,8 @@ final class BotContactDamage {
 
     // Swept-AABB touch detection (anti-tunnel; lower-half mob box only).
     private static boolean isMobTouchingBot(BotMovementState entry, Character bot, Monster mob) {
-        return touchesLowerHalf(getBotTouchBounds(entry, bot), BotMobHitboxProvider.getMobBounds(mob));
+        Rectangle feet = getBotTouchBounds(previousFeet(entry, bot), bot.getPosition());
+        return touchesLowerHalf(feet, BotMobHitboxProvider.getMobBounds(mob));
     }
 
     private static boolean touchesLowerHalf(Rectangle botBounds, Rectangle mobBounds) {
@@ -597,14 +631,12 @@ final class BotContactDamage {
         return false;
     }
 
-    private static Rectangle getBotTouchBounds(BotMovementState entry, Character bot) {
-        Point currentPos = bot.getPosition();
-        Point previousPos = currentPos;
-        if (entry != null
-                && entry.lastMobTouchCheckPos != null
-                && entry.lastMobTouchMapId == bot.getMapId()) {
-            previousPos = entry.lastMobTouchCheckPos;
-        }
+    private static Point previousFeet(BotMovementState entry, Character bot) {
+        return entry.lastMobTouchMapId == bot.getMapId() ? entry.lastMobTouchCheckPos : null;
+    }
+
+    private static Rectangle getBotTouchBounds(Point previousPos, Point currentPos) {
+        if (previousPos == null) previousPos = currentPos;
 
         // Mirror the client touch check: sweep the foot position between ticks and use a fixed
         // height above the feet instead of the full character sprite.
@@ -620,11 +652,8 @@ final class BotContactDamage {
     }
 
     private static void rememberMobTouchCheck(BotMovementState entry, Character bot, Point position) {
-        if (entry == null || bot == null || position == null) {
-            return;
-        }
-
-        entry.lastMobTouchCheckPos = new Point(position);
+        if (entry.lastMobTouchCheckPos == null) entry.lastMobTouchCheckPos = new Point(position);
+        else entry.lastMobTouchCheckPos.setLocation(position);
         entry.lastMobTouchMapId = bot.getMapId();
     }
 
