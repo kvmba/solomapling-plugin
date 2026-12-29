@@ -9,6 +9,7 @@ import org.gms.config.GameConfig;
 import org.gms.extension.event.CharacterFameEvent;
 import org.gms.extension.runtime.HostHooks;
 import org.gms.manager.ServerManager;
+import org.gms.net.packet.Packet;
 import org.gms.net.server.PlayerStorage;
 import org.gms.net.server.coordinator.world.InviteCoordinator;
 import org.gms.net.server.world.World;
@@ -37,6 +38,7 @@ import soloMapling.Environment.BotMessages;
 import soloMapling.Environment.EnvironmentManager;
 import soloMapling.Environment.PlatformPlacement;
 import soloMapling.FreeMarket.FMEconomyManager;
+import soloMapling.server.BotTickService;
 
 import javax.sql.DataSource;
 import java.awt.Point;
@@ -58,8 +60,11 @@ class FameBuyerBotTest {
     private final List<MockedStatic<?>> mocks = new ArrayList<>();
     private final Clock clock = mock(Clock.class);
     private MockedStatic<DueyProcessor> duey;
+    private MockedStatic<GCMovement> movement;
     private MockedStatic<HostHooks> hooks;
+    private MockedStatic<PacketCreator> packets;
     private MockedStatic<SocialCommands> chat;
+    private MockedStatic<BotWanderSystem> wander;
     private Character buyer;
     private Character player;
     private PlayerStorage players;
@@ -85,10 +90,10 @@ class FameBuyerBotTest {
         when(context.getBean(anyString(), eq(MessageSource.class))).thenReturn(messages);
         stub(ServerManager.class).when(ServerManager::getApplicationContext).thenReturn(context);
         stub(GameConfig.class);
-        stub(PacketCreator.class);
+        packets = stub(PacketCreator.class);
         stub(ItemInformationProvider.class);
-        stub(GCMovement.class);
-        stub(BotWanderSystem.class);
+        movement = stub(GCMovement.class);
+        wander = stub(BotWanderSystem.class);
         stub(BotChatter.class);
         chat = stub(SocialCommands.class);
         duey = stub(DueyProcessor.class);
@@ -147,6 +152,14 @@ class FameBuyerBotTest {
         FameBuyerBot.onFameGiven(new CharacterFameEvent(player, buyer, 1));
     }
 
+    private Character giveFameFromNearbyPlayer() {
+        Character nearby = character(81, "Nearby");
+        when(players.getCharacterById(81)).thenReturn(nearby);
+        when(map.spawnOwnerOnlyMesoDrop(buyer, nearby, PRICE, new Point())).thenReturn(mock(MapItem.class));
+        FameBuyerBot.onFameGiven(new CharacterFameEvent(nearby, buyer, 1));
+        return nearby;
+    }
+
     private void inviteAcrossMaps() {
         giveFame();
         when(player.getMap()).thenReturn(mock(MapleMap.class));
@@ -168,6 +181,94 @@ class FameBuyerBotTest {
         for (int i = 0; i < 500; i++) {
             assertTrue(valid.contains(FameBuyerBot.buyingPrice()));
         }
+    }
+
+    @Test
+    void whispersTheLockedAmountImmediatelyAndThePickupNoticeOnlyAfterTheDrop() {
+        chat.when(() -> SocialCommands.BotReplyWhisper(any(), any(), anyString())).thenCallRealMethod();
+        Packet received = mock(Packet.class);
+        Packet dropped = mock(Packet.class);
+        packets.when(() -> PacketCreator.getWhisperReceive("Buyer", 0, false,
+                BotMessages.get("fame_buyer.received", PRICE))).thenReturn(received);
+        packets.when(() -> PacketCreator.getWhisperReceive("Buyer", 0, false,
+                BotMessages.get("fame_buyer.dropped", PRICE))).thenReturn(dropped);
+        Point position = new Point(120, 0);
+        when(map.spawnOwnerOnlyMesoDrop(buyer, player, PRICE, position)).thenReturn(mock(MapItem.class));
+
+        giveFame();
+        verify(player).sendPacket(received);
+        bot.updateState();
+        when(clock.millis()).thenReturn(2_999L);
+        bot.updateState();
+        verify(player, never()).sendPacket(dropped);
+        verify(map, never()).spawnOwnerOnlyMesoDrop(any(), any(), anyInt(), any());
+
+        when(player.getPosition()).thenReturn(position);
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, player, PRICE, position);
+        verify(player).sendPacket(received);
+        verify(player).sendPacket(dropped);
+        duey.verifyNoInteractions();
+    }
+
+    @Test
+    void dropsInFameOrderWithAFreshDelayAfterALateTick() {
+        when(map.spawnOwnerOnlyMesoDrop(buyer, player, PRICE, new Point())).thenReturn(mock(MapItem.class));
+        giveFame();
+        Character second = giveFameFromNearbyPlayer();
+        var ticks = stub(BotTickService.class);
+        bot.updateState();
+        verifyDropDelay(ticks);
+
+        when(clock.millis()).thenReturn(20_000L);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, player, PRICE, new Point());
+        long secondDue = 20_000L + verifyDropDelay(ticks);
+        when(clock.millis()).thenReturn(secondDue - 1);
+        bot.updateState();
+        verify(map, never()).spawnOwnerOnlyMesoDrop(eq(buyer), eq(second), anyInt(), any());
+        String pickup = BotMessages.get("fame_buyer.dropped", PRICE);
+        chat.verify(() -> SocialCommands.BotReplyWhisper(buyer, second, BotMessages.get("fame_buyer.received", PRICE)));
+        chat.verify(() -> SocialCommands.BotReplyWhisper(buyer, second, pickup), never());
+
+        when(clock.millis()).thenReturn(secondDue);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, second, PRICE, new Point());
+        chat.verify(() -> SocialCommands.BotReplyWhisper(buyer, second, pickup));
+        duey.verifyNoInteractions();
+    }
+
+    private long verifyDropDelay(MockedStatic<BotTickService> ticks) {
+        var delay = ArgumentCaptor.forClass(Long.class);
+        ticks.verify(() -> BotTickService.requestEarlierTick(eq(BOT_ID), any(), delay.capture()));
+        ticks.clearInvocations();
+        long ms = delay.getValue();
+        assertTrue(ms >= 3_000 && ms <= 5_000, "Drop delay: " + ms);
+        return ms;
+    }
+
+    @Test
+    void staysWithinReachUntilTheLastBagIsDroppedThenResumesWandering() {
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(buyer));
+        wander.clearInvocations();
+        when(map.spawnOwnerOnlyMesoDrop(buyer, player, PRICE, new Point())).thenReturn(mock(MapItem.class));
+        giveFame();
+        Character second = giveFameFromNearbyPlayer();
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.stop(buyer));
+        movement.verify(() -> GCMovement.disable(buyer));
+
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, player, PRICE, new Point());
+        wander.verify(() -> BotWanderSystem.start(buyer), never());
+        when(clock.millis()).thenReturn(10_000L);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, second, PRICE, new Point());
+        wander.verify(() -> BotWanderSystem.start(buyer));
     }
 
     @Test
@@ -198,29 +299,81 @@ class FameBuyerBotTest {
         FameBuyerBot.onFameGiven(new CharacterFameEvent(player, character(BOT_ID, "Other"), 1));
         bot.updateState();
         verifyNoInteractions(players);
+        chat.verify(() -> SocialCommands.BotReplyWhisper(any(), any(), anyString()), never());
         duey.verifyNoInteractions();
     }
 
     @Test
     void paysOtherPlayersIndependentlyDuringAnOpenOffer() {
         inviteAcrossMaps();
-        Character nearby = character(81, "Nearby");
+        Character nearby = giveFameFromNearbyPlayer();
         Character away = character(82, "Away");
-        when(players.getCharacterById(81)).thenReturn(nearby);
         when(players.getCharacterById(82)).thenReturn(away);
         when(away.getClient().getChannel()).thenReturn(2);
-        when(map.spawnOwnerOnlyMesoDrop(buyer, nearby, PRICE, new Point())).thenReturn(mock(MapItem.class));
         duey.when(() -> DueyProcessor.sendMesoPayment(buyer, 82, PRICE)).thenReturn(true);
-        FameBuyerBot.onFameGiven(new CharacterFameEvent(nearby, buyer, 1));
         FameBuyerBot.onFameGiven(new CharacterFameEvent(away, buyer, 1));
         bot.updateState();
-        verify(map).spawnOwnerOnlyMesoDrop(buyer, nearby, PRICE, new Point());
         duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, 82, PRICE));
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, nearby, PRICE, new Point());
         assertSame(player, buyer.getTrade().getPartner().getChr());
         bot.stopScheduledTask();
         assertNull(player.getTrade());
         duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE));
         duey.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void changingMapsWhileWaitingStartsATradeWithoutAPickupWhisper() {
+        giveFame();
+        bot.updateState();
+        when(player.getMap()).thenReturn(mock(MapleMap.class));
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        assertSame(buyer.getTrade(), player.getTrade().getPartner());
+        verify(map, never()).spawnOwnerOnlyMesoDrop(any(), any(), anyInt(), any());
+        chat.verify(() -> SocialCommands.BotReplyWhisper(buyer, player,
+                BotMessages.get("fame_buyer.dropped", PRICE)), never());
+        duey.verifyNoInteractions();
+    }
+
+    @Test
+    void changingChannelsWhileWaitingMailsOnceAndDoesNotDelayTheNextBag() {
+        giveFame();
+        Character second = giveFameFromNearbyPlayer();
+        bot.updateState();
+        when(player.getClient().getChannel()).thenReturn(2);
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        bot.stopScheduledTask();
+        verify(map, never()).spawnOwnerOnlyMesoDrop(any(), eq(player), anyInt(), any());
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, second, PRICE, new Point());
+        assertNull(player.getTrade());
+        duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE));
+        duey.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void failedDropOffersATradeWithoutAnnouncingAPickup() {
+        giveFame();
+        when(clock.millis()).thenReturn(5_000L);
+        bot.updateState();
+        verify(map).spawnOwnerOnlyMesoDrop(buyer, player, PRICE, new Point());
+        assertSame(buyer.getTrade(), player.getTrade().getPartner());
+        chat.verify(() -> SocialCommands.BotReplyWhisper(buyer, player,
+                BotMessages.get("fame_buyer.dropped", PRICE)), never());
+        duey.verifyNoInteractions();
+    }
+
+    @Test
+    void stoppingWhileWaitingMailsTheUndroppedBagOnce() {
+        giveFame();
+        bot.updateState();
+        bot.stopScheduledTask();
+        bot.stopScheduledTask();
+        duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE));
+        verify(map, never()).spawnOwnerOnlyMesoDrop(any(), any(), anyInt(), any());
     }
 
     @Test
@@ -346,15 +499,18 @@ class FameBuyerBotTest {
     @Test
     void offlineMailFailureRetriesOnlyTheMailEvenIfPlayerReturns() {
         giveFame();
+        bot.updateState();
         when(players.getCharacterById(PLAYER_ID)).thenReturn(null, player);
         duey.when(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE)).thenReturn(false, true);
+        when(clock.millis()).thenReturn(5_000L);
         bot.updateState();
         bot.updateState();
         duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE));
-        when(clock.millis()).thenReturn(5_000L);
+        when(clock.millis()).thenReturn(10_000L);
         bot.updateState();
         duey.verify(() -> DueyProcessor.sendMesoPayment(buyer, PLAYER_ID, PRICE), times(2));
-        verify(players).getCharacterById(PLAYER_ID);
+        verify(players, times(2)).getCharacterById(PLAYER_ID);
+        verify(map, never()).spawnOwnerOnlyMesoDrop(any(), any(), anyInt(), any());
         assertNull(player.getTrade());
     }
 

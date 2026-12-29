@@ -33,16 +33,23 @@ public final class FameBuyerBot extends TownWandererBot {
     private static final long MAIL_RETRY_MS = 5_000;
     static final int ADVERTISEMENT_VARIANTS = 12;
 
-    private record Payment(int playerId, int price) {}
+    private record Payment(int playerId, int price, long receivedAt, int dropDelayMs) {
+        long dropAt(long lastDropAt) {
+            return Math.max(receivedAt, lastDropAt) + dropDelayMs;
+        }
+    }
+
     private record Offer(Payment payment, Trade trade, long deadline) {}
 
     private final Clock clock;
     private final ArrayDeque<Payment> pending = new ArrayDeque<>();
+    private final ArrayDeque<Payment> drops = new ArrayDeque<>();
     private final ArrayDeque<Payment> mail = new ArrayDeque<>();
     private Offer offer;
     private int price;
     private long nextPriceRefreshAt;
     private long nextAdvertisementAt;
+    private long lastDropAt;
     private long nextMailAttemptAt;
 
     public FameBuyerBot(Character character) {
@@ -64,15 +71,17 @@ public final class FameBuyerBot extends TownWandererBot {
     public static void onFameGiven(CharacterFameEvent event) {
         if (event.delta() == 1 && CharacterStorage.getBotById(event.target().getId()) instanceof FameBuyerBot buyer
                 && buyer.getChr() == event.target() && !BotHelpers.isBot(event.giver())) {
-            buyer.recordPayment(event.giver().getId());
+            buyer.recordPayment(event.giver());
         }
     }
 
     // Freeze the advertised price on the host's success event. Resolve the player again on the bot tick.
-    private synchronized void recordPayment(int playerId) {
+    private synchronized void recordPayment(Character player) {
         if (getRunning()) {
-            pending.addLast(new Payment(playerId, price));
+            int delayMs = ThreadLocalRandom.current().nextInt(3_000, 5_001);
+            pending.addLast(new Payment(player.getId(), price, clock.millis(), delayMs));
             requestTickWithin(0);
+            SocialCommands.BotReplyWhisper(getChr(), player, BotMessages.get("fame_buyer.received", price));
         }
     }
 
@@ -110,7 +119,16 @@ public final class FameBuyerBot extends TownWandererBot {
             updateOffer(now);
         }
         while (!pending.isEmpty()) {
-            pay(pending.removeFirst(), now);
+            pay(pending.removeFirst(), now, false);
+        }
+        // Only a successful drop starts the next interval. A player who left can still trade or receive mail.
+        while (!drops.isEmpty()) {
+            long remaining = drops.getFirst().dropAt(lastDropAt) - clock.millis();
+            if (remaining > 0) {
+                requestTickWithin(remaining);
+                break;
+            }
+            pay(drops.removeFirst(), now, true);
         }
         if (!mail.isEmpty()) {
             deliverMail(now);
@@ -119,7 +137,9 @@ public final class FameBuyerBot extends TownWandererBot {
             requestTickWithin(TRADE_POLL_MS);
             return;
         }
-        super.updateState();
+        if (drops.isEmpty()) {
+            super.updateState();
+        }
     }
 
     @Override
@@ -143,24 +163,49 @@ public final class FameBuyerBot extends TownWandererBot {
                 && player.getClient().getChannel() == getChr().getClient().getChannel();
     }
 
-    private void pay(Payment payment, long now) {
-        Character bot = getChr();
-        Character player = bot.getWorldServer().getPlayerStorage().getCharacterById(payment.playerId());
+    private void pay(Payment payment, long now, boolean dropDue) {
+        Character player = getChr().getWorldServer().getPlayerStorage().getCharacterById(payment.playerId());
         if (sameChannel(player)) {
-            MapleMap map = bot.getMap();
-            if (map == player.getMap() && !player.isChangingMaps()) {
-                Point position = player.getPosition();
-                if (position.distanceSq(bot.getPosition()) <= DROP_RANGE * DROP_RANGE
-                        && map.spawnOwnerOnlyMesoDrop(bot, player, payment.price(), position) != null) {
-                    SocialCommands.BotReplyWhisper(bot, player, BotMessages.get("fame_buyer.dropped", payment.price()));
-                    return;
-                }
+            if (queueOrDrop(player, payment, dropDue)) {
+                return;
             }
             if (offer == null && invite(player, payment, now)) {
                 return;
             }
         }
         mail.addLast(payment);
+    }
+
+    private boolean queueOrDrop(Character player, Payment payment, boolean dropDue) {
+        Character bot = getChr();
+        MapleMap map = bot.getMap();
+        if (map != player.getMap() || player.isChangingMaps()) {
+            return false;
+        }
+        Point position = player.getPosition();
+        if (position.distanceSq(bot.getPosition()) > DROP_RANGE * DROP_RANGE) {
+            return false;
+        }
+        if (!dropDue) {
+            // Don't walk out of range or take a portal while a player waits for their bag.
+            if (drops.isEmpty() && offer == null) {
+                pauseForPayment(bot);
+            }
+            drops.addLast(payment);
+            return true;
+        }
+        if (map.spawnOwnerOnlyMesoDrop(bot, player, payment.price(), position) == null) {
+            return false;
+        }
+        lastDropAt = clock.millis();
+        SocialCommands.BotReplyWhisper(bot, player, BotMessages.get("fame_buyer.dropped", payment.price()));
+        return true;
+    }
+
+    private static void pauseForPayment(Character bot) {
+        BotChatter.release(bot);
+        BotWanderSystem.stop(bot);
+        GCMovement.disable(bot);
     }
 
     private boolean invite(Character player, Payment payment, long now) {
@@ -188,9 +233,7 @@ public final class FameBuyerBot extends TownWandererBot {
             }
             offer = new Offer(payment, trade, now + TRADE_TIMEOUT_MS);
             state = BotState.TRADING;
-            BotChatter.release(bot);
-            BotWanderSystem.stop(bot);
-            GCMovement.disable(bot);
+            pauseForPayment(bot);
             return true;
         } finally {
             client.releaseClient();
@@ -278,6 +321,8 @@ public final class FameBuyerBot extends TownWandererBot {
         if (offer != null) {
             cancelAndMail();
         }
+        mail.addAll(drops);
+        drops.clear();
         mail.addAll(pending);
         pending.clear();
         nextMailAttemptAt = 0;

@@ -194,6 +194,7 @@ fame_buyer.advertise_9: "来来来，{0} 收人气，点完别急着走，记得
 fame_buyer.advertise_10: "我的人气就靠大家了 T T 加一点给 {0}"
 fame_buyer.advertise_11: "拿 {0} 换你今天的人气，点我头像按 + 就好"
 fame_buyer.advertise_12: "收人气 {0}，离得远会找你交易，手续费自理哦"
+fame_buyer.received: "人气收到啦！给你 {0} 金币，站近点等我按顺序丢包，每包间隔 3～5 秒。"
 fame_buyer.dropped: "谢谢你加的人气！{0} 金币在你脚边，只有你能捡，记得捡哦～"
 fame_buyer.trade: "谢谢你加的人气！{0} 金币，手续费自理。别放东西，直接确认就行～"
 fame_buyer.direct: "不用先交易，直接给我加 1 点人气就好。站近点，金币包只有你能捡～"
