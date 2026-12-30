@@ -30,10 +30,37 @@ final class BotMapTrapProvider {
         long start = sweep ? previousMs - startedAt : end;
         Point from = sweep ? previous : current;
         for (int i = 0; i < traps.size(); i++) {
-            Hit hit = contact(traps.get(i), from, current, start, end);
+            MapTrap trap = traps.get(i);
+            if (!overlaps(trap, from, current)) continue;
+            Hit hit = contact(trap, from, current, start, end);
             if (hit != null) return hit;
         }
         return null;
+    }
+
+    // A walk, climb or stationary wait can span several future ticks. Clip spikes to
+    // the whole line, but sample the curved javelin motion at the same rate as damage.
+    boolean blocksLine(Point from, Point to, long now, int ticks) {
+        long start = Math.max(0, now - startedAt);
+        int tick = BotPhysicsEngine.cfg.TICK_MS;
+        for (int i = 0; i < traps.size(); i++) {
+            MapTrap trap = traps.get(i);
+            if (!overlaps(trap, from, to)) continue;
+            if (trap.template().moveW() == 0) {
+                if (contact(trap, from, to, start, start + ticks * tick) != null) return true;
+                continue;
+            }
+            Point a = new Point(from), b = new Point();
+            long time = start;
+            for (int step = 1; step <= ticks; step++) {
+                b.x = from.x + (to.x - from.x) * step / ticks;
+                b.y = from.y + (to.y - from.y) * step / ticks;
+                if (contact(trap, a, b, time, time + tick) != null) return true;
+                a.setLocation(b);
+                time += tick;
+            }
+        }
+        return false;
     }
 
     private static int javelinOffset(int width, long elapsedMs) {
@@ -46,16 +73,22 @@ final class BotMapTrapProvider {
         return new Hit(template.damage(), left ? 0 : 1);
     }
 
+    private static boolean overlaps(MapTrap trap, Point from, Point to) {
+        var template = trap.template();
+        Bounds bounds = template.bounds();
+        int reach = Math.abs(template.moveW());
+        return Math.max(from.y, to.y) >= trap.y() + bounds.top()
+                && Math.min(from.y, to.y) <= trap.y() + bounds.bottom() + BotContactDamage.MOB_TOUCH_SWEEP_HEIGHT
+                && Math.max(from.x, to.x) >= trap.x() + bounds.left() - reach
+                && Math.min(from.x, to.x) <= trap.x() + bounds.right() + reach;
+    }
+
     private static Hit contact(MapTrap trap, Point from, Point to, long start, long end) {
         int x0 = from.x - trap.x(), x1 = to.x - trap.x();
         int y0 = from.y - trap.y(), y1 = to.y - trap.y();
         var template = trap.template();
         Bounds bounds = template.bounds();
         int width = template.moveW();
-        if (Math.max(y0, y1) < bounds.top() || Math.min(y0, y1) > bounds.bottom() + BotContactDamage.MOB_TOUCH_SWEEP_HEIGHT
-                || Math.max(x0, x1) < bounds.left() - Math.abs(width)
-                || Math.min(x0, x1) > bounds.right() + Math.abs(width)) return null;
-
         int span = (int) (end - start);
         if (width != 0) {
             int first = x0 - javelinOffset(width, start);

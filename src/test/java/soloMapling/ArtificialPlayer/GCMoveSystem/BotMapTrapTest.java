@@ -72,6 +72,8 @@ class BotMapTrapTest {
     void aTenMillisecondFrameOnlyHitsThePartOfTheJumpInsideItsWindow() {
         Point high = new Point(-2521, -352);
         assertNotNull(traps.firstHit(high, high, 385, 435));
+        assertTrue(traps.blocksLine(high, high, 100, 12));
+        assertFalse(traps.blocksLine(high, high, 410, 12));
         assertNull(traps.firstHit(high, high, 410, 460));
         assertNull(traps.firstHit(new Point(-2581, -352), high, 385, 435));
         assertNotNull(traps.firstHit(new Point(-2561, -352), new Point(-2481, -352), 380, 430));
@@ -128,6 +130,7 @@ class BotMapTrapTest {
         assertNull(traps.firstHit(null, feet, -1, turn - 40));
         assertNull(traps.firstHit(null, feet, -1, turn + 40));
         assertNotNull(traps.firstHit(feet, feet, turn - 40, turn + 40));
+        assertTrue(traps.blocksLine(feet, feet, turn - 390, 15));
     }
 
     @ParameterizedTest
@@ -212,10 +215,14 @@ class BotMapTrapTest {
     }
 
     private static BotMovementState botAt(Point feet) {
-        MapleMap map = musicInstance();
+        return botAt(musicInstance(), feet);
+    }
+
+    private static BotMovementState botAt(MapleMap map, Point feet) {
         Character bot = mock(Character.class);
+        int id = map.getId();
         when(bot.getMap()).thenReturn(map);
-        when(bot.getMapId()).thenReturn(MUSIC);
+        when(bot.getMapId()).thenReturn(id);
         when(bot.getId()).thenReturn(890034);
         when(bot.getJob()).thenReturn(Job.BEGINNER);
         when(bot.getHp()).thenReturn(5000);
@@ -225,6 +232,63 @@ class BotMapTrapTest {
         state.alertResetScheduled = true;
         ObserverTracker.markObservedNow(map);
         return state;
+    }
+
+    @Test
+    void aBlockedWalkReactsLateAndNeverWaitsIndefinitely() {
+        Point feet = new Point(0, 0);
+        var bounds = new MapTrap.Bounds(-8, -10, 8, 0);
+        var alwaysUp = new MapTrap.Template(1, 0, List.of(new MapTrap.Frame(1000, bounds)), bounds);
+        MapleMap map = new MapleMap(-1, 0, 0, -1, 0f, List.of(new MapTrap(60, 0, alwaysUp)));
+        BotMovementState state = botAt(map, feet);
+        Point target = new Point(120, 0);
+        for (int t = 0; t <= 1550; t += 50) {
+            BotContactDamage.tickMobDamage(state, state.bot);
+            // Navigation checks the launch position before the driver decides to wait.
+            state.navBlockedPosTicks++;
+            boolean wait = BotTrapAvoidance.waitForPath(state, target, true);
+            assertEquals(t >= 200 && t < 1500, wait, "time " + t);
+            if (wait) assertEquals(0, state.navBlockedPosTicks);
+            else feet.x += 6;
+            MovementClock.advance(50);
+        }
+    }
+
+    @Test
+    void immunityAndRepositioningDiscardAPendingDodge() {
+        Point feet = new Point(-2571, -270);
+        BotMovementState state = botAt(feet);
+        Point target = new Point(-2471, -270);
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertFalse(BotTrapAvoidance.waitForPath(state, target, true));
+        assertNotNull(state.trapWarning);
+        state.mobHitCooldownMs = 500;
+        MovementClock.advance(200);
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertNull(state.trapWarning);
+        assertEquals(-1, state.lastTrapCheckMs);
+        state.mobHitCooldownMs = 0;
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertFalse(BotTrapAvoidance.waitForPath(state, target, true));
+        assertNotNull(state.trapWarning);
+        BotMovementManager.resetEntryStateAfterTeleport(state);
+        assertNull(state.trapWarning);
+        assertEquals(-1, state.lastTrapCheckMs);
+    }
+
+    @Test
+    void aBotAlreadyInTheJavelinLaneDoesNotStopInItsPath() {
+        Point feet = new Point(-1711, -801);
+        BotMovementState state = botAt(feet);
+        Point target = new Point(-1621, -801);
+        MovementClock.advance(750);
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertFalse(BotTrapAvoidance.waitForPath(state, target, true));
+        MovementClock.advance(200);
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertFalse(BotTrapAvoidance.waitForPath(state, target, true));
+        assertNotNull(state.trapWarning);
+        assertNotNull(traps.firstHit(null, feet, -1, 1250));
     }
 
     @ParameterizedTest
@@ -241,26 +305,25 @@ class BotMapTrapTest {
             BotContactDamage.tickMobDamage(state, state.bot, random);
         }
         verify(state.bot, times(hits)).safeAddHP(-1);
-        verify(random, times(hits)).nextDouble();
+        verifyNoInteractions(random);
     }
 
     @Test
-    void damageOnlyPreservesTheJumpArcAndItsIntendedRope() {
+    void aTrapHitInterruptsAMidairRopeGrabWithoutRollingForRecoil() {
         BotMovementState state = botAt(new Point(-2521, -270));
-        Rope target = new Rope(-2471, -420, -300, false);
-        BotPhysicsEngine.beginRopeJump(state, state.bot, target, 6);
+        Rope target = new Rope(-2571, -420, -300, false);
+        BotPhysicsEngine.beginRopeJump(state, state.bot, target, -6);
         float verticalSpeed = state.velY;
         RandomGenerator random = mock(RandomGenerator.class);
-        when(random.nextDouble()).thenReturn(0.5);
 
         BotContactDamage.tickMobDamage(state, state.bot, random);
 
         verify(state.bot).safeAddHP(-1);
-        assertEquals(6, state.airVelX);
+        verifyNoInteractions(random);
+        assertTrue(state.airVelX > 0);
         assertEquals(verticalSpeed, state.velY);
-        assertTrue(state.fixedAirArc);
-        assertTrue(state.climbUpIntent);
-        assertSame(target, state.ropeJumpTarget);
+        assertFalse(state.climbUpIntent);
+        assertNull(state.ropeJumpTarget);
     }
 
     @Test
@@ -294,9 +357,7 @@ class BotMapTrapTest {
             BotPhysicsEngine.stepAirborne(state, bot);
             MovementClock.advance(BotPhysicsEngine.cfg.TICK_MS);
         }
-        RandomGenerator random = mock(RandomGenerator.class);
-        when(random.nextDouble()).thenReturn(0.95);
-        BotContactDamage.tickMobDamage(state, bot, random);
+        BotContactDamage.tickMobDamage(state, bot);
         assertEquals(4999, bot.getHp());
         assertSame(rope, state.ropeJumpTarget);
         assertTrue(state.climbUpIntent);
@@ -307,11 +368,9 @@ class BotMapTrapTest {
         assertSame(rope, state.climbRope);
     }
 
-    @ParameterizedTest
-    @CsvSource({"0.799999,false", "0.80,true"})
-    void spikeDamageAndCooldownApplyOnBothSidesOfTheRecoilThreshold(double roll, boolean recoil) {
+    @Test
+    void spikeAlwaysKnocksBackAndSharesTheDamageCooldown() {
         RandomGenerator random = mock(RandomGenerator.class);
-        when(random.nextDouble()).thenReturn(roll);
         Point feet = new Point(-2571, -270);
         BotMovementState state = botAt(feet);
         Character bot = state.bot;
@@ -326,13 +385,13 @@ class BotMapTrapTest {
         long lock = MovementClock.nowMs() + 500;
         state.attackMovementLockUntilMs = lock;
         BotContactDamage.tickMobDamage(state, bot, random);
-        assertEquals(recoil, state.inAir);
-        assertEquals(recoil ? 0 : lock, state.attackMovementLockUntilMs);
+        assertTrue(state.inAir);
+        assertEquals(0, state.attackMovementLockUntilMs);
         assertTrue(state.mobHitCooldownMs > 0);
         feet.x = -2521;
         MovementClock.advance(50);
         BotContactDamage.tickMobDamage(state, bot, random);
-        verify(random).nextDouble();
+        verifyNoInteractions(random);
         verify(bot).safeAddHP(-1);
         verify(bot).updatePartyMemberHP();
         verify(bot.getMap()).broadcastMessage(eq(bot), argThat((Packet packet) -> {

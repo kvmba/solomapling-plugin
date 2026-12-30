@@ -860,6 +860,9 @@ final class GCMovementDriver {
         if (entry.moveTargetPrecise && entry.navEdge == null) {
             entry.navPreciseTarget = true;
         }
+        if (entry.lastTrapCheckMs >= 0 && !entry.inAir && BotTrapAvoidance.waitForPath(entry, steering, runAiTick)) {
+            return;
+        }
         tickMovementPhase(entry, steering, runAiTick);
         if (runAiTick && !entry.inAir && !entry.climbing) {
             BotNavigationManager.tryExecuteCommittedEdgeAfterGroundMovement(entry, target);

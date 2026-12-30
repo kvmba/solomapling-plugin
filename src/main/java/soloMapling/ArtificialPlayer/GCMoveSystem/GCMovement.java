@@ -477,6 +477,7 @@ public final class GCMovement {
         st.moveTargetSource = "gcmove";
         st.moveTargetTracking = tracking;
         if (changed && !keepProgress) {
+            st.trapWarning = null;
             st.resetMoveLoops();
             st.moveBestDist = Integer.MAX_VALUE;
             st.moveProgressAtMs = MovementClock.nowMs();
@@ -987,6 +988,7 @@ public final class GCMovement {
         try {
             if (st.tickStopped) return;
             st.climbPositionHeld = st.climbing;
+            st.trapWarning = null;
             st.moveTarget = null;
             st.moveTargetMap = null;
             st.moveTargetPrecise = false;

@@ -85,7 +85,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
-import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1059,7 +1058,112 @@ class PqParkDoorExecutionSimTest {
         }
         ObserverTracker.markObservedNow(room);
         MovementClock.advance(phaseMs);
+        ObserverTracker.markObservedNow(room); // Later phases can outlast the observation TTL.
         return sim;
+    }
+
+    @Test
+    void orbisClimberReactsThenWaitsBelowAPassingJavelinAndResumes() {
+        Sim sim = musicRoomSim(-1777, -626, true, 630);
+        var state = sim.st();
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(state.bot, -1717, -907, () -> arrived.set(true));
+        tickN(sim, 5);
+        int waitingY = sim.p().y;
+        assertTrue(waitingY < -626 && waitingY > -654);
+        tickN(sim, 2);
+        assertTrue(state.climbing);
+        assertEquals(waitingY, sim.p().y);
+        assertEquals(Integer.MIN_VALUE, state.climbStallY);
+        for (int i = 0; i < 140 && !arrived.get(); i++) tickN(sim, 1);
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(state.bot));
+        assertEquals(5000, state.bot.getHp());
+    }
+
+    @Test
+    void orbisTrapWarningBelongsToTheCurrentMove() {
+        Sim sim = musicRoomSim(-1777, -626, true, 630);
+        var state = sim.st();
+        GCMovement.move(state.bot, -1717, -907);
+        tickN(sim, 2);
+        var warning = state.trapWarning;
+        assertNotNull(warning);
+        GCMovement.move(state.bot, -1717, -907);
+        assertEquals(warning, state.trapWarning);
+        GCMovement.move(state.bot, -1730, -907);
+        assertNull(state.trapWarning);
+        tickN(sim, 2);
+        assertNotNull(state.trapWarning);
+        GCMovement.stop(state.bot);
+        assertNull(state.trapWarning);
+    }
+
+    @Test
+    void orbisReclimbingAtTheSamePhaseAvoidsASecondFall() {
+        Sim sim = musicRoomSim(-1777, -711, true, 2645);
+        var state = sim.st();
+        var rope = state.climbRope;
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(state.bot, -1717, -907, () -> arrived.set(true));
+        tickN(sim, 21);
+        assertTrue(state.inAir);
+        assertEquals(4999, state.bot.getHp());
+
+        // Reproduce the same approach exactly one full cycle later, after immunity expires.
+        tickN(sim, 79);
+        assertEquals(0, state.mobHitCooldownMs);
+        BotPhysicsEngine.attachToRope(state, state.bot, rope, -711);
+        for (int i = 0; i < 120 && !arrived.get(); i++) tickN(sim, 1);
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(state.bot));
+        assertEquals(4999, state.bot.getHp());
+    }
+
+    @Test
+    void orbisJumpWaitsForTheLandingSpikeToRetract() {
+        Sim sim = musicRoomSim(-529, -390, false, 0);
+        var state = sim.st();
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(state.bot, -448, -450, () -> arrived.set(true));
+        tickN(sim, 9);
+        assertFalse(state.inAir);
+        assertEquals(-390, sim.p().y);
+        for (int i = 0; i < 70 && !arrived.get(); i++) tickN(sim, 1);
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(state.bot));
+        assertEquals(5000, state.bot.getHp());
+    }
+
+    @Test
+    void orbisLeavesTheLowerSpikePlatformBeforeBothRowsExtend() {
+        Sim sim = musicRoomSim(-1256, -583, false, 2350);
+        GCMovement.move(sim.st().bot, -1256, -650, () -> {});
+        tickN(sim, 4);
+        assertTrue(sim.st().inAir);
+        assertTrue(sim.p().y < -583);
+        assertEquals(5000, sim.st().bot.getHp());
+    }
+
+    @Test
+    void orbisClericWaitsBeforeTeleportingOntoASpikePlatform() {
+        int id = OrbisPqData.STAGE_MUSIC;
+        assumeTrue(wzAvailable(id), "GMS083 Map.wz needed");
+        MapleMap room = realRoom(id);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        var state = sim.st();
+        var member = (ScriptCharacter) state.bot;
+        member.job = Job.CLERIC;
+        member.level = PqRecruitPoints.ORBIS.minLevel();
+        state.movementProfile = BotMovementProfile.fromCharacter(member);
+        BotNavigationGraphProvider.getGraph(room, state.movementProfile);
+        BotPhysicsEngine.teleportTo(state, member, new Point(-2172, -512));
+        ObserverTracker.markObservedNow(room);
+        MovementClock.advance(250);
+        AtomicBoolean arrived = new AtomicBoolean();
+        GCMovement.move(member, -2172, -631, () -> arrived.set(true));
+        tickN(sim, 10);
+        assertEquals(-512, sim.p().y);
+        for (int i = 0; i < 30 && !arrived.get(); i++) tickN(sim, 1);
+        assertTrue(arrived.get(), () -> GCMovement.movementStateReport(member));
+        assertEquals(0, state.mobHitCooldownMs);
     }
 
     @Test
@@ -1078,21 +1182,18 @@ class PqParkDoorExecutionSimTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"-1777,-801,true,1355,-1717,false", "-1777,-801,true,1355,-1717,true",
-            "-2521,-270,false,500,-2615,false", "-2521,-270,false,500,-2615,true"})
+    @CsvSource({"-1777,-801,true,1355,-1717", "-1777,-791,true,3645,-1717", "-2521,-270,false,500,-2615"})
     void orbisReachesTheRecordBoxAfterATrapHitOnARopeOrPlatform(
-            int x, int y, boolean climbing, int phaseMs, int boxX, boolean recoil) {
+            int x, int y, boolean climbing, int phaseMs, int boxX) {
         Sim sim = musicRoomSim(x, y, climbing, phaseMs);
         var state = sim.st();
         Character bot = state.bot;
         AtomicBoolean arrived = new AtomicBoolean();
         GCMovement.move(bot, boxX, -907, () -> arrived.set(true));
-        RandomGenerator random = mock(RandomGenerator.class);
-        when(random.nextDouble()).thenReturn(recoil ? 0.9 : 0.5);
-        BotContactDamage.tickMobDamage(state, bot, random);
+        BotContactDamage.tickMobDamage(state, bot);
         assertEquals(4999, bot.getHp());
-        assertEquals(climbing && !recoil, state.climbing);
-        assertEquals(recoil, state.inAir);
+        assertFalse(state.climbing);
+        assertTrue(state.inAir);
         for (int i = 0; i < 800 && !arrived.get(); i++) tickN(sim, 1);
         assertTrue(arrived.get(), () -> GCMovement.movementStateReport(bot));
         assertEquals(-907, sim.p().y);

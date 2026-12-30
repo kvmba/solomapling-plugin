@@ -162,6 +162,8 @@ class BotMovementState {
     int mobHitCooldownMs = 0;             // shared by landed attacks, contact, traps and falls
     Point lastMobTouchCheckPos = null;    // previous-tick foot pos for the swept anti-tunnel AABB
     long lastTrapCheckMs = -1;            // only consecutive vulnerable samples may sweep a trap
+    BotTrapAvoidance.Warning trapWarning;
+    Rope lastTrapFallRope;
     int lastMobTouchMapId = -1;           // invalidates the sweep across a map change
 
     MapleMap lastMap = null;              // last map instance processed by the driver
@@ -312,7 +314,14 @@ class BotMovementState {
 
     void suspendContactChecks() {
         pendingMobAttacks.clear();
+        resetContactPosition();
+    }
+
+    void resetContactPosition() {
         lastMobTouchCheckPos = null;
+        lastTrapCheckMs = -1;
+        trapWarning = null;
+        lastTrapFallRope = null;
     }
 
     boolean isPortalArriving() {

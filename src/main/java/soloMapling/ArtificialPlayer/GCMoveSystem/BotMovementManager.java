@@ -199,7 +199,7 @@ class BotMovementManager {
         // rectangle spanning the whole jump, which the contact check then reads as the bot having
         // walked through everything in between - LPQ's stage-5 guards one-shot a thief out of its
         // hide that way, from a ledge the bot never left.
-        entry.lastMobTouchCheckPos = null;
+        entry.resetContactPosition();
         clearNavigationState(entry);
         entry.movementBroadcastValid = false;
     }

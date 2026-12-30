@@ -73,7 +73,6 @@ final class BotContactDamage {
     private static final float KNOCKBACK_VFORCE       = 3.5f;
     static final int MOB_TOUCH_SWEEP_HEIGHT = 50;   // touch box height above the feet
     private static final int FIELD_DAMAGE = -3;
-    private static final double TRAP_DAMAGE_ONLY_CHANCE = 0.80;
     private static final int   MOB_HIT_COOLDOWN_MS    = 2500;
     // How long the last attacker stays a retaliation candidate after the hit that registered it.
     // A mob drifts ~100-160px/s, so 15s keeps it within about two screens of the touch point - long
@@ -198,7 +197,7 @@ final class BotContactDamage {
                     trapCheckMs = MovementClock.nowMs();
                     var hit = traps.firstHit(previous, botPos, entry.lastTrapCheckMs, trapCheckMs);
                     if (hit != null) {
-                        applyTrapHit(entry, bot, hit, random);
+                        applyTrapHit(entry, bot, hit);
                         return;
                     }
                 }
@@ -212,6 +211,7 @@ final class BotContactDamage {
             entry.nearestHits.clear();
             rememberMobTouchCheck(entry, bot, botPos);
             entry.lastTrapCheckMs = trapCheckMs;
+            if (trapCheckMs < 0 || entry.inAir || entry.mobHitCooldownMs > 0) entry.trapWarning = null;
         }
     }
 
@@ -319,15 +319,16 @@ final class BotContactDamage {
         return resolved;
     }
 
-    private static void applyTrapHit(BotMovementState entry, Character bot, BotMapTrapProvider.Hit hit,
-                                     RandomGenerator random) {
+    private static void applyTrapHit(BotMovementState entry, Character bot, BotMapTrapProvider.Hit hit) {
         MobHitDamage resolved = applyDamage(bot, hit.damage());
         broadcastDamage(bot, FIELD_DAMAGE, 0, resolved.broadcastDamage(), hit.direction());
         entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
-        if (resolved.lethal() || random.nextDouble() < TRAP_DAMAGE_ONLY_CHANCE) return;
+        if (resolved.lethal()) return;
         int velocity = Math.round(scaledOpenStoryStep(KNOCKBACK_HSPEED));
+        var rope = entry.climbRope;
         if (applyKnockbackMotion(entry, hit.direction() == 0 ? -velocity : velocity)) {
             // A rejected recoil must preserve the rope grab that makes the original jump safe.
+            if (rope != null) entry.lastTrapFallRope = rope;
             entry.climbUpIntent = false;
             markAlerted(entry);
         }

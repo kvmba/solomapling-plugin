@@ -817,6 +817,9 @@ final class BotNavigationManager {
         if (MovementClock.nowMs() < entry.teleportUseCooldownUntilMs) {
             return null;
         }
+        if (entry.lastTrapCheckMs >= 0 && BotTrapAvoidance.waitForLaunch(entry, edge)) {
+            return new NavigationDirective(rawTargetPos, true);
+        }
         boolean downward = edge.isDownwardTeleport();
         if (!GCMovementSkills.execTeleport(entry, bot, edge.endPoint.x, edge.endPoint.y,
                 downward ? graph : null, edge.toRegionId)) {
@@ -904,6 +907,9 @@ final class BotNavigationManager {
             // shed. Same deliberate hold - don't let the watchdog treat it as wedged.
             entry.launchReadyAwaiting = true;
             return null;
+        }
+        if (entry.lastTrapCheckMs >= 0 && BotTrapAvoidance.waitForLaunch(entry, edge)) {
+            return new NavigationDirective(rawTargetPos, true);
         }
         entry.lastEdgeBlockReason = null;
         setEdgeExecutionTarget(entry, edge);
