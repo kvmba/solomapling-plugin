@@ -2962,6 +2962,10 @@ pq.collection.pirate.done.17: "这轮{1}个凑全了，别刷多了"
 pq.collection.pirate.done.18: "数过了正好{1}，不用捡这批了"
 pq.collection.pirate.done.19: "数过了正好{1}，队长能交了"
 pq.collection.pirate.done.20: "数过了正好{1}，别刷多了"
+pq.pirate.chest.leader: "怪清完啦！队长，这个宝箱你先开吧，我去传送门等你。"
+pq.pirate.chest.party: "队长，先让带了钥匙的队友开箱吧，我去传送门等你。"
+pq.pirate.chest.bot: "队长，我有钥匙！这个宝箱我来开，开完去传送门等你。"
+pq.pirate.chest.empty: "咱们没钥匙啦，队长，我去传送门等你。"
 pq.ludi.stage1: "第1阶段：集25张通行证给红色气球，队长负责上交——我去打怪了。"
 
 # ---- 组队任务内阶段喊话（PqStageChat）-------------------------------------

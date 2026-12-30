@@ -163,14 +163,15 @@ class PqStageTransitionTest {
 
     @ParameterizedTest
     @ValueSource(ints = {PiratePqData.ENTRY_MAP, PiratePqData.STAGE_1, PiratePqData.STAGE_2,
-            PiratePqData.STAGE_3, PiratePqData.STAGE_4})
-    void pirateWaitsAtNextDoorOnlyWhenItsScriptCanAdvance(int mapId) {
+            PiratePqData.STAGE_3, PiratePqData.STAGE_4, PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2})
+    void pirateWaitsAtTheRoomsExitOnlyAfterClearingIt(int mapId) {
         MapleMap here = room(mapId);
         place(member, here);
         place(leader, here);
         when(member.getEventInstance()).thenReturn(instance);
         when(instance.getObjectProperty("solomapling.pirate.chestKeyHolder")).thenReturn(member);
-        Portal exit = door(here, "next00", 999999999);
+        boolean treasure = mapId == PiratePqData.TREASURE_ROOM_1 || mapId == PiratePqData.TREASURE_ROOM_2;
+        Portal exit = door(here, treasure ? "out00" : "next00", 999999999);
         Point approach = new Point(1324, 238);
         try (var generation = mockStatic(BotGeneration.class);
              var movement = mockStatic(GCMovement.class);
@@ -201,7 +202,7 @@ class PqStageTransitionTest {
             actions.verify(() -> PqActions.enterPortal(eq(member), any()), never());
             assertFalse(bot.fightsOnSweep(bot.steppedOnLootIds()));
 
-            if (PiratePqData.boxesIn(mapId).length > 0) {
+            if (treasure || PiratePqData.boxesIn(mapId).length > 0) {
                 when(here.getMonsters()).thenReturn(List.of(mock(Monster.class)));
                 bot.tickPartyQuest();
                 actions.verify(() -> PqActions.releasePuzzleHold(member));
@@ -308,12 +309,19 @@ class PqStageTransitionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void pirateUsesOneSpareAcrossBothRoomsAndLetsThePlayerGoFirst(boolean playerHasKey) {
-        int key = 4031437;
+    @CsvSource({"leader,bot", "party,bot", "bot,empty", ",bot", "leader,party"})
+    void pirateUsesOneSpareAcrossBothRoomsAndLetsThePlayerGoFirst(String firstLine, String secondLine) {
+        int key = PiratePqData.CHEST_KEY;
         Character peer = pirateTeammate();
+        Character teammate = mock(Character.class);
+        when(instance.getPlayers()).thenReturn(List.of(member, peer, teammate, leader));
+        if ("party".equals(firstLine) || secondLine.equals("party")) when(teammate.getItemQuantity(key, false)).thenReturn(1);
+        if ("leader".equals(firstLine)) when(leader.getItemQuantity(key, false)).thenReturn(1);
         Client client = member.getClient();
         MapleMap first = room(925100201), second = room(925100301);
+        var lines = new java.util.HashMap<String, String>();
+        when(instance.setProperty(anyString(), anyString(), eq(true)))
+                .thenAnswer(call -> lines.put(call.getArgument(0), call.getArgument(1)));
         when(member.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
         var quantity = new AtomicInteger(1);
         when(member.getItemQuantity(key, false)).thenAnswer(call -> quantity.get());
@@ -325,6 +333,7 @@ class PqStageTransitionTest {
         stats.addState((byte) 1, 100, new Pair<>(key, 1), (byte) 2, -1, (byte) 0);
         try (var generation = mockStatic(BotGeneration.class);
              var movement = mockStatic(GCMovement.class);
+             var chat = mockStatic(SocialCommands.class);
              var inventory = mockStatic(InventoryManipulator.class)) {
             movement.when(() -> GCMovement.isSettled(member)).thenReturn(true);
             inventory.when(() -> InventoryManipulator.removeById(client, InventoryType.ETC, key, 1, true, false))
@@ -333,23 +342,32 @@ class PqStageTransitionTest {
             empty.workStage(); // the bot without a key ticks before the one already carrying it
             PartyQuestBot bot = new PiratePQBot(member);
             bot.workStage();
-            for (MapleMap room : List.of(first, second)) {
+            for (MapleMap room : firstLine == null ? List.of(second) : List.of(first, second)) {
                 place(member, room);
+                place(peer, room);
+                place(leader, room);
                 Reactor chest = spy(new Reactor(stats, 2512001));
                 chest.setPosition(at);
                 when(room.getReactorById(2512001)).thenReturn(chest);
                 when(room.getReactorByOid(chest.getObjectId())).thenReturn(chest);
+                String line = room == first ? firstLine : secondLine;
+                boolean playerOpens = line.equals("leader") || line.equals("party");
+                empty.workStage();
                 bot.workStage(); // still hidden
                 verifyNoDrop(room);
+                chat.verify(() -> SocialCommands.BotFullChat(playerOpens ? peer : member, room,
+                        BotMessages.get("pq.pirate.chest." + line)));
                 chest.setState((byte) 1);
-                if (room == first && playerHasKey) {
-                    when(leader.getItemQuantity(key, false)).thenReturn(1);
+                if (playerOpens) {
                     bot.workStage();
-                    when(leader.getItemQuantity(key, false)).thenReturn(0);
-                    var offering = new MapItem(new Item(key, (short) 0, (short) 1), at, leader, leader, null, (byte) 2, true);
+                    Character player = line.equals("leader") ? leader : teammate;
+                    when(player.getItemQuantity(key, false)).thenReturn(0);
+                    var offering = new MapItem(new Item(key, (short) 0, (short) 1), at, player, player, null, (byte) 2, true);
+                    when(room.getDroppedItemCount()).thenReturn(1);
                     when(room.getMapObjectsInRect(chest.getArea(), List.of(MapObjectType.ITEM)))
                             .thenReturn(List.of(offering), List.of());
                     bot.workStage(); // the server has not consumed the player's key yet
+                    assertFalse(bot.fightsOnSweep(bot.steppedOnLootIds()), "stay at out00 until the key triggers the chest");
                     // The host finishes opening the chest while the bot waits for the hit lock.
                     doAnswer(call -> {
                         call.callRealMethod();
@@ -359,12 +377,16 @@ class PqStageTransitionTest {
                 }
                 bot.workStage();
                 bot.workStage();
+                if (line.equals("bot")) {
+                    verify(room).spawnItemDrop(eq(member), eq(member),
+                            argThat(item -> item.getItemId() == key && item.getQuantity() == 1), eq(at), eq(true), eq(false));
+                } else {
+                    verifyNoDrop(room);
+                }
             }
+            chat.verifyNoMoreInteractions();
             bot.releaseRoomState();
             assertEquals(0, quantity.get());
-            verifyNoDrop(playerHasKey ? first : second);
-            verify(playerHasKey ? second : first).spawnItemDrop(eq(member), eq(member),
-                    argThat(item -> item.getItemId() == key && item.getQuantity() == 1), eq(at), eq(true), eq(false));
             inventory.verify(() -> InventoryManipulator.addById(any(), eq(key), anyShort()), never());
         } finally {
             PqActions.clearSeekState(BOT_ID);

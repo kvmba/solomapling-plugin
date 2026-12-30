@@ -73,7 +73,11 @@ public class PiratePQBot extends PartyQuestBot {
             return null;
         }
         // The alternate in01 script resets the side room's monsters; don't trail a leader into it.
-        return map.getPortal(room == stage ? "next00" : "out00");
+        return map.getPortal(exitName(room));
+    }
+
+    private static String exitName(int room) {
+        return room % 100 == 0 ? "next00" : "out00";
     }
 
     @Override
@@ -192,12 +196,12 @@ public class PiratePQBot extends PartyQuestBot {
             boolean cleared = empty && (!grind || instance.activatedAllReactorsOnMap(map, 2511000, 2517999));
             if (waitIfCleared(bot, map, cleared)) return false;
             if (grind && PqActions.workActiveReactors(bot, map, boxes)) return false;
+        } else if (map.getId() == PiratePqData.TREASURE_ROOM_1 || map.getId() == PiratePqData.TREASURE_ROOM_2) {
+            if (empty && openTreasureChest(bot, map, instance)) return false;
+            if (waitIfCleared(bot, map, empty)) return false;
         }
         if (!empty) {
             PqActions.seekAndAttack(bot);
-        } else if (map.getId() == PiratePqData.TREASURE_ROOM_1 || map.getId() == PiratePqData.TREASURE_ROOM_2) {
-            openTreasureChest(bot, map);
-            return false;
         }
         // Hand any other quest items the bot picked up to the leader.
         for (int itemId : PiratePqData.QUEST_ITEMS) {
@@ -209,13 +213,18 @@ public class PiratePQBot extends PartyQuestBot {
     private boolean waitIfCleared(Character bot, MapleMap map, boolean cleared) {
         if (cleared) {
             waitingAtExit = map;
-            waitAtDoor(bot, map, "next00");
-        } else if (waitingAtExit == map) {
-            // A player can open an optional box and release more monsters after CLEAR.
+            waitAtDoor(bot, map, exitName(map.getId()));
+        } else {
+            leaveExit(bot, map);
+        }
+        return cleared;
+    }
+
+    private void leaveExit(Character bot, MapleMap map) {
+        if (waitingAtExit == map) {
             PqActions.releasePuzzleHold(bot);
             waitingAtExit = null;
         }
-        return cleared;
     }
 
     private static Character chestKeyHolder(EventInstanceManager instance, boolean bot) {
@@ -250,20 +259,43 @@ public class PiratePQBot extends PartyQuestBot {
         }
     }
 
-    private synchronized void openTreasureChest(Character bot, MapleMap map) {
-        var instance = map.getEventInstance();
-        if (instance == null || bot.getEventInstance() != instance || instance.getObjectProperty(CHEST_KEY_HOLDER) != bot
-                || PqActions.countItem(bot, PiratePqData.CHEST_KEY) == 0) return;
+    private synchronized boolean openTreasureChest(Character bot, MapleMap map, EventInstanceManager instance) {
+        if (instance == null || bot.getEventInstance() != instance) return false;
+        Object holder = instance.getObjectProperty(CHEST_KEY_HOLDER);
+        boolean hasKey = holder == bot && PqActions.countItem(bot, PiratePqData.CHEST_KEY) > 0;
+        boolean waiting = waitingAtExit == map;
+        if (waiting && !hasKey) return false;
         var chest = map.getReactorById(PiratePqData.TREASURE_CHEST);
-        if (chest == null || chest.getState() != 1) return; // The leader's NPC conversation reveals it.
-        if (chestKeyHolder(instance, false) != null) return;
+        if (chest == null) return false;
+        int state = chest.getState();
+        if (state > 1 || waiting && state == 0) return false;
+        // Keep waiting at the exit while the player's dropped key triggers the chest.
+        if (state == 1 && map.getDroppedItemCount() > 0
+                && PqActions.findReactorOffering(map, chest.getArea(), PiratePqData.CHEST_KEY, 1) != null) return false;
+        Character player = chestKeyHolder(instance, false);
+        // Anyone can yield to a player, but only the spare's carrier can volunteer.
+        if (!waiting && (player != null || holder == bot || holder == null)) {
+            announceChest(bot, map, player, hasKey);
+        }
+        if (state != 1 || !hasKey || player != null) return false;
+        // The leader's NPC conversation can reveal the chest during the walk to out00.
+        leaveExit(bot, map);
         // The host removes a player's offering and advances the reactor under this lock.
         chest.hitLockReactor();
         try {
-            PqActions.feedReactorStep(bot, chest, PiratePqData.CHEST_KEY, null);
+            return PqActions.feedReactorStep(bot, chest, PiratePqData.CHEST_KEY, null) == PqActions.FeedResult.WORKING;
         } finally {
             chest.hitUnlockReactor();
         }
+    }
+
+    private void announceChest(Character bot, MapleMap map, Character player, boolean hasKey) {
+        Character leader = partyLeader();
+        if (leader == null || leader.getMap() != map || !PqStageChat.claimRoomLine(bot, "pirate.chest", "clear")) return;
+        String line;
+        if (player == null) line = hasKey ? "bot" : "empty";
+        else line = player == leader || PqActions.countItem(leader, PiratePqData.CHEST_KEY) > 0 ? "leader" : "party";
+        SocialCommands.BotFullChat(bot, map, BotMessages.get("pq.pirate.chest." + line));
     }
 
     @Override

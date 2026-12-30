@@ -41,6 +41,7 @@ import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
 import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
@@ -378,44 +379,79 @@ class PqParkDoorExecutionSimTest {
                 here.addMapObject(door);
             }
         }
-        Point exit = GCMovement.portalApproachPoint(here, here.getPortal("next00"));
         try (var generation = mockStatic(BotGeneration.class)) {
             var bot = new PiratePQBot(member);
             bot.setRunning(true);
-            for (int beat = 0; beat < 80; beat++) {
-                bot.updateState();
-                bot.grindTick();
-                tickN(sim, 10);
-                if (!GCMovement.hasMoveTarget(member)) break;
-            }
-            bot.updateState();
-            assertEquals(here, member.getMap());
-            assertTrue(sim.p().distanceSq(exit) <= 60 * 60, () -> GCMovement.movementStateReport(member));
-            assertFalse(GCMovement.withinArrivalBox(sim.p(), exit));
-
-            when(leader.getMap()).thenReturn(next);
-            for (int beat = 0; beat < 10 && member.getMap() == here; beat++) {
-                bot.updateState();
-                tickN(sim, 10);
-            }
-            assertEquals(next, member.getMap(), () -> GCMovement.movementStateReport(member));
+            assertPirateWaitsAtDoor(sim, bot, here.getPortal("next00"));
+            assertPirateFollows(sim, bot, leader, next);
         }
     }
 
     @ParameterizedTest
     @ValueSource(ints = {PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2})
-    void pirateReachesTheRevealedChestFromTheHiddenRoomPortal(int roomId) {
+    void pirateLeavesTheHiddenRoomPortalToOpenTheChestThenWaitsForTheLeader(int roomId) {
         assumeTrue(wzAvailable(roomId), "GMS083 WZ needed");
-        MapleMap room = realRoom(roomId);
-        Sim sim = sim(room, room.getPortal("out00").getPosition());
+        MapleMap room = spy(realRoom(roomId));
+        room.generateMapDropRangeCache();
+        Portal door = room.getPortal("out00");
+        MapleMap ship = realRoom(door.getTargetMapId());
+        Sim sim = scriptSim(room, ship, new ArrayList<>());
+        ScriptCharacter member = (ScriptCharacter) sim.st().bot;
+        Character leader = partyLeaderIn(member, room);
+        member.carriedQuestItems = Set.of(PiratePqData.CHEST_KEY);
+        when(room.getEventInstance().getObjectProperty("solomapling.pirate.chestKeyHolder")).thenReturn(member);
         var data = mapData(roomId).getChildByPath("reactor/0");
-        Point chest = new Point(org.gms.provider.DataTool.getInt(data.getChildByPath("x")),
-                org.gms.provider.DataTool.getInt(data.getChildByPath("y")));
-        for (int i = 0; i < 40; i++) {
-            if (PqActions.approachUnder(sim.st().bot, chest) == PqActions.Approach.IN_POSITION) break;
+        int id = DataTool.getIntConvert("id", data, 0);
+        Reactor chest = new Reactor(ReactorFactory.getReactor(id), id);
+        chest.setPosition(new Point(DataTool.getInt("x", data), DataTool.getInt("y", data)));
+        room.addMapObject(chest);
+        doAnswer(call -> {
+            assertEquals(PiratePqData.CHEST_KEY, call.<Item>getArgument(2).getItemId());
+            assertEquals(chest.getPosition().y, member.getPosition().y);
+            Point origin = call.getArgument(3);
+            assertTrue(chest.getArea().contains(room.calcDropPos(new Point(origin), origin)));
+            member.carriedQuestItems = Set.of();
+            chest.setState((byte) 2);
+            return null;
+        }).when(room).spawnItemDrop(eq(member), eq(member), any(Item.class), any(Point.class), eq(true), eq(false));
+        BotPhysicsEngine.teleportTo(sim.st(), member, new Point(1700, 238));
+        BotMovementManager.resetEntryStateAfterTeleport(sim.st());
+        try (var generation = mockStatic(BotGeneration.class); var helpers = mockStatic(BotHelpers.class);
+             var inventory = mockStatic(InventoryManipulator.class)) {
+            helpers.when(() -> BotHelpers.isBot(member)).thenReturn(true);
+            var bot = new PiratePQBot(member);
+            bot.setRunning(true);
+            assertPirateWaitsAtDoor(sim, bot, door);
+            chest.setState((byte) 1);
+            assertPirateWaitsAtDoor(sim, bot, door);
+            assertEquals(2, chest.getState());
+            assertPirateFollows(sim, bot, leader, ship);
+        }
+    }
+
+    private static void assertPirateWaitsAtDoor(Sim sim, PiratePQBot bot, Portal door) {
+        Character member = sim.st().bot;
+        Point exit = GCMovement.portalApproachPoint(sim.map(), door);
+        for (int beat = 0; beat < 80; beat++) {
+            bot.updateState();
+            bot.grindTick();
+            tickN(sim, 10);
+            if (!GCMovement.hasMoveTarget(member) && sim.p().distanceSq(exit) <= 60 * 60) break;
+        }
+        bot.updateState();
+        assertEquals(sim.map(), member.getMap());
+        assertTrue(sim.p().distanceSq(exit) <= 60 * 60, () -> GCMovement.movementStateReport(member));
+        assertFalse(GCMovement.withinArrivalBox(sim.p(), exit));
+    }
+
+    private static void assertPirateFollows(Sim sim, PiratePQBot bot, Character leader, MapleMap next) {
+        Character member = sim.st().bot;
+        when(leader.getMap()).thenReturn(next);
+        for (int beat = 0; beat < 10 && member.getMap() == sim.map(); beat++) {
+            bot.updateState();
             tickN(sim, 10);
         }
-        assertEquals(PqActions.Approach.IN_POSITION, PqActions.approachUnder(sim.st().bot, chest), sim.p()::toString);
+        assertEquals(next, member.getMap(), () -> GCMovement.movementStateReport(member));
     }
 
     @Test

@@ -2943,6 +2943,10 @@ pq.collection.pirate.done.17: "got {1} for this round, leave the rest"
 pq.collection.pirate.done.18: "counted exactly {1}, leave the rest"
 pq.collection.pirate.done.19: "that's the full {1}, lead can turn in"
 pq.collection.pirate.done.20: "counted exactly {1}, done with this batch"
+pq.pirate.chest.leader: "All clear! You go first, boss. I'll wait by the portal while you open this chest."
+pq.pirate.chest.party: "Boss, let the teammate with the key open this chest first. I'll wait by the portal."
+pq.pirate.chest.bot: "I've got a key! I'll open this chest and meet you at the portal, boss."
+pq.pirate.chest.empty: "We're out of keys, boss. I'll wait for you by the portal."
 pq.ludi.stage1: "Stage 1: 25 passes for the Red Balloon. The leader turns them in - I am fighting for them."
 
 # ---- In-quest stage chatter (PqStageChat) ---------------------------------
