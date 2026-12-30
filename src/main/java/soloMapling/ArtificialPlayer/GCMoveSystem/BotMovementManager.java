@@ -441,12 +441,8 @@ class BotMovementManager {
             Character bot = entry.bot;
             Point botPos = bot.getPosition();
 
-            // Set air steering intent. If fidget manager already set moveDir (non-zero),
-            // preserve it. Committed nav trajectories (fixedAirArc, JUMP/DROP/CLIMB-launch
-            // edges) instead fly with the LAUNCH key held — like the real player performing
-            // the hop: held input is a CalcFloat no-op above the 8.93 x fs px/s input band
-            // (keeps vx constant, matching the graph's constant-stepX arc sim) and suppresses
-            // the no-input air drag that free flight gets.
+            // Free flight can steer toward the goal. A committed jump keeps its planned
+            // input, including any counter-steering, until physics ends the flight.
             if (entry.moveDir == 0) {
                 if (shouldApplyAirSteering(entry)) {
                     if (targetPos != null) {
@@ -1216,7 +1212,12 @@ class BotMovementManager {
         broadcastMovement(entry);
     }
 
-    static void initiateFixedArcJump(BotMovementState entry, Character bot, int dx) {
+    static void initiatePlannedJump(BotMovementState entry, BotNavigationGraph.Edge edge) {
+        initiateFixedArcJump(entry, entry.bot, edge.launchStepX);
+        if (edge.brakeInAir) entry.airBrakeProfile = entry.movementProfile;
+    }
+
+    private static void initiateFixedArcJump(BotMovementState entry, Character bot, int dx) {
         initiateJump(entry, bot, dx);
         entry.fixedAirArc = true;
     }

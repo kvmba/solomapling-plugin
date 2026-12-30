@@ -82,7 +82,9 @@ class BotMovementState {
     // ── Airborne ──
     int airVelX = 0;                      // committed horizontal step at launch
     double airSteerVelX = 0.0;            // accumulated air-steering correction
-    boolean fixedAirArc = false;          // committed nav arc — disables air steering/drag
+    boolean fixedAirArc = false;          // committed arc — disables free steering/drag
+    // Cancelling a route or refreshing the profile must not change an airborne jump's braking.
+    BotMovementProfile airBrakeProfile;
     // The nav edge THIS flight was launched for (null for free jumps / hops / knockbacks). Recorded
     // at the launch site by whichever branch fired, cleared on landing / rope attach / teleport — so
     // reuseCommittedEdge can hold the committed edge for the whole flight without re-deriving the
@@ -330,6 +332,7 @@ class BotMovementState {
 
     void endFlight() {
         inAir = false;
+        airBrakeProfile = null;
         portalFalling = false;
     }
 

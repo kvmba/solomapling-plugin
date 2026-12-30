@@ -38,6 +38,13 @@ final class BotTrapAvoidance {
         return shouldWait(entry, traps, feet, null, blocked, horizon);
     }
 
+    static boolean unsafeToDelayLaunch(BotMovementState entry, Point feet) {
+        if (entry.mobHitCooldownMs > 0) return false;
+        var traps = ObserverTracker.traps(entry.bot.getMap());
+        return traps != null && traps.blocksLine(feet, feet, entry.lastTrapCheckMs,
+                LAUNCH_WINDOW_MS / BotPhysicsEngine.cfg.TICK_MS);
+    }
+
     static boolean waitForLaunch(BotMovementState entry, BotNavigationGraph.Edge edge) {
         if (entry.mobHitCooldownMs > 0) return false;
         var traps = ObserverTracker.traps(entry.bot.getMap());
@@ -63,12 +70,17 @@ final class BotTrapAvoidance {
         float gravity = BotPhysicsEngine.gravityPerTick();
         float maxFall = BotPhysicsEngine.maxFallPerTick();
         float vy = -BotPhysicsEngine.jumpForcePerTick(entry.movementProfile);
-        double y = feet.y;
+        var map = entry.bot.getMap();
+        int brakeDir = edge.brakeInAir ? -Integer.signum(edge.launchStepX) : 0;
+        double vx = edge.launchStepX;
+        double x = feet.x, y = feet.y;
         // Launch sets the velocity; the first airborne step follows one tick later.
         int tick = BotPhysicsEngine.cfg.TICK_MS;
         long now = entry.lastTrapCheckMs + tick;
         for (int elapsed = tick; elapsed < LAUNCH_WINDOW_MS; elapsed += tick) {
-            to.x += edge.launchStepX;
+            if (brakeDir != 0) vx = BotPhysicsEngine.steeredAirStep(map, entry.movementProfile, vx, brakeDir);
+            x += vx;
+            to.x = (int) Math.round(x);
             y += vy + 0.5f * gravity;
             vy = Math.min(vy + gravity, maxFall);
             to.y = (int) Math.round(y);

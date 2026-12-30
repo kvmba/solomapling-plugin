@@ -913,7 +913,7 @@ final class BotNavigationManager {
         }
         entry.lastEdgeBlockReason = null;
         setEdgeExecutionTarget(entry, edge);
-        BotMovementManager.initiateFixedArcJump(entry, bot, edge.launchStepX);
+        BotMovementManager.initiatePlannedJump(entry, edge);
         // One-shot launch point: a missed arc re-rolls a fresh spot (and a fresh deepen count)
         // on the next approach instead of repeating the identical failure forever.
         entry.navJumpLaunchEdge = null;
@@ -2058,6 +2058,7 @@ final class BotNavigationManager {
                 && left.launchMinX == right.launchMinX
                 && left.launchMaxX == right.launchMaxX
                 && left.launchStepX == right.launchStepX
+                && left.brakeInAir == right.brakeInAir
                 && left.portalId == right.portalId
                 && left.ropeX == right.ropeX
                 && left.ropeTopY == right.ropeTopY
@@ -2187,8 +2188,7 @@ final class BotNavigationManager {
             return true; // no geometry to disagree with — never strand a bot on a missing map
         }
         return BotNavigationGraphProvider.jumpArcReachesTarget(
-                map, botPos, edge.launchStepX, edge.toRegionId,
-                graph.regionIdByFootholdId, graph.movementProfile);
+                map, botPos, edge, graph.regionIdByFootholdId, graph.movementProfile);
     }
 
     private static boolean canExecuteSelectedJumpFromCurrentPosition(BotNavigationGraph graph,
@@ -2199,8 +2199,16 @@ final class BotNavigationManager {
         if (!canExecuteJumpFromCurrentPosition(graph, map, botPos, edge)) {
             return false;
         }
+        // The arc from here is valid. Don't spend the escape window walking to a
+        // random takeoff or deepening it while the spikes underfoot extend.
+        if (entry.lastTrapCheckMs >= 0 && BotTrapAvoidance.unsafeToDelayLaunch(entry, botPos)) {
+            entry.navJumpLaunchEdge = edge;
+            entry.navJumpLaunchX = botPos.x;
+            entry.navJumpLaunchDelaySteps = 0;
+            return true;
+        }
         int launchX = selectedJumpLaunchX(entry, graph, edge);
-        int tolerance = Math.max(1, BotPhysicsEngine.walkStep(map, entry != null ? entry.movementProfile : null));
+        int tolerance = BotPhysicsEngine.walkStep(map, entry.movementProfile);
         return Math.abs(botPos.x - launchX) <= tolerance;
     }
 

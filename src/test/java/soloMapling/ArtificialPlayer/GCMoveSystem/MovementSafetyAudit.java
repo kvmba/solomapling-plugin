@@ -162,7 +162,7 @@ class MovementSafetyAudit {
                 || !BotNavigationManager.canExecuteJumpFromCurrentPosition(graph, map, edge.startPoint, edge)) return;
         result.jumps++;
         var state = spawn(bot, edge.startPoint, BASE);
-        BotMovementManager.initiateFixedArcJump(state, bot, edge.launchStepX);
+        BotMovementManager.initiatePlannedJump(state, edge);
         Point landed = finishFlight(state, edge.endPoint);
         if (landed == null || BotNavigationManager.resolveCurrentRegionId(graph, state, map, landed) != edge.toRegionId
                 || !DeadPitGuard.isLivableSurface(map, state.groundContact, BASE)) {

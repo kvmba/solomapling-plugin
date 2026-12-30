@@ -1175,6 +1175,7 @@ final class BotPhysicsEngine {
         entry.climbUpIntent = true;
         entry.airVelX = airVelX;
         entry.airSteerVelX = 0.0;
+        entry.airBrakeProfile = null;
         entry.fixedAirArc = false;
         entry.downJumpPending = false;
         entry.pendingDownJumpEdge = null;
@@ -1711,23 +1712,24 @@ final class BotPhysicsEngine {
      * A counter-strafe decelerates straight through zero and pins at the band edge in the new
      * direction — mid-air input can never rebuild walk speed.
      */
-    private static void applyAirSteering(BotMovementState entry, MapleMap map, int steerDir) {
+    private static void applyAirSteering(BotMovementState entry, MapleMap map, BotMovementProfile profile) {
+        int steerDir = entry.moveDir;
         if (steerDir == 0) return;
-        double t = tickS();
-        double fs = mapGroundSlipScale(map, entry.movementProfile);
-        double band = walkSpeedPerTick(entry.movementProfile) * fs / cfg.AIR_INPUT_BAND_DIVISOR;
         double total = entry.airVelX + entry.airSteerVelX;
-        double inDir = total * steerDir; // velocity component along the input direction
-        if (inDir < band) {
-            inDir = Math.min(band, inDir + cfg.AIR_CONTROL_ACCEL_PXSS * fs * t * t);
-            entry.airSteerVelX = inDir * steerDir - entry.airVelX;
-        }
-        // else: ApplyForce no-op — neither accelerates nor clamps an over-band velocity
-        // in the input direction (an over-cap knockback launch keeps its speed too).
+        entry.airSteerVelX = steeredAirStep(map, profile, total, steerDir) - entry.airVelX;
         // Client jump stance follows the held steering direction, not the preserved horizontal
         // launch momentum. Updating facing here makes airborne debug output line up with what the
         // client is visually trying to do, even before the net X velocity changes sign.
         entry.facingDir = steerDir > 0 ? 1 : -1;
+    }
+
+    static double steeredAirStep(MapleMap map, BotMovementProfile profile, double stepX, int dir) {
+        double fs = mapGroundSlipScale(map, profile);
+        double band = walkSpeedPerTick(profile) * fs / cfg.AIR_INPUT_BAND_DIVISOR;
+        double along = stepX * dir;
+        if (along >= band) return stepX;
+        double t = tickS();
+        return dir * Math.min(band, along + cfg.AIR_CONTROL_ACCEL_PXSS * fs * t * t);
     }
 
     /*
@@ -1769,26 +1771,24 @@ final class BotPhysicsEngine {
         // Preserve facing set by air steering (moveDir intent) - setMovementVelocity would
         // overwrite it based on momentum velocity, which is wrong for airborne steering.
         int facingDir = entry.facingDir;
-        setMovementVelocity(entry, velocityFromDeltaX(entry.airVelX), velocityFromAirStep(entry.velY));
+        setMovementVelocity(entry, velocityFromDeltaX(entry.airVelX + entry.airSteerVelX), velocityFromAirStep(entry.velY));
         entry.facingDir = facingDir;
         syncCharacterState(entry);
     }
 
-  /*
-     * Intent-driven airborne integrator. Reads BotMovementState.moveDir for horizontal
-     * air steering (-1/0/+1). Movement layer holds the LAUNCH key for committed nav
-     * trajectories (fixedAirArc, JUMP/DROP edges) — a no-op above the input band that
-     * keeps vx constant — and leaves moveDir=0 for free no-input flight, which gets
-     * the CalcFloat drag instead.
+    /*
+     * Committed jumps use the input validated at takeoff. Free flight follows
+     * moveDir and applies drag when no direction is held.
      *
      * One physics step: apply air steering/drag from intent, advance position, resolve collision, apply result.
      * All collision outcome methods are private — movement must not call them directly.
      */
     static AirborneStepResult stepAirborne(BotMovementState entry, Character bot) {
-        // A validated ballistic flight keeps the simulator's X velocity through collisions.
-        // Free flight uses the ordinary steering or no-input drag.
-        if (!entry.fixedAirArc) {
-            if (entry.moveDir != 0) applyAirSteering(entry, bot.getMap(), entry.moveDir);
+        if (entry.airBrakeProfile != null) {
+            entry.moveDir = -Integer.signum(entry.airVelX);
+            applyAirSteering(entry, bot.getMap(), entry.airBrakeProfile);
+        } else if (!entry.fixedAirArc) {
+            if (entry.moveDir != 0) applyAirSteering(entry, bot.getMap(), entry.movementProfile);
             else applyAirDrag(entry, bot.getMap());
         }
 
@@ -2140,7 +2140,12 @@ final class BotPhysicsEngine {
     }
 
     static JumpLanding simulateJumpLanding(MapleMap map, Point from, int stepX, BotMovementProfile profile) {
-        return simulateLanding(map, from, -jumpForcePerTick(profile), stepX, null);
+        return simulateJumpLanding(map, from, stepX, profile, false);
+    }
+
+    static JumpLanding simulateJumpLanding(MapleMap map, Point from, int stepX, BotMovementProfile profile,
+                                           boolean brakeInAir) {
+        return simulateLanding(map, from, -jumpForcePerTick(profile), stepX, null, brakeInAir ? profile : null);
     }
 
     static PostLandingJump simulateJumpLandingWithPostLandingTicks(MapleMap map,
@@ -2432,6 +2437,7 @@ final class BotPhysicsEngine {
         clearRopeEntryIntent(entry);
         entry.airVelX = airVelX;
         entry.airSteerVelX = 0.0;
+        entry.airBrakeProfile = null;
         entry.fixedAirArc = false;
         entry.downJumpPending = false;
         entry.pendingDownJumpEdge = null;
@@ -3625,7 +3631,13 @@ final class BotPhysicsEngine {
 
     static JumpLanding simulateLanding(MapleMap map, Point from, float initialVelY,
                                        int stepX, Foothold downJumpSource) {
+        return simulateLanding(map, from, initialVelY, stepX, downJumpSource, null);
+    }
+
+    private static JumpLanding simulateLanding(MapleMap map, Point from, float initialVelY,
+                                               double stepX, Foothold downJumpSource, BotMovementProfile brakeProfile) {
         float velocityY = initialVelY;
+        int brakeDir = brakeProfile == null ? 0 : -(int) Math.signum(stepX);
         double physX = from.x;
         double physY = from.y;
         int previousIntY = from.y;
@@ -3637,13 +3649,14 @@ final class BotPhysicsEngine {
         Point bounds = hasTerrain ? mapXBounds(map, index) : null;
 
         for (int tick = 0; tick < FALL_SIM_TICK_CAP; tick++) {
+            if (brakeDir != 0) stepX = steeredAirStep(map, brakeProfile, stepX, brakeDir);
+            Point previousPoint = new Point((int) Math.round(physX), previousIntY);
             physX += stepX;
             physY += velocityY + 0.5f * gravity;
             velocityY = Math.min(velocityY + gravity, maxFall);
 
             int x = (int) Math.round(physX);
             int intY = (int) Math.round(physY);
-            Point previousPoint = new Point((int) Math.round(physX - stepX), previousIntY);
             Point nextPoint = new Point(x, intY);
             Point end = clampStepX(nextPoint, bounds);
             AirCollision collision = hasTerrain
@@ -3653,6 +3666,7 @@ final class BotPhysicsEngine {
                 physX = collision.point().x;
                 physY = collision.point().y;
                 stepX = 0;
+                brakeDir = 0;
                 previousIntY = collision.point().y;
                 continue;
             }

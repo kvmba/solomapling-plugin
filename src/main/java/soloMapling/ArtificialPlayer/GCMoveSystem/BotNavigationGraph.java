@@ -426,6 +426,7 @@ final class BotNavigationGraph implements Serializable {
         final int launchValidMinX;
         final int launchValidMaxX;
         final int launchStepX;
+        final boolean brakeInAir;
         final int portalId;
         final int ropeX;
         final int ropeTopY;
@@ -456,7 +457,7 @@ final class BotNavigationGraph implements Serializable {
         static Edge downJump(int fromRegionId, int toRegionId, Point startPoint, Point endPoint,
                              int launchMinX, int launchMaxX, int sourceId, boolean extended, int cost) {
             return new Edge(fromRegionId, toRegionId, EdgeType.DROP, startPoint, endPoint, launchMinX, launchMaxX,
-                    launchMinX, launchMaxX, 0, 0, 0, 0, 0, cost, sourceId, extended);
+                    launchMinX, launchMaxX, 0, 0, 0, 0, 0, cost, sourceId, extended, false);
         }
 
         boolean isDownwardTeleport() {
@@ -480,13 +481,13 @@ final class BotNavigationGraph implements Serializable {
              int cost) {
             this(fromRegionId, toRegionId, type, startPoint, endPoint, launchMinX, launchMaxX,
                     launchValidMinX, launchValidMaxX, launchStepX, portalId, ropeX, ropeTopY, ropeBottomY, cost,
-                    NO_DOWN_JUMP_SOURCE, false);
+                    NO_DOWN_JUMP_SOURCE, false, false);
         }
 
-        private Edge(int fromRegionId, int toRegionId, EdgeType type, Point startPoint, Point endPoint,
-                     int launchMinX, int launchMaxX, int launchValidMinX, int launchValidMaxX,
-                     int launchStepX, int portalId, int ropeX, int ropeTopY, int ropeBottomY, int cost,
-                     int downJumpSourceId, boolean requiresExtendedDownJump) {
+        Edge(int fromRegionId, int toRegionId, EdgeType type, Point startPoint, Point endPoint,
+             int launchMinX, int launchMaxX, int launchValidMinX, int launchValidMaxX,
+             int launchStepX, int portalId, int ropeX, int ropeTopY, int ropeBottomY, int cost,
+             int downJumpSourceId, boolean requiresExtendedDownJump, boolean brakeInAir) {
             this.fromRegionId = fromRegionId;
             this.toRegionId = toRegionId;
             this.type = type;
@@ -513,6 +514,7 @@ final class BotNavigationGraph implements Serializable {
             this.launchValidMinX = Math.min(vMin, vMax);
             this.launchValidMaxX = Math.max(vMin, vMax);
             this.launchStepX = launchStepX;
+            this.brakeInAir = brakeInAir;
             this.portalId = portalId;
             this.ropeX = ropeX;
             this.ropeTopY = ropeTopY;

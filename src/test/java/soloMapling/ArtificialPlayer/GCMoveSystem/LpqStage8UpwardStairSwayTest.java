@@ -131,7 +131,7 @@ class LpqStage8UpwardStairSwayTest {
                             continue;
                         }
                         BotPhysicsEngine.JumpLanding l = BotPhysicsEngine.simulateJumpLanding(
-                                m, region.pointAt(x), e.launchStepX, BotMovementProfile.base());
+                                m, region.pointAt(x), e.launchStepX, BotMovementProfile.base(), e.brakeInAir);
                         int landed = l == null ? -1 : g.regionIdByFootholdId.getOrDefault(l.foothold().getId(), -1);
                         if (l == null || landed != e.toRegionId) {
                             bad++;

@@ -43,23 +43,27 @@ class MovementSafetyRegressionTest {
         assertTrue(GCMovement.withinArrivalBox(state.bot.getPosition(), goal));
     }
 
-    @Test
-    void aJumpToTheLudibriumLipStaysOnItFromEveryAllowedTakeoff() {
-        MapleMap map = BotNavigationMapLoader.loadMapGeometry(220000000);
-        var profile = new BotMovementProfile(140, 123);
+    @ParameterizedTest
+    @CsvSource({
+            "220000000,140,83,86,1",   // At x=-606 the bot slides off; a later takeoff hits the wall first.
+            "920011100,160,250,245,10", // The two turns need a full walk step of safe takeoffs.
+            "920011100,160,254,243,10",
+            "920011100,200,245,247,1"
+    })
+    void jumpStaysOnTheLedgeFromEveryAllowedTakeoff(int mapId, int speed, int source, int target, int minLaunches) {
+        MapleMap map = BotNavigationMapLoader.loadMapGeometry(mapId);
+        var profile = new BotMovementProfile(speed, 123);
         var graph = BotNavigationGraphProvider.getGraph(map, profile);
-        var from = graph.getRegion(graph.regionIdByFootholdId.get(83));
-        int lip = graph.regionIdByFootholdId.get(86);
+        var from = graph.getRegion(graph.regionIdByFootholdId.get(source));
+        int lip = graph.regionIdByFootholdId.get(target);
         int launches = 0;
         for (var edge : graph.getOutgoing(from.id)) {
             if (edge.type != BotNavigationGraph.EdgeType.JUMP || edge.toRegionId != lip) continue;
-            // At x=-606 the arc touches the lip but slides off. A slightly later takeoff
-            // hits the wall first and lands with no horizontal momentum.
             for (int x = from.minX; x <= from.maxX; x++) {
                 Point start = from.pointAt(x);
                 if (!BotNavigationManager.canExecuteJumpFromCurrentPosition(graph, map, start, edge)) continue;
                 var state = at(map, start, profile);
-                BotMovementManager.initiateFixedArcJump(state, state.bot, edge.launchStepX);
+                BotMovementManager.initiatePlannedJump(state, edge);
                 for (int t = 0; state.inAir && t < BotPhysicsEngine.FALL_SIM_TICK_CAP; t++) {
                     BotMovementManager.tickAirborne(state, edge.endPoint);
                 }
@@ -72,7 +76,7 @@ class MovementSafetyRegressionTest {
                 launches++;
             }
         }
-        assertTrue(launches > 0, "The lip must still be reachable");
+        assertTrue(launches >= minLaunches, () -> "Too few safe takeoffs from FH" + source + " to FH" + target);
     }
 
     @Test

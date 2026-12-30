@@ -1142,6 +1142,31 @@ class PqParkDoorExecutionSimTest {
         assertEquals(5000, sim.st().bot.getHp());
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {-1276, -1237})
+    void orbisSkipsTheRandomRunUpWhenSpikesWouldKnockItOffTheUpperLedge(int launchX) {
+        Sim sim = musicRoomSim(-1256, -583, false, 2450);
+        var state = sim.st();
+        GCMovement.move(state.bot, -1256, -650, () -> {});
+        var graph = BotNavigationGraphProvider.getGraph(sim.map(), state.movementProfile);
+        int target = graph.findRegionId(sim.map(), new Point(-1256, -650));
+        var edge = graph.getOutgoing(graph.findRegionId(sim.map(), sim.p())).stream()
+                .filter(e -> e.toRegionId == target && e.type == BotNavigationGraph.EdgeType.JUMP && e.launchStepX == 0)
+                .findFirst().orElseThrow();
+        // Force each extreme of the random takeoff range. An immediate jump from
+        // the centre leaves enough room to land even after the spike's recoil.
+        state.navEdge = edge;
+        state.navTargetRegionId = target;
+        state.navJumpLaunchEdge = edge;
+        state.navJumpLaunchX = launchX;
+        tickN(sim, 4);
+        assertEquals(-1256, sim.p().x);
+        assertTrue(sim.p().y < -583);
+        tickN(sim, 13);
+        assertFalse(state.inAir);
+        assertEquals(-650, sim.p().y);
+    }
+
     @Test
     void orbisClericWaitsBeforeTeleportingOntoASpikePlatform() {
         int id = OrbisPqData.STAGE_MUSIC;
@@ -1235,17 +1260,43 @@ class PqParkDoorExecutionSimTest {
         fail(GCMovement.movementStateReport(member));
     }
 
+    @Test
+    void cancellingTheOrderMidJumpStillLandsOnTheTreasureRoomStair() {
+        assumeTrue(wzAvailable(920011100), "GMS083 Map.wz needed");
+        var room = realRoom(920011100);
+        var profile = new BotMovementProfile(160, 123);
+        var graph = BotNavigationGraphProvider.getGraph(room, profile);
+        int target = graph.regionIdByFootholdId.get(245);
+        var edge = graph.getOutgoing(graph.regionIdByFootholdId.get(250)).stream()
+                .filter(e -> e.brakeInAir && e.toRegionId == target).findFirst().orElseThrow();
+        Sim sim = sim(room, edge.startPoint);
+        var state = sim.st();
+        state.movementProfile = profile;
+        state.navEdge = edge;
+        BotMovementManager.initiatePlannedJump(state, edge);
+        tickN(sim, 1);
+        assertTrue(state.inAir);
+        GCMovement.stop(state.bot);
+        tickN(sim, 16);
+        assertEquals(target, BotNavigationManager.resolveCurrentRegionId(graph, state, room, sim.p()),
+                () -> GCMovement.movementStateReport(state.bot));
+    }
+
     @ParameterizedTest
-    @CsvSource({"920011100,2002014,2002014,16,FIGHTER,135", "920011100,2002014,2002014,16,ASSASSIN,120",
-            "922011000,2202004,2202004,36,FIGHTER,135", "920010912,2002017,2002018,2,FIGHTER,135",
-            "670010800,6702003,6702012,79,FIGHTER,135"})
-    void bonusRoomMembersBreakReachableBoxesFromTheTop(int id, int first, int last, int count, Job job, int speed) {
+    @CsvSource({"920011100,2002014,2002014,16,FIGHTER,135,100", "920011100,2002014,2002014,16,ASSASSIN,120,100",
+            "920011100,2002014,2002014,16,FIGHTER,155,105", "920011100,2002014,2002014,16,ASSASSIN,140,100",
+            "920011100,2002014,2002014,16,HUNTER,195,105", "920011100,2002014,2002014,16,CLERIC,155,105",
+            "920011100,2002014,2002014,16,BRAWLER,175,105",
+            "922011000,2202004,2202004,36,FIGHTER,135,100", "920010912,2002017,2002018,2,FIGHTER,135,100",
+            "670010800,6702003,6702012,79,FIGHTER,135,100"})
+    void bonusRoomMembersBreakReachableBoxesFromTheTop(int id, int first, int last, int count, Job job, int speed, int jump) {
         assumeTrue(wzAvailable(id), "GMS083 Map.wz and Reactor.wz needed");
         MapleMap room = realRoom(id);
         Sim sim = scriptSim(room, room, new ArrayList<>());
         ScriptCharacter member = (ScriptCharacter) sim.st().bot;
         member.job = job;
         member.level = 70;
+        member.jumpStat = jump;
         member.speedStat = speed;
         sim.st().movementProfile = BotMovementProfile.fromCharacter(member);
         BotNavigationGraphProvider.getGraph(room, sim.st().movementProfile);

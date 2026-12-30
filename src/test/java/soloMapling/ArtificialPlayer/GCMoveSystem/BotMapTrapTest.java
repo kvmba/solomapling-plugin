@@ -235,6 +235,25 @@ class BotMapTrapTest {
     }
 
     @Test
+    void aBrakedStairJumpChecksTheSpikeAtItsActualLanding() {
+        var profile = new BotMovementProfile(160, 123);
+        var room = BotNavigationMapLoader.loadMapGeometry(OrbisPqData.TREASURE_MAP);
+        var graph = BotNavigationGraphProvider.getGraph(room, profile);
+        int target = graph.regionIdByFootholdId.get(245);
+        var jump = graph.getOutgoing(graph.regionIdByFootholdId.get(250)).stream()
+                .filter(edge -> edge.type == BotNavigationGraph.EdgeType.JUMP && edge.toRegionId == target)
+                .findFirst().orElseThrow();
+        assertTrue(jump.brakeInAir);
+        var bounds = new MapTrap.Bounds(-4, -8, 4, 0);
+        var spike = new MapTrap.Template(1, 0, List.of(new MapTrap.Frame(1000, bounds)), bounds);
+        var trap = new MapTrap(jump.endPoint.x, jump.endPoint.y, spike);
+        var state = botAt(new MapleMap(-1, 0, 0, -1, 0f, List.of(trap)), jump.startPoint);
+        state.movementProfile = profile;
+        BotContactDamage.tickMobDamage(state, state.bot);
+        assertTrue(BotTrapAvoidance.waitForLaunch(state, jump));
+    }
+
+    @Test
     void aBlockedWalkReactsLateAndNeverWaitsIndefinitely() {
         Point feet = new Point(0, 0);
         var bounds = new MapTrap.Bounds(-8, -10, 8, 0);
