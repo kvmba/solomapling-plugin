@@ -82,6 +82,7 @@ import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Zakum.ZakumPqData;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.Environment.BotMessages;
+import soloMapling.Environment.PlatformPlacement;
 import soloMapling.MapVFX.CustomReactor;
 import soloMapling.server.BotTickService;
 import soloMapling.server.BotTiming;
@@ -3707,6 +3708,50 @@ class PqStageTransitionTest {
 
             assertSame(lobby, member.getMap());
             verify(instance).disposeIfEmpty();
+        }
+    }
+
+    @Test
+    void orbisRecruitmentShoutsDoNotTriggerOrDelayLobbyStrolls() {
+        MapleMap lobby = mock(MapleMap.class);
+        when(lobby.getId()).thenReturn(OrbisPqData.LOBBY_MAP);
+        place(member, lobby);
+        when(member.getParty()).thenReturn(null);
+        var orchestrator = mock(OPQOrchestrator.class);
+        when(orchestrator.getSharedContext()).thenReturn(new OPQSharedContext());
+        try (var generation = mockStatic(BotGeneration.class);
+             var coordinator = mockStatic(OPQOrchestrator.class, call -> orchestrator);
+             var movement = mockStatic(GCMovement.class);
+             var placement = mockStatic(PlatformPlacement.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            OPQBot bot = new OPQBot(member);
+            bot.setRunning(true);
+            for (long now : new long[]{60_000, 72_000, 84_000}) {
+                movement.when(GCMovement::movementNowMs).thenReturn(now);
+                bot.updateState();
+            }
+            placement.verify(() -> PlatformPlacement.botStrollOnMap(member), never());
+            speech.verify(() -> SocialCommands.BotSpeak(eq(member), anyString()), times(3));
+
+            movement.when(GCMovement::movementNowMs).thenReturn(95_000L);
+            bot.updateState();
+            placement.verify(() -> PlatformPlacement.botStrollOnMap(member));
+            speech.verifyNoMoreInteractions();
+
+            movement.when(GCMovement::movementNowMs).thenReturn(96_000L);
+            bot.updateState();
+            speech.verify(() -> SocialCommands.BotSpeak(eq(member), anyString()), times(4));
+
+            // A party takes priority over a due stroll. Disbanding starts a fresh wait.
+            when(member.getParty()).thenReturn(party);
+            movement.when(GCMovement::movementNowMs).thenReturn(131_000L);
+            bot.updateState();
+            assertEquals(OPQBot.OPQBotState.IN_PARTY_IDLE, bot.getOPQBotState());
+            when(member.getParty()).thenReturn(null);
+            bot.updateState();
+            bot.updateState();
+            speech.verify(() -> SocialCommands.BotSpeak(eq(member), anyString()), times(5));
+            placement.verifyNoMoreInteractions();
         }
     }
 

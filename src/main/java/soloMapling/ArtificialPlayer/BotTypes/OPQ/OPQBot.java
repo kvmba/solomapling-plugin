@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.botWarpMapOnPortal;
 import static soloMapling.ArtificialPlayer.BotCommandsPack.WarpCommands.mapForBot;
@@ -78,6 +79,7 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     // Per-state timers / scratch fields
     private long stageWaitStartTime;
     private long lastRecruitMessageAt;
+    private long nextLobbyStrollAtMs;
 
     private final OrbisLounge lounge = new OrbisLounge();
     private volatile MapleMap leavingLoungeRoom;
@@ -270,6 +272,9 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             return;
         }
         this.opqBotState = next;
+        if (next == OPQBotState.RECRUITMENT) {
+            nextLobbyStrollAtMs = 0;
+        }
         if (prev == OPQBotState.STAGE_1_HIT_REACTOR || prev == OPQBotState.STAGE_2_HIT_BOX) {
             PqActions.armReactorBeat(getChr(), -1);
         }
@@ -550,9 +555,10 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
     // =========================================================================
 
     private void handleRecruitment() {
+        long now = GCMovement.movementNowMs();
         debugLogf("handleRecruitment: mapId=" + getChr().getMapId()
                 + " inParty=" + isInParty()
-                + " sinceLastChat=" + (System.currentTimeMillis() - lastRecruitMessageAt) + "ms");
+                + " sinceLastChat=" + (now - lastRecruitMessageAt) + "ms");
 
         // Auto-accept any pending party invite first; if accepted we'll flip
         // to IN_PARTY_IDLE on the next tick via the isInParty() check below.
@@ -567,17 +573,19 @@ public class OPQBot extends BotSM implements GrindTickRegistry.Participant {
             transitionTo(OPQBotState.IN_PARTY_IDLE, "joined a party");
             return;
         }
-        long now = System.currentTimeMillis();
         if (now - lastRecruitMessageAt >= OPQConstants.RECRUIT_MESSAGE_INTERVAL_MS) {
             String msg = OPQRecruitMessages.generateRecruitMessage(getChr());
             SocialCommands.BotSpeak(getChr(), msg);
             lastRecruitMessageAt = now;
             debugLogf("Recruit chat sent: \"" + msg + "\"");
+        }
 
-            // Stroll to a fresh spot on the lobby floor between shouts (dynamic engine - the
-            // lobby moves are no longer replayed from a recording). No-op while a stroll is
-            // already running, so the shout cadence can't thrash the target mid-walk.
-            PlatformPlacement.botStrollOnMap(getChr());
+        // Match PartyQuestBot: wait a full randomized interval even before the first stroll.
+        if (now >= nextLobbyStrollAtMs) {
+            if (nextLobbyStrollAtMs != 0) {
+                PlatformPlacement.botStrollOnMap(getChr());
+            }
+            nextLobbyStrollAtMs = now + ThreadLocalRandom.current().nextLong(25_000, 35_000);
         }
     }
 
