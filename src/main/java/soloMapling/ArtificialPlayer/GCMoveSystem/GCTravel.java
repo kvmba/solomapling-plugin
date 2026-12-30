@@ -101,6 +101,8 @@ final class GCTravel {
     private static final long WAIT_MAX_MS = 25 * 60 * 1000;
     // Share of a vehicle's passengers who take up a spot at the rail instead of walking about.
     private static final double SIGHTSEE_SHARE = 0.34;
+    private static final long BOAT_STAY_MIN_MS = 30_000;
+    private static final long BOAT_STAY_MAX_MS = 90_000;
     // How close counts as "at the rail" — generous on Y, since a ledge's centre may sit below it.
     private static final int RAIL_REACH_PX = 60;
     // Whenever a bot has to WAIT at a shared point — a shut elevator door, a ride's boarding gate,
@@ -185,8 +187,7 @@ final class GCTravel {
         // terminal waiting for boarding to open. The hop ceiling is sized for walking, so a bot
         // patiently waiting out a sailing would otherwise be warped off its own ride.
         volatile boolean waitingForTransit;
-        boolean shoutedAtAttack;  // one shout per crossing, not one per poll
-        boolean sheltering;      // took cover below during an attack — stay there until it clears
+        GCTransit.BoatRide boat;
         Boolean sightseer;       // null undecided; true = watches from the rail, false = strolls
         Boolean railSide;        // null undecided; true = the left rail, false = the right
         // Idling at a shut elevator door: the spot the bot is strolling to on the landing, the beat
@@ -358,30 +359,25 @@ final class GCTravel {
             resetHopWatchdogs(trip);
             trip.boardingAtMs = 0L;   // this hop's cab is a different cab — board afresh
             trip.waitingForTransit = false;  // new map, new wait — don't inherit the old exemption
-            trip.sheltering = false;         // new crossing, new threat — don't inherit the old cover
+            updateBoatRide(trip, map, cur);
             trip.loiterTarget = null;        // new map, new landing — re-pick where to idle
             trip.loiterDwellUntilMs = 0L;
             trip.nextWaitChatterAtMs = 0L;   // new landing, re-arm the first wait line
             trip.loitering = false;
             trip.elevatorReacting = false;   // new floor, new door — re-arm the reaction beat
             trip.elevatorReactUntilMs = 0L;
-            // Stepped off the vehicle (the event landed us, or something moved us): drop the deck
-            // stroll so the bot walks its next hop instead of idling in wander mode.
-            if (!GCTransit.isVehicleMap(cur) && BotWanderSystem.isWandering(bot)) {
+            // A wander belongs to one map, even when the next map is on the same boat.
+            if ((trip.boat != null || !GCTransit.isVehicleMap(cur)) && BotWanderSystem.isWandering(bot)) {
                 BotWanderSystem.stop(bot);
             }
             GCMovement.clearMoveIntent(bot);
         }
 
-        // Already aboard a vehicle: the ride itself moves the bot, so there is no hop to walk and
-        // no portal to find — the only correct move is to stay put until the event lands it.
-        // Without this the route lookup below finds no path off the deck and warps the bot away,
-        // skipping the crossing entirely.
+        // The event owns the crossing. Visits to the cabin are local to the ride and must
+        // neither advance the world route nor restart the timeout for reaching port.
         if (GCTransit.isVehicleMap(cur)) {
             trip.waitingForTransit = true;
-            // The crossing is the event's to finish, so nothing here walks; but it can also never
-            // finish (event stopped, script missing), which would strand the bot on the deck for
-            // good. Bound the wait here — approachAndAct's ceiling is unreachable once we return.
+            // An event that stops mid-crossing would strand passengers indefinitely.
             //
             // The bound has to follow the server's travel rate. Every leg of a scheduled ride is
             // scaled by it (getTransportationTime), so a world running boats at twice the pace
@@ -389,31 +385,23 @@ final class GCTravel {
             // that was still perfectly on schedule. The rate has a floor of 1, so this never
             // tightens below the ordinary cycle.
             long aboardCeiling = waitCeilingMs();
-            if (nowMs() - trip.hopStartAtMs >= aboardCeiling) {
+            long now = nowMs();
+            long boardedAtMs = trip.boat == null ? trip.hopStartAtMs : trip.boat.boardedAtMs;
+            if (now - boardedAtMs >= aboardCeiling) {
                 warp(bot, trip.destMapId, "TRANSIT-WAIT-TIMEOUT: stuck aboard map " + cur
                         + " for " + (aboardCeiling / 1000) + "s");
                 return;
             }
-            if (GCTransit.isUnderAttack(bot)) {
-                trip.sheltering = true;
-                reactToAttack(trip, bot);
-                return;
-            }
-            // Taking shelter means staying sheltered: the cabin's only way out is back onto the
-            // deck, so a stroll down here would walk a bot straight back to what it fled from and
-            // the hatch would only send it below again. Stay put until the decks are clear.
-            if (trip.sheltering) {
-                return;
-            }
+            if (trip.boat != null && handleBoatRide(trip, map, now)) return;
             // A boat crossing is minutes long, so a bot frozen at its boarding spot for the whole
             // ride reads as a stalled bot. Stroll the deck instead, the way players do while
             // waiting to dock — the wander keeps to reachable footholds, so it stays on board.
             // An elevator is a short ride in a small box with a portal back out, so it just waits.
             if (GCTransit.isSpaciousVehicle(cur)) {
                 if (trip.sightseer == null) {
-                    // Roughly a third of a boat's passengers end up at the rail rather than
-                    // walking about; decided once, so a bot doesn't change its mind every poll.
-                    trip.sightseer = ThreadLocalRandom.current().nextDouble() < SIGHTSEE_SHARE;
+                    // Decide once per visit to the deck.
+                    trip.sightseer = (trip.boat == null || map == trip.boat.deck)
+                            && ThreadLocalRandom.current().nextDouble() < SIGHTSEE_SHARE;
                 }
                 if (trip.sightseer) {
                     watchTheWater(trip, bot);
@@ -428,7 +416,7 @@ final class GCTravel {
             // observer gate as the wait chatter. Null set (a vehicle with no lines) -> say nothing.
             String onboard = GCTransit.onboardChatterSet(cur);
             if (onboard != null) {
-                maybeWaitChatter(trip, bot, nowMs(), onboard);
+                maybeWaitChatter(trip, bot, now, onboard);
             }
             return;
         }
@@ -467,11 +455,7 @@ final class GCTravel {
             trip.portalApproach = approach;
         }
         if (approach != null) {
-            Portal portal = approach.portal();
-            Point touchTrigger = approach.touchOnRope() ? portal.getPosition() : null;
-            approachAndAct(trip, bot, approach.goal(), portal.getTargetMapId(), touchTrigger,
-                    "portal " + portal.getId() + " -> map " + portal.getTargetMapId(),
-                    () -> GCPortals.enter(bot, portal));
+            walkThroughPortal(trip, approach);
             return;
         }
         GCTaxi.VehicleEdge vehicle = GCTaxi.vehicle(cur, nextHop);
@@ -683,17 +667,7 @@ final class GCTravel {
         return scaled > WAIT_MAX_MS ? scaled : WAIT_MAX_MS;
     }
 
-    /*
-     * Something boarded: stop the deck stroll, shout once, and head below. This mirrors what players
-     * actually do when a Balrog shows up mid-crossing, and it keeps a bot from strolling into it.
-     * The bot stays a passenger — it watches from the cabin, it does not fight.
-     */
-    /*
-     * Take a spot at the rail and stay there, the way players lean on it for the whole crossing:
-     * walk to the outermost ledge, turn to face the water, and let the idle fidget supply the odd
-     * turn or hop. A bot that walked to the rail and then stood rigid would look worse than one
-     * that never moved at all.
-     */
+    /** Stay at the rail until the next cabin visit or the end of the ride. */
     private static void watchTheWater(Trip trip, Character bot) {
         if (trip.railSide == null) {
             trip.railSide = ThreadLocalRandom.current().nextBoolean();
@@ -708,7 +682,9 @@ final class GCTravel {
         if (atRail) {
             if (!GCMovement.isMoving(bot)) {
                 GCMovement.face(bot, trip.railSide);   // face the water, not the deck
-                GCMovement.setFidget(bot, true);
+                // Boat visits already have a timer. A fidget task is suspended during travel
+                // and could outlive the visit if the event lands us directly at our destination.
+                if (trip.boat == null) GCMovement.setFidget(bot, true);
             }
             return;
         }
@@ -717,22 +693,85 @@ final class GCTravel {
         }
     }
 
-    private static void reactToAttack(Trip trip, Character bot) {
-        if (BotWanderSystem.isWandering(bot)) {
-            BotWanderSystem.stop(bot);
+    private static void updateBoatRide(Trip trip, MapleMap map, int mapId) {
+        int deckId = GCTransit.boatDeckId(mapId);
+        if (deckId == -1 && trip.boat == null) return;
+        trip.sightseer = null;
+        trip.railSide = null;
+        if (deckId == -1) {
+            trip.boat = null;
+        } else if (trip.boat == null || trip.boat.deck.getId() != deckId) {
+            MapleMap deck = mapId == deckId ? map : trip.bot.getWarpMap(deckId);
+            trip.boat = new GCTransit.BoatRide(deck, trip.hopStartAtMs);
+        } else {
+            trip.boat.nextDoorAtMs = 0L;
         }
-        if (!trip.shoutedAtAttack) {
-            trip.shoutedAtAttack = true;
+    }
+
+    /** True when the ride takes over movement. A sheltered passenger can still stroll inside. */
+    private static boolean handleBoatRide(Trip trip, MapleMap map, long now) {
+        GCTransit.BoatRide boat = trip.boat;
+        Character bot = trip.bot;
+        // Boats.js lands the deck, then the cabin, then reopens boarding. A passenger
+        // climbing out between those two snapshots misses both lists.
+        if (boat.boardingReopened()) {
+            if (bot.getMap() == map) {
+                boolean toOrbis = boat.deck.getId() == 200090010;
+                warpToPortal(bot, toOrbis ? 200000100 : 101000300, toOrbis ? 0 : 1, "boat docked");
+            }
+            return true;
+        }
+        boolean onDeck = map == boat.deck;
+        boolean danger = boat.underAttack();
+        if (danger && !onDeck) {
+            // The warning can arrive while climbing out. Cancel even a nearly completed exit.
+            if (trip.portalApproach != null) {
+                trip.portalApproach = null;
+                GCMovement.clearMoveIntent(bot);
+            }
+            boat.nextDoorAtMs = 0L;
+            return false;
+        }
+        if (danger && !boat.shouted) {
+            boat.shouted = true;
             int shouts = chatterLineCount("attack_shout");
             if (shouts > 0) {
                 SocialCommands.BotSpeak(bot, BotMessages.get("transit.attack_shout."
                         + ThreadLocalRandom.current().nextInt(shouts)));
             }
         }
-        Point hatch = GCTransit.hatchPos(bot.getMap());
-        if (hatch != null && !GCMovement.isMoving(bot)) {
-            GCMovement.moveForTravel(bot, hatch.x, hatch.y);
+        if (trip.portalApproach == null) {
+            if (!danger) {
+                if (boat.nextDoorAtMs == 0L) {
+                    boat.nextDoorAtMs = now + ThreadLocalRandom.current().nextLong(BOAT_STAY_MIN_MS, BOAT_STAY_MAX_MS);
+                }
+                if (now < boat.nextDoorAtMs) return false;
+            }
+            if (onDeck) {
+                Portal hatch = boat.hatch(bot.getPosition());
+                if (hatch == null || !hatch.getPortalStatus()) return false;
+                trip.portalApproach = new PortalApproach(hatch, hatch.getPosition(), false);
+            } else {
+                // The upper rope leads to the main deck; the lower exit lands under the hull.
+                trip.portalApproach = findRopePortal(map, boat.deck.getId(), bot.getPosition());
+                if (trip.portalApproach == null) return false;
+            }
+            BotWanderSystem.stop(bot);
+            GCMovement.clearMoveIntent(bot);
+            resetHopWatchdogs(trip);
         }
+        walkThroughPortal(trip, trip.portalApproach);
+        return true;
+    }
+
+    private static void walkThroughPortal(Trip trip, PortalApproach approach) {
+        Portal portal = approach.portal();
+        Point touchTrigger = approach.touchOnRope() ? portal.getPosition() : null;
+        approachAndAct(trip, trip.bot, approach.goal(), portal.getTargetMapId(), touchTrigger,
+                "portal " + portal.getId() + " -> map " + portal.getTargetMapId(),
+                () -> {
+                    if (trip.bot.getMap() == trip.lastMap) GCPortals.enter(trip.bot, portal);
+                });
     }
 
     /*

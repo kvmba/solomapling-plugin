@@ -9,9 +9,8 @@ import java.util.List;
 import java.util.Set;
 
 /*
- * The maps a scheduled ride owns: the decks and cabins a bot sits on while a boat/train/cabin/genie
- * carries it across. A bot standing here is mid-crossing, not lost — GCTravel has to leave it alone
- * and let the vehicle event land it, because there is no portal off a deck to walk to.
+ * Onboard maps belong to a scheduled ride. Passengers can move between the deck and cabin
+ * while the vehicle event handles the crossing and disembarkation.
  *
  * Ids come from the vehicle event scripts, which map each ride's onboard maps.
  */
@@ -148,24 +147,56 @@ public final class GCTransit {
         return em != null && "false".equals(em.getProperty(flag));
     }
 
-    // Only the boat is ever attacked mid-crossing, and only on its decks: Boats.js spawns the
-    // Balrog on Boat_to_Ellinia / Boat_to_Orbis and never in the cabins, which is what makes the
-    // cabin a place to take shelter. Every other vehicle crosses unmolested.
-    private static final Set<Integer> ATTACKABLE = Set.of(
-            200090000, 200090010 // boat decks: to Ellinia, to Orbis
-    );
+    static int boatDeckId(int mapId) {
+        return switch (mapId) {
+            case 200090000, 200090001 -> 200090000;
+            case 200090010, 200090011 -> 200090010;
+            default -> -1;
+        };
+    }
 
-    /*
-     * Whether something has boarded mid-crossing. Only the boat does this, and it flags it on the
-     * event so the decks can react; every other vehicle crosses unmolested.
-     */
-    static boolean isUnderAttack(Character bot) {
-        MapleMap map = bot == null ? null : bot.getMap();
-        if (map == null || map.getChannelServer() == null || !ATTACKABLE.contains(bot.getMapId())) {
-            return false;
+    /** One sailing, including every visit to its cabin. */
+    static final class BoatRide {
+        private static final int CRIMSON_BALROG = 8150000;
+        private enum Raid { QUIET, APPROACHING, ON_DECK, CLEARED }
+
+        final MapleMap deck;
+        final long boardedAtMs;
+        long nextDoorAtMs;
+        boolean shouted;
+        private final EventManager boats;
+        private Raid raid = Raid.QUIET;
+
+        BoatRide(MapleMap deck, long boardedAtMs) {
+            this.deck = deck;
+            this.boardedAtMs = boardedAtMs;
+            var channel = deck.getChannelServer();
+            boats = channel == null ? null : channel.getEventSM().getEventManager("Boats");
         }
-        EventManager em = map.getChannelServer().getEventSM().getEventManager("Boats");
-        return em != null && "true".equals(em.getProperty("haveBalrog"));
+
+        boolean boardingReopened() {
+            return boats != null && "true".equals(boats.getProperty("entry"));
+        }
+
+        // Boats.js raises the flag before spawning the pair and leaves it up until docking.
+        // Both directions share the flag, but each deck can be cleared independently.
+        boolean underAttack() {
+            if (raid == Raid.CLEARED) return false;
+            if (raid == Raid.QUIET) {
+                if (boats == null || !"true".equals(boats.getProperty("haveBalrog"))) return false;
+                raid = Raid.APPROACHING;
+            }
+            if (deck.getMonsterById(CRIMSON_BALROG) != null) raid = Raid.ON_DECK;
+            else if (raid == Raid.ON_DECK) raid = Raid.CLEARED;
+            return raid != Raid.CLEARED;
+        }
+
+        Portal hatch(Point feet) {
+            Portal main = deck.getPortal("in00");
+            Portal lower = deck.getPortal("under00");
+            return lower != null && (main == null || Math.abs(feet.y - lower.getPosition().y)
+                    < Math.abs(feet.y - main.getPosition().y)) ? lower : main;
+        }
     }
 
     /*
@@ -186,17 +217,5 @@ public final class GCTransit {
             }
         }
         return best;
-    }
-
-    /*
-     * Where to go when something boards: the hatch down to the cabin (the deck's "in00" portal),
-     * which is the same way players duck below. Null if this map has no hatch.
-     */
-    static Point hatchPos(MapleMap map) {
-        if (map == null) {
-            return null;
-        }
-        Portal hatch = map.getPortal("in00");
-        return hatch == null ? null : hatch.getPosition();
     }
 }
