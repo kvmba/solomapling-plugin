@@ -320,7 +320,12 @@ final class BotContactDamage {
     }
 
     private static void applyTrapHit(BotMovementState entry, Character bot, BotMapTrapProvider.Hit hit) {
-        MobHitDamage resolved = applyDamage(bot, hit.damage());
+        int damage = hit.damage();
+        if (hit.forceHp() >= 0) {
+            int hp = bot.getHp();
+            damage = hp > hit.forceHp() ? hp - hit.forceHp() : hp;
+        }
+        MobHitDamage resolved = applyDamage(bot, damage);
         broadcastDamage(bot, FIELD_DAMAGE, 0, resolved.broadcastDamage(), hit.direction());
         entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
         if (resolved.lethal()) return;

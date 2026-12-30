@@ -1614,7 +1614,7 @@ public final class GCMovement {
      * instead of up to one poll later. Used by BotMapEntryResponder when a real player enters a map.
      */
     public static void markObservedNow(MapleMap map) {
-        ObserverTracker.markObservedNow(map, true);
+        ObserverTracker.markObservedNow(map);
     }
 
     /*

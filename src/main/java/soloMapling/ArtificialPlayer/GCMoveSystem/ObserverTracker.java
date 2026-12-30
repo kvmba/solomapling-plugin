@@ -80,29 +80,20 @@ final class ObserverTracker {
 
     // Treat this map instance as FULL immediately, regardless of the 1s poll.
     static void markObservedNow(MapleMap map) {
-        markObservedNow(map, false);
-    }
-
-    static void markObservedNow(MapleMap map, boolean playerEntered) {
-        long now = MovementClock.nowMs();
-        forcedFull.put(map, now + FORCE_TTL_MS);
-        // A player can return to an empty room before the poll discards its clock.
-        // Only the first real entrant starts a fresh animation for the room.
-        if (playerEntered && traps.containsKey(map) && map.getRealPlayers().size() == 1) {
-            traps.put(map, new BotMapTrapProvider(map.getTraps(), now));
-        } else {
-            observeTraps(map, now);
-        }
-    }
-
-    private static void observeTraps(MapleMap map, long now) {
-        if (!map.getTraps().isEmpty()) {
-            traps.computeIfAbsent(map, m -> new BotMapTrapProvider(m.getTraps(), now));
-        }
+        forcedFull.put(map, MovementClock.nowMs() + FORCE_TTL_MS);
     }
 
     static BotMapTrapProvider traps(MapleMap map) {
-        return traps.get(map);
+        // The host timestamps the first field-ready packet, even if no bot is present yet.
+        long start = map.getTrapStartTime();
+        if (start == 0 || !isFull(map)) return null;
+        var layout = map.getTraps();
+        BotMapTrapProvider provider = traps.get(map);
+        if (provider == null || provider.startedAt() != start || provider.traps() != layout) {
+            provider = new BotMapTrapProvider(layout, start);
+            traps.put(map, provider);
+        }
+        return provider;
     }
 
     private static boolean forced(MapleMap map) {
@@ -237,9 +228,7 @@ final class ObserverTracker {
         DWELL.observe(observed, now);
         forcedFull.entrySet().removeIf(e -> e.getValue() < now);
 
-        // A later observer or another bot entering the room must not restart its animation.
         traps.keySet().removeIf(map -> !full.contains(map) && !forcedFull.containsKey(map));
-        for (MapleMap map : full) observeTraps(map, now);
         fullMaps = full.isEmpty() ? Set.of() : Set.copyOf(full);
         haloMaps = halo.isEmpty() ? Set.of() : Set.copyOf(halo);
         publicMobCounts.keySet().retainAll(full);

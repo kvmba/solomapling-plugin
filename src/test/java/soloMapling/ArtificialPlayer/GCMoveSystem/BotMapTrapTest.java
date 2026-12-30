@@ -106,7 +106,7 @@ class BotMapTrapTest {
     }
 
     private static void assertJavelinAt(int x, int y, long ms, int direction) {
-        var hit = new BotMapTrapProvider.Hit(1, direction);
+        var hit = new BotMapTrapProvider.Hit(1, direction, -1);
         for (int side : new int[]{-1, 1}) {
             assertEquals(hit, traps.firstHit(null, new Point(x + side * 11, y), -1, ms));
             assertNull(traps.firstHit(null, new Point(x + side * 12, y), -1, ms));
@@ -119,8 +119,8 @@ class BotMapTrapTest {
         Point feet = new Point(x, y);
         assertNull(traps.firstHit(null, feet, 0, 1225));
         assertNull(traps.firstHit(null, feet, 0, 1275));
-        assertEquals(new BotMapTrapProvider.Hit(1, direction), traps.firstHit(feet, feet, 1225, 1275));
-        assertEquals(new BotMapTrapProvider.Hit(1, 1 - direction), traps.firstHit(feet, feet, 3725, 3775));
+        assertEquals(new BotMapTrapProvider.Hit(1, direction, -1), traps.firstHit(feet, feet, 1225, 1275));
+        assertEquals(new BotMapTrapProvider.Hit(1, 1 - direction, -1), traps.firstHit(feet, feet, 3725, 3775));
     }
 
     @ParameterizedTest
@@ -139,11 +139,11 @@ class BotMapTrapTest {
         // The falling bot clips the top corner and leaves the box before the javelin turns.
         Point from = new Point(x, -814);
         Point to = new Point(x + step, -804);
-        var hit = new BotMapTrapProvider.Hit(1, incoming);
+        var hit = new BotMapTrapProvider.Hit(1, incoming, -1);
         assertEquals(hit, traps.firstHit(from, to, turn - 40, turn + 10));
         assertEquals(hit, traps.firstHit(from, to, turn - 50, turn));
         // Falling 25 px over 50 ms reaches the top edge exactly 28 ms in, at the turn.
-        assertEquals(new BotMapTrapProvider.Hit(1, 1 - incoming), traps.firstHit(
+        assertEquals(new BotMapTrapProvider.Hit(1, 1 - incoming, -1), traps.firstHit(
                 new Point(x, -826), new Point(x, -801), turn - 28, turn + 22));
     }
 
@@ -151,27 +151,38 @@ class BotMapTrapTest {
         MapleMap map = mock(MapleMap.class);
         when(map.getId()).thenReturn(MUSIC);
         when(map.getTraps()).thenReturn(layout);
+        when(map.getTrapStartTime()).thenReturn(MovementClock.nowMs());
+        return map;
+    }
+
+    private static MapleMap ready(MapleMap source) {
+        MapleMap map = spy(source);
+        doReturn(MovementClock.nowMs()).when(map).getTrapStartTime();
         return map;
     }
 
     @Test
-    void onlyTheFirstPlayerReenteringBeforeTheNextPollRestartsTheRoomClock() {
+    void loadingAndRapidReentryUseTheHostClockEvenWhenTheBotArrivesLate() {
         MapleMap map = musicInstance();
-        Character first = mock(Character.class);
-        Character second = mock(Character.class);
-        when(map.getRealPlayers()).thenReturn(List.of(first));
+        when(map.getTrapStartTime()).thenReturn(0L);
         GCMovement.markObservedNow(map);
+        MovementClock.advance(930);
+        assertNull(ObserverTracker.traps(map));
+        when(map.getTrapStartTime()).thenReturn(MovementClock.nowMs());
         MovementClock.advance(1250);
         ObserverTracker.markObservedNow(map); // A bot joins the first player.
-        when(map.getRealPlayers()).thenReturn(List.of(first, second));
+        var running = ObserverTracker.traps(map);
         GCMovement.markObservedNow(map);
+        assertSame(running, ObserverTracker.traps(map));
         long now = MovementClock.nowMs();
         Point center = new Point(-1711, -801);
         assertNotNull(ObserverTracker.traps(map).firstHit(null, center, -1, now));
 
         // Both players left, then one came back while the old provider was still retained.
-        when(map.getRealPlayers()).thenReturn(List.of(first));
+        when(map.getTrapStartTime()).thenReturn(0L);
         GCMovement.markObservedNow(map);
+        assertNull(ObserverTracker.traps(map));
+        when(map.getTrapStartTime()).thenReturn(now);
         assertNull(ObserverTracker.traps(map).firstHit(null, center, -1, now));
         assertNotNull(ObserverTracker.traps(map).firstHit(null, new Point(-1211, -801), -1, now));
     }
@@ -179,7 +190,7 @@ class BotMapTrapTest {
     @Test
     void observationAndFirstContactUseOnlyTheHostLayout() {
         MapleMap town = BotNavigationMapLoader.loadMapGeometry(100000000);
-        MapleMap linked = BotNavigationMapLoader.loadMapGeometry(910033216);
+        MapleMap linked = ready(BotNavigationMapLoader.loadMapGeometry(910033216));
         assertEquals(BotNavigationMapLoader.loadMapGeometry(910033200).getTraps(), linked.getTraps());
         assertEquals(4, linked.getTraps().size());
         try (var data = mockStatic(DataProviderFactory.class)) {
@@ -187,7 +198,7 @@ class BotMapTrapTest {
             assertNull(ObserverTracker.traps(town));
             ObserverTracker.markObservedNow(linked);
             assertNotNull(ObserverTracker.traps(linked));
-            BotMovementState state = botAt(new Point(-2521, -270));
+            BotMovementState state = botAt(linked, new Point(1397, 528));
             BotContactDamage.tickMobDamage(state, state.bot, mock(RandomGenerator.class));
             verify(state.bot).safeAddHP(-1);
             data.verifyNoInteractions();
@@ -197,9 +208,9 @@ class BotMapTrapTest {
     @Test
     void observersShareOneClockOnlyWithinTheirOwnRun() {
         MapleMap first = musicInstance();
-        MapleMap second = musicInstance();
         ObserverTracker.markObservedNow(first);
         MovementClock.advance(1500);
+        MapleMap second = musicInstance();
         ObserverTracker.markObservedNow(first);
         ObserverTracker.markObservedNow(second);
         Point feet = new Point(-2521, -269);
@@ -209,6 +220,7 @@ class BotMapTrapTest {
         ObserverTracker.observe(Set.of(first), Set.of(), now + 2500);
         assertNull(ObserverTracker.traps(second));
         MovementClock.advance(2500);
+        when(second.getTrapStartTime()).thenReturn(MovementClock.nowMs());
         ObserverTracker.markObservedNow(second);
         assertNull(ObserverTracker.traps(second).firstHit(
                 new Point(-2571, -270), new Point(-2471, -270), now, MovementClock.nowMs()));
@@ -216,6 +228,119 @@ class BotMapTrapTest {
 
     private static BotMovementState botAt(Point feet) {
         return botAt(musicInstance(), feet);
+    }
+
+    private static BotMapTrapProvider isolated(int mapId, int x, int y) {
+        var trap = BotNavigationMapLoader.loadMapGeometry(mapId).getTraps().stream()
+                .filter(t -> t.x() == x && t.y() == y).findFirst().orElseThrow();
+        return new BotMapTrapProvider(List.of(trap), 0);
+    }
+
+    @Test
+    void verticalAndEllipticalMotionUseTheConfiguredPeriodAndBothAxes() {
+        var vertical = isolated(105040313, 450, -1081);
+        Point center = new Point(450, -1081);
+        assertNull(vertical.firstHit(null, center, -1, 0));
+        assertNotNull(vertical.firstHit(null, new Point(450, -881), -1, 0));
+        assertNotNull(vertical.firstHit(null, center, -1, 500));
+        assertNotNull(vertical.firstHit(null, new Point(450, -1281), -1, 1000));
+        assertTrue(vertical.blocksLine(center, center, 250, 6));
+        var saw = isolated(105040314, 944, -869);
+        assertNotNull(saw.firstHit(null, new Point(1044, -869), -1, 0));
+        assertNotNull(saw.firstHit(null, new Point(944, -789), -1, 1000));
+        assertNotNull(saw.firstHit(null, new Point(844, -869), -1, 2000));
+        assertNotNull(saw.firstHit(null, new Point(944, -949), -1, 3000));
+        assertNull(saw.firstHit(null, new Point(944, -869), -1, 0));
+    }
+
+    @Test
+    void flippedSpearMirrorsItsActiveFrameAndRecoil() {
+        var spear = isolated(105040316, 931, -779);
+        assertNull(spear.firstHit(null, new Point(861, -779), -1, 0));
+        assertEquals(new BotMapTrapProvider.Hit(60, 1, -1),
+                spear.firstHit(null, new Point(1001, -779), -1, 0));
+    }
+
+    @Test
+    void scrollingLayerCombinesFlowWithItsLocalMotion() {
+        var ghost = isolated(670010600, -10256, 336);
+        Point start = new Point(-10256 - 100 + 180, 316);
+        assertNotNull(ghost.firstHit(null, start, -1, 0));
+        assertNull(ghost.firstHit(null, start, -1, 6000));
+        assertNotNull(ghost.firstHit(null, new Point(start.x + 840, start.y), -1, 6000));
+    }
+
+    @Test
+    void scriptedPillarsStartAtTheCenterOnActivationAndResetWithoutSweeping() {
+        var map = ready(BotNavigationMapLoader.loadMapGeometry(610030300));
+        ObserverTracker.markObservedNow(map);
+        Point center = new Point(-359, 30), right = new Point(91, 30);
+        var idle = ObserverTracker.traps(map);
+        assertNull(idle.firstHit(null, right, -1, MovementClock.nowMs()));
+        map.moveEnvironment("menhir2", 1);
+        var moving = ObserverTracker.traps(map);
+        long start = map.getTraps().stream().filter(t -> t.x() == center.x).findFirst().orElseThrow().changedAt();
+        assertNotNull(moving.firstHit(null, center, -1, start));
+        assertNull(moving.firstHit(null, center, -1, start + 2375));
+        assertNotNull(moving.firstHit(null, right, -1, start + 2375));
+        assertTrue(moving.blocksLine(right, right, start + 2100, 6));
+        map.moveEnvironment("menhir0", 1);
+        var both = ObserverTracker.traps(map);
+        long vertical = map.getTraps().stream().filter(t -> t.x() == 226).findFirst().orElseThrow().changedAt();
+        assertNotNull(both.firstHit(null, new Point(226, 1442), -1, vertical + 4500));
+        assertNotNull(both.firstHit(null, right, -1, start + 2375));
+        map.moveEnvironment("menhir2", 0);
+        var reset = ObserverTracker.traps(map);
+        long stop = map.getTraps().stream().filter(t -> t.x() == center.x).findFirst().orElseThrow().changedAt();
+        assertNull(reset.firstHit(center, right, stop - 25, stop + 25));
+        assertNotNull(reset.firstHit(null, center, -1, stop + 2375));
+    }
+
+    @Test
+    void leverSpearStrikesOncePerActivation() {
+        var map = ready(BotNavigationMapLoader.loadMapGeometry(920010910));
+        ObserverTracker.markObservedNow(map);
+        Point feet = new Point(-305, 354);
+        assertFalse(ObserverTracker.traps(map).blocksLine(feet, feet, MovementClock.nowMs(), 20));
+        for (int i = 0; i < 2; i++) {
+            map.moveEnvironment("trap1", 1);
+            var spears = ObserverTracker.traps(map);
+            long start = map.getTraps().getFirst().changedAt();
+            assertNull(spears.firstHit(null, feet, -1, start + 39));
+            assertEquals(1000, spears.firstHit(null, feet, -1, start + 40).damage());
+            assertFalse(spears.blocksLine(feet, feet, start + 500, 30));
+            assertNull(spears.firstHit(null, feet, -1, start + 800));
+        }
+    }
+
+    @Test
+    void extinguishedTorchesDoNotHurtAndIgnitionIsNotRepeated() {
+        var map = ready(BotNavigationMapLoader.loadMapGeometry(610030400));
+        ObserverTracker.markObservedNow(map);
+        Point feet = new Point(-365, -695);
+        map.toggleEnvironment("a1");
+        var fire = ObserverTracker.traps(map);
+        long start = map.getTraps().getFirst().changedAt();
+        assertNull(fire.firstHit(null, feet, -1, start));
+        assertEquals(400, fire.firstHit(null, feet, -1, start + 1200).damage());
+        assertTrue(fire.blocksLine(feet, feet, start + 2400, 1));
+        map.toggleEnvironment("a1");
+        assertNull(ObserverTracker.traps(map).firstHit(null, feet, -1, start + 2400));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100000003,1836,-25,0,40", "105040313,941,-1485,500,1", "280020000,-369,-95,0,250",
+            "910033216,1397,528,0,1", "920010700,29,-605,0,1", "610030300,813,36,0,4750",
+            "980043100,237,163,1250,1", "980044100,238,163,1000,1"})
+    void liveGeometryAllowsKnockbackOutsideTheMusicRoom(int mapId, int x, int y, int elapsed, int hpLoss) {
+        var map = ready(BotNavigationMapLoader.loadMapGeometry(mapId));
+        var state = botAt(map, new Point(x, y));
+        MovementClock.advance(elapsed);
+        BotContactDamage.tickMobDamage(state, state.bot);
+        verify(state.bot).safeAddHP(-hpLoss);
+        assertTrue(state.mobHitCooldownMs > 0);
+        assertTrue(state.inAir);
+        assertTrue(state.fixedAirArc);
     }
 
     private static BotMovementState botAt(MapleMap map, Point feet) {
@@ -247,7 +372,7 @@ class BotMapTrapTest {
         var bounds = new MapTrap.Bounds(-4, -8, 4, 0);
         var spike = new MapTrap.Template(1, 0, List.of(new MapTrap.Frame(1000, bounds)), bounds);
         var trap = new MapTrap(jump.endPoint.x, jump.endPoint.y, spike);
-        var state = botAt(new MapleMap(-1, 0, 0, -1, 0f, List.of(trap)), jump.startPoint);
+        var state = botAt(ready(new MapleMap(-1, 0, 0, -1, 0f, List.of(trap))), jump.startPoint);
         state.movementProfile = profile;
         BotContactDamage.tickMobDamage(state, state.bot);
         assertTrue(BotTrapAvoidance.waitForLaunch(state, jump));
@@ -258,7 +383,7 @@ class BotMapTrapTest {
         Point feet = new Point(0, 0);
         var bounds = new MapTrap.Bounds(-8, -10, 8, 0);
         var alwaysUp = new MapTrap.Template(1, 0, List.of(new MapTrap.Frame(1000, bounds)), bounds);
-        MapleMap map = new MapleMap(-1, 0, 0, -1, 0f, List.of(new MapTrap(60, 0, alwaysUp)));
+        MapleMap map = ready(new MapleMap(-1, 0, 0, -1, 0f, List.of(new MapTrap(60, 0, alwaysUp))));
         BotMovementState state = botAt(map, feet);
         Point target = new Point(120, 0);
         for (int t = 0; t <= 1550; t += 50) {
@@ -348,7 +473,7 @@ class BotMapTrapTest {
     @Test
     void rejectedKnockbackOverAGapStillAllowsThePlannedRopeGrab() {
         var spike = layout.stream().map(MapTrap::template).filter(t -> t.moveW() == 0).findFirst().orElseThrow();
-        var map = new MapleMap(-1, 0, 0, -1, 0f, List.of(new MapTrap(-40, -52, spike)));
+        var map = ready(new MapleMap(-1, 0, 0, -1, 0f, List.of(new MapTrap(-40, -52, spike))));
         map.setMapLineBoundings(-300, 200, -250, 250);
         var floors = new FootholdTree(new Point(-250, -300), new Point(250, 200));
         floors.insert(new Foothold(new Point(-250, 0), new Point(-64, 0), 1));
