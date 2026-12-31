@@ -480,7 +480,7 @@ public class BotGeneration {
         onDemandBot.setClient(getBotClient());
         onDemandBot.setName("Console");
 
-        onDemandBot.setId(botId);
+        onDemandBot.setTemporaryId(botId);
         onDemandBot.setLevel(69);
         onDemandBot.setJob(Job.getById(420));
 
@@ -498,7 +498,7 @@ public class BotGeneration {
         // Name before the job is rolled (BotDecorate runs later, after the bot is on its map), so
         // the category is passed in from createBotOn rather than read off the - not yet set - job.
         onDemandBot.setName(getRandomCharacterIGN(nameCategory));
-        onDemandBot.setId(botId);
+        onDemandBot.setTemporaryId(botId);
         return onDemandBot;
     }
 
