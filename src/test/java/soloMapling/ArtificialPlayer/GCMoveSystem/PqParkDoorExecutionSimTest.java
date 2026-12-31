@@ -1077,10 +1077,18 @@ class PqParkDoorExecutionSimTest {
         }
     }
 
-    private static Sim musicRoomSim(int x, int y, boolean climbing, int phaseMs) {
+    private static MapleMap musicRoomAtPhase(int phaseMs) {
         int id = OrbisPqData.STAGE_MUSIC;
         assumeTrue(wzAvailable(id), "GMS083 Map.wz needed");
-        MapleMap room = realRoom(id);
+        MapleMap room = spy(realRoom(id));
+        // The first player finished loading the room this long before the bot arrived.
+        doReturn(MovementClock.nowMs() - phaseMs).when(room).getTrapStartTime();
+        ObserverTracker.markObservedNow(room);
+        return room;
+    }
+
+    private static Sim musicRoomSim(int x, int y, boolean climbing, int phaseMs) {
+        MapleMap room = musicRoomAtPhase(phaseMs);
         BotNavigationGraphProvider.getGraph(room, BotMovementProfile.base());
         var pos = new AtomicReference<>(new Point(x, y));
         var bot = new CharacterDouble(BOT_ID, room, pos::get, pos::set) {
@@ -1097,9 +1105,6 @@ class PqParkDoorExecutionSimTest {
             var rope = room.getRopes().stream().filter(r -> r.x() == x).findFirst().orElseThrow();
             BotPhysicsEngine.attachToRope(state, bot, rope, y);
         }
-        ObserverTracker.markObservedNow(room);
-        MovementClock.advance(phaseMs);
-        ObserverTracker.markObservedNow(room); // Later phases can outlast the observation TTL.
         return sim;
     }
 
@@ -1210,9 +1215,7 @@ class PqParkDoorExecutionSimTest {
 
     @Test
     void orbisClericWaitsBeforeTeleportingOntoASpikePlatform() {
-        int id = OrbisPqData.STAGE_MUSIC;
-        assumeTrue(wzAvailable(id), "GMS083 Map.wz needed");
-        MapleMap room = realRoom(id);
+        MapleMap room = musicRoomAtPhase(250);
         Sim sim = scriptSim(room, room, new ArrayList<>());
         var state = sim.st();
         var member = (ScriptCharacter) state.bot;
@@ -1221,8 +1224,6 @@ class PqParkDoorExecutionSimTest {
         state.movementProfile = BotMovementProfile.fromCharacter(member);
         BotNavigationGraphProvider.getGraph(room, state.movementProfile);
         BotPhysicsEngine.teleportTo(state, member, new Point(-2172, -512));
-        ObserverTracker.markObservedNow(room);
-        MovementClock.advance(250);
         AtomicBoolean arrived = new AtomicBoolean();
         GCMovement.move(member, -2172, -631, () -> arrived.set(true));
         tickN(sim, 10);

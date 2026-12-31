@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -273,13 +274,28 @@ public class EosTowerRopeHangReproTest {
             "221024400, 221024300, -6, 1800, st00, -6, 1950, true, true",
             "221024300, 221024200, 13, 757, st00, -11, 2237, false, false",
             "221024300, 221024400, -9, 2037, st01, 3, 436, true, false",
-            "222000001, 222000000, 0, 0, in00, -51, -463, true, false",
-            "221020500, 221020600, -182, 38, under00, -47, -2056, false, false"
+            "222000001, 222000000, 0, 0, in00, -51, -463, true, false"
     })
-    @SuppressWarnings("unchecked")
     void crossesShaftThroughItsReachablePortal(int sourceId, int destinationId, int startX, int startY,
                                                String entry, int exitX, int exitY, boolean observed, boolean onRope)
             throws Exception {
+        Point entrance = crossShaft(sourceId, destinationId, startX, startY, entry, exitY, observed, onRope);
+        assertEquals(exitX, entrance.x, "must enter on the rope");
+        assertTrue(Math.abs(entrance.y - exitY) <= 12, () -> "missed the rope trigger: " + entrance);
+    }
+
+    @Test
+    void reachesTheTopPlatformBeforeTakingTheWalkInPortal() throws Exception {
+        Point exit = new Point(-47, -2056);
+        Point entrance = crossShaft(221020500, 221020600, -182, 38, "under00", exit.y, false, false);
+        assertEquals(exit.y, entrance.y, "must land on the exit platform");
+        // GCTravel can enter within 35 px of the door before the last step to its centre.
+        assertTrue(Math.abs(entrance.x - exit.x) <= 35, () -> "entered away from the door: " + entrance);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Point crossShaft(int sourceId, int destinationId, int startX, int startY,
+                                    String entry, int exitY, boolean observed, boolean onRope) throws Exception {
         Sim sim = sim(sourceId, startX, startY, BotMovementProfile.base());
         BotMovementState state = sim.st();
         var bot = state.bot;
@@ -329,8 +345,7 @@ public class EosTowerRopeHangReproTest {
             verify(bot, never()).changeMap(destinationId);
             Point entrance = enteredFrom.get();
             assertNotNull(entrance, () -> "did not reach the real exit; stopped at " + sim.p());
-            assertTrue(Math.abs(entrance.x - exitX) <= 12 && Math.abs(entrance.y - exitY) <= 12,
-                    () -> "entered away from the portal approach: " + entrance);
+            return entrance;
         } finally {
             states.remove(bot.getId(), state);
         }
