@@ -20,6 +20,7 @@ import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.Raid;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
@@ -98,9 +99,13 @@ public class BotLogic {
                 : source instanceof Reactor box ? box.getMap() : null;
         if (origin != null && origin != bot.getMap()) return true;
         int mapId = origin == null ? bot.getMapId() : origin.getId();
+        // Includes mesos, summons placed by players, and non-boss reward monsters in the bonus room.
+        if (Raid.bossRoom(mapId) != null || mapId >= 610030600 && mapId <= 610030800) return true;
         if (source instanceof Reactor && isRewardBoxRoom(mapId)) return true;
         Item item = drop.getItem();
         int id = item == null ? MESO_DROP_ID : item.getItemId();
+        // Leave the five weapons on their pedestals until the reactor consumes them.
+        if (mapId == 610030500 && id >= 4001256 && id <= 4001260) return true;
         if (source instanceof Monster monster) {
             // Amoria's couples boxes release these monsters instead of spraying the loot directly.
             if (mapId == AmoriaPqData.MARRIED_BONUS_MAP && monster.getId() >= 9400523 && monster.getId() <= 9400525) {
@@ -154,7 +159,7 @@ public class BotLogic {
             case LudiPqData.BONUS_MAP, OrbisPqData.TREASURE_MAP,
                     AmoriaPqData.MARRIED_BONUS_MAP, AmoriaPqData.CLEAR_MAP, BalrogPqData.REWARD,
                     PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2,
-                    610030800, 674030300, 990001000, 990001101 -> true; // Crimsonwood, Treasure and Guild quests
+                    674030300, 990001000, 990001101 -> true; // Treasure and Guild quests
             default -> mapId >= OrbisPqData.STAGE_JAIL + 11 && mapId <= OrbisPqData.STAGE_JAIL + 32
                     && (mapId % 10 == 1 || mapId % 10 == 2);
         };

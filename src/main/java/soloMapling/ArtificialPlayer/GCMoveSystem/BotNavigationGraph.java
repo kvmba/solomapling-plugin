@@ -427,6 +427,7 @@ final class BotNavigationGraph implements Serializable {
         final int launchValidMaxX;
         final int launchStepX;
         final boolean brakeInAir;
+        final boolean flashJump;
         final int portalId;
         final int ropeX;
         final int ropeTopY;
@@ -457,11 +458,11 @@ final class BotNavigationGraph implements Serializable {
         static Edge downJump(int fromRegionId, int toRegionId, Point startPoint, Point endPoint,
                              int launchMinX, int launchMaxX, int sourceId, boolean extended, int cost) {
             return new Edge(fromRegionId, toRegionId, EdgeType.DROP, startPoint, endPoint, launchMinX, launchMaxX,
-                    launchMinX, launchMaxX, 0, 0, 0, 0, 0, cost, sourceId, extended, false);
+                    launchMinX, launchMaxX, 0, 0, 0, 0, 0, cost, sourceId, extended, false, false);
         }
 
         boolean isDownwardTeleport() {
-            return type == EdgeType.TELEPORT && endPoint.y > startPoint.y;
+            return type == EdgeType.TELEPORT && endPoint.x == startPoint.x && endPoint.y > startPoint.y;
         }
 
         Edge(int fromRegionId,
@@ -481,13 +482,19 @@ final class BotNavigationGraph implements Serializable {
              int cost) {
             this(fromRegionId, toRegionId, type, startPoint, endPoint, launchMinX, launchMaxX,
                     launchValidMinX, launchValidMaxX, launchStepX, portalId, ropeX, ropeTopY, ropeBottomY, cost,
-                    NO_DOWN_JUMP_SOURCE, false, false);
+                    NO_DOWN_JUMP_SOURCE, false, false, false);
+        }
+
+        static Edge flashJump(int from, int to, Point start, Point end, int step, int cost) {
+            int margin = Math.abs(step);
+            return new Edge(from, to, EdgeType.JUMP, start, end, start.x, start.x, start.x - margin,
+                    start.x + margin, step, 0, 0, 0, 0, cost, NO_DOWN_JUMP_SOURCE, false, false, true);
         }
 
         Edge(int fromRegionId, int toRegionId, EdgeType type, Point startPoint, Point endPoint,
              int launchMinX, int launchMaxX, int launchValidMinX, int launchValidMaxX,
              int launchStepX, int portalId, int ropeX, int ropeTopY, int ropeBottomY, int cost,
-             int downJumpSourceId, boolean requiresExtendedDownJump, boolean brakeInAir) {
+             int downJumpSourceId, boolean requiresExtendedDownJump, boolean brakeInAir, boolean flashJump) {
             this.fromRegionId = fromRegionId;
             this.toRegionId = toRegionId;
             this.type = type;
@@ -515,6 +522,7 @@ final class BotNavigationGraph implements Serializable {
             this.launchValidMaxX = Math.max(vMin, vMax);
             this.launchStepX = launchStepX;
             this.brakeInAir = brakeInAir;
+            this.flashJump = flashJump;
             this.portalId = portalId;
             this.ropeX = ropeX;
             this.ropeTopY = ropeTopY;
@@ -720,17 +728,8 @@ final class BotNavigationGraph implements Serializable {
     }
 
     int findRopeRegionId(Point position) {
-        for (Region region : regions) {
-            if (!region.isRopeRegion) {
-                continue;
-            }
-            if (Math.abs(position.x - region.minX) <= BotPhysicsEngine.cfg.ROPE_GRAB_X
-                    && position.y >= region.minY
-                    && position.y <= region.maxY) {
-                return region.id;
-            }
-        }
-        return -1;
+        // Crimsonwood has pairs of ropes one pixel apart. Keep the region of the actual grip.
+        return findNearestRopeRegionId(position, BotPhysicsEngine.cfg.ROPE_GRAB_X);
     }
 
     /*
@@ -753,6 +752,7 @@ final class BotNavigationGraph implements Serializable {
                     && position.y >= region.minY
                     && position.y <= region.maxY
                     && dx < bestDx) {
+                if (dx == 0) return region.id;
                 best = region.id;
                 bestDx = dx;
             }

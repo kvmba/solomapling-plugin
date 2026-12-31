@@ -14,7 +14,7 @@ import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotHealthFloor;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffApplier;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
-import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.Raid;
 import soloMapling.companion.CompanionRoster;
 import soloMapling.server.MethodScheduler;
 import org.gms.util.PacketCreator;
@@ -668,7 +668,7 @@ final class BotContactDamage {
     private static boolean isHostileLivingMonster(int mapId, Monster monster) {
         return monster != null
                 && monster.isAlive()
-                && !BalrogPqData.isInactive(mapId, monster)
+                && !Raid.isInactive(mapId, monster)
                 && (monster.getStats() == null || !monster.getStats().isFriendly());
     }
 

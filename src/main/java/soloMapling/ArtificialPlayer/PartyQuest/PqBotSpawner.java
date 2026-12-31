@@ -6,6 +6,7 @@ import org.gms.net.server.channel.Channel;
 import soloMapling.ArtificialPlayer.BotDecoratorSystem.BotDecorate;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
+import soloMapling.ArtificialPlayer.BotGrindSystem.FlashJumpTiers;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPqData;
@@ -48,6 +49,8 @@ public final class PqBotSpawner {
     private static final List<Integer> FIRST_JOBS = List.of(100, 200, 300, 400, 500);
     private static final List<Integer> JOB_PATHS =
             List.of(110, 120, 130, 210, 220, 230, 310, 320, 410, 420, 510, 520);
+    // Only the assassin line has the full Flash Jump needed to reach all five eyes.
+    private static final List<Integer> CWK_PATHS = JOB_PATHS.stream().filter(path -> path != 420).toList();
 
     static final PqRecruitPoints.Point CARNIVAL = new PqRecruitPoints.Point(
             "CarnivalPQ", CarnivalPqData.LOBBY_MAP, CarnivalPqData.CPQ1_MIN_LEVEL,
@@ -98,6 +101,7 @@ public final class PqBotSpawner {
     }
 
     static List<Integer> recruitPaths(PqRecruitPoints.Point point) {
+        if (point.name().equals("CWKPQ")) return CWK_PATHS;
         // The quest ceiling is never drawn, so a level-30 cap cannot offer second jobs.
         return point.maxLevel() <= SECOND_JOB_LEVEL ? FIRST_JOBS : JOB_PATHS;
     }
@@ -107,8 +111,8 @@ public final class PqBotSpawner {
         List<Integer> jobs = new ArrayList<>(count);
         int level = Math.min(point.maxLevel() - 1, SECOND_JOB_LEVEL);
         for (int i = 0; i < count; i++) {
-            jobs.add(count >= paths.size() && i < paths.size() ? paths.get(i)
-                    : BotDecorate.selectJobByLevel(level));
+            int path = count >= paths.size() && i < paths.size() ? paths.get(i) : BotDecorate.selectJobByLevel(level);
+            jobs.add(path == 420 && point.name().equals("CWKPQ") ? 410 : path);
         }
         return jobs;
     }
@@ -159,8 +163,11 @@ public final class PqBotSpawner {
         List<Integer> ids = new ArrayList<>(paths.size());
         int channelId = channel.getId();
         for (int i = 0; i < paths.size() && !Thread.currentThread().isInterrupted(); i++) {
-            int level = ThreadLocalRandom.current().nextInt(low, high + 1);
-            int job = paths.get(i) + (level >= 120 ? 2 : level >= 70 ? 1 : 0);
+            int path = paths.get(i);
+            int floor = type == BotTypeManager.BotType.CWK_PQ_BOT && path == 410
+                    ? Math.max(low, FlashJumpTiers.MAXED_LEVEL) : low;
+            int level = ThreadLocalRandom.current().nextInt(floor, high + 1);
+            int job = path + (level >= 120 ? 2 : level >= 70 ? 1 : 0);
             Point position = i < spots.size() ? spots.get(i) : anchor;
             int id = BotGeneration.createLobbyRecruit(position, map, level, job, channelId, type);
             if (id > 0) {
@@ -335,6 +342,9 @@ public final class PqBotSpawner {
             case "AriantPQ" -> BotTypeManager.BotType.ARIANT_PQ_BOT;
             case "PapulatusBattle" -> BotTypeManager.BotType.PAPULATUS_PQ_BOT;
             case "BalrogBattle" -> BotTypeManager.BotType.BALROG_PQ_BOT;
+            case "ZakumBattle", "HorntailBattle", "PinkBeanBattle", "ScargaBattle", "ShowaBattle" ->
+                    BotTypeManager.BotType.BOSS_RAID_BOT;
+            case "CWKPQ" -> BotTypeManager.BotType.CWK_PQ_BOT;
             case "HolidayPQ_1", "HolidayPQ_2", "HolidayPQ_3" -> BotTypeManager.BotType.HOLIDAY_PQ_BOT;
             default -> null;
         };

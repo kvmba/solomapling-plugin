@@ -3,6 +3,7 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 import org.gms.client.Character;
 import org.gms.client.Job;
 import org.gms.client.Mount;
+import soloMapling.ArtificialPlayer.BotGrindSystem.FlashJumpTiers;
 import soloMapling.ArtificialPlayer.BotMountSystem.BotMount;
 
 /*
@@ -22,7 +23,6 @@ record BotMovementCapabilities(boolean teleport, float flashJumpScale, boolean e
     // Hermit / Night Lord ids and the dash tiers (see FlashJumpTiers).
     private static final int HERMIT = 411;
     private static final int NIGHT_LORD = 412;
-    private static final int HERMIT_MAXED_LEVEL = 100;
     private static final float HERMIT_DEVELOPING_SCALE = 0.75f;
     private static final int EXTENDED_DOWN_JUMP_MOUNT = 1932016;
 
@@ -68,7 +68,7 @@ record BotMovementCapabilities(boolean teleport, float flashJumpScale, boolean e
             return 1f;
         }
         if (jobId == HERMIT) {
-            return level >= HERMIT_MAXED_LEVEL ? 1f : HERMIT_DEVELOPING_SCALE;
+            return level >= FlashJumpTiers.MAXED_LEVEL ? 1f : HERMIT_DEVELOPING_SCALE;
         }
         return 0f;
     }

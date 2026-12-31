@@ -18,6 +18,8 @@ import soloMapling.ArtificialPlayer.BotTypes.NXMerchantBot;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.BossRaidBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.CrimsonwoodPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.BossRush.BossRushPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
@@ -280,6 +282,18 @@ public class BotTypeManager {
             @Override
             public void createAndSetBot(Character character) {
                 CharacterStorage.addActiveBot(character.getId(), new BalrogPQBot(character));
+            }
+        },
+        BOSS_RAID_BOT {
+            @Override
+            public void createAndSetBot(Character character) {
+                CharacterStorage.addActiveBot(character.getId(), new BossRaidBot(character));
+            }
+        },
+        CWK_PQ_BOT {
+            @Override
+            public void createAndSetBot(Character character) {
+                CharacterStorage.addActiveBot(character.getId(), new CrimsonwoodPQBot(character));
             }
         },
         ARIANT_PQ_BOT {

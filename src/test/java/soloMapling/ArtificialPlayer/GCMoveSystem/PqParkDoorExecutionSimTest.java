@@ -5,6 +5,7 @@ import org.gms.client.Client;
 import org.gms.client.Job;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
+import org.gms.client.inventory.WeaponType;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.config.GameConfig;
 import org.gms.dao.entity.GameConfigDO;
@@ -51,6 +52,8 @@ import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.BossRaidBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.CrimsonwoodPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningStages;
@@ -2370,6 +2373,345 @@ class PqParkDoorExecutionSimTest {
             member.updateState();
             assertArrivesNear(sim, reward.getPortal("out99").getPosition(), member::updateState, 16);
             assertEquals(reward, bot.getMap());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"240060000,1", "240060100,2"})
+    void horntailWaitsForTheCaptainThenUsesTheHeadPortal(int id, int count) {
+        assumeTrue(wzAvailable(id) && hostPortalScript("hontale_BR"), "GMS083 WZ and portal scripts needed");
+        MapleMap room = realRoom(id);
+        MapleMap next = realRoom(id + 100);
+        MapleMap lobby = realRoom(240050400);
+        Sim sim = scriptSim(room, next, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        Character leader = partyLeaderIn(bot, room);
+        when(bot.getEventInstance().getIntProperty("defeatedHead")).thenReturn(count);
+        try (var generation = mockStatic(BotGeneration.class)) {
+            bot.currentMap = lobby;
+            var member = new BossRaidBot(bot);
+            bot.currentMap = room;
+            member.setRunning(true);
+            Point door = GCMovement.portalApproachPoint(room, room.getPortal("next00"));
+            member.updateState();
+            assertArrivesNear(sim, door, member::updateState);
+            assertEquals(room, bot.getMap());
+            when(leader.getMap()).thenReturn(next);
+            for (int beat = 0; beat < 30 && bot.getMap() == room; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertEquals(next, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+        }
+    }
+
+    @Test
+    void crimsonwoodUnlocksTheHiddenPathThenWaitsForTheLeaderToEnter() {
+        assumeTrue(wzAvailable(610030100) && hostPortalScript("glpqPortalDummy"), "GMS083 WZ and portal scripts needed");
+        MapleMap room = realRoom(610030100);
+        MapleMap next = realRoom(610030200);
+        var visits = new ArrayList<PortalVisit>();
+        Sim sim = scriptSim(room, next, visits);
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        Character leader = partyLeaderIn(bot, room);
+        Reactor trigger = new Reactor(ReactorFactory.getReactor(6109010), 6109010);
+        trigger.setName("mob0");
+        trigger.setMap(room);
+        room.addMapObject(trigger);
+        var instance = bot.getEventInstance();
+        when(instance.getIntProperty("glpq1")).thenAnswer(call -> (int) trigger.getState());
+        try (var generation = mockStatic(BotGeneration.class)) {
+            var member = new CrimsonwoodPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 150 && visits.isEmpty(); beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertEquals(1, trigger.getState(), () -> GCMovement.movementStateReport(bot));
+            verify(instance).setIntProperty("glpq1", 1);
+            member.updateState();
+            assertArrivesNear(sim, GCMovement.portalApproachPoint(room, room.getPortal("next00")), member::updateState);
+            assertEquals(List.of(new PortalVisit("next01", "sp")), visits);
+            when(leader.getMap()).thenReturn(next);
+            for (int beat = 0; beat < 30 && bot.getMap() == room; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertEquals(next, bot.getMap());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"610030200,HERO,6109000", "610030200,RANGER,6109001", "610030200,PRIEST,6109002",
+            "610030200,NIGHTLORD,6109003", "610030200,MARAUDER,6109004", "610030300,CRUSADER,6109000",
+            "610030300,SNIPER,6109001", "610030300,IL_MAGE,6109002", "610030300,SHADOWER,6109003",
+            "610030300,OUTLAW,6109004", "610030400,PALADIN,6109016", "610030400,DARKKNIGHT,6109016",
+            "610030400,MARKSMAN,6109017", "610030400,BISHOP,6109018", "610030400,HERMIT,6109019",
+            "610030400,CORSAIR,6109020"})
+    void crimsonwoodWalksToAnEnabledSigilAndCastsAnAllowedSkill(int id, Job job, int sigil) {
+        assumeTrue(wzAvailable(id), "GMS083 WZ needed");
+        MapleMap room = realRoom(id);
+        List<PortalVisit> visits = new ArrayList<>();
+        Sim sim = scriptSim(room, realRoom(id + 100), visits);
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        bot.level = 130;
+        partyLeaderIn(bot, room);
+        if (id >= 610030300 && !job.isA(Job.THIEF)) {
+            // Reaching the tower already requires the thief who lit the previous room's fifth sigil.
+            var thief = bot.getParty().getLeader();
+            when(thief.isOnline()).thenReturn(true);
+            when(thief.getJob()).thenReturn(Job.HERMIT);
+            when(thief.getLevel()).thenReturn(100);
+        }
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        var seal = spy(new Reactor(ReactorFactory.getReactor(sigil), sigil));
+        for (var entry : mapData(id).getChildByPath("reactor")) {
+            if (DataTool.getIntConvert("id", entry, 0) != sigil) continue;
+            seal.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            break;
+        }
+        if (id == 610030400) {
+            Reactor inactive = new Reactor(seal.getStats(), sigil);
+            inactive.setPosition(bot.getPosition());
+            room.addMapObject(inactive);
+            seal.setState((byte) 1);
+        }
+        room.addMapObject(seal);
+        var allowed = seal.getStats().getActiveSkills(seal.getState(), (byte) 0);
+        var cast = new AtomicReference<Integer>();
+        doAnswer(call -> {
+            cast.set(call.getArgument(3));
+            seal.setState((byte) (seal.getState() + 1));
+            return null;
+        }).when(seal).hitReactor(eq(false), anyInt(), eq((short) 0), anyInt(), eq(bot.getClient()));
+        try (var generation = mockStatic(BotGeneration.class); var swings = mockStatic(BotAttack.class)) {
+            swings.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(WeaponType.POLE_ARM_SWING);
+            swings.when(() -> BotAttack.skillSwing(eq(bot), anyInt())).thenReturn(true);
+            swings.when(() -> BotAttack.magicSwing(eq(bot), anyInt())).thenReturn(true);
+            swings.when(() -> BotAttack.rangedSwing(eq(bot), anyInt())).thenReturn(true);
+            var member = new CrimsonwoodPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 400 && cast.get() == null; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertNotNull(cast.get(), () -> "seal=" + seal.getPosition() + " " + GCMovement.movementStateReport(bot));
+            assertTrue(Math.abs(sim.p().x - seal.getPosition().x) <= 90);
+            if (id == 610030300 && hostPortalScript("glpqPortal2")) {
+                when(bot.getEventInstance().getIntProperty("glpq3_p")).thenAnswer(call -> visits.size());
+                for (int beat = 0; beat < 400 && visits.isEmpty(); beat++) {
+                    member.updateState();
+                    tickN(sim, 8);
+                }
+                assertEquals(List.of(new PortalVisit("next00", "sp")), visits, () -> GCMovement.movementStateReport(bot));
+                assertEquals(room, bot.getMap());
+            }
+        }
+        assertTrue(allowed.contains(cast.get()));
+        assertTrue(job.isA(Job.getById(cast.get() / 10000)));
+        if (job == Job.DARKKNIGHT) assertEquals(1311004, cast.get());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"HERO,610030510,6109005,in01,true", "RANGER,610030540,6109006,in02,false",
+            "PRIEST,610030521,6109007,in03,true", "FP_MAGE,610030521,6109007,in03,false",
+            "NIGHTLORD,610030530,6109008,in04,true", "HERMIT,610030530,6109008,in04,false",
+            "MARAUDER,610030550,6109009,in05,false"})
+    void crimsonwoodTakesItsTrialDoorAndPlacesTheWeaponInsideTheSocket(Job job, int trial, int pedestal,
+                                                                       String door, boolean observed) {
+        assumeTrue(wzAvailable(trial) && hostPortalScript("glpqPortal00"), "GMS083 WZ and portal scripts needed");
+        MapleMap geometry = realRoom(610030500);
+        geometry.generateMapDropRangeCache();
+        MapleMap armory = spy(geometry);
+        MapleMap next = realRoom(trial);
+        var visits = new ArrayList<PortalVisit>();
+        Sim sim = scriptSim(armory, next, visits);
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        bot.level = 130;
+        var captainRoom = realRoom(trial == 610030530 ? 610030510 : 610030530);
+        captainRoom.setEventInstance(bot.getEventInstance());
+        Character leader = partyLeaderIn(bot, captainRoom);
+        when(leader.getMapId()).thenReturn(captainRoom.getId());
+        when(leader.getJob()).thenReturn(trial == 610030530 ? Job.HERO : Job.NIGHTLORD);
+        when(leader.isAlive()).thenReturn(true);
+        var captain = bot.getParty().getLeader();
+        when(captain.isOnline()).thenReturn(true);
+        when(captain.getJob()).thenReturn(trial == 610030530 ? Job.HERO : Job.NIGHTLORD);
+        when(captain.getLevel()).thenReturn(130);
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        Reactor statue = new Reactor(ReactorFactory.getReactor(pedestal), pedestal);
+        for (var entry : mapData(armory.getId()).getChildByPath("reactor")) {
+            if (DataTool.getIntConvert("id", entry, 0) == pedestal) {
+                statue.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            }
+        }
+        armory.addMapObject(statue);
+        int weapon = statue.getReactItem(statue.getEventState()).getLeft();
+        doAnswer(call -> {
+            Item item = call.getArgument(2);
+            Point origin = call.getArgument(3);
+            assertEquals(weapon, item.getItemId());
+            assertTrue(statue.getArea().contains(bot.getPosition()));
+            assertTrue(statue.getArea().contains(armory.calcDropPos(new Point(origin), origin)));
+            statue.setState((byte) 1);
+            return null;
+        }).when(armory).spawnItemDrop(eq(bot), eq(bot), any(Item.class), any(Point.class), eq(true), eq(false));
+        try (var generation = mockStatic(BotGeneration.class); var inventory = mockStatic(InventoryManipulator.class)) {
+            var member = new CrimsonwoodPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 250 && bot.getMap() == armory; beat++) {
+                member.updateState();
+                tickN(sim, 8, observed || bot.getMap() == armory);
+            }
+            assertEquals(next, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+            assertEquals(List.of(new PortalVisit(door, "sp")), visits);
+            finishCrimsonwoodTrial(sim, member, weapon, 9201107 + pedestal - 6109005, observed);
+            assertEquals(armory, bot.getMap(), () -> "trial " + trial + ": " + GCMovement.movementStateReport(bot));
+            assertEquals(1, bot.getItemQuantity(weapon, false));
+            for (int beat = 0; beat < 300 && statue.getState() == 0; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertEquals(1, statue.getState(), () -> "socket=" + statue.getArea() + " " + GCMovement.movementStateReport(bot));
+        }
+    }
+
+    private static void finishCrimsonwoodTrial(Sim sim, CrimsonwoodPQBot member, int weapon, int npcId, boolean observed) {
+        var bot = (ScriptCharacter) sim.st().bot;
+        MapleMap trial = bot.getMap();
+        var switches = new ArrayList<Reactor>();
+        var reactors = mapData(trial.getId()).getChildByPath("reactor");
+        if (reactors != null) {
+            for (var entry : reactors) {
+                int id = DataTool.getIntConvert("id", entry, 0);
+                if (id != 6108004 && id != 6102001) continue;
+                var reactor = new Reactor(ReactorFactory.getReactor(id), id);
+                reactor.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+                trial.addMapObject(reactor);
+                switches.add(reactor);
+            }
+        }
+        try (var npcs = mockStatic(NPCScriptManager.class); var swings = mockStatic(BotAttack.class);
+             var hits = mockStatic(CustomReactor.class); var loot = mockStatic(DropCommands.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+            NPCScriptManager manager = mock(NPCScriptManager.class);
+            npcs.when(NPCScriptManager::getInstance).thenReturn(manager);
+            when(manager.start(eq(bot.getClient()), eq(npcId), anyInt(), (Character) isNull())).thenAnswer(call -> {
+                assertTrue(switches.stream().noneMatch(Reactor::isActive));
+                bot.carriedQuestItems = Set.of(weapon);
+                return true;
+            });
+            swings.when(() -> BotAttack.basicSwing(bot)).thenReturn(true);
+            hits.when(() -> CustomReactor.hitReactorWithScript(eq(trial), anyInt(), eq(bot))).thenAnswer(call -> {
+                Reactor box = trial.getReactorByOid(call.getArgument(1));
+                box.setState(box.getStats().getNextState(box.getState(), (byte) 0));
+                if (box.getId() == 6102001 && !box.isActive()) {
+                    var drop = new MapItem(new Item(weapon, (short) 0, (short) 1), box.getPosition(), box,
+                            bot, bot.getClient(), (byte) 2, false);
+                    drop.setDropTime(0);
+                    trial.addMapObject(drop);
+                }
+                return null;
+            });
+            loot.when(() -> DropCommands.botLootSingleDrop(eq(bot), any(MapItem.class))).thenAnswer(call -> {
+                MapItem drop = call.getArgument(1);
+                assertEquals(weapon, drop.getItemId());
+                trial.removeMapObject(drop);
+                drop.setPickedUp(true);
+                bot.carriedQuestItems = Set.of(weapon);
+                return null;
+            });
+            for (int beat = 0; beat < 600 && bot.getMap() == trial; beat++) {
+                if (beat % 4 == 0) member.updateState();
+                member.grindTick();
+                tickN(sim, (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS), observed);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SHADOWER,130,false", "HERMIT,99,false", "HERMIT,100,true"})
+    void crimsonwoodUpperEyeGapRequiresAFullFlashJump(Job job, int level, boolean canCross) {
+        assumeTrue(wzAvailable(610030530), "GMS083 WZ needed");
+        MapleMap room = realRoom(610030530);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        bot.level = level;
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        assertTrue(GCMovement.ensureGraph(bot));
+        assertEquals(canCross, GCMovement.canPathBetween(bot, new Point(855, -924), new Point(360, -924)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"610030400,HERMIT", "610030510,HERO", "610030521,PRIEST", "610030540,RANGER", "610030550,MARAUDER"})
+    void crimsonwoodCanReturnFromShuffledReactorsAndTrialMonsters(int id, Job job) {
+        assumeTrue(wzAvailable(id), "GMS083 WZ needed");
+        MapleMap room = realRoom(id);
+        Sim sim = scriptSim(room, room, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.job = job;
+        bot.level = 100;
+        partyLeaderIn(bot, room);
+        var thief = bot.getParty().getLeader();
+        when(thief.isOnline()).thenReturn(true);
+        when(thief.getJob()).thenReturn(Job.HERMIT);
+        when(thief.getLevel()).thenReturn(100);
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        assertTrue(GCMovement.ensureGraph(bot));
+        tickN(sim, 30);
+        boolean wind = id == 610030400;
+        boolean shuffled = wind || id == 610030550;
+        Point exit = GCMovement.portalApproachPoint(room, room.getPortal(wind ? "next00" : "out00"));
+        for (var entry : mapData(id).getChildByPath(shuffled ? "reactor" : "life")) {
+            if (wind && !DataTool.getString("name", entry, "").startsWith("4")) continue;
+            if (!shuffled && !"m".equals(DataTool.getString("type", entry, ""))) continue;
+            Point floor = GCMovement.groundPointBelow(room, DataTool.getInt("x", entry), DataTool.getInt("y", entry));
+            assertNotNull(floor);
+            assertTrue(GCMovement.canPathTo(bot, floor.x, floor.y), () -> job + " to " + floor);
+            assertTrue(GCMovement.canPathBetween(bot, floor, exit), () -> job + " from " + floor);
+        }
+    }
+
+    @Test
+    void crimsonwoodBonusFollowsTheLeaderAndBreaksAChestWithinTheRoomTimer() {
+        assumeTrue(wzAvailable(610030800) && hostPortalScript("glpqPortal7"), "GMS083 WZ and portal scripts needed");
+        MapleMap passage = realRoom(610030700);
+        MapleMap bonus = realRoom(610030800);
+        Sim sim = scriptSim(passage, bonus, new ArrayList<>());
+        ScriptCharacter bot = (ScriptCharacter) sim.st().bot;
+        bot.level = 120;
+        bot.job = Job.NIGHTLORD;
+        sim.st().movementProfile = BotMovementProfile.fromCharacter(bot);
+        partyLeaderIn(bot, bonus);
+        when(bot.getEventInstance().isEventCleared()).thenReturn(true);
+        var boxes = new ArrayList<Reactor>();
+        for (var entry : mapData(bonus.getId()).getChildByPath("reactor")) {
+            int id = DataTool.getIntConvert("id", entry, 0);
+            var box = new Reactor(ReactorFactory.getReactor(id), id);
+            box.setPosition(new Point(DataTool.getInt("x", entry), DataTool.getInt("y", entry)));
+            bonus.addMapObject(box);
+            boxes.add(box);
+        }
+        try (var generation = mockStatic(BotGeneration.class); var swings = mockStatic(BotAttack.class);
+             var hits = mockStatic(CustomReactor.class); var loot = mockStatic(DropCommands.class)) {
+            var member = new CrimsonwoodPQBot(bot);
+            member.setRunning(true);
+            swings.when(() -> BotAttack.basicSwing(bot)).thenReturn(true);
+            hits.when(() -> CustomReactor.hitReactorWithScript(eq(bonus), anyInt(), eq(bot))).thenAnswer(call -> {
+                Reactor box = bonus.getReactorByOid(call.getArgument(1));
+                box.setState(box.getStats().getNextState(box.getState(), (byte) 0));
+                return null;
+            });
+            for (int beat = 0; beat < 60_000 / GrindTickRegistry.TICK_MS && boxes.stream().allMatch(Reactor::isActive); beat++) {
+                if (beat % 4 == 0) member.updateState();
+                member.grindTick();
+                tickN(sim, (int) (GrindTickRegistry.TICK_MS / BotPhysicsEngine.cfg.TICK_MS));
+            }
+            assertEquals(bonus, bot.getMap(), () -> GCMovement.movementStateReport(bot));
+            assertTrue(boxes.stream().anyMatch(box -> !box.isActive()), () -> GCMovement.movementStateReport(bot));
+            loot.verifyNoInteractions();
         }
     }
 

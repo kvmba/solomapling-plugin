@@ -57,6 +57,8 @@ import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.BossRaidBot;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.CrimsonwoodPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.BossRush.BossRushPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
@@ -2507,6 +2509,376 @@ class PqStageTransitionTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"ZakumBattle,ZAKUM,211042400", "HorntailBattle,HORNTAIL,240050400",
+            "PinkBeanBattle,PINKBEAN,270050000", "ScargaBattle,SCARGA,551030100",
+            "ShowaBattle,SHOWA,801040004", "CWKPQ,CWKPQ,610030020"})
+    void expeditionRecruitsRespectTheRosterMapAndLevelAndWithdrawOnStop(String quest, ExpeditionType type, int id) {
+        var point = PqRecruitPoints.byName(quest);
+        assertEquals(id, point.recruitMap());
+        assertEquals(type.getMinLevel(), point.minLevel());
+        assertEquals(type.getMaxLevel(), point.maxLevel());
+        assertEquals(type == ExpeditionType.CWKPQ ? BotTypeManager.BotType.CWK_PQ_BOT
+                : BotTypeManager.BotType.BOSS_RAID_BOT, PqBotSpawner.botTypeFor(quest));
+        MapleMap lobby = room(id);
+        when(lobby.getEventInstance()).thenReturn(null);
+        Channel channel = mock(Channel.class);
+        when(lobby.getChannelServer()).thenReturn(channel);
+        Expedition raid = mock(Expedition.class);
+        when(channel.getExpeditions()).thenReturn(List.of(raid));
+        when(raid.getType()).thenReturn(type);
+        when(raid.isRegistering()).thenReturn(true);
+        when(raid.getLeader()).thenReturn(leader);
+        when(raid.getRecruitingMap()).thenReturn(lobby);
+        place(leader, lobby);
+        place(member, lobby);
+        when(member.getJob()).thenReturn(Job.HERO);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            PartyQuestBot bot = type == ExpeditionType.CWKPQ ? new CrimsonwoodPQBot(member) : new BossRaidBot(member);
+            when(member.getLevel()).thenReturn(point.minLevel() - 1);
+            bot.tickLobby(member);
+            when(member.getLevel()).thenReturn(point.minLevel());
+            when(leader.getParty()).thenReturn(mock(Party.class));
+            bot.tickLobby(member);
+            when(leader.getParty()).thenReturn(party);
+            MapleMap otherLobby = room(id);
+            when(raid.getRecruitingMap()).thenReturn(otherLobby);
+            bot.tickLobby(member);
+            verify(raid, never()).addMember(member);
+            when(raid.getRecruitingMap()).thenReturn(lobby);
+            when(raid.contains(member)).thenReturn(false, true);
+            bot.tickLobby(member);
+            bot.tickLobby(member);
+            verify(raid).addMember(member);
+            verify(raid, never()).addMemberInt(member);
+            bot.stopScheduledTask();
+            verify(raid).removeMember(member);
+        }
+    }
+
+    @Test
+    void expeditionRetriesAFullRosterButHonoursARefusalUntilTheCaptainReopensRegistration() {
+        MapleMap lobby = room(211042400);
+        when(lobby.getEventInstance()).thenReturn(null);
+        Channel channel = mock(Channel.class);
+        when(lobby.getChannelServer()).thenReturn(channel);
+        place(leader, lobby);
+        place(member, lobby);
+        when(member.getLevel()).thenReturn(100);
+        when(member.getName()).thenReturn("Robin");
+        var first = mock(Expedition.class);
+        var next = mock(Expedition.class);
+        for (var raid : List.of(first, next)) {
+            when(raid.getType()).thenReturn(ExpeditionType.ZAKUM);
+            when(raid.getLeader()).thenReturn(leader);
+            when(raid.getRecruitingMap()).thenReturn(lobby);
+            when(raid.isRegistering()).thenReturn(true);
+        }
+        when(channel.getExpeditions()).thenReturn(List.of(first));
+        when(first.getMaxSize()).thenReturn(2);
+        when(first.getMembers()).thenReturn(java.util.Map.of(1, "Captain", 2, "Other"), java.util.Map.of(1, "Captain"));
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            PartyQuestBot bot = new BossRaidBot(member);
+            bot.tickLobby(member);
+            verify(leader, never()).dropMessage(eq(5), anyString());
+            bot.tickLobby(member);
+            bot.tickLobby(member);
+            verify(first, times(2)).addMember(member);
+            verify(first, never()).addMemberInt(member);
+            verify(leader).dropMessage(5, BotMessages.get("pq.raid.signupFailed", "Robin"));
+            when(channel.getExpeditions()).thenReturn(List.of(next));
+            when(next.contains(member)).thenReturn(false, true);
+            bot.tickLobby(member);
+            bot.stopScheduledTask();
+            verify(first, never()).removeMember(member);
+            verify(next).addMember(member);
+            verify(next).removeMember(member);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"280030000,8800000,8800003", "240060200,8810018,8810002", "240060200,8810010,8810009",
+            "270050100,8820000,8820001", "270050100,8820023,8820006", "551030200,9420541,9420544",
+            "551030200,9420546,9420549"})
+    void expeditionTargetsOnlyAttackableForms(int id, int inactive, int target) {
+        place(member, room(id));
+        var placeholder = mock(Monster.class);
+        var live = mock(Monster.class);
+        when(placeholder.getId()).thenReturn(inactive);
+        when(placeholder.isFake()).thenReturn(id == 280030000);
+        when(live.getId()).thenReturn(target);
+        assertFalse(PqActions.huntFilterAdmits(member, placeholder));
+        assertTrue(PqActions.huntFilterAdmits(member, live));
+        if (id == 280030000) {
+            when(placeholder.isFake()).thenReturn(false);
+            assertTrue(PqActions.huntFilterAdmits(member, placeholder));
+        }
+    }
+
+    @Test
+    void expeditionAllowsStaggeredEntryAndLeavesOnlyAfterTheLastPlayer() {
+        MapleMap lobby = room(211042400);
+        MapleMap stage = room(280030000);
+        Character teammate = mock(Character.class);
+        when(teammate.getId()).thenReturn(456);
+        var roster = List.of(partyEntry(leader), partyEntry(teammate));
+        when(party.getMembers()).thenReturn(roster);
+        place(member, lobby);
+        place(leader, lobby);
+        place(teammate, lobby);
+        when(member.getEventInstance()).thenReturn(instance);
+        var boss = mock(Monster.class);
+        when(boss.isAlive()).thenReturn(true);
+        when(stage.getAllMonsters()).thenReturn(List.of(boss));
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class); var buffs = mockStatic(BotBuffDriver.class);
+             var warps = mockStatic(WarpCommands.class)) {
+            warps.when(() -> WarpCommands.mapForBot(member, 211042400)).thenReturn(lobby);
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.huntFilterAdmits(member, boss)).thenReturn(true);
+            PartyQuestBot bot = new BossRaidBot(member);
+            place(member, stage);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.seekAndAttack(member), never());
+            place(leader, stage);
+            place(teammate, stage);
+            bot.tickPartyQuest();
+            place(leader, lobby);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.seekAndAttack(member), times(2));
+            actions.verify(() -> PqActions.leaveEventInstance(member), never());
+            place(teammate, lobby);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.leaveEventInstance(member));
+            movement.verify(() -> GCMovement.changeMap(eq(member), eq(lobby), any()));
+        }
+    }
+
+    @Test
+    void horntailCrystalNeedsAPlayerStrikeAndTheCaveCueOnlyFiresOnce() {
+        MapleMap lobby = room(240050400);
+        MapleMap cave = room(240060200);
+        place(member, lobby);
+        place(leader, cave);
+        when(member.getEventInstance()).thenReturn(instance);
+        var crystal = mock(Reactor.class);
+        when(crystal.getObjectId()).thenReturn(42);
+        when(cave.getReactorById(2401000)).thenReturn(crystal);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.isStrikeable(crystal)).thenReturn(true);
+            movement.when(() -> GCMovement.isMapObserved(cave)).thenReturn(true);
+            PartyQuestBot bot = new BossRaidBot(member);
+            bot.setRunning(true);
+            place(member, cave);
+            bot.workStage();
+            actions.verify(() -> PqActions.approachReactor(member, 42, false, true), never());
+            when(crystal.getState()).thenReturn((byte) 1);
+            bot.workStage();
+            actions.verify(() -> PqActions.approachReactor(member, 42, false, true));
+            actions.verify(() -> PqActions.say(member, BotMessages.get("pq.raid.HorntailBattle.crystal")));
+            when(instance.isEventCleared()).thenReturn(true);
+            bot.workStage();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 2083002));
+            assertFalse(bot.fightsOnSweep());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"211042400,280030000,2030010", "270050000,270050100,2141002", "551030100,551030200,9201134"})
+    void emptyBossRoomBetweenFormsIsNotAClear(int lobby, int battle, int npc) {
+        place(member, room(lobby));
+        MapleMap stage = room(battle);
+        place(leader, stage);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("defeatedBoss")).thenReturn(1);
+        when(instance.getIntProperty("stage")).thenReturn(4);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class); var buffs = mockStatic(BotBuffDriver.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            PartyQuestBot bot = new BossRaidBot(member);
+            place(member, stage);
+            assertFalse(bot.workStage());
+            actions.verify(() -> PqActions.waitNearStageNpc(member, npc), never());
+            var boss = mock(Monster.class);
+            when(stage.getAllMonsters()).thenReturn(List.of(boss));
+            when(boss.isAlive()).thenReturn(true);
+            actions.when(() -> PqActions.huntFilterAdmits(member, boss)).thenReturn(true);
+            bot.workStage();
+            when(instance.isEventCleared()).thenReturn(true);
+            bot.workStage();
+            actions.verify(() -> PqActions.seekAndAttack(member));
+            actions.verify(() -> PqActions.waitNearStageNpc(member, npc));
+            actions.verify(() -> PqActions.talkTo(eq(member), eq(npc), any(int[].class)), never());
+            assertFalse(bot.fightsOnSweep());
+        }
+    }
+
+    @Test
+    void showaWaitsForTheLeaderAndSkipsThePersonalRewardBeforeHelpingWithTheMachine() {
+        MapleMap lobby = room(801040004);
+        MapleMap battle = room(801040100);
+        MapleMap bonus = room(801040101);
+        Portal spawn = door(bonus, "sp", 999999999);
+        when(bonus.getPortal(0)).thenReturn(spawn);
+        place(member, lobby);
+        place(leader, battle);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.isEventCleared()).thenReturn(true);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class); var buffs = mockStatic(BotBuffDriver.class);
+             var warps = mockStatic(WarpCommands.class)) {
+            warps.when(() -> WarpCommands.mapForBot(member, 801040004)).thenReturn(lobby);
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.walkToNpc(member, 9120202)).thenReturn(true);
+            PartyQuestBot bot = new BossRaidBot(member);
+            place(member, battle);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9120202));
+            place(leader, bonus);
+            var otherRun = mock(EventInstanceManager.class);
+            when(bonus.getEventInstance()).thenReturn(otherRun);
+            assertFalse(bot.hasPlayerInRun());
+            movement.verify(() -> GCMovement.changeMap(any(), any(), any()), never());
+            when(bonus.getEventInstance()).thenReturn(instance);
+            bot.tickPartyQuest();
+            movement.verify(() -> GCMovement.changeMap(member, bonus, spawn));
+            actions.verify(() -> PqActions.talkTo(eq(member), eq(9120202), any(int[].class)), never());
+            place(member, bonus);
+            Monster machine = mock(Monster.class);
+            when(machine.isAlive()).thenReturn(true);
+            when(bonus.getAllMonsters()).thenReturn(List.of(machine));
+            actions.when(() -> PqActions.huntFilterAdmits(member, machine)).thenReturn(true);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.seekAndAttack(member));
+            when(bonus.getAllMonsters()).thenReturn(List.of());
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9120203));
+            place(leader, lobby);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.leaveEventInstance(member));
+            movement.verify(() -> GCMovement.changeMap(eq(member), eq(lobby), any()));
+        }
+    }
+
+    @Test
+    void crimsonwoodSigilsRequireAMatchingAttackAndASuccessfulSwing() {
+        MapleMap room = room(610030200);
+        place(member, room);
+        place(leader, room);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(member.getJob()).thenReturn(Job.CRUSADER);
+        when(member.getPosition()).thenReturn(new Point(310, 100));
+        var seal = mock(Reactor.class);
+        var stats = mock(ReactorStats.class);
+        when(room.getReactorsByIdRange(6109000, 6109000)).thenReturn(List.of(seal));
+        when(seal.getStats()).thenReturn(stats);
+        when(seal.isActive()).thenReturn(true);
+        when(seal.getObjectId()).thenReturn(27);
+        when(seal.getReactorType()).thenReturn(5);
+        when(stats.getActiveSkills((byte) 0, (byte) 0)).thenReturn(List.of(1211002));
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class); var attacks = mockStatic(BotAttack.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.approachReactor(member, room, 27, false, false))
+                    .thenReturn(PqActions.Approach.IN_POSITION);
+            PartyQuestBot bot = new CrimsonwoodPQBot(member);
+            bot.workStage();
+            attacks.verify(() -> BotAttack.skillSwing(eq(member), anyInt()), never());
+            when(stats.getActiveSkills((byte) 0, (byte) 0)).thenReturn(List.of(1211002, 1111008));
+            attacks.when(() -> BotAttack.skillSwing(member, 1111008)).thenReturn(false, true);
+            bot.workStage();
+            verify(seal, never()).hitReactor(anyBoolean(), anyInt(), anyShort(), anyInt(), any());
+            bot.workStage();
+            verify(seal).hitReactor(false, 310, (short) 0, 1111008, member.getClient());
+        }
+    }
+
+    @Test
+    void crimsonwoodTowerNeedsBothCountersAndTheCaptainInTheSameInstance() {
+        MapleMap tower = room(610030300);
+        MapleMap wind = room(610030400);
+        Portal exit = door(tower, "next01", 999999999);
+        Portal top = door(tower, "next00", 999999999);
+        when(member.getJob()).thenReturn(Job.HERO);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getIntProperty("glpq3")).thenReturn(5);
+        when(instance.getIntProperty("glpq3_p")).thenReturn(4);
+        place(member, tower);
+        place(leader, tower);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.walkToPortal(eq(member), any())).thenReturn(true);
+            PartyQuestBot bot = new CrimsonwoodPQBot(member);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, top));
+            when(instance.getIntProperty("glpq3_p")).thenReturn(5);
+            bot.tickPartyQuest();
+            place(leader, wind);
+            when(instance.getIntProperty("glpq3")).thenReturn(4);
+            bot.tickPartyQuest();
+            when(instance.getIntProperty("glpq3")).thenReturn(5);
+            when(wind.getEventInstance()).thenReturn(mock(EventInstanceManager.class));
+            assertFalse(bot.hasPlayerInRun());
+            actions.verify(() -> PqActions.enterPortal(member, exit), never());
+            when(wind.getEventInstance()).thenReturn(instance);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, exit));
+        }
+    }
+
+    @Test
+    void crimsonwoodLeavesTheWavesToTheLeaderAndOnlyOpensBoxesAfterTheyEnter() {
+        MapleMap hall = room(610030600);
+        MapleMap passage = room(610030700);
+        MapleMap bonus = room(610030800);
+        Portal gate = door(hall, "next00", 999999999);
+        Portal next = door(passage, "next00", 999999999);
+        when(member.getJob()).thenReturn(Job.HERMIT);
+        when(member.getEventInstance()).thenReturn(instance);
+        place(member, hall);
+        place(leader, hall);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var actions = mockStatic(PqActions.class); var buffs = mockStatic(BotBuffDriver.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            actions.when(() -> PqActions.walkToPortal(eq(member), any())).thenReturn(true);
+            PartyQuestBot bot = new CrimsonwoodPQBot(member);
+            for (int wave = 0; wave < 3; wave++) {
+                when(instance.getIntProperty("glpq6")).thenReturn(wave);
+                if (wave > 0) {
+                    when(hall.getSpawnedMonstersOnMap()).thenReturn(4);
+                    bot.tickPartyQuest();
+                    when(hall.getSpawnedMonstersOnMap()).thenReturn(0);
+                }
+                bot.tickPartyQuest();
+            }
+            actions.verify(() -> PqActions.seekAndAttack(member), times(2));
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 9201115), times(3));
+            actions.verify(() -> PqActions.talkTo(eq(member), eq(9201115), any(int[].class)), never());
+            when(instance.getIntProperty("glpq6")).thenReturn(3);
+            when(instance.isEventCleared()).thenReturn(true);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, gate), never());
+            place(leader, passage);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, gate));
+            place(member, passage);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, next), never());
+            place(leader, bonus);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.enterPortal(member, next));
+            actions.verify(() -> PqActions.workBonusBoxes(eq(member), any(), anyInt(), anyInt()), never());
+            place(member, bonus);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.workBonusBoxes(member, bonus, 6102002, 6102005));
+        }
+    }
+
     @Test
     void balrogRegistersOnlyInvitedTeammatesAndWithdrawsOnPartyLoss() {
         var point = PqRecruitPoints.byName("BalrogBattle");
@@ -2538,13 +2910,13 @@ class PqStageTransitionTest {
             when(raid.getType()).thenReturn(ExpeditionType.BALROG_NORMAL);
             when(raid.isRegistering()).thenReturn(false);
             bot.tickLobby(member);
-            verify(raid, never()).addMemberInt(member);
+            verify(raid, never()).addMember(member);
 
             when(raid.isRegistering()).thenReturn(true);
+            when(raid.contains(member)).thenReturn(false, true);
             bot.tickLobby(member);
-            when(raid.contains(member)).thenReturn(true);
             bot.tickLobby(member);
-            verify(raid).addMemberInt(member);
+            verify(raid).addMember(member);
             verify(raid, never()).removeMember(member);
             when(member.getParty()).thenReturn(null);
             bot.tickLobby(member);

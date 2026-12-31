@@ -1,6 +1,6 @@
 package soloMapling.ArtificialPlayer.PartyQuest;
 
-import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.Raid;
 import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 
 import java.util.ArrayList;
@@ -106,7 +106,8 @@ public final class PqRecruitPoints {
             // job, with enough damage for the quest's 45-minute limit.
             new Point("PapulatusBattle", 220080000, 95, 145, 1, 6),
             // One player's party supplies up to six of the expedition's thirty places.
-            new Point("BalrogBattle", BalrogPqData.LOBBY, 50, 255, 6, 6),
+            Raid.BALROG.point, Raid.ZAKUM.point, Raid.HORNTAIL.point, Raid.PINK_BEAN.point,
+            Raid.SCARGA.point, Raid.SHOWA.point, Raid.CRIMSONWOOD.point,
             new Point("HolidayPQ_1", HolidayPQBot.EASY_LOBBY,   21, 30, 3, 6),
             new Point("HolidayPQ_2", HolidayPQBot.NORMAL_LOBBY, 31, 40, 3, 6),
             new Point("HolidayPQ_3", HolidayPQBot.HARD_LOBBY,   41, 50, 3, 6));

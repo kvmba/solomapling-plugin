@@ -33,7 +33,7 @@ import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
-import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.Raid;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ludi.LudiStages;
@@ -2992,7 +2992,7 @@ public final class PqActions {
         if ((stats != null && stats.isFriendly()) || SpotFinder.isProtectedAreaBoss(m)) return false;
         int mapId = bot.getMapId();
         if (AriantPqData.isArena(mapId) && !AriantPqData.canWeaken(m)) return false;
-        if (BalrogPqData.isInactive(mapId, m)) return false;
+        if (Raid.isInactive(mapId, m)) return false;
         if (mapId == EllinPqData.FROG_ROOM && !EllinPqData.canWeaken(m)) return false;
         if (PyramidPqData.isForbidden(m.getId()) && PyramidPqData.isPyramidMap(mapId)) return false;
         // Fast path for every content type that never installs a filter: `isEmpty` on a concurrent

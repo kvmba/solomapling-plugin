@@ -80,16 +80,16 @@ public final class BotAttack {
      * body-action id comes from the skill's own keyframe (BotAttackData.actionFor), falling back to
      * the weapon default. Pure visual. For magic-class skills use {@link #magicSwing} instead.
      */
-    public static void skillSwing(Character chr, int skillId) {
-        if (chr == null || chr.getMap() == null || GCMovement.isClimbing(chr)) return;
-        if (skillId <= 0) { basicSwing(chr); return; }
+    public static boolean skillSwing(Character chr, int skillId) {
+        if (chr == null || chr.getMap() == null || GCMovement.isClimbing(chr)) return false;
+        if (skillId <= 0) return basicSwing(chr);
 
         int facingMask = facingLeft(chr) ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         WeaponType weaponType = resolveEquippedWeaponType(chr);
         int bodyActionId = BotAttackData.actionFor(skillId, weaponType);
 
         Map<Integer, List<Integer>> emptyTargets = Collections.emptyMap();
-        GCMovement.broadcastActiveAttack(
+        return GCMovement.broadcastActiveAttack(
                 chr,
                 PacketCreator.closeRangeAttack(chr, skillId, resolveSkillLevel(skillId), facingMask,
                         /* numAttackedAndDamage */ 0, emptyTargets, BotAttackData.DEFAULT_ATTACK_SPEED,
@@ -106,8 +106,8 @@ public final class BotAttack {
      * The projectile comes from the bot's weapon (and its chosen star when it is a registered claw
      * bot), so the arrow/bolt/star the viewers see matches the bot's build. Pure visual.
      */
-    public static void rangedSwing(Character chr, int skillId) {
-        if (chr == null || chr.getMap() == null || skillId <= 0 || GCMovement.isClimbing(chr)) return;
+    public static boolean rangedSwing(Character chr, int skillId) {
+        if (chr == null || chr.getMap() == null || skillId <= 0 || GCMovement.isClimbing(chr)) return false;
 
         int facingMask = facingLeft(chr) ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         WeaponType weaponType = resolveEquippedWeaponType(chr);
@@ -115,7 +115,7 @@ public final class BotAttack {
         int projectile = BotAttackData.projectileFor(weaponType, chr);
 
         Map<Integer, List<Integer>> emptyTargets = Collections.emptyMap();
-        GCMovement.broadcastActiveAttack(
+        return GCMovement.broadcastActiveAttack(
                 chr,
                 PacketCreator.rangedAttack(chr, skillId, resolveSkillLevel(skillId), facingMask,
                         /* numAttackedAndDamage */ 0, projectile, emptyTargets,
@@ -130,15 +130,15 @@ public final class BotAttack {
      * keydown CHARGE skill (Big Bang) over-reads the packet and CRASHES viewers, so it must be sent.
      * Pure visual.
      */
-    public static void magicSwing(Character chr, int skillId) {
-        if (chr == null || chr.getMap() == null || skillId <= 0 || GCMovement.isClimbing(chr)) return;
+    public static boolean magicSwing(Character chr, int skillId) {
+        if (chr == null || chr.getMap() == null || skillId <= 0 || GCMovement.isClimbing(chr)) return false;
 
         int facingMask = facingLeft(chr) ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         WeaponType weaponType = resolveEquippedWeaponType(chr);
         int bodyActionId = BotAttackData.actionFor(skillId, weaponType);
 
         Map<Integer, List<Integer>> emptyTargets = Collections.emptyMap();
-        GCMovement.broadcastActiveAttack(
+        return GCMovement.broadcastActiveAttack(
                 chr,
                 PacketCreator.magicAttack(chr, skillId, resolveSkillLevel(skillId), facingMask,
                         /* numAttackedAndDamage */ 0, emptyTargets, BotAttackData.magicChargeFor(skillId),

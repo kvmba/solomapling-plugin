@@ -1215,6 +1215,10 @@ class BotMovementManager {
     static void initiatePlannedJump(BotMovementState entry, BotNavigationGraph.Edge edge) {
         initiateFixedArcJump(entry, entry.bot, edge.launchStepX);
         if (edge.brakeInAir) entry.airBrakeProfile = entry.movementProfile;
+        if (edge.flashJump) {
+            entry.flashJumpScale = 1f;
+            entry.pendingFlashJump = true;
+        }
     }
 
     private static void initiateFixedArcJump(BotMovementState entry, Character bot, int dx) {

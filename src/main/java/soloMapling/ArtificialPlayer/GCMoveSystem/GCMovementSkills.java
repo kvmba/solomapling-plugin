@@ -5,6 +5,7 @@ import org.gms.constants.game.CharacterStance;
 import org.gms.server.maps.Foothold;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.FieldLimit;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.CrimsonwoodPQBot;
 
 import java.awt.Point;
 
@@ -247,9 +248,10 @@ final class GCMovementSkills {
     // stepping the reach inward if the full-range spot is off the ledge (keeps the blink on the
     // bot's own platform instead of into a gap).
     static Point horizontalTeleportLanding(MapleMap map, Point origin, int dir) {
+        int top = origin.y - (map.getId() == CrimsonwoodPQBot.MAGE_TRIAL ? TELEPORT_Y_SNAP_PX : 4);
         for (int reach = TELEPORT_RANGE_PX; reach >= 40; reach -= 25) {
             int tx = origin.x + dir * reach;
-            Point g = GCMovement.groundPointBelow(map, tx, origin.y - 4);
+            Point g = GCMovement.groundPointBelow(map, tx, top);
             if (g != null && Math.abs(g.y - origin.y) <= TELEPORT_Y_SNAP_PX) {
                 return g;
             }

@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
+import soloMapling.ArtificialPlayer.BotLogic;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotTypes.Magatia.MagatiaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
@@ -172,6 +173,35 @@ class BotPetLootTest {
         Point at = new Point();
         assertReserved(bot, new MapItem(new Item(2000000, (short) 0, (short) 1), at, box, bot, null, (byte) 2, false));
         assertReserved(bot, new MapItem(100, at, box, bot, null, (byte) 2, false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {280030000, 240060000, 240060100, 240060200, 270050100, 551030200, 801040100,
+            801040101, 610030600, 610030700, 610030800})
+    void expeditionOfferingsAndFinalLootStayWithPlayersEvenWithoutABossFlag(int mapId) {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        when(bot.getMap()).thenReturn(room);
+        when(bot.getMapId()).thenReturn(mapId);
+        when(room.getId()).thenReturn(mapId);
+        Point at = new Point();
+        Monster mob = mock(Monster.class);
+        when(mob.getMap()).thenReturn(room);
+        assertReserved(bot, new MapItem(100, at, mob, bot, null, (byte) 2, false));
+        assertReserved(bot, new MapItem(new Item(2000000, (short) 0, (short) 1), at, mob, bot, null, (byte) 1, false));
+        assertReserved(bot, new MapItem(new Item(4001193, (short) 0, (short) 1), at, bot, bot, null, (byte) 2, false));
+    }
+
+    @Test
+    void pirateCanCollectTheWeaponButPetsCannotTakeItOffThePedestal() {
+        Character bot = mock(Character.class);
+        MapleMap room = mock(MapleMap.class);
+        when(bot.getMap()).thenReturn(room);
+        when(bot.getMapId()).thenReturn(610030550, 610030500);
+        Item weapon = new Item(4001260, (short) 0, (short) 1);
+        assertFalse(BotLogic.reservedQuestDrop(bot, new MapItem(weapon, new Point(),
+                mock(Reactor.class), bot, null, (byte) 2, false)));
+        assertReserved(bot, new MapItem(weapon, new Point(), bot, bot, null, (byte) 2, false));
     }
 
     private static void assertReserved(Character bot, MapItem drop) {

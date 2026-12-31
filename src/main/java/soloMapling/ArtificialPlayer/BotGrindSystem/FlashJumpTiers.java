@@ -14,7 +14,7 @@ public final class FlashJumpTiers {
 
     private static final int HERMIT = 411;
     private static final int NIGHT_LORD = 412;
-    private static final int MAXED_LEVEL = 100;       // Hermit at/above this = maxed Flash Jump
+    public static final int MAXED_LEVEL = 100;        // Hermit at/above this = maxed Flash Jump
     private static final float DEVELOPING_SCALE = 0.75f; // Hermit 70-99: still leveling the skill
 
     // The dash-scale cap for this bot: Night Lord (and Hermit 100+) = full dash, younger Hermit = 0.75.

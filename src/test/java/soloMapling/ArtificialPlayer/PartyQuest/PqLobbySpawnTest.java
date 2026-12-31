@@ -171,6 +171,23 @@ class PqLobbySpawnTest {
     }
 
     @Test
+    void crimsonwoodOffersAllProfessionsAndEveryThiefCanReachTheUpperEyes() {
+        var point = PqRecruitPoints.byName("CWKPQ");
+        var paths = PqBotSpawner.recruitPaths(point);
+        when(map.getId()).thenReturn(point.recruitMap());
+        PqBotSpawner.spawnRecruitBatch(point, PqBotSpawner.botTypeFor(point.name()), channel, paths);
+        var jobs = new HashSet<Integer>();
+        for (var recruit : created) {
+            jobs.add(recruit.job() / 100);
+            if (recruit.job() / 100 == 4) {
+                assertEquals(41, recruit.job() / 10);
+                assertTrue(recruit.level() >= 100);
+            }
+        }
+        assertEquals(java.util.Set.of(1, 2, 3, 4, 5), jobs);
+    }
+
+    @Test
     void levelThirtyCapsOfferAllInteriorLevelsAndOnlyFirstJobs() {
         var kerning = PqRecruitPoints.byName("KerningPQ");
         var ariant = PqRecruitPoints.byName("AriantPQ");

@@ -2041,8 +2041,9 @@ final class BotNavigationManager {
 
         BotNavigationGraph.Edge next = path.get(walkCount);
         return new BotNavigationGraph.Edge(first.fromRegionId, next.toRegionId, next.type,
-                next.startPoint, next.endPoint, next.launchMinX, next.launchMaxX, next.launchStepX, next.portalId,
-                next.ropeX, next.ropeTopY, next.ropeBottomY, totalCost + next.cost);
+                next.startPoint, next.endPoint, next.launchMinX, next.launchMaxX, next.launchValidMinX, next.launchValidMaxX,
+                next.launchStepX, next.portalId, next.ropeX, next.ropeTopY, next.ropeBottomY, totalCost + next.cost,
+                next.downJumpSourceId, next.requiresExtendedDownJump, next.brakeInAir, next.flashJump);
     }
 
     private static boolean isEdgeUsable(BotNavigationGraph graph, Character bot, BotNavigationGraph.Edge edge) {
@@ -2059,6 +2060,7 @@ final class BotNavigationManager {
                 && left.launchMaxX == right.launchMaxX
                 && left.launchStepX == right.launchStepX
                 && left.brakeInAir == right.brakeInAir
+                && left.flashJump == right.flashJump
                 && left.portalId == right.portalId
                 && left.ropeX == right.ropeX
                 && left.ropeTopY == right.ropeTopY
@@ -2098,6 +2100,7 @@ final class BotNavigationManager {
                         && landingRegionIsLivable(graph, map, edge, capabilities)
                     : map == null || GCMovementSkills.mapAllowsTeleport(map));
             case JUMP, DROP -> {
+                if (edge.flashJump && capabilities.flashJumpScale() < 1f) yield false;
                 if (edge.type == BotNavigationGraph.EdgeType.DROP && edge.launchStepX == 0
                         && (map != null && !BotPhysicsEngine.mapAllowsDownJump(map)
                             || edge.requiresExtendedDownJump && !capabilities.extendedDownJump())) {

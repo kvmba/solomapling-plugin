@@ -7,6 +7,7 @@ import org.gms.server.maps.MapManager;
 import org.gms.server.maps.MapleMap;
 import org.gms.server.maps.Portal;
 import org.gms.server.maps.Rope;
+import soloMapling.ArtificialPlayer.BotTypes.Expedition.CrimsonwoodPQBot;
 
 import java.awt.*;
 import java.io.BufferedInputStream;
@@ -70,7 +71,8 @@ final class BotNavigationGraphProvider {
     // 92: keep diverging branches at a shared foothold endpoint on separate walk surfaces.
     // 93: exclude vertical rope/ladder entries from platforms too far above the head.
     // 94: short stair jumps with opposite input during flight.
-    private static final int GRAPH_VERSION = 94;
+    // 95: overlapping ladder grips, staggered mage cells and Flash Jump gaps in Crimsonwood.
+    private static final int GRAPH_VERSION = 95;
     // 74: a walk-off (DROP) edge whose live walk returns null is no longer fallback-baked when the walk stalled ON SOLID GROUND instead of at a real ledge - BotPhysicsEngine.classifyWalkOffStall walks the direction to its furthest walkable pixel and asks the executor own wall predicate there (a stall pixel itself is momentum-dependent and can sit outside the wall band). Two shapes, one failure: 药店 220000002 f1 pins against the map VR side bound, 玩具塔 1层 221020000 floors pin against the end of the authored footholds (x=+-265, well inside VR +-400). Both baked an unexecutable drop, so the bot walked to the edge, stalled, the rescue hop landed it back and the route re-chose the same edge forever. Verified across 20 maps / 78 stalled ends: 0 executable edges removed, 0 unreachable ground pairs added, remaining false-keeps 3 (211000000 overlapping-foothold layer ambiguity, conservative). Edge sets change, so caches must rebuild.  73: the nav graph is CLASS-NEUTRAL again - TELEPORT edges are baked for every profile and filtered per body at query time, so one map is ONE cache file (72 parked a per-class file next to it: `-tp0`/`-tp1`, which doubled the cold-start bakes). Key and filename therefore lose the blink dimension, and old files must not be reused. 72: TELEPORT edges - a 2nd-job+ mage's graph now carries the 快速移动 blinks it can really perform (upward steps only: down is DROP, sideways is WALK), keyed on the profile's blink flag so a warrior's graph never contains them. Baked edge sets change, so caches must rebuild. 71: insetJumpLaunchWindow keeps an INTERIOR thin window's whole validated span instead of collapsing it to the centre pixel (only an edge-pressed window still collapses) - a one-pixel takeoff is stepped straight over by a full-speed bot, which then paces in front of the point (LPQ stage 8's dense stairs: fh210->fh251 has a 4px valid span and the bot swayed at x=41..43 until the rescue hop). Edge.launchMinX/Max are serialized, so the window change must invalidate caches. 70: directional walk-off (DROP) edges are gated on the LIVE walk-off simulation, not on a ballistic fall fired from the authored ledge pixel - where the ledge gap is inside one walk step (LPQ stage 8 crates, 922010800: 8px gap vs a 6px step) the bot walks across instead of falling, so the baked descent was unexecutable and its route ping-ponged between two rows (the crate-stair sway). A dropped edge also re-validates the landing against the ledge it leaves. Landing/walk-off sets change, so caches must rebuild. 69: resolveAirCollision breaks a LAND/WALL progress TIE toward the LAND when that floor spans the wall's clamp pixel (the bot's own side) - a fall crossing a floor row at the wall's exact column used to clamp onto the wall face at (or past) the row's height and then fall through the row (LPQ stage 3's wall column x=-265 over the y=242 pit); a tie landing beyond the wall face still stops at the wall. Landing predictions change, so caches must rebuild. 68: JUMP edges carry the PRE-INSET validated launch span; the executor's ±walkStep launch phase is clamped to it (collapsed windows' phase band used to re-reach pixels the builder rejected — arcs landed two floors down, the LPQ stage-1 shelf chase fell and looped: "追怪但不跳上平台打"); 67: one-way-island repair - shelves with no inbound edge (the LPQ stage-1 tower's -2288/-1924 mob rows: >DOWN_JUMP_MAX_DROP_PX from above, jump-gap unsimulable, no rope) get an escapable-landing-gated straight-drop edge from the row above, so mobs on them stay pathable and the chase never degrades to pacing the floor above; 66: flight bound clamped to the standable foothold AABB (was max(VR, tree bounds)) - arcs that crossed the platform edge into a map's full-height no-foothold VR margin (Eos Tower 920010100's x=220..359 band) free-fell forever; the tightened boundary invalidates baked arcs that reached past the standable extent (old v65 caches parked in dead v65/); 65: dead-region arc prune - DROP/JUMP arcs landing in regions the bot can never leave are cut to a fixpoint (the escape-hatch deep drop must not land the bot in a one-way pit: LPQ stage 3's y-242 pit under a forbidFallDown stage row); 64: escape-hatch deep-drop edge (a region with no capped descent edge gets one full-descent straight drop to its deepest landing, dead ends like the 玩具塔 floor-1 R5 vanish); 51: kinetic slippery model + snowshoes; 52: brake-to-stop landings; 53: glide-unless-edge stop policy (slipperyStopDir); 56: uncap straight-drop launch windows (full droppable span, no +/-20 fragmentation); 57: remove the (empirically wrong) 300px down-jump drop cap - down-jumps fall until landing; 58: rope-grab reach counts descent below the ledge (mid-rope jump-grabs from adjacent platforms); 59: fall-sim caps to map height not 1500ms - long single-fall descents (tall shafts: Ellinia tree, Perion) now generate DROP/JUMP/ROPE edges; 60: re-cap drops for organic descent - walk-offs capped at MAX_DROP_PX, down-jumps at the tighter DOWN_JUMP_MAX_DROP_PX, and down-jumps carry DOWN_JUMP_COST_PENALTY_MS so the pathfinder prefers ropes/walk-offs over plummeting an entire vertical map; 61: widened rope top-exit probe (BotPhysicsEngine.findTopExitLanding) - accept a step-off foothold slightly above/below the rope top and a few px off-axis, so uneven/slanted ladder heads mint a clean CLIMB step-off edge instead of only ballistic top jump-offs; 62: cache filename now encodes snowShoes (the 4th key dimension) - old three-dimension filenames are unreadable by design, and the bump parks them in a dead v61/ directory that can be deleted wholesale; 63: inset every JUMP launch window by one walk step before stamping it on the edge - an edge-pressed window let the executor's +/-walkStep launch phase overfly a small platform and the bot fall to the bottom
 
     // Walk-offs keep their own distance policy. Legal down-jumps are always considered but
@@ -876,6 +878,9 @@ final class BotNavigationGraphProvider {
                 addJumpEdges(region, map, regionsById, regionIdByFootholdId,
                         anchorsByRegionId.getOrDefault(region.id, List.of()), outgoing, edgeKeys,
                         jumpLandingCache, braked, movementProfile);
+                if (map.getId() == CrimsonwoodPQBot.THIEF_TRIAL) {
+                    addFlashJumps(region, map, regionIdByFootholdId, outgoing, movementProfile);
+                }
             }
             buildProfile.buildJumpEdgesNs = System.nanoTime() - phaseStartedAt;
 
@@ -889,7 +894,7 @@ final class BotNavigationGraphProvider {
             if (GCMovementSkills.mapAllowsTeleport(map)) {
                 for (BotNavigationGraph.Region region : groundRegions) {
                     addTeleportEdges(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
-                    if (!collidableWallIds.isEmpty()) {
+                    if (map.getId() != CrimsonwoodPQBot.MAGE_TRIAL && !collidableWallIds.isEmpty()) {
                         addWallTeleports(region, map, regionsById, regionIdByFootholdId, outgoing, edgeKeys);
                     }
                 }
@@ -1546,8 +1551,22 @@ final class BotNavigationGraphProvider {
             first = last = from.minX + from.width() / 2;
         }
         boolean allowDownwardBlink = GCMovementSkills.needsDownwardTeleportEdges(map);
+        boolean mageTrial = map.getId() == CrimsonwoodPQBot.MAGE_TRIAL;
         for (int x = first; x <= last; x += TELEPORT_ANCHOR_STRIDE_PX) {
             Point anchor = from.pointAt(x);
+            // The mage trial has one-way gaps and staggered cells. Test both directions
+            // with the same landing search used by the cast, leaving room for approach error.
+            if (mageTrial) {
+                for (int dir = -1; dir <= 1; dir += 2) {
+                    Point landing = GCMovementSkills.horizontalTeleportLanding(map, anchor, dir);
+                    if (landing == null) continue;
+                    var cell = findRegionBelow(map, regionsById, regionIdByFootholdId, landing);
+                    if (cell == null || cell == from || landing.x < cell.minX + TELEPORT_ANCHOR_INSET_PX
+                            || landing.x > cell.maxX - TELEPORT_ANCHOR_INSET_PX) continue;
+                    addEdge(from.id, cell.id, BotNavigationGraph.EdgeType.TELEPORT, anchor, landing, 0, 0,
+                            BotNavigationManager.TELEPORT_USE_COOLDOWN_MS, outgoing, edgeKeys);
+                }
+            }
             if (allowDownwardBlink) {
                 Point below = GCMovementSkills.downTeleportLanding(map, anchor);
                 if (below != null) {
@@ -1691,6 +1710,31 @@ final class BotNavigationGraphProvider {
                     stats.cacheHits,
                     stats.cacheMisses,
                     System.nanoTime() - startedAt));
+        }
+    }
+
+    // The thief trial has several ascents and a 290px gap that a walking jump cannot clear.
+    // Check both ends of the approach tolerance. The live takeoff pixel is checked again on launch.
+    private static void addFlashJumps(BotNavigationGraph.Region from, MapleMap map, Map<Integer, Integer> regions,
+                                      Map<Integer, List<BotNavigationGraph.Edge>> outgoing, BotMovementProfile profile) {
+        int step = BotPhysicsEngine.walkStep(map, profile);
+        Set<Integer> reached = new HashSet<>();
+        for (var edge : outgoing.getOrDefault(from.id, List.of())) reached.add(edge.toRegionId);
+        for (int dir = -1; dir <= 1; dir += 2) {
+            for (int x = from.minX + step; x <= from.maxX - step; x += step) {
+                Point start = from.pointAt(x);
+                var landing = BotPhysicsEngine.simulateFlashJumpLanding(map, start, dir, profile, 1f);
+                if (landing == null || landing.point().y > start.y) continue;
+                int to = regions.getOrDefault(landing.foothold().getId(), -1);
+                if (to < 0 || to == from.id || reached.contains(to)) continue;
+                if (!arcLandsInTargetRegion(BotPhysicsEngine.simulateFlashJumpLanding(
+                        map, from.pointAt(x - step), dir, profile, 1f), to, regions)
+                        || !arcLandsInTargetRegion(BotPhysicsEngine.simulateFlashJumpLanding(
+                        map, from.pointAt(x + step), dir, profile, 1f), to, regions)) continue;
+                reached.add(to);
+                outgoing.computeIfAbsent(from.id, ignored -> new ArrayList<>()).add(
+                        BotNavigationGraph.Edge.flashJump(from.id, to, start, landing.point(), dir * step, landing.timeMs()));
+            }
         }
     }
 
@@ -2071,9 +2115,10 @@ final class BotNavigationGraphProvider {
         if (map == null || from == null || regionIdByFootholdId == null) {
             return true; // no geometry to disagree with — never strand a bot on a missing map
         }
-        return arcLandsInTargetRegion(
-                BotPhysicsEngine.simulateJumpLanding(map, from, edge.launchStepX, movementProfile, edge.brakeInAir),
-                edge.toRegionId, regionIdByFootholdId);
+        var landing = edge.flashJump
+                ? BotPhysicsEngine.simulateFlashJumpLanding(map, from, Integer.signum(edge.launchStepX), movementProfile, 1f)
+                : BotPhysicsEngine.simulateJumpLanding(map, from, edge.launchStepX, movementProfile, edge.brakeInAir);
+        return arcLandsInTargetRegion(landing, edge.toRegionId, regionIdByFootholdId);
     }
 
     /* The decision half of jumpArcReachesTarget, split out so the accept/reject rule is unit-testable
@@ -2354,7 +2399,8 @@ final class BotNavigationGraphProvider {
                 }
 
                 int dx = Math.abs(ropeX - targetRope.x());
-                if (dx > maxRopeJumpDx) {
+                if (dx > maxRopeJumpDx || dx <= BotPhysicsEngine.cfg.ROPE_GRAB_X
+                        && rope.topY() == targetRope.topY() && rope.bottomY() == targetRope.bottomY()) {
                     continue;
                 }
 
@@ -2772,7 +2818,7 @@ final class BotNavigationGraphProvider {
         outgoing.computeIfAbsent(fromRegionId, ignored -> new ArrayList<>())
                 .add(new BotNavigationGraph.Edge(fromRegionId, toRegionId, type, startPoint, endPoint,
                         launchMinX, launchMaxX, launchValidMinX, launchValidMaxX, launchStepX, portalId,
-                        ropeX, ropeTopY, ropeBottomY, cost, BotNavigationGraph.Edge.NO_DOWN_JUMP_SOURCE, false, brakeInAir));
+                        ropeX, ropeTopY, ropeBottomY, cost, BotNavigationGraph.Edge.NO_DOWN_JUMP_SOURCE, false, brakeInAir, false));
         BuildProfileBuilder profile = ACTIVE_BUILD_PROFILE.get();
         if (profile != null) {
             profile.recordEdge(type);
