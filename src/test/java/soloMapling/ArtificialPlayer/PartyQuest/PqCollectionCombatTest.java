@@ -9,9 +9,11 @@ import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.constants.id.MobId;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
+import org.gms.net.server.world.World;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.scripting.npc.NPCScriptManager;
 import org.gms.server.life.Monster;
+import org.gms.server.life.MonsterStats;
 import org.gms.server.life.NPC;
 import org.gms.server.life.NPCStats;
 import org.gms.server.maps.MapItem;
@@ -100,6 +102,41 @@ class PqCollectionCombatTest {
     @AfterEach
     void clearCombat() {
         PqActions.clearSeekState(BOT_ID);
+    }
+
+    @Test
+    void balrogTargetsTheLiveClawsThenTheRevealedBodyAndRejectsHitsOnInactiveParts() {
+        when(map.getId()).thenReturn(105100300);
+        doReturn(Job.BEGINNER).when(member).getJob();
+        when(member.getLevel()).thenReturn(75);
+        when(member.getWorldServer()).thenReturn(mock(World.class));
+        Monster part = mock(Monster.class);
+        when(part.getStats()).thenReturn(mock(MonsterStats.class));
+        when(part.isAlive()).thenReturn(true);
+        when(part.isBoss()).thenReturn(true);
+        when(part.getPosition()).thenReturn(new Point(30, 0));
+        when(map.getMapObjectsInRange(eq(position), anyDouble(), eq(List.of(MapObjectType.MONSTER))))
+                .thenReturn(List.of(part));
+        try (var movement = movementWithGraph(); var equipment = mockStatic(BotAttack.class)) {
+            for (int id : new int[]{8830003, 8830004, 8830005, 8830006}) {
+                when(part.getId()).thenReturn(id);
+                assertFalse(BotAttackDriver.canReach(member, part));
+                BotAttackEffects.applySummonHit(member, part, 100);
+            }
+            when(part.getId()).thenReturn(8830000);
+            when(part.isFake()).thenReturn(true);
+            assertFalse(BotAttackDriver.canReach(member, part));
+            BotAttackEffects.applyExternalHit(member, part, 100);
+            verify(part, never()).damage(any(), anyInt(), anyBoolean());
+
+            when(part.isFake()).thenReturn(false);
+            for (int id : new int[]{8830002, 8830001, 8830000}) {
+                when(part.getId()).thenReturn(id);
+                assertTrue(BotAttackDriver.canReach(member, part));
+                BotAttackEffects.applyExternalHit(member, part, 100);
+            }
+            verify(part, times(3)).damage(member, 100, false);
+        }
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.gms.server.maps.Reactor;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Henesys.HenesysPqData;
@@ -151,7 +152,7 @@ public class BotLogic {
     private static boolean isRewardBoxRoom(int mapId) {
         return switch (mapId) {
             case LudiPqData.BONUS_MAP, OrbisPqData.TREASURE_MAP,
-                    AmoriaPqData.MARRIED_BONUS_MAP, AmoriaPqData.CLEAR_MAP,
+                    AmoriaPqData.MARRIED_BONUS_MAP, AmoriaPqData.CLEAR_MAP, BalrogPqData.REWARD,
                     PiratePqData.TREASURE_ROOM_1, PiratePqData.TREASURE_ROOM_2,
                     610030800, 674030300, 990001000, 990001101 -> true; // Crimsonwood, Treasure and Guild quests
             default -> mapId >= OrbisPqData.STAGE_JAIL + 11 && mapId <= OrbisPqData.STAGE_JAIL + 32
@@ -169,6 +170,7 @@ public class BotLogic {
                 || OrbisPqData.isOrbisRoom(mapId) || EllinPqData.isQuestRoom(mapId)
                 || HorntailPqData.isQuestRoom(mapId) || ZakumPqData.isQuestRoom(mapId)
                 || MagatiaPqData.isQuestRoom(mapId) || PapulatusPqData.isBossRoom(mapId)
+                || BalrogPqData.isQuestRoom(mapId)
                 || HolidayPQBot.isDefenseRoom(mapId) || MapId.isBossRush(mapId)
                 || MapId.isPartyDojo(mapId) || MapId.isPartyNettsPyramid(mapId)
                 || AriantPqData.isArena(mapId) || CarnivalPqData.isArenaId(mapId)

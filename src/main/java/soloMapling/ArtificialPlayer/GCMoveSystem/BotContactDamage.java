@@ -14,6 +14,7 @@ import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotHealthFloor;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffApplier;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
+import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
 import soloMapling.companion.CompanionRoster;
 import soloMapling.server.MethodScheduler;
 import org.gms.util.PacketCreator;
@@ -182,7 +183,7 @@ final class BotContactDamage {
             Monster nearby = null;
             for (MapObject obj : bot.getMap().getMapObjectsInRect(query, MONSTER_TYPES)) {
                 Monster mob = (Monster) obj;
-                if (!isHostileLivingMonster(mob)) {
+                if (!isHostileLivingMonster(bot.getMapId(), mob)) {
                     continue;
                 }
                 nearby = mob;
@@ -222,7 +223,7 @@ final class BotContactDamage {
             PendingAttack pending = it.next();
             MonsterAttackEvent event = pending.event();
             Monster mob = event.monster();
-            if (event.map() != map || !isHostileLivingMonster(mob)) {
+            if (event.map() != map || !isHostileLivingMonster(map.getId(), mob)) {
                 it.remove();
                 continue;
             }
@@ -275,7 +276,7 @@ final class BotContactDamage {
         query.grow(MOB_QUERY_MARGIN, MOB_QUERY_MARGIN);
         for (MapObject obj : bot.getMap().getMapObjectsInRect(query, MONSTER_TYPES)) {
             Monster mob = (Monster) obj;
-            if (!isHostileLivingMonster(mob) || !isMobTouchingBot(entry, bot, mob)) {
+            if (!isHostileLivingMonster(bot.getMapId(), mob) || !isMobTouchingBot(entry, bot, mob)) {
                 continue;
             }
             BotEnergyCharge.strike(bot, mob);
@@ -581,7 +582,7 @@ final class BotContactDamage {
         int distance = 0;
         for (MapObject obj : map.getMapObjectsInRect(query, MONSTER_TYPES)) {
             Monster mob = (Monster) obj;
-            if (!isHostileLivingMonster(mob)) continue;
+            if (!isHostileLivingMonster(map.getId(), mob)) continue;
             Point mp = mob.getPosition();
             if (dir * (mp.x - pos.x) < 0) continue; // already on the inward side of this mob
             Rectangle body = BotMobHitboxProvider.getMobBounds(mob.getId(), mp, mob.isFacingLeft());
@@ -619,7 +620,7 @@ final class BotContactDamage {
         query.grow(MOB_QUERY_MARGIN + marginPx, MOB_QUERY_VERTICAL_MARGIN);
         for (MapObject obj : bot.getMap().getMapObjectsInRect(query, MONSTER_TYPES)) {
             Monster mob = (Monster) obj;
-            if (!isHostileLivingMonster(mob) || mob.getId() != mobId) {
+            if (!isHostileLivingMonster(bot.getMapId(), mob) || mob.getId() != mobId) {
                 continue;
             }
             Rectangle mobBounds = BotMobHitboxProvider.getMobBounds(mob);
@@ -664,9 +665,10 @@ final class BotContactDamage {
     }
 
     // A living, hostile monster - alive and not a friendly (escort/PQ) mob.
-    private static boolean isHostileLivingMonster(Monster monster) {
+    private static boolean isHostileLivingMonster(int mapId, Monster monster) {
         return monster != null
                 && monster.isAlive()
+                && !BalrogPqData.isInactive(mapId, monster)
                 && (monster.getStats() == null || !monster.getStats().isFriendly());
     }
 

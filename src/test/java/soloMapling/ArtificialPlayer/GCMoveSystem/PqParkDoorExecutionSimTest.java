@@ -38,6 +38,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotGeneration;
@@ -49,6 +50,7 @@ import soloMapling.ArtificialPlayer.BotMovementSystem.PlayerReaction;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Holiday.HolidayPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Kerning.KerningStages;
@@ -2329,6 +2331,45 @@ class PqParkDoorExecutionSimTest {
         } else {
             PqActions.waitNearPuzzleNpc(sim.st().bot, npcId);
             assertArrivesNearNpc(sim, npcId);
+        }
+    }
+
+    @Test
+    void balrogWalksToTheClawAndWaitsForTheLeaderBeforeEnteringTheRewardRoom() {
+        assumeTrue(wzAvailable(105100300) && wzAvailable(105100301), "Map.wz needed");
+        MapleMap room = realRoom(105100300);
+        MapleMap reward = realRoom(105100301);
+        Sim sim = scriptSim(room, reward, new ArrayList<>());
+        Character bot = sim.st().bot;
+        Character leader = partyLeaderIn(bot, room);
+        var stats = new MonsterStats();
+        stats.setBoss(true);
+        stats.setHp(3_060_000);
+        Monster claw = new Monster(8830002, stats);
+        claw.setPosition(room.getGroundBelow(new Point(412, 258)));
+        room.addMapObject(claw);
+        try (var generation = mockStatic(BotGeneration.class); var buffs = mockStatic(BotBuffDriver.class);
+             var attacks = mockStatic(BotAttackDriver.class)) {
+            var member = new BalrogPQBot(bot);
+            member.setRunning(true);
+            for (int beat = 0; beat < 80 && sim.p().distance(claw.getPosition()) > 80; beat++) {
+                member.updateState();
+                tickN(sim, 8);
+            }
+            assertTrue(sim.p().distance(claw.getPosition()) <= 80, () -> GCMovement.movementStateReport(bot));
+            room.removeMapObject(claw);
+            when(bot.getEventInstance().isEventCleared()).thenReturn(true);
+            member.updateState();
+            assertArrivesNear(sim, room.getNPCById(1061018).getPosition(), member::updateState);
+            assertEquals(room, bot.getMap());
+
+            when(leader.getMap()).thenReturn(reward);
+            member.updateState();
+            assertEquals(reward, bot.getMap());
+            tickN(sim, 10);
+            member.updateState();
+            assertArrivesNear(sim, reward.getPortal("out99").getPosition(), member::updateState, 16);
+            assertEquals(reward, bot.getMap());
         }
     }
 

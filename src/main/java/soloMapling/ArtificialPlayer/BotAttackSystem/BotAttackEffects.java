@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPqData;
+import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Ellin.EllinPqData;
 import soloMapling.ArtificialPlayer.BotTypes.OPQ.OrbisPqData;
 import soloMapling.ArtificialPlayer.BotTypes.Pyramid.PyramidPqData;
@@ -386,6 +387,7 @@ public final class BotAttackEffects {
         boolean backspin = skillId == Brawler.BACK_SPIN_BLOW;
         int mapId = map.getId();
         if (SpotFinder.isProtectedAreaBoss(target)
+                || BalrogPqData.isInactive(mapId, target)
                 || (PyramidPqData.isForbidden(target.getId()) && PyramidPqData.isPyramidMap(mapId))) {
             return StrikeResult.REJECTED;
         }

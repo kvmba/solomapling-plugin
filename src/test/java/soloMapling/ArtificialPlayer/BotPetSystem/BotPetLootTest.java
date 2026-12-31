@@ -94,8 +94,9 @@ class BotPetLootTest {
         }
     }
 
-    @Test
-    void bossRewardsStayOnTheFloorWhileThePetCollectsAnOrdinaryKill() {
+    @ParameterizedTest
+    @ValueSource(ints = {920010800, 105100300})
+    void bossRewardsStayOnTheFloorWhileThePetCollectsAnOrdinaryKill(int mapId) {
         Character bot = mock(Character.class);
         MapleMap room = mock(MapleMap.class);
         Pet pet = mock(Pet.class);
@@ -103,8 +104,8 @@ class BotPetLootTest {
         Point at = new Point();
         int petId = 987_647;
         when(bot.getMap()).thenReturn(room);
-        when(bot.getMapId()).thenReturn(920010800);
-        when(room.getId()).thenReturn(920010800);
+        when(bot.getMapId()).thenReturn(mapId);
+        when(room.getId()).thenReturn(mapId);
         when(bot.isEquippedItemPouch((byte) 0)).thenReturn(true);
         when(bot.isEquippedMesoMagnet((byte) 0)).thenReturn(true);
         when(pet.getUniqueId()).thenReturn(petId);
@@ -156,7 +157,7 @@ class BotPetLootTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"922011000,2202004", "920011100,2002014", "920010912,2002018", "920010931,2002017",
+    @CsvSource({"105100301,1052001", "922011000,2202004", "920011100,2002014", "920010912,2002018", "920010931,2002017",
             "670010800,6702012", "670010750,6701000", "925100201,2512001", "925100301,2512001",
             "610030800,6102002", "674030300,6742014", "990001000,9202012", "990001101,9202012"})
     void bonusBoxesReserveBothItemsAndMesos(int mapId, int boxId) {
@@ -182,7 +183,7 @@ class BotPetLootTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {922010900, 920010800, 670010700, 925100500, 930000600, 926110401, 926100401,
+    @ValueSource(ints = {105100300, 922010900, 920010800, 670010700, 925100500, 930000600, 926110401, 926100401,
             889100001, 889100011, 889100021, 970030100, 220080001, 925030100, 926020100, 980000101, 980031100,
             910010000, 240050105, 280010000, 980010101, 610030600, 674030300, 809050010, 921100300, 990000900})
     void evenFreeForAllBossDropsAreReservedOnlyInPartyQuests(int mapId) {

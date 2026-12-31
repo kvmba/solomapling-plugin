@@ -32,7 +32,7 @@ class PartyQuestDialogueLoadsWithoutErrorTest {
     private static final List<String> BOT_TYPES = Arrays.asList(
             "LudiPQBot", "KerningPQBot", "HenesysPQBot", "OPQBot", "PiratePQBot", "AmoriaPQBot",
             "EllinPQBot", "MagatiaPQBot", "ZakumPQBot", "HorntailPQBot", "BossRushPQBot",
-            "CarnivalPQBot", "PyramidPQBot", "DojoPQBot", "PapulatusPQBot", "AriantPQBot");
+            "CarnivalPQBot", "PyramidPQBot", "DojoPQBot", "PapulatusPQBot", "BalrogPQBot", "AriantPQBot");
 
     private static final List<String> NODES = Arrays.asList(
             "PartyAccept", "PartyDecline", "TradeDecline",

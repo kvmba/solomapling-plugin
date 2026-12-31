@@ -11,9 +11,12 @@ import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.constants.id.ItemId;
 import org.gms.constants.id.MobId;
 import org.gms.net.packet.Packet;
+import org.gms.net.server.channel.Channel;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
+import org.gms.server.expeditions.Expedition;
+import org.gms.server.expeditions.ExpeditionType;
 import org.gms.server.life.MobSkill;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapItem;
@@ -42,6 +45,7 @@ import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotCommandsPack.DropCommands;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
@@ -52,6 +56,7 @@ import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotTypes.Amoria.AmoriaPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Ariant.AriantPQBot;
+import soloMapling.ArtificialPlayer.BotTypes.Balrog.BalrogPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.BossRush.BossRushPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPQBot;
 import soloMapling.ArtificialPlayer.BotTypes.Dojo.DojoPQBot;
@@ -2503,6 +2508,143 @@ class PqStageTransitionTest {
     }
 
     @Test
+    void balrogRegistersOnlyInvitedTeammatesAndWithdrawsOnPartyLoss() {
+        var point = PqRecruitPoints.byName("BalrogBattle");
+        assertEquals(105100100, point.recruitMap());
+        assertEquals(5, point.botsToOffer(1));
+        assertEquals(BotTypeManager.BotType.BALROG_PQ_BOT, PqBotSpawner.botTypeFor(point.name()));
+        MapleMap lobby = mock(MapleMap.class);
+        when(lobby.getId()).thenReturn(point.recruitMap());
+        Channel channel = mock(Channel.class);
+        when(lobby.getChannelServer()).thenReturn(channel);
+        Expedition raid = mock(Expedition.class);
+        when(channel.getExpeditions()).thenReturn(List.of(raid));
+        when(raid.getLeader()).thenReturn(leader);
+        when(raid.getRecruitingMap()).thenReturn(lobby);
+        when(raid.isRegistering()).thenReturn(true);
+        when(raid.getType()).thenReturn(ExpeditionType.BALROG_NORMAL);
+        place(leader, lobby);
+        place(member, lobby);
+        when(member.getLevel()).thenReturn(75);
+        try (var generation = mockStatic(BotGeneration.class)) {
+            PartyQuestBot bot = bot("balrog");
+            when(member.getParty()).thenReturn(null);
+            bot.tickLobby(member);
+            when(member.getParty()).thenReturn(mock(Party.class));
+            bot.tickLobby(member);
+            when(member.getParty()).thenReturn(party);
+            when(raid.getType()).thenReturn(ExpeditionType.BALROG_EASY);
+            bot.tickLobby(member);
+            when(raid.getType()).thenReturn(ExpeditionType.BALROG_NORMAL);
+            when(raid.isRegistering()).thenReturn(false);
+            bot.tickLobby(member);
+            verify(raid, never()).addMemberInt(member);
+
+            when(raid.isRegistering()).thenReturn(true);
+            bot.tickLobby(member);
+            when(raid.contains(member)).thenReturn(true);
+            bot.tickLobby(member);
+            verify(raid).addMemberInt(member);
+            verify(raid, never()).removeMember(member);
+            when(member.getParty()).thenReturn(null);
+            bot.tickLobby(member);
+            verify(raid).removeMember(member);
+        }
+    }
+
+    @Test
+    void balrogWaitsForAnEntryWarpButLeavesAnAbandonedFight() {
+        MapleMap battle = room(105100300);
+        MapleMap lobby = room(105100100);
+        place(member, battle);
+        place(leader, lobby);
+        when(member.getEventInstance()).thenReturn(instance);
+        when(instance.getLeader()).thenReturn(leader);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var warps = mockStatic(WarpCommands.class); var actions = mockStatic(PqActions.class);
+             var buffs = mockStatic(BotBuffDriver.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            warps.when(() -> WarpCommands.mapForBot(member, 105100100)).thenReturn(lobby);
+            movement.when(() -> GCMovement.hasGraph(member)).thenReturn(true);
+            PartyQuestBot bot = bot("balrog");
+            bot.setRunning(true);
+            bot.tickPartyQuest();
+            bot.grindTick();
+            actions.verify(() -> PqActions.seekAndAttack(eq(member), eq(false), any(int[].class)), never());
+            movement.verify(() -> GCMovement.changeMap(any(), any(), any()), never());
+            place(leader, battle);
+            bot.tickPartyQuest();
+            bot.grindTick();
+            place(leader, lobby);
+            bot.grindTick(); // The combat sweep can run before the next stage tick.
+            when(instance.getLeader()).thenReturn(member); // A leadership transfer cannot replace the human.
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.seekAndAttack(member));
+            actions.verify(() -> PqActions.seekAndAttack(eq(member), eq(false), any(int[].class)));
+            movement.verify(() -> GCMovement.changeMap(eq(member), same(lobby), any()));
+        }
+    }
+
+    @Test
+    void stoppingABalrogBotReleasesItsExpeditionSlot() {
+        place(member, room(105100300));
+        when(member.getEventInstance()).thenReturn(instance);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var speech = mockStatic(SocialCommands.class)) {
+            bot("balrog").stopScheduledTask();
+            verify(instance).unregisterPlayer(member);
+            verify(instance).disposeIfEmpty();
+        }
+    }
+
+    @Test
+    void balrogBuffsAndFightsThenFollowsTheLeaderWithoutTakingThePortalReward() {
+        MapleMap battle = room(105100300);
+        MapleMap reward = room(105100301);
+        MapleMap lobby = room(105100100);
+        when(lobby.getEventInstance()).thenReturn(null);
+        when(member.getEventInstance()).thenReturn(instance);
+        place(member, battle);
+        place(leader, battle);
+        Portal out = door(reward, "out99", 999999999);
+        Point exit = new Point(808, 129);
+        when(out.getPosition()).thenReturn(exit);
+        try (var generation = mockStatic(BotGeneration.class); var movement = mockStatic(GCMovement.class);
+             var warps = mockStatic(WarpCommands.class); var actions = mockStatic(PqActions.class);
+             var buffs = mockStatic(BotBuffDriver.class)) {
+            actions.when(() -> PqActions.findHumanPartyRoom(eq(member), any())).thenCallRealMethod();
+            warps.when(() -> WarpCommands.mapForBot(member, 105100100)).thenReturn(lobby);
+            PartyQuestBot bot = bot("balrog");
+            bot.tickPartyQuest();
+            assertTrue(bot.fightsOnSweep());
+            assertEquals("BalrogBattle", bot.questChatPool(PartyQuestBot.Beat.WORKING));
+            assertEquals(0, bot.steppedOnLootIds().length);
+            when(instance.isEventCleared()).thenReturn(true);
+            bot.tickPartyQuest();
+            assertFalse(bot.fightsOnSweep());
+            assertNull(bot.questChatPool(PartyQuestBot.Beat.WORKING));
+            actions.verify(() -> PqActions.waitNearStageNpc(member, 1061018));
+            place(leader, reward);
+            actions.when(() -> PqActions.walkToNpc(member, 1061018)).thenReturn(false, true);
+            bot.tickPartyQuest();
+            movement.verify(() -> GCMovement.changeMap(any(), any(), any()), never());
+            bot.tickPartyQuest();
+            movement.verify(() -> GCMovement.changeMap(eq(member), same(reward), any()));
+
+            place(member, reward);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.waitAtPuzzlePost(member, exit));
+            actions.verify(() -> PqActions.enterPortal(any(), any()), never());
+            place(leader, lobby);
+            bot.tickPartyQuest();
+            actions.verify(() -> PqActions.leaveEventInstance(member));
+            movement.verify(() -> GCMovement.changeMap(eq(member), same(lobby), any()));
+            buffs.verify(() -> BotBuffDriver.botBuff(member));
+            actions.verify(() -> PqActions.seekAndAttack(member));
+        }
+    }
+
+    @Test
     void papulatusKeepsHelpingTheOtherPlayerWhenTheLeaderLeavesFirst() {
         MapleMap bossRoom = room(220080001);
         MapleMap lobby = room(220080000);
@@ -3079,6 +3221,7 @@ class PqStageTransitionTest {
             "magatia,926100600,2112018,261000011",
             "horntail,240050400,2083002,240050000",
             "papulatus,220080001,2041025,220080000",
+            "balrog,105100300,1061018,105100100",
             "pyramid,926010001,2103013,926010000",
             "bossrush,970030001,9000037,970030000"
     })
@@ -3831,6 +3974,7 @@ class PqStageTransitionTest {
             case "horntail" -> new HorntailPQBot(member);
             case "bossrush" -> new BossRushPQBot(member);
             case "papulatus" -> new PapulatusPQBot(member);
+            case "balrog" -> new BalrogPQBot(member);
             case "pyramid" -> new PyramidPQBot(member);
             case "zakum" -> new ZakumPQBot(member);
             default -> throw new AssertionError(type);
