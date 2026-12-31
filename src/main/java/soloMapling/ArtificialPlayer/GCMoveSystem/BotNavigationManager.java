@@ -143,19 +143,24 @@ final class BotNavigationManager {
     private static final class SearchStates {
         private SearchState[] table = new SearchState[16];
         private SearchState[] pool;
+        private int[] occupied;
         private int size;
 
         SearchStates(boolean reusable) {
-            pool = reusable ? new SearchState[table.length / 2] : null;
+            if (reusable) {
+                pool = new SearchState[table.length / 2];
+                occupied = new int[pool.length];
+            }
         }
 
         SearchState stateAt(int regionId, int x, int y, boolean viaPortal) {
             int index = slot(regionId, x, y, viaPortal);
             SearchState state = table[index];
             if (state == null) {
-                if (pool == null) {
+                if (pool == null || size >= pool.length) {
                     state = new SearchState();
                 } else {
+                    occupied[size] = index;
                     state = pool[size];
                     if (state == null) pool[size] = state = new SearchState();
                 }
@@ -184,20 +189,33 @@ final class BotNavigationManager {
 
         private void grow() {
             SearchState[] old = table;
-            SearchState[] expanded = new SearchState[old.length * 2];
-            if (pool != null) pool = Arrays.copyOf(pool, old.length);
-            table = expanded;
+            table = new SearchState[old.length * 2];
+            if (pool != null && old.length < SearchWorker.MAX_RETAINED_CAPACITY) {
+                pool = Arrays.copyOf(pool, old.length);
+                occupied = new int[old.length];
+                for (int i = 0; i < size; i++) {
+                    SearchState state = pool[i];
+                    occupied[i] = slot(state.regionId, state.x, state.y, state.viaPortal);
+                    table[occupied[i]] = state;
+                }
+                return;
+            }
             for (SearchState state : old) {
                 if (state != null) table[slot(state.regionId, state.x, state.y, state.viaPortal)] = state;
             }
         }
 
         void clear() {
-            Arrays.fill(table, null);
-            for (int i = 0; i < size; i++) {
-                pool[i].previous = null;
-                pool[i].incoming = null;
+            // A long route can outgrow the retained pool. Drop only the oversized table;
+            // the next bot on this worker can still reuse the bounded states and queue.
+            boolean oversized = table.length > SearchWorker.MAX_RETAINED_CAPACITY;
+            for (int i = 0, n = Math.min(size, pool.length); i < n; i++) {
+                SearchState state = pool[i];
+                if (!oversized) table[occupied[i]] = null;
+                state.previous = null;
+                state.incoming = null;
             }
+            if (oversized) table = new SearchState[SearchWorker.MAX_RETAINED_CAPACITY];
             size = 0;
         }
     }
@@ -284,11 +302,13 @@ final class BotNavigationManager {
 
         private void releaseWorkspace(SearchWorkspace used) {
             if (used != workspace) return;
-            if (used.states.table.length > MAX_RETAINED_CAPACITY || used.open.states.length > MAX_RETAINED_CAPACITY) {
+            if (used.open.states.length > MAX_RETAINED_CAPACITY || used.regions.length > MAX_RETAINED_CAPACITY
+                    || used.arrivalCapacity > MAX_RETAINED_CAPACITY) {
                 workspace = null;
             } else {
                 used.open.clear();
                 used.states.clear();
+                used.clearRegions();
             }
             searching = false;
         }
@@ -298,10 +318,57 @@ final class BotNavigationManager {
         final SearchStates states;
         final SearchQueue open = new SearchQueue();
         final SearchTravelCosts travelCosts;
+        private SearchRegion[] regions = new SearchRegion[0];
+        private Map<Integer, SearchRegion> sparseRegions;
+        private int arrivalCapacity;
 
         SearchWorkspace(boolean reusable) {
             states = new SearchStates(reusable);
             travelCosts = new SearchTravelCosts(reusable);
+        }
+
+        void prepare(BotNavigationGraph graph) {
+            travelCosts.prepare(graph.movementProfile);
+            int size = graph.regions.size() + 1;
+            if (regions.length < size) regions = Arrays.copyOf(regions, size);
+        }
+
+        SearchRegion regionAt(int id) {
+            // Baked graphs number regions from 1 to N. A partial graph can have sparse IDs.
+            if (id < 0 || id >= regions.length) {
+                if (sparseRegions == null) sparseRegions = new HashMap<>();
+                return sparseRegions.computeIfAbsent(id, ignored -> new SearchRegion());
+            }
+            SearchRegion region = regions[id];
+            if (region == null) regions[id] = region = new SearchRegion();
+            return region;
+        }
+
+        SearchRegion expand(BotNavigationGraph graph, int id) {
+            SearchRegion slot = regionAt(id);
+            if (slot.outgoing != null) return slot;
+            var region = graph.getRegion(id);
+            slot.onRope = region != null && region.isRopeRegion;
+            slot.hasPortal = graph.portalRegions.contains(id);
+            slot.outgoing = graph.getOutgoing(id);
+            int size = slot.outgoing.size();
+            if (size > slot.arrivals.length) {
+                if (id >= 0 && id < regions.length) arrivalCapacity += size - slot.arrivals.length;
+                slot.arrivals = new SearchState[size];
+            }
+            return slot;
+        }
+
+        void clearRegions() {
+            sparseRegions = null;
+            for (SearchRegion region : regions) {
+                if (region == null) continue;
+                region.livable = null;
+                if (region.outgoing != null) {
+                    Arrays.fill(region.arrivals, 0, region.outgoing.size(), null);
+                    region.outgoing = null;
+                }
+            }
         }
     }
 
@@ -346,19 +413,13 @@ final class BotNavigationManager {
     /** Reuse edge verdicts and landing states within this search only. Portal status stays live. */
     private static final class SearchRegion {
         static final SearchState BLOCKED = new SearchState();
-        final boolean onRope;
-        final boolean hasPortal;
-        final List<BotNavigationGraph.Edge> outgoing;
+        private static final SearchState[] EMPTY = new SearchState[0];
+        Boolean livable;
+        boolean onRope;
+        boolean hasPortal;
+        List<BotNavigationGraph.Edge> outgoing;
         // Indexed by outgoing edge: null means no cached arrival, BLOCKED means it cannot improve the route.
-        final SearchState[] arrivals;
-
-        SearchRegion(BotNavigationGraph graph, int regionId) {
-            var region = graph.getRegion(regionId);
-            onRope = region != null && region.isRopeRegion;
-            hasPortal = graph.portalRegions.contains(regionId);
-            outgoing = graph.getOutgoing(regionId);
-            arrivals = new SearchState[outgoing.size()];
-        }
+        SearchState[] arrivals = EMPTY;
     }
 
     private record PathfindProfile(long elapsedNs,
@@ -1708,9 +1769,7 @@ final class BotNavigationManager {
             SearchQueue open = workspace.open;
             SearchStates states = workspace.states;
             SearchTravelCosts travel = workspace.travelCosts;
-            travel.prepare(graph.movementProfile);
-            Map<Integer, SearchRegion> searchRegions = new HashMap<>();
-            Map<Integer, Boolean> landingVerdicts = new HashMap<>();
+            workspace.prepare(graph);
             SearchState startState = states.stateAt(startRegionId, startPos.x, startPos.y, false);
             startState.cost = 0;
             SearchState bestGoalState = null;
@@ -1742,13 +1801,10 @@ final class BotNavigationManager {
                 }
                 expandedNodes++;
 
-                SearchRegion region = searchRegions.get(state.regionId);
-                if (region == null) {
-                    region = new SearchRegion(graph, state.regionId);
-                    searchRegions.put(state.regionId, region);
-                }
+                SearchRegion region = workspace.expand(graph, state.regionId);
+                boolean onRope = region.onRope;
                 if (state.regionId == targetRegionId) {
-                    int goalCost = currentCost + travel.withinRegion(region.onRope, state, targetPos.x, targetPos.y);
+                    int goalCost = currentCost + travel.withinRegion(onRope, state, targetPos.x, targetPos.y);
                     if (goalCost < bestGoalCost) {
                         bestGoalCost = goalCost;
                         bestGoalState = state;
@@ -1757,12 +1813,14 @@ final class BotNavigationManager {
 
                 // The graph stores outgoing edges in ArrayLists; visit them in their original order.
                 List<BotNavigationGraph.Edge> outgoing = region.outgoing;
+                SearchState[] arrivals = region.arrivals;
+                boolean hasPortal = region.hasPortal;
                 int goalBudget = bestGoalCost - currentCost;
                 for (int i = 0, n = outgoing.size(); i < n; i++) {
                     BotNavigationGraph.Edge edge = outgoing.get(i);
                     edgeChecks++;
                     if (rejectedEdges != null && rejectedEdges.contains(edge)) continue;
-                    SearchState nextState = region.arrivals[i];
+                    SearchState nextState = arrivals[i];
                     if (nextState == SearchRegion.BLOCKED) continue;
                     int remaining = crossRegionBounds ? coarseCosts[edge.toRegionId] : 0;
                     int stepBudget = goalBudget - remaining;
@@ -1776,16 +1834,21 @@ final class BotNavigationManager {
                         if (edgeMinimum >= stepBudget
                                 || (nextState != null && !straightDrop
                                 && edgeMinimum >= nextState.cost - currentCost)) {
-                            region.arrivals[i] = SearchRegion.BLOCKED;
+                            arrivals[i] = SearchRegion.BLOCKED;
                             continue;
                         }
                     }
                     if ((isPortal || nextState == null)
-                            && !isEdgeUsable(graph, map, edge, capabilities, landingVerdicts)) {
-                        if (!isPortal) region.arrivals[i] = SearchRegion.BLOCKED;
+                            && !isEdgeUsable(graph, map, edge, capabilities, workspace)) {
+                        if (!isPortal) arrivals[i] = SearchRegion.BLOCKED;
                         continue;
                     }
                     usableEdges++;
+                    // Approach and jitter only add cost. A fixed landing already reached more
+                    // cheaply needs no pricing here. A* may expand a cheaper approach later,
+                    // so leave this edge available for the next state in the region.
+                    if (!bounded && nextState != null && !straightDrop && !isPortal
+                            && edge.cost >= nextState.cost - currentCost) continue;
 
                     // Portals are free on their own (edge.cost == 0). Charge PORTAL_USE_COOLDOWN_MS
                     // only when the bot enters a portal *through the exit* of the one it just took —
@@ -1807,11 +1870,11 @@ final class BotNavigationManager {
                     // only: directional drops and JUMPs keep their authored start/end geometry.
                     int approachX = straightDrop ? edge.nearestLaunchX(state.x) : edge.startPoint.x;
                     int landingX = straightDrop ? approachX : edge.endPoint.x;
-                    int stepCost = travel.withinRegion(region.onRope, state, approachX, edge.startPoint.y) + edgeCost;
+                    int stepCost = travel.withinRegion(onRope, state, approachX, edge.startPoint.y) + edgeCost;
                     if (randomized) {
                         // On a portal's floor, price the approach consistently across all exits.
                         // Otherwise a round trip can make the very same walk appear cheaper.
-                        int jitterBase = region.hasPortal ? edgeCost : stepCost;
+                        int jitterBase = hasPortal ? edgeCost : stepCost;
                         stepCost += (int) Math.round(jitterBase * JITTER_FRAC * hashFrac(routeSeed, edgeKey(edge)));
                     }
                     if (bounded && stepCost >= stepBudget) continue;
@@ -1821,7 +1884,7 @@ final class BotNavigationManager {
                     // A straight drop can reach a different column from another arrival in this region.
                     if (nextState == null || nextState.x != landingX || nextState.y != landingY) {
                         nextState = states.stateAt(edge.toRegionId, landingX, landingY, isPortal);
-                        region.arrivals[i] = nextState;
+                        arrivals[i] = nextState;
                     }
                     if (tentativeCost >= nextState.cost) {
                         continue;
@@ -2092,7 +2155,7 @@ final class BotNavigationManager {
     }
 
     private static boolean isEdgeUsable(BotNavigationGraph graph, MapleMap map, BotNavigationGraph.Edge edge,
-                                        BotMovementCapabilities capabilities, Map<Integer, Boolean> landingVerdicts) {
+                                        BotMovementCapabilities capabilities, SearchWorkspace workspace) {
         return switch (edge.type) {
             case WALK, CLIMB -> true;
             case TELEPORT -> capabilities.teleport() && (edge.isDownwardTeleport()
@@ -2108,13 +2171,12 @@ final class BotNavigationManager {
                 }
                 // Launch positions may differ, but the landing safety check is per region.
                 // Scope reuse to this search; portals below must still read live state.
-                if (landingVerdicts == null) yield landingRegionIsLivable(graph, map, edge, capabilities);
-                Boolean livable = landingVerdicts.get(edge.toRegionId);
-                if (livable == null) {
-                    livable = landingRegionIsLivable(graph, map, edge, capabilities);
-                    landingVerdicts.put(edge.toRegionId, livable);
+                if (workspace == null) yield landingRegionIsLivable(graph, map, edge, capabilities);
+                SearchRegion destination = workspace.regionAt(edge.toRegionId);
+                if (destination.livable == null) {
+                    destination.livable = landingRegionIsLivable(graph, map, edge, capabilities);
                 }
-                yield livable;
+                yield destination.livable;
             }
             case PORTAL -> {
                 Portal portal = map.getPortal(edge.portalId);

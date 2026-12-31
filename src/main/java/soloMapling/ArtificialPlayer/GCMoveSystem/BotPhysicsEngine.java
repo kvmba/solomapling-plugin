@@ -10,6 +10,8 @@ import org.gms.server.maps.Rope;
 
 import java.awt.*;
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -163,7 +165,10 @@ final class BotPhysicsEngine {
                             boolean lostGround) {
     }
 
-    private record GroundRegionSample(Point point, Foothold foothold) {
+    private record GroundRegionSample(int x, int y, Foothold foothold) {
+        Point point() {
+            return new Point(x, y);
+        }
     }
 
     private record GroundStepPreview(int baseY, Point point, Foothold foothold, boolean lostGround, boolean blocked) {
@@ -631,7 +636,8 @@ final class BotPhysicsEngine {
     }
 
     static Point findWalkRegionGroundPoint(MapleMap map, Foothold foothold, int x, int referenceY) {
-        GroundRegionSample sample = findWalkRegionGroundSample(map, foothold, x, referenceY);
+        WalkRegionLookup lookup = resolveWalkRegionLookup(map);
+        GroundRegionSample sample = findWalkRegionGroundSample(lookup, walkRegion(lookup, foothold), x, referenceY);
         return sample == null ? null : sample.point();
     }
 
@@ -665,10 +671,11 @@ final class BotPhysicsEngine {
         int y = downJumpFootholdY(foothold, inside);
         Point from = new Point(inside, y);
         Point to = new Point(x, y);
-        for (Foothold wall : collisionIndex(map).wallBucketAt(x)) {
-            if (wallCollision(wall, from, to, true).type() == AirCollisionType.WALL) {
-                return true;
-            }
+        FootholdCollisionIndex index = collisionIndex(map);
+        for (int i = index.firstWallAtOrAfter(x); i < index.wallsByX.length; i++) {
+            Foothold wall = index.wallsByX[i];
+            if (wall.getX1() != x) break;
+            if (wallCollision(wall, from, to, true).type() == AirCollisionType.WALL) return true;
         }
         return false;
     }
@@ -726,62 +733,44 @@ final class BotPhysicsEngine {
         return ground == null || ground.y > position.y + cfg.MAX_SNAP_DROP;
     }
 
-    private static boolean hasWalkRegion(MapleMap map, Foothold foothold) {
-        if (map == null || foothold == null) {
-            return false;
-        }
-        WalkRegionLookup lookup = resolveWalkRegionLookup(map);
-        if (lookup == null) {
-            return false;
-        }
-        return lookup.regionIdByFootholdId().getOrDefault(foothold.getId(), -1) >= 0;
+    private static BotNavigationGraph.Region walkRegion(WalkRegionLookup lookup, Foothold foothold) {
+        if (lookup == null || foothold == null) return null;
+        return lookup.regionsById().get(lookup.regionIdByFootholdId().getOrDefault(foothold.getId(), -1));
     }
 
-    private static GroundRegionSample findWalkRegionGroundSample(MapleMap map, Foothold foothold, int x, int referenceY) {
-        if (map == null || foothold == null) {
-            return null;
-        }
-
-        WalkRegionLookup lookup = resolveWalkRegionLookup(map);
-        if (lookup == null) {
-            return null;
-        }
-        int regionId = lookup.regionIdByFootholdId().getOrDefault(foothold.getId(), -1);
-        BotNavigationGraph.Region region = lookup.regionsById().get(regionId);
+    private static GroundRegionSample findWalkRegionGroundSample(WalkRegionLookup lookup,
+                                                                BotNavigationGraph.Region region,
+                                                                int x, int referenceY) {
         if (region == null || region.isRopeRegion) {
             return null;
         }
 
         BotNavigationGraph.Segment bestSegment = null;
-        Point bestPoint = null;
+        int bestX = 0, bestY = 0;
         int bestScore = Integer.MAX_VALUE;
         boolean foundContainingSegment = false;
         for (BotNavigationGraph.Segment segment : region.segments) {
-            if (segment.containsX(x)) {
+            int candidateX = segment.clampX(x);
+            int dx = Math.abs(candidateX - x);
+            if (dx == 0 && !foundContainingSegment) {
+                // A covering segment rules out all gap stitches, even if its height fails below.
                 foundContainingSegment = true;
-                break;
-            }
-        }
-
-        for (BotNavigationGraph.Segment segment : region.segments) {
-            int dx = distanceToSegmentX(segment, x);
-            boolean containsX = segment.containsX(x);
-            if (!containsX && (foundContainingSegment || dx > REGION_STITCH_GAP_PX)) {
+                bestSegment = null;
+            } else if (dx > 0 && (foundContainingSegment || dx > REGION_STITCH_GAP_PX)) {
                 continue;
             }
 
-            Point candidate = segment.pointAt(x);
-            int dy = candidate.y - referenceY;
+            int candidateY = segment.yAt(candidateX);
+            int dy = candidateY - referenceY;
             if (dy > cfg.MAX_SNAP_DROP || dy < -cfg.MAX_SLOPE_UP) {
                 continue;
             }
 
             int score = dx * 1000 + Math.abs(dy);
-            if (bestPoint == null
-                    || score < bestScore
-                    || (score == bestScore && candidate.y > bestPoint.y)) {
+            if (bestSegment == null || score < bestScore || (score == bestScore && candidateY > bestY)) {
                 bestSegment = segment;
-                bestPoint = candidate;
+                bestX = candidateX;
+                bestY = candidateY;
                 bestScore = score;
             }
         }
@@ -794,7 +783,7 @@ final class BotPhysicsEngine {
         if (bestFoothold == null) {
             return null;
         }
-        return new GroundRegionSample(bestPoint, bestFoothold);
+        return new GroundRegionSample(bestX, bestY, bestFoothold);
     }
 
     static void setBuildWalkRegionLookup(MapleMap map,
@@ -815,9 +804,8 @@ final class BotPhysicsEngine {
         ACTIVE_BUILD_WALK_REGION_LOOKUP.remove();
     }
 
-    // Memoized runtime lookups, keyed by mapId. resolveWalkRegionLookup is called 2-3x per ground
-    // step at 20 Hz per observed bot, and used to allocate a fresh record on every call. Both the
-    // graph and the foothold map are immutable once built, so one shared instance is safe for
+    // Memoized runtime lookups, keyed by mapId. Both the graph and the foothold map are
+    // immutable once built, so one shared instance is safe for
     // concurrent readers. A cached entry is only reused while it still points at the SAME graph
     // instance for that map, and is invalidated whenever a graph is rebuilt/replaced
     // (see BotNavigationGraphProvider) - so a stale region index can never outlive its graph.
@@ -866,18 +854,18 @@ final class BotPhysicsEngine {
             return null;
         }
 
-        boolean constrainToWalkRegion = hasWalkRegion(map, foothold);
-        Point standingPoint = constrainToWalkRegion
-                ? findWalkRegionGroundPoint(map, foothold, currentPos.x, currentPos.y)
-                : null;
-        if (standingPoint == null) {
-            standingPoint = findGroundPoint(map, currentPos);
+        // Both ends of a step use the same region, including during a graph rebuild.
+        WalkRegionLookup lookup = resolveWalkRegionLookup(map);
+        BotNavigationGraph.Region region = walkRegion(lookup, foothold);
+        GroundRegionSample standing = findWalkRegionGroundSample(lookup, region, currentPos.x, currentPos.y);
+        int baseY = currentPos.y;
+        if (standing != null) {
+            baseY = standing.y();
+        } else {
+            Point ground = findGroundPoint(map, currentPos);
+            if (ground != null) baseY = ground.y;
         }
-
-        int baseY = standingPoint != null
-                && Math.abs(standingPoint.y - currentPos.y) <= cfg.MAX_SLOPE_UP
-                ? standingPoint.y
-                : currentPos.y;
+        if (Math.abs(baseY - currentPos.y) > cfg.MAX_SLOPE_UP) baseY = currentPos.y;
 
         AirCollision wall = findGroundWallCollision(map, currentPos, new Point(nextX, baseY));
         if (wall.type() == AirCollisionType.WALL) {
@@ -887,8 +875,8 @@ final class BotPhysicsEngine {
         Point snappedPoint;
         Foothold snappedFoothold;
         boolean lostGround;
-        if (constrainToWalkRegion) {
-            GroundRegionSample snappedSample = findWalkRegionGroundSample(map, foothold, nextX, baseY);
+        if (region != null) {
+            GroundRegionSample snappedSample = findWalkRegionGroundSample(lookup, region, nextX, baseY);
             snappedPoint = snappedSample == null ? null : snappedSample.point();
             snappedFoothold = snappedSample == null ? null : snappedSample.foothold();
             lostGround = snappedPoint == null || snappedPoint.y > baseY + cfg.MAX_SNAP_DROP;
@@ -900,13 +888,6 @@ final class BotPhysicsEngine {
         }
 
         return new GroundStepPreview(baseY, snappedPoint, snappedFoothold, lostGround, false);
-    }
-
-    private static int distanceToSegmentX(BotNavigationGraph.Segment segment, int x) {
-        if (segment.containsX(x)) {
-            return 0;
-        }
-        return x < segment.minX ? segment.minX - x : x - segment.maxX;
     }
 
     static void stopGroundMotion(BotMovementState entry) {
@@ -2911,6 +2892,9 @@ final class BotPhysicsEngine {
         if (dir == 0) {
             return landingAtX(map, index, previousPos, nextPos, endX, 1.0, downJumpSource);
         }
+        if (index != UNINDEXABLE && !index.mayCrossGround(previousPos, nextPos)) {
+            return AirCollision.none();
+        }
 
         int steps = Math.abs(endX - startX);
         for (int i = 0; i <= steps; i++) {
@@ -2955,17 +2939,11 @@ final class BotPhysicsEngine {
         AirCollision best = AirCollision.none();
         // Include the starting column: a body on a wall face can still move into its solid side.
         // wallCollision decides whether a zero-progress departure actually enters the wall.
-        // Sweeping every collidable wall of the map on every airborne tick is the
-        // hottest item in a bake (a 500-foothold map carries ~100 wall columns and one arc flies
-        // ~17 ticks), so this integer span test drops almost all of them without any float math.
-        int spanX = nextPos.x - previousPos.x;
-        int dirX = Integer.signum(spanX);
-        int absSpanX = Math.abs(spanX);
-        for (Foothold foothold : index.collidableWalls()) {
-            int dxWall = (foothold.getX1() - previousPos.x) * dirX;
-            if (dxWall < 0 || dxWall > absSpanX) {
-                continue;
-            }
+        int minX = Math.min(previousPos.x, nextPos.x);
+        int maxX = Math.max(previousPos.x, nextPos.x);
+        for (int i = index.firstWallAtOrAfter(minX); i < index.wallsByX.length; i++) {
+            Foothold foothold = index.wallsByX[i];
+            if (foothold.getX1() > maxX) break;
             AirCollision collision = wallCollision(foothold, previousPos, nextPos, allowWalkableGroundEndpoint);
             if (collision.type() == AirCollisionType.WALL && collision.progress() < best.progress()) {
                 best = collision;
@@ -3025,6 +3003,14 @@ final class BotPhysicsEngine {
     private static final int GROUND_BUCKET_SHIFT = 6; // 64px columns
     private static final IndexedGround[] NO_GROUND = new IndexedGround[0];
 
+    // One bit per 16px band, wrapping every 1024px. Aliases only cause extra exact probes.
+    // Include the entire slope so even a steep swim surface crossing the start row is covered.
+    private static long groundRows(int minY, int maxY) {
+        int first = minY >> 4;
+        int span = (maxY >> 4) - first;
+        return span >= 63 ? -1L : Long.rotateLeft(-1L >>> (63 - span), first);
+    }
+
     /** Bottom of the authored standable terrain, which need not fit inside the camera's VR. */
     static int lowestStandableY(MapleMap map) {
         return collisionIndex(map).standableMaxY();
@@ -3067,10 +3053,11 @@ final class BotPhysicsEngine {
 
     private record FootholdCollisionIndex(Map<Integer, Foothold> byId,
                                           java.util.List<Foothold> collidableWalls,
-                                          Map<Integer, java.util.List<Foothold>> wallsByX,
+                                          Foothold[] wallsByX,
                                           java.util.List<Foothold> collidableFromBelow,
                                           int bucketMinX,
                                           IndexedGround[][] groundBuckets,
+                                          long[] rowsByBucket,
                                           int standableMinX,
                                           int standableMaxX,
                                           int standableMaxY) {
@@ -3079,8 +3066,24 @@ final class BotPhysicsEngine {
             return b < 0 || b >= groundBuckets.length ? NO_GROUND : groundBuckets[b];
         }
 
-        java.util.List<Foothold> wallBucketAt(int x) {
-            return wallsByX.getOrDefault(x, java.util.List.of());
+        boolean mayCrossGround(Point from, Point to) {
+            int first = (Math.min(from.x, to.x) - bucketMinX) >> GROUND_BUCKET_SHIFT;
+            int last = (Math.max(from.x, to.x) - bucketMinX) >> GROUND_BUCKET_SHIFT;
+            long rows = groundRows(from.y, to.y);
+            for (int i = Math.max(0, first); i <= last && i < rowsByBucket.length; i++) {
+                if ((rowsByBucket[i] & rows) != 0) return true;
+            }
+            return false;
+        }
+
+        int firstWallAtOrAfter(int x) {
+            int lo = 0, hi = wallsByX.length;
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (wallsByX[mid].getX1() < x) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
         }
     }
 
@@ -3097,8 +3100,8 @@ final class BotPhysicsEngine {
     // foothold lists) — callers fall back to the original tree/map query so stubbed seams keep
     // working exactly as before.
     private static final FootholdCollisionIndex UNINDEXABLE = new FootholdCollisionIndex(
-            Map.of(), java.util.List.of(), Map.of(), java.util.List.of(), 0,
-            new IndexedGround[0][], 0, 0, Integer.MIN_VALUE);
+            Map.of(), java.util.List.of(), new Foothold[0], java.util.List.of(), 0,
+            new IndexedGround[0][], new long[0], 0, 0, Integer.MIN_VALUE);
 
     private static FootholdCollisionIndex collisionIndex(MapleMap map) {
         FootholdTree tree = map != null ? map.getFootholds() : null;
@@ -3122,7 +3125,6 @@ final class BotPhysicsEngine {
             }
             java.util.Set<Integer> fromBelowIds = BotNavigationGraphProvider.classifyCollidableFromBelowFootholds(byId);
             java.util.List<Foothold> walls = new java.util.ArrayList<>();
-            java.util.Map<Integer, java.util.List<Foothold>> wallsByX = new java.util.HashMap<>();
             java.util.List<IndexedGround> ground = new java.util.ArrayList<>();
             java.util.List<Foothold> fromBelow = new java.util.ArrayList<>();
             int minX = Integer.MAX_VALUE;
@@ -3136,7 +3138,6 @@ final class BotPhysicsEngine {
                 if (fh.isWall()) {
                     if (Foothold.isCollidableWall(fh, byId)) {
                         walls.add(fh);
-                        wallsByX.computeIfAbsent(fh.getX1(), ignored -> new java.util.ArrayList<>()).add(fh);
                     }
                     continue;
                 }
@@ -3153,13 +3154,16 @@ final class BotPhysicsEngine {
             }
 
             IndexedGround[][] buckets;
+            long[] rowsByBucket;
             if (ground.isEmpty()) {
                 buckets = new IndexedGround[0][];
+                rowsByBucket = new long[0];
                 minX = 0;
                 groundMinX = 0;
                 groundMaxX = 0;
             } else {
                 int bucketCount = ((maxX - minX) >> GROUND_BUCKET_SHIFT) + 1;
+                rowsByBucket = new long[bucketCount];
                 java.util.List<java.util.List<IndexedGround>> building = new java.util.ArrayList<>(bucketCount);
                 for (int i = 0; i < bucketCount; i++) {
                     building.add(null);
@@ -3167,7 +3171,10 @@ final class BotPhysicsEngine {
                 for (IndexedGround span : ground) {
                     int lo = (Math.min(span.x1(), span.x2()) - minX) >> GROUND_BUCKET_SHIFT;
                     int hi = (Math.max(span.x1(), span.x2()) - minX) >> GROUND_BUCKET_SHIFT;
+                    int y1 = span.y1(), y2 = span.foothold().getY2();
+                    long rows = groundRows(Math.min(y1, y2), Math.max(y1, y2));
                     for (int b = lo; b <= hi; b++) {
+                        rowsByBucket[b] |= rows;
                         java.util.List<IndexedGround> bucket = building.get(b);
                         if (bucket == null) {
                             bucket = new java.util.ArrayList<>(4);
@@ -3193,13 +3200,12 @@ final class BotPhysicsEngine {
                     buckets[i] = sorted;
                 }
             }
-            java.util.Map<Integer, java.util.List<Foothold>> frozenWallsByX = new java.util.HashMap<>();
-            for (var entry : wallsByX.entrySet()) {
-                frozenWallsByX.put(entry.getKey(), java.util.List.copyOf(entry.getValue()));
-            }
-            return new FootholdCollisionIndex(byId, java.util.List.copyOf(walls), Map.copyOf(frozenWallsByX),
+            // Stable for co-located walls: equal-progress hits keep the tree's first wall.
+            Foothold[] wallsByX = walls.toArray(Foothold[]::new);
+            Arrays.sort(wallsByX, Comparator.comparingInt(Foothold::getX1));
+            return new FootholdCollisionIndex(byId, java.util.List.copyOf(walls), wallsByX,
                     java.util.List.copyOf(fromBelow),
-                    minX, buckets, groundMinX, groundMaxX, groundMaxY);
+                    minX, buckets, rowsByBucket, groundMinX, groundMaxX, groundMaxY);
         });
         LAST_COLLISION_INDEX.set(new CachedCollisionIndex(new WeakReference<>(tree), index));
         return index;
@@ -3511,8 +3517,10 @@ final class BotPhysicsEngine {
         boolean hasTerrain = map != null && map.getFootholds() != null;
         Point bounds = hasTerrain ? mapXBounds(map, index) : null;
 
+        Point current = new Point();
+        Point next = new Point();
         for (int tick = 0; tick < FALL_SIM_TICK_CAP; tick++) {
-            Point current = new Point((int) Math.round(physX), (int) Math.round(physY));
+            current.setLocation((int) Math.round(physX), (int) Math.round(physY));
 
             if (remainingLandingGraceMs > 0L) {
                 remainingLandingGraceMs = Math.max(0L, remainingLandingGraceMs - cfg.TICK_MS);
@@ -3522,7 +3530,7 @@ final class BotPhysicsEngine {
             physY += velocityY + 0.5f * gravity;
             velocityY = Math.min(velocityY + gravity, maxFall);
 
-            Point next = new Point((int) Math.round(physX), (int) Math.round(physY));
+            next.setLocation((int) Math.round(physX), (int) Math.round(physY));
             Point start = clampStepX(current, bounds);
             Point end = clampStepX(next, bounds);
             AirCollision collision = hasTerrain ? resolveAirCollision(map, index, start, end, end != next) : AirCollision.none();
@@ -3648,16 +3656,18 @@ final class BotPhysicsEngine {
         boolean hasTerrain = map != null && map.getFootholds() != null;
         Point bounds = hasTerrain ? mapXBounds(map, index) : null;
 
+        Point previousPoint = new Point();
+        Point nextPoint = new Point();
         for (int tick = 0; tick < FALL_SIM_TICK_CAP; tick++) {
             if (brakeDir != 0) stepX = steeredAirStep(map, brakeProfile, stepX, brakeDir);
-            Point previousPoint = new Point((int) Math.round(physX), previousIntY);
+            previousPoint.setLocation((int) Math.round(physX), previousIntY);
             physX += stepX;
             physY += velocityY + 0.5f * gravity;
             velocityY = Math.min(velocityY + gravity, maxFall);
 
             int x = (int) Math.round(physX);
             int intY = (int) Math.round(physY);
-            Point nextPoint = new Point(x, intY);
+            nextPoint.setLocation(x, intY);
             Point end = clampStepX(nextPoint, bounds);
             AirCollision collision = hasTerrain
                     ? resolveAirCollision(map, index, clampStepX(previousPoint, bounds), end, end != nextPoint, downJumpSource)

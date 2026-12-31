@@ -87,13 +87,14 @@ final class BotNavigationGraph implements Serializable {
 
         Point pointAt(int x) {
             int clampedX = clampX(x);
-            if (x1 == x2) {
-                return new Point(clampedX, Math.min(y1, y2));
-            }
+            return new Point(clampedX, yAt(clampedX));
+        }
 
-            double ratio = (clampedX - x1) / (double) (x2 - x1);
-            int y = (int) Math.round(y1 + (y2 - y1) * ratio);
-            return new Point(clampedX, y);
+        int yAt(int x) {
+            if (y1 == y2) return y1;
+            if (x1 == x2) return Math.min(y1, y2);
+            double ratio = (x - x1) / (double) (x2 - x1);
+            return (int) Math.round(y1 + (y2 - y1) * ratio);
         }
     }
 
@@ -208,7 +209,7 @@ final class BotNavigationGraph implements Serializable {
                 if (!segment.containsX(x)) {
                     continue;
                 }
-                int dy = Math.abs(segment.pointAt(x).y - y);
+                int dy = Math.abs(segment.yAt(x) - y);
                 if (dy <= BotPhysicsEngine.GROUND_LINE_SLACK_PX && dy < bestDy) {
                     best = segment;
                     bestDy = dy;
@@ -238,7 +239,7 @@ final class BotNavigationGraph implements Serializable {
 
         private static boolean endpointLandsOn(int x, int y, Segment other) {
             return other.containsX(x)
-                    && Math.abs(other.pointAt(x).y - y) <= BotPhysicsEngine.GROUND_LINE_SLACK_PX;
+                    && Math.abs(other.yAt(x) - y) <= BotPhysicsEngine.GROUND_LINE_SLACK_PX;
         }
 
         // A reversal on a connected walk path requires two treads with overlapping X interiors.

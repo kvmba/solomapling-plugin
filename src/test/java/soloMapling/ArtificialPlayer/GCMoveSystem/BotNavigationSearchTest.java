@@ -38,6 +38,28 @@ class BotNavigationSearchTest {
     }
 
     @Test
+    void anExpensiveApproachDoesNotBlockALaterCheaperOneInAStar() {
+        var launch = new Point(ANCHOR.x - 100, ANCHOR.y);
+        var landing = new Point(ANCHOR.x - 300, ANCHOR.y);
+        int walkMs = (int) Math.round(100_000.0 / BotMovementProfile.base().walkVelocityPxs());
+        var first = walk(1, 2, 1);
+        var costly = new BotNavigationGraph.Edge(1, 2, WALK, ANCHOR, new Point(ANCHOR.x, ANCHOR.y + 1),
+                0, 0, 0, 0, 0, walkMs + 10);
+        var cheap = new BotNavigationGraph.Edge(1, 2, WALK, ANCHOR, launch, 0, 0, 0, 0, 0, 40);
+        var exit = new BotNavigationGraph.Edge(2, 3, WALK, launch, landing, 0, 0, 0, 0, 0, 5);
+        var graph = graph(Map.of(1, List.of(first, costly, cheap), 2, List.of(exit)));
+
+        // Both seeds expand the two arrivals at the goal's X before the one already at the exit.
+        // A nonzero bot seed enables weighted A* even when zeroHeuristic is set.
+        for (long seed : new long[]{0L, 787L}) {
+            var result = BotNavigationManager.runSearch(graph, null, ANCHOR, 1, 3, ANCHOR,
+                    null, seed != 0, false, seed);
+            assertEquals(List.of(cheap, exit), result.path());
+            assertEquals(5, result.expandedNodes());
+        }
+    }
+
+    @Test
     void anEqualCostArrivalKeepsTheFirstRoute() {
         var first = walk(1, 2, 10);
         var second = walk(1, 3, 10);
@@ -166,6 +188,38 @@ class BotNavigationSearchTest {
             var outcome = search(graph, map, 1, ANCHOR, 2, ANCHOR);
             assertEquals(List.of(walk), outcome.path());
             assertEquals(80, outcome.cost());
+        });
+    }
+
+    @Test
+    void aLargeFrontierCanGrowPastTheWorkerPoolAndBeSearchedAgain() throws Exception {
+        var exits = new ArrayList<BotNavigationGraph.Edge>();
+        for (int i = 0; i < 5_000; i++) {
+            exits.add(new BotNavigationGraph.Edge(1, 2, WALK, ANCHOR, new Point(ANCHOR.x + i, ANCHOR.y),
+                    0, 0, 0, 0, 0, 1));
+        }
+        var wide = graph(Map.of(1, exits), floor(1), floor(2));
+        var only = walk(1, 2, 42);
+        var small = graph(Map.of(1, List.of(only)), floor(1), floor(2));
+        onSearchWorker(() -> {
+            assertEquals(List.of(exits.getFirst()), search(wide, null, 1, ANCHOR, 2, ANCHOR).path());
+            assertEquals(List.of(only), search(small, null, 1, ANCHOR, 2, ANCHOR).path());
+            assertEquals(List.of(exits.getLast()), search(wide, null, 1, ANCHOR, 2, exits.getLast().endPoint).path());
+        });
+    }
+
+    @Test
+    void aWorkerRechecksLandingSafetyAndOutgoingEdgesAfterChangingMaps() throws Exception {
+        var jump = new BotNavigationGraph.Edge(1, 2, JUMP, ANCHOR, ANCHOR, 0, 0, 0, 0, 0, 5);
+        var rope = new BotNavigationGraph.Region(2, ANCHOR.x, ANCHOR.y, 100, false);
+        var blocked = graph(Map.of(1, List.of(jump)), floor(1), rope);
+        var open = graph(Map.of(1, List.of(jump, walk(1, 2, 20))), floor(1), floor(2));
+
+        onSearchWorker(() -> {
+            assertNull(search(blocked, null, 1, ANCHOR, 2, ANCHOR).path());
+            assertEquals(List.of(jump), search(open, null, 1, ANCHOR, 2, ANCHOR).path());
+            assertNull(search(blocked, null, 1, ANCHOR, 2, ANCHOR).path());
+            assertEquals(List.of(jump), search(open, null, 1, ANCHOR, 2, ANCHOR).path());
         });
     }
 
