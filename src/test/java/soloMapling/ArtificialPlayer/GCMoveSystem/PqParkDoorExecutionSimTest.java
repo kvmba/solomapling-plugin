@@ -417,8 +417,8 @@ class PqParkDoorExecutionSimTest {
             assertTrue(chest.getArea().contains(room.calcDropPos(new Point(origin), origin)));
             member.carriedQuestItems = Set.of();
             chest.setState((byte) 2);
-            return null;
-        }).when(room).spawnItemDrop(eq(member), eq(member), any(Item.class), any(Point.class), eq(true), eq(false));
+            return mock(MapItem.class);
+        }).when(room).spawnOwnerOnlyItemDrop(eq(member), any(Character.class), any(Item.class), any(Point.class));
         BotPhysicsEngine.teleportTo(sim.st(), member, new Point(1700, 238));
         BotMovementManager.resetEntryStateAfterTeleport(sim.st());
         try (var generation = mockStatic(BotGeneration.class); var helpers = mockStatic(BotHelpers.class);

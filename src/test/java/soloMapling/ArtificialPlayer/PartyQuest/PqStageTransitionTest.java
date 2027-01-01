@@ -12,6 +12,8 @@ import org.gms.constants.id.ItemId;
 import org.gms.constants.id.MobId;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.channel.Channel;
+import org.gms.net.server.services.task.channel.OverallService;
+import org.gms.net.server.services.type.ChannelServices;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.scripting.event.EventInstanceManager;
@@ -19,6 +21,7 @@ import org.gms.server.expeditions.Expedition;
 import org.gms.server.expeditions.ExpeditionType;
 import org.gms.server.life.MobSkill;
 import org.gms.server.life.Monster;
+import org.gms.server.maps.FieldLimit;
 import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
@@ -357,6 +360,7 @@ class PqStageTransitionTest {
                 chest.setPosition(at);
                 when(room.getReactorById(2512001)).thenReturn(chest);
                 when(room.getReactorByOid(chest.getObjectId())).thenReturn(chest);
+                when(room.spawnOwnerOnlyItemDrop(eq(member), any(), any(), eq(at))).thenReturn(mock(MapItem.class));
                 String line = room == first ? firstLine : secondLine;
                 boolean playerOpens = line.equals("leader") || line.equals("party");
                 empty.workStage();
@@ -385,8 +389,8 @@ class PqStageTransitionTest {
                 bot.workStage();
                 bot.workStage();
                 if (line.equals("bot")) {
-                    verify(room).spawnItemDrop(eq(member), eq(member),
-                            argThat(item -> item.getItemId() == key && item.getQuantity() == 1), eq(at), eq(true), eq(false));
+                    verify(room).spawnOwnerOnlyItemDrop(eq(member), any(Character.class),
+                            argThat(item -> item.getItemId() == key && item.getQuantity() == 1), eq(at));
                 } else {
                     verifyNoDrop(room);
                 }
@@ -402,6 +406,53 @@ class PqStageTransitionTest {
 
     private static void verifyNoDrop(MapleMap room) {
         verify(room, never()).spawnItemDrop(any(), any(), any(), any(), anyBoolean(), anyBoolean());
+        verify(room, never()).spawnOwnerOnlyItemDrop(any(), any(), any(), any());
+    }
+
+    @Test
+    void pirateChestConsumesTheSpareDespitePlayerAndPetPickupAttempts() {
+        int key = PiratePqData.CHEST_KEY;
+        Point at = new Point(832, 98);
+        MapleMap room = spy(new MapleMap(PiratePqData.TREASURE_ROOM_1, 0, 1, 0, 0));
+        Channel channel = mock(Channel.class);
+        OverallService scheduler = mock(OverallService.class);
+        doReturn(channel).when(room).getChannelServer();
+        when(channel.getServiceAccess(ChannelServices.OVERALL)).thenReturn(scheduler);
+        doReturn(at).when(room).calcDropPos(any(), any());
+        Reactor chest = mock(Reactor.class);
+        when(chest.getReactorType()).thenReturn(100);
+        when(chest.getReactItem(anyByte())).thenReturn(new Pair<>(key, 1));
+        when(chest.getArea()).thenReturn(new Rectangle(at.x, at.y, 1, 1));
+        when(chest.getShouldCollect()).thenReturn(true);
+        doReturn(List.of(chest)).when(room).getReactors();
+        place(member, room);
+        Client client = mock(Client.class);
+        when(member.getClient()).thenReturn(client);
+        when(member.getInventory(InventoryType.ETC)).thenReturn(mock(Inventory.class));
+        when(member.getItemQuantity(key, false)).thenReturn(1);
+        try (var inventory = mockStatic(InventoryManipulator.class)) {
+            room.setFieldLimit((int) FieldLimit.DROP_LIMIT.getValue());
+            assertFalse(DropCommands.botDropInventoryStack(member, room, key, 1, at, false));
+            inventory.verify(() -> InventoryManipulator.addById(client, key, (short) 1));
+            room.setFieldLimit(0);
+            assertTrue(DropCommands.botDropInventoryStack(member, room, key, 1, at, false));
+        }
+        assertEquals(1, room.getDroppedItemCount());
+        MapItem drop = PqActions.findReactorOffering(room, chest.getArea(), key, 1);
+        assertEquals(Integer.MAX_VALUE, drop.getOwnerId());
+        drop.setDropTime(0); // past both the pickup delay and normal ownership timeout
+        when(leader.isPartyMember(BOT_ID)).thenReturn(true);
+        doCallRealMethod().when(leader).pickupItem(eq(drop), anyInt());
+        leader.pickupItem(drop, -1);
+        leader.pickupItem(drop, 0);
+        verify(leader, times(2)).enableActions();
+        assertFalse(drop.isPickedUp());
+
+        var trigger = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).registerOverallAction(eq(room.getId()), trigger.capture(), eq(5000L));
+        trigger.getValue().run();
+        verify(chest).hitReactor(client);
+        assertTrue(drop.isPickedUp());
     }
 
     @Test

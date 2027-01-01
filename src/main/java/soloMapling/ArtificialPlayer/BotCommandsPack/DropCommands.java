@@ -13,6 +13,7 @@ import org.gms.server.TimerManager;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotLogic;
+import soloMapling.ArtificialPlayer.BotTypes.Pirate.PiratePqData;
 import org.gms.util.PacketCreator;
 
 import java.awt.*;
@@ -188,8 +189,21 @@ public class DropCommands {
                 inventory.unlockInventory();
             }
         });
-        if (removed) room.spawnItemDrop(bot, bot, item, at, true, playerDrop);
-        return removed;
+        if (!removed) return false;
+        if (itemId == PiratePqData.CHEST_KEY
+                && (room.getId() == PiratePqData.TREASURE_ROOM_1 || room.getId() == PiratePqData.TREASURE_ROOM_2)) {
+            // Teammates can loot the bot's own drops. Use an unregistered owner but keep
+            // the bot's client for the delayed chest trigger.
+            Character owner = new Character();
+            owner.setId(Integer.MAX_VALUE);
+            owner.setClient(bot.getClient());
+            if (room.spawnOwnerOnlyItemDrop(bot, owner, item, at) != null) return true;
+            BotClientBinding.runWithBoundPlayer(bot,
+                    () -> InventoryManipulator.addById(bot.getClient(), itemId, (short) qty));
+            return false;
+        }
+        room.spawnItemDrop(bot, bot, item, at, true, playerDrop);
+        return true;
     }
 
     public static void botThrowItemToOwner(Character dropper, int itemId, Point throwPos, Character owner) {
