@@ -272,6 +272,33 @@ class FameBuyerBotTest {
     }
 
     @Test
+    void waitsFiveSecondsFromBroadcastBeforeRoamingAndTenBeforeAdvertisingAgain() {
+        when(map.hasRealPlayers()).thenReturn(true);
+        chat.when(() -> SocialCommands.BotFullChat(eq(buyer), anyString())).thenAnswer(invocation -> {
+            long sentAt = clock.millis() + 100;
+            when(clock.millis()).thenReturn(sentAt);
+            return null;
+        });
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.stop(buyer));
+        movement.verify(() -> GCMovement.disable(buyer));
+
+        when(clock.millis()).thenReturn(5_099L);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(buyer), never());
+        when(clock.millis()).thenReturn(5_100L);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(buyer));
+
+        when(clock.millis()).thenReturn(10_099L);
+        bot.updateState();
+        chat.verify(() -> SocialCommands.BotFullChat(eq(buyer), anyString()));
+        when(clock.millis()).thenReturn(10_100L);
+        bot.updateState();
+        chat.verify(() -> SocialCommands.BotFullChat(eq(buyer), anyString()), times(2));
+    }
+
+    @Test
     void dropsOnceAtTheInclusiveBoundaryAndKeepsThePriceWhenTheQuoteRefreshes() {
         Point position = new Point(180, 240);
         when(player.getPosition()).thenReturn(position);

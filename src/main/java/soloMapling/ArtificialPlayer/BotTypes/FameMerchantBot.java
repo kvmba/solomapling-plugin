@@ -2,13 +2,10 @@ package soloMapling.ArtificialPlayer.BotTypes;
 
 import org.gms.client.Character;
 import org.gms.server.Trade;
-import soloMapling.ArtificialPlayer.BotChatterSystem.BotChatter;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeLogic;
 import soloMapling.ArtificialPlayer.BotTradeSystem.BotTradeQueue;
-import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
-import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.Environment.BotMessages;
 import soloMapling.FreeMarket.FMEconomyManager;
 
@@ -21,7 +18,7 @@ import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MINUTES;
 
-public final class FameMerchantBot extends TownWandererBot {
+public final class FameMerchantBot extends FameTraderBot {
     public static final int MIN_SELLER_LEVEL = 15;
     static final int MAX_FAME = 30_000;
     private static final int MIN_PRICE = 100_000;
@@ -31,17 +28,14 @@ public final class FameMerchantBot extends TownWandererBot {
     private static final long DAILY_COOLDOWN_MS = DAYS.toMillis(1);
     private static final long BUYER_COOLDOWN_MS = DAYS.toMillis(30);
     static final long TRADE_TIMEOUT_MS = 60_000;
-    static final long ADVERTISEMENT_INTERVAL_MS = 5_000;
     private static final long SOLD_OUT_REMINDER_INTERVAL_MS = MINUTES.toMillis(5);
     static final int ADVERTISEMENT_VARIANTS = 100;
 
-    private final Clock clock;
     // Generated merchants have no persistent character row for the host's famelog.
     private final Map<Integer, Long> buyerCooldownUntil = new HashMap<>();
     private int price;
     private long nextPriceRefreshAt;
     private long nextSaleAt;
-    private long nextAdvertisementAt;
     private Trade quotedTrade;
     private int quotedPrice;
     private long tradeDeadline;
@@ -55,9 +49,8 @@ public final class FameMerchantBot extends TownWandererBot {
     }
 
     FameMerchantBot(Character character, int price, Clock clock) {
-        super(character);
+        super(character, clock);
         this.price = price;
-        this.clock = clock;
         nextPriceRefreshAt = clock.millis() + PRICE_REFRESH_INTERVAL_MS;
         botType = "FameMerchantBot";
     }
@@ -65,12 +58,6 @@ public final class FameMerchantBot extends TownWandererBot {
     @Override
     public boolean handlesTrades() {
         return getRunning();
-    }
-
-    @Override
-    public boolean isAvailableForAmbientActions() {
-        return getRunning() && state == BotState.RUNNING && getChr().getTrade() == null
-                && super.isAvailableForAmbientActions();
     }
 
     @Override
@@ -99,9 +86,7 @@ public final class FameMerchantBot extends TownWandererBot {
         Trade payment = sale == null ? null : sale.getPartner();
         if (getRunning() && payment != null && (invited || sale == quotedTrade)) {
             if (sale != quotedTrade) {
-                BotChatter.release(seller);
-                BotWanderSystem.stop(seller);
-                GCMovement.disable(seller);
+                pauseRoaming();
             }
             updateTrade(sale, payment, now);
             return;
@@ -110,25 +95,20 @@ public final class FameMerchantBot extends TownWandererBot {
     }
 
     @Override
-    protected void updateTownRoutine() {
-        super.updateTownRoutine();
-        Character seller = getChr();
-        if (seller.getLevel() < MIN_SELLER_LEVEL || !isAvailableForAmbientActions() || !checkMainPlayersOnMap()) {
-            return;
-        }
+    boolean canAdvertise() {
+        return getChr().getLevel() >= MIN_SELLER_LEVEL;
+    }
 
-        long now = clock.millis();
-        if (now >= nextAdvertisementAt) {
-            int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
-            String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
-            boolean soldOut = now < nextSaleAt;
-            String stateKey = soldOut ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
-            SocialCommands.BotFullChat(seller, BotMessages.get(stateKey + variant, shorthand));
-            now = clock.millis();
-            nextAdvertisementAt = soldOut ? Math.min(now + SOLD_OUT_REMINDER_INTERVAL_MS, nextSaleAt)
-                    : now + ADVERTISEMENT_INTERVAL_MS;
-        }
-        requestTickWithin(nextAdvertisementAt - now);
+    @Override
+    void advertise(long now) {
+        int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
+        String shorthand = FMEconomyManager.formatPriceToShorthand(price, 0);
+        boolean soldOut = now < nextSaleAt;
+        String stateKey = soldOut ? "fame_merchant.tomorrow_" : "fame_merchant.advertise_";
+        SocialCommands.BotFullChat(getChr(), BotMessages.get(stateKey + variant, shorthand));
+        now = clock.millis();
+        nextAdvertisementAt = soldOut ? Math.min(now + SOLD_OUT_REMINDER_INTERVAL_MS, nextSaleAt)
+                : now + ADVERTISEMENT_INTERVAL_MS;
     }
 
     private void updateTrade(Trade sale, Trade payment, long now) {

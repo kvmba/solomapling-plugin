@@ -6,13 +6,10 @@ import org.gms.client.processor.npc.DueyProcessor;
 import org.gms.extension.event.CharacterFameEvent;
 import org.gms.server.Trade;
 import org.gms.server.maps.MapleMap;
-import soloMapling.ArtificialPlayer.BotChatterSystem.BotChatter;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
-import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
-import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.Environment.BotMessages;
 import soloMapling.FreeMarket.FMEconomyManager;
 
@@ -21,13 +18,12 @@ import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot.ADVERTISEMENT_INTERVAL_MS;
 import static soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot.MAX_FAME;
 import static soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot.PRICE_REFRESH_INTERVAL_MS;
 import static soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot.TRADE_TIMEOUT_MS;
 import static soloMapling.ArtificialPlayer.BotTypes.FameMerchantBot.tradeLock;
 
-public final class FameBuyerBot extends TownWandererBot {
+public final class FameBuyerBot extends FameTraderBot {
     private static final int DROP_RANGE = 300;
     private static final long TRADE_POLL_MS = 250;
     private static final long MAIL_RETRY_MS = 5_000;
@@ -41,14 +37,12 @@ public final class FameBuyerBot extends TownWandererBot {
 
     private record Offer(Payment payment, Trade trade, long deadline) {}
 
-    private final Clock clock;
     private final ArrayDeque<Payment> pending = new ArrayDeque<>();
     private final ArrayDeque<Payment> drops = new ArrayDeque<>();
     private final ArrayDeque<Payment> mail = new ArrayDeque<>();
     private Offer offer;
     private int price;
     private long nextPriceRefreshAt;
-    private long nextAdvertisementAt;
     private long lastDropAt;
     private long nextMailAttemptAt;
 
@@ -57,9 +51,8 @@ public final class FameBuyerBot extends TownWandererBot {
     }
 
     FameBuyerBot(Character character, int price, Clock clock) {
-        super(character);
+        super(character, clock);
         this.price = price;
-        this.clock = clock;
         nextPriceRefreshAt = clock.millis() + PRICE_REFRESH_INTERVAL_MS;
         botType = "FameBuyerBot";
     }
@@ -83,12 +76,6 @@ public final class FameBuyerBot extends TownWandererBot {
             requestTickWithin(0);
             SocialCommands.BotReplyWhisper(getChr(), player, BotMessages.get("fame_buyer.received", price));
         }
-    }
-
-    @Override
-    public boolean isAvailableForAmbientActions() {
-        return getRunning() && state == BotState.RUNNING && getChr().getTrade() == null
-                && super.isAvailableForAmbientActions();
     }
 
     @Override
@@ -143,19 +130,16 @@ public final class FameBuyerBot extends TownWandererBot {
     }
 
     @Override
-    protected void updateTownRoutine() {
-        super.updateTownRoutine();
-        if (getChr().getFame() >= MAX_FAME || !isAvailableForAmbientActions() || !checkMainPlayersOnMap()) {
-            return;
-        }
-        long now = clock.millis();
-        if (now >= nextAdvertisementAt) {
-            int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
-            SocialCommands.BotFullChat(getChr(), BotMessages.get("fame_buyer.advertise_" + variant,
-                    FMEconomyManager.formatPriceToShorthand(price)));
-            nextAdvertisementAt = now + ADVERTISEMENT_INTERVAL_MS;
-        }
-        requestTickWithin(nextAdvertisementAt - now);
+    boolean canAdvertise() {
+        return getChr().getFame() < MAX_FAME;
+    }
+
+    @Override
+    void advertise(long now) {
+        int variant = ThreadLocalRandom.current().nextInt(1, ADVERTISEMENT_VARIANTS + 1);
+        SocialCommands.BotFullChat(getChr(), BotMessages.get("fame_buyer.advertise_" + variant,
+                FMEconomyManager.formatPriceToShorthand(price)));
+        nextAdvertisementAt = clock.millis() + ADVERTISEMENT_INTERVAL_MS;
     }
 
     private boolean sameChannel(Character player) {
@@ -189,7 +173,7 @@ public final class FameBuyerBot extends TownWandererBot {
         if (!dropDue) {
             // Don't walk out of range or take a portal while a player waits for their bag.
             if (drops.isEmpty() && offer == null) {
-                pauseForPayment(bot);
+                pauseRoaming();
             }
             drops.addLast(payment);
             return true;
@@ -200,12 +184,6 @@ public final class FameBuyerBot extends TownWandererBot {
         lastDropAt = clock.millis();
         SocialCommands.BotReplyWhisper(bot, player, BotMessages.get("fame_buyer.dropped", payment.price()));
         return true;
-    }
-
-    private static void pauseForPayment(Character bot) {
-        BotChatter.release(bot);
-        BotWanderSystem.stop(bot);
-        GCMovement.disable(bot);
     }
 
     private boolean invite(Character player, Payment payment, long now) {
@@ -233,7 +211,7 @@ public final class FameBuyerBot extends TownWandererBot {
             }
             offer = new Offer(payment, trade, now + TRADE_TIMEOUT_MS);
             state = BotState.TRADING;
-            pauseForPayment(bot);
+            pauseRoaming();
             return true;
         } finally {
             client.releaseClient();

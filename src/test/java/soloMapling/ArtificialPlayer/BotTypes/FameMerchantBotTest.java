@@ -353,24 +353,86 @@ class FameMerchantBotTest {
     }
 
     @Test
-    void advertisesEveryFiveSecondsWhenPlayersArePresent() {
+    void stopsBeforeAdvertisingAndRoamsForTheSecondHalfOfEachTenSecondInterval() {
         bot.updateState();
         chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), never());
+        wander.clearInvocations();
 
         when(town.hasRealPlayers()).thenReturn(true);
-        try (var ticks = mockStatic(BotTickService.class)) {
+        try (var ticks = mockStatic(BotTickService.class);
+             var chance = mockStatic(SoloMaplingUtilities.class)) {
             bot.updateState();
-            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+            var order = inOrder(BotWanderSystem.class, GCMovement.class, SocialCommands.class);
+            order.verify(wander, () -> BotWanderSystem.stop(seller));
+            order.verify(movement, () -> GCMovement.disable(seller));
+            order.verify(chat, () -> SocialCommands.BotFullChat(eq(seller), anyString()));
             ticks.verify(() -> BotTickService.requestEarlierTick(eq(SELLER_ID), any(Runnable.class), eq(5_000L)));
 
             when(clock.millis()).thenReturn(START + 4_999);
             bot.updateState();
-            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+            wander.verify(() -> BotWanderSystem.start(seller), never());
+            assertFalse(bot.isAvailableForAmbientActions());
 
             when(clock.millis()).thenReturn(START + 5_000);
             bot.updateState();
+            wander.verify(() -> BotWanderSystem.start(seller));
+            assertTrue(bot.isAvailableForAmbientActions());
+
+            // Queue an emote just before the next advertisement interrupts roaming.
+            chance.when(() -> SoloMaplingUtilities.rollChanceInverse(5)).thenReturn(true);
+            when(clock.millis()).thenReturn(START + 9_999);
+            bot.updateState();
+            chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+
+            when(clock.millis()).thenReturn(START + 10_000);
+            bot.updateState();
             chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), times(2));
+
+            wander.clearInvocations();
+            when(clock.millis()).thenReturn(START + 15_000);
+            bot.updateState();
+            wander.verify(() -> BotWanderSystem.start(seller));
         }
+    }
+
+    @Test
+    void letsTheBotReachTheGroundBeforeStoppingToAdvertise() {
+        when(town.hasRealPlayers()).thenReturn(true);
+        movement.when(() -> GCMovement.isEnabled(seller)).thenReturn(true);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.stop(seller), never());
+        movement.verify(() -> GCMovement.disable(seller), never());
+        chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), never());
+
+        movement.when(() -> GCMovement.isGrounded(seller)).thenReturn(true);
+        movement.when(() -> GCMovement.disable(seller)).thenAnswer(invocation -> {
+            movement.when(() -> GCMovement.isEnabled(seller)).thenReturn(false);
+            return null;
+        });
+        when(clock.millis()).thenReturn(START + 300);
+        bot.updateState();
+        chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()));
+        wander.verify(() -> BotWanderSystem.start(seller), never());
+    }
+
+    @Test
+    void acceptsATradeWhileTheAdvertisementIsVisibleAndPausesAgainForTheSoldOutReminder() {
+        when(town.hasRealPlayers()).thenReturn(true);
+        bot.updateState();
+        Character buyer = buyer(7051);
+        settle(invite(buyer, PRICE), Trade.TradeResult.SUCCESSFUL);
+        verify(buyer).gainFame(1, seller, 1);
+
+        long reminderAt = START + MINUTES.toMillis(5);
+        when(clock.millis()).thenReturn(reminderAt);
+        bot.updateState();
+        chat.verify(() -> SocialCommands.BotFullChat(eq(seller), anyString()), times(2));
+        when(clock.millis()).thenReturn(reminderAt + 4_999);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(seller), never());
+        when(clock.millis()).thenReturn(reminderAt + 5_000);
+        bot.updateState();
+        wander.verify(() -> BotWanderSystem.start(seller));
     }
 
     @Test

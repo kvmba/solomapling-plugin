@@ -97,6 +97,7 @@ public class TownWandererBot extends BotSM {
                 wanderState = WanderState.IDLE;
             }
             case EMOTE -> {
+                ensureRoaming();
                 doRandomEmote();
                 wanderState = WanderState.IDLE;
             }
