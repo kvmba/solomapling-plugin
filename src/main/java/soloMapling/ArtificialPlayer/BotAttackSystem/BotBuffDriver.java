@@ -137,8 +137,9 @@ public final class BotBuffDriver {
                             || !force && skillId == Marauder.TRANSFORMATION && hasSuperTransform
                                     && prefersSuperTransform(bot, timers, castAt)) return;
                     // A staggered cast may now be mid-jump. Leave it due for the next grounded tick.
-                    if (BotBuffEffects.castBuff(bot, skillId, silent) == 0) return;
-                    timers.replace(skillId, pending, new Recast(castAt + recastDelay(bot, skillId)));
+                    int durationMs = BotBuffEffects.castBuff(bot, skillId, silent);
+                    if (durationMs == 0) return;
+                    timers.replace(skillId, pending, new Recast(castAt + recastDelay(bot, skillId, durationMs)));
                 } finally {
                     timers.remove(skillId, pending);
                 }
@@ -154,8 +155,8 @@ public final class BotBuffDriver {
                 || BotAuraState.isMorphedAs(bot, Buccaneer.SUPER_TRANSFORMATION);
     }
 
-    private static long recastDelay(Character bot, int skillId) {
-        int durationMs = BotBuffEffects.durationOf(skillId, bot);
+    private static long recastDelay(Character bot, int skillId, int durationMs) {
+        if (skillId == Corsair.BATTLE_SHIP) durationMs = BotBuffEffects.durationOf(skillId, bot);
         // One-shot animations often have a 1s WZ placeholder, not a buff to keep reapplying.
         long refreshMs = durationMs > 1_000 ? durationMs * 9L / 10 : FALLBACK_RECAST_MS;
         // The host starts the ship cooldown only when its HP is depleted. The bot's timed refresh

@@ -57,7 +57,7 @@ public final class BotAttackData {
 
     /* A gun (the pirate's bullet) fires at speed 5 - the value a real v83 client puts in the
      * RANGED_ATTACK speed byte (live capture). Every other weapon keeps the profile default. */
-    private static final int GUN_ATTACK_SPEED = 5;
+    static final int GUN_ATTACK_SPEED = 5;
 
     /* The speed byte for a weapon: a gun overrides to GUN_ATTACK_SPEED, everything else uses the
      * caller's default (profile speed, or DEFAULT_ATTACK_SPEED for a cosmetic swing). */
@@ -208,6 +208,16 @@ public final class BotAttackData {
     /** Hold for the transmitted body action's raw WZ frame duration plus 200 ms. */
     public static int animationDurationMs(int bodyActionId) {
         return AnimationDurations.MS[bodyActionId] + ACTION_PADDING_MS;
+    }
+
+    // Keep the unbuffed schedule. Scale the whole boosted swing (including its movement hold)
+    // with the WZ timing factor: at tier 2 an action takes 12/16 of its original time.
+    static int attackTimeMs(int ms, int baseSpeed, int speed) {
+        return speed < baseSpeed ? Math.ceilDiv(ms * (10 + speed), 16) : ms;
+    }
+
+    static int animationDurationMs(int bodyActionId, int speed) {
+        return attackTimeMs(animationDurationMs(bodyActionId), DEFAULT_ATTACK_SPEED, speed);
     }
 
     /** Buff packets carry the skill id, not a body action byte. Effect frames are only particles. */

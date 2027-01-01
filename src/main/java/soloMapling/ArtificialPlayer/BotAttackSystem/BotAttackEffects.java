@@ -115,7 +115,8 @@ public final class BotAttackEffects {
         }
         Packet packet = PacketCreator.closeRangeAttack(bot, skillId, skillLevel, facingMask,
                 numAttackedAndDamage(hits), toTargets(hits), speed, bodyActionId, 0);
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, ImpactTiming.FIXED,
+        int holdMs = BotAttackData.animationDurationMs(bodyActionId, speed);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, holdMs, ImpactTiming.FIXED,
                 MonsterStatus.WEAPON_IMMUNITY, onLanded);
     }
 
@@ -140,7 +141,10 @@ public final class BotAttackEffects {
             default -> ItemConstants.isArrow(projectile) || ItemConstants.isThrowingStar(projectile)
                     ? ImpactTiming.PROJECTILE : ImpactTiming.IMMEDIATE;
         };
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing,
+        int baseSpeed = ItemConstants.isBullet(projectile)
+                ? BotAttackData.GUN_ATTACK_SPEED : BotAttackData.DEFAULT_ATTACK_SPEED;
+        int holdMs = BotAttackData.attackTimeMs(BotAttackData.animationDurationMs(bodyActionId), baseSpeed, speed);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, holdMs, timing,
                 MonsterStatus.WEAPON_IMMUNITY, onLanded);
     }
 
@@ -163,7 +167,8 @@ public final class BotAttackEffects {
                     ImpactTiming.PROJECTILE;
             default -> ImpactTiming.IMMEDIATE;
         };
-        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, bodyActionId, timing,
+        int holdMs = BotAttackData.animationDurationMs(bodyActionId, speed);
+        return broadcastAndApply(bot, packet, hits, skillId, hitDelay, holdMs, timing,
                 MonsterStatus.MAGIC_IMMUNITY, null);
     }
 
@@ -188,11 +193,11 @@ public final class BotAttackEffects {
     }
 
     private static StrikeResult broadcastAndApply(Character bot, Packet packet, Map<Monster, List<Integer>> hits,
-                                                 int skillId, short hitDelay, int bodyActionId, ImpactTiming timing,
+                                                 int skillId, short hitDelay, int holdMs, ImpactTiming timing,
                                                  MonsterStatus immunity,
                                                  Consumer<Map<Monster, List<Integer>>> onLanded) {
         MapleMap map = bot.getMap();
-        if (!GCMovement.broadcastActiveAttack(bot, packet, BotAttackData.animationDurationMs(bodyActionId))) {
+        if (!GCMovement.broadcastActiveAttack(bot, packet, holdMs)) {
             return StrikeResult.REJECTED;
         }
         BotComboOrb.onFinisherCast(bot, skillId);

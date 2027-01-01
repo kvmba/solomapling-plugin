@@ -134,12 +134,12 @@ public final class BotShadowMeso {
 
         int facingMask = facingLeft ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         int bodyActionId = BotAttackData.actionFor(Hermit.SHADOW_MESO, weapon);
+        int speed = BotAuraState.attackSpeed(bot, BotAttackData.DEFAULT_ATTACK_SPEED, BotAttackProfile.Route.RANGED);
         // The host's own ranged writer with projectile 0 - the same frame a real Hermit's
         // throw produces (the client draws the coin sprites; no star is consumed or rendered).
         if (!GCMovement.broadcastActiveAttack(bot, PacketCreator.rangedAttack(bot,
                 Hermit.SHADOW_MESO, level, facingMask, (mobDamage.size() << 4) | 1,
-                0, mobDamage, BotAttackData.DEFAULT_ATTACK_SPEED,
-                bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId))) return null;
+                0, mobDamage, speed, bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId, speed))) return null;
         if (charge > 0) {
             bot.gainMeso(-charge, false);
         }

@@ -820,6 +820,44 @@ class LpqReviewRegressionTest {
     }
 
     @Test
+    void swordBoosterShortensTheSwingAndItsMovementHoldUntilExpiry() throws Exception {
+        MapleMap map = attackMap();
+        createBot(map, new Point(0, 0), Job.FIGHTER);
+        state.alertResetScheduled = true;
+        inject(map, monster(100100, 99155, new Point(40, 0)));
+        var data = org.gms.provider.DataProviderFactory.getDataProvider(org.gms.provider.wz.WZFiles.SKILL)
+                .getData("110.img").getChildByPath("skill/" + Fighter.SWORD_BOOSTER + "/level/1");
+        Skill booster = new Skill(Fighter.SWORD_BOOSTER);
+        booster.addLevelEffect(StatEffect.loadSkillEffectFromData(data, Fighter.SWORD_BOOSTER, true));
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = mockStatic(BotAttack.class);
+             var timing = mockStatic(BotTiming.class)) {
+            skills.when(() -> SkillFactory.getSkill(Fighter.SWORD_BOOSTER)).thenReturn(booster);
+            weapons.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(WeaponType.SWORD1H);
+            var first = BotAttackDriver.botAttack(bot);
+            assertTrue(first.hit(), first::reason);
+            assertEquals(1_000, state.attackMovementLockUntilMs - MovementClock.nowMs());
+            MovementClock.advance(1_000);
+
+            int duration = BotBuffEffects.castBuff(bot, Fighter.SWORD_BOOSTER, true);
+            assertEquals(10_000, duration);
+            var boosted = BotAttackDriver.botAttack(bot);
+            assertTrue(boosted.hit(), boosted::reason);
+            assertEquals(750, state.attackMovementLockUntilMs - MovementClock.nowMs());
+            assertEquals(540, BotAttackDriver.nextAttackEpochMs(BOT_ID) - MovementClock.nowMs());
+            timing.verify(() -> BotTiming.after(eq(225L), any()));
+            MovementClock.advance(749);
+            assertFalse(BotAttackDriver.botAttack(bot).hit());
+            MovementClock.advance(1);
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+
+            MovementClock.advance(duration - 750);
+            assertTrue(BotAttackDriver.botAttack(bot).hit());
+            assertEquals(1_000, state.attackMovementLockUntilMs - MovementClock.nowMs());
+        }
+    }
+
+    @Test
     void receivingHasteDoesNotInterruptTheRecipientsWalk() throws Exception {
         MapleMap map = attackMap();
         createBot(map, new Point(0, 0), Job.BANDIT);

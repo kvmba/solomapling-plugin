@@ -22,6 +22,8 @@ import org.gms.constants.skills.Rogue;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.constants.skills.WhiteKnight;
 import org.gms.constants.skills.WindArcher;
+import org.gms.net.server.Server;
+import org.gms.server.StatEffect;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
@@ -150,6 +152,15 @@ public final class BotAuraState {
     private static final Map<Integer, Set<Integer>> SHOWN_AURAS = new ConcurrentHashMap<>();
     private static final Map<Integer, Integer> WEAPON_CHARGES = new ConcurrentHashMap<>();
     private static final Map<Integer, Long> SHADOW_PARTNER_UNTIL = new ConcurrentHashMap<>();
+
+    // One slot per host stat: recasting refreshes that slot, Booster and Speed Infusion stack.
+    record SpeedBuff(int skillId, StatEffect effect, long expiresAt) {
+        int remainingMs() {
+            return (int) Math.max(0, expiresAt - GCMovement.movementNowMs());
+        }
+    }
+    private static final Map<Integer, SpeedBuff> BOOSTERS = new ConcurrentHashMap<>();
+    private static final Map<Integer, SpeedBuff> INFUSIONS = new ConcurrentHashMap<>();
 
     /** Expiry fallback for an attack-enabler aura whose WZ duration is missing (the WZ minimum is ~30s). */
     private static final long ENABLER_FALLBACK_MS = 80_000L;
@@ -378,7 +389,7 @@ public final class BotAuraState {
             // also land in the plain-aura ledger: the replay would send the ring twice, and a
             // ring that already lapsed would render as a phantom from the ledger entry.
             // Its look is (re)drawn by onAttackLanded's broadcasts; nothing to record here.
-        } else if (isForeignAura(skillId)) {
+        } else if (isForeignAura(skillId) && !isInfusion(skillId)) {
             // 灵魂箭 / 影子替身 / 风灵漫步 (and any other generic-frame whitelist family that
             // has no dedicated ledger above): a plain cosmetic aura. The generic giveForeignBuff
             // frame carries no duration, so the client renders such an aura until a matching
@@ -393,6 +404,40 @@ public final class BotAuraState {
         // null), so BotBuffEffects.auraPacket builds none either. Recording one here would put
         // a frame the client has never legitimately received into the on-arrival replay - the
         // exact "数据非法" source - so non-whitelist ids are deliberately NOT tracked.
+    }
+
+    static void applyAttackSpeed(Character bot, BuffStat stat, SpeedBuff buff) {
+        var slot = stat == BuffStat.BOOSTER ? BOOSTERS : INFUSIONS;
+        slot.put(bot.getId(), buff);
+    }
+
+    static int attackSpeed(Character bot, int baseSpeed, BotAttackProfile.Route route) {
+        int id = bot.getId();
+        long now = GCMovement.movementNowMs();
+        SpeedBuff booster = BOOSTERS.get(id);
+        int speed = baseSpeed;
+        if (booster != null && now < booster.expiresAt()) speed += booster.effect().getX();
+        // Spell Booster affects casts; Speed Infusion affects weapon attacks.
+        if (route == BotAttackProfile.Route.MAGIC || speed <= 2) return Math.max(2, speed);
+        SpeedBuff infusion = INFUSIONS.get(id);
+        int modifier = infusion != null && now < infusion.expiresAt() ? infusion.effect().getX() : 0;
+        if (speed + modifier <= 2) return 2;
+        speed += Math.min(modifier, playerInfusion(bot));
+        return Math.max(2, speed);
+    }
+
+    // Player casts use the host registry. Bots skip login, so its periodic expiry task may never run.
+    private static int playerInfusion(Character bot) {
+        StatEffect effect = bot.getBuffEffect(BuffStat.SPEED_INFUSION);
+        if (effect == null) return 0;
+        Long start = bot.getBuffedStarttime(BuffStat.SPEED_INFUSION);
+        return start != null && Server.getInstance().getCurrentTime() < start + effect.getBuffLocalDuration()
+                ? effect.getX() : 0;
+    }
+
+    static SpeedBuff activeInfusion(int botId) {
+        SpeedBuff buff = INFUSIONS.get(botId);
+        return buff != null && buff.remainingMs() > 0 ? buff : null;
     }
 
     static void onCombatDarkSightShown(Character bot, long durationMs) {
@@ -616,6 +661,10 @@ public final class BotAuraState {
         if (skillId == Hermit.SHADOW_PARTNER) {
             return System.currentTimeMillis() < SHADOW_PARTNER_UNTIL.getOrDefault(id, 0L);
         }
+        if (isInfusion(skillId)) {
+            SpeedBuff buff = activeInfusion(id);
+            return buff != null && buff.skillId() == skillId;
+        }
         Morph shown = MORPHS.get(id);
         return isAuraLiveGiven(skillId, shown == null ? null : shown.skillId(),
                 shown != null && shown.expiresAt() > System.currentTimeMillis(),
@@ -691,6 +740,8 @@ public final class BotAuraState {
         }
         Integer charge = WEAPON_CHARGES.get(id);
         if (charge != null) result.add(charge);
+        SpeedBuff infusion = activeInfusion(id);
+        if (infusion != null) result.add(infusion.skillId());
         if (isAuraLive(bot, Hermit.SHADOW_PARTNER)) {
             result.add(Hermit.SHADOW_PARTNER);
         }
@@ -723,6 +774,8 @@ public final class BotAuraState {
         SHOWN_AURAS.remove(botId);
         WEAPON_CHARGES.remove(botId);
         SHADOW_PARTNER_UNTIL.remove(botId);
+        BOOSTERS.remove(botId);
+        INFUSIONS.remove(botId);
         BotDashBurst.clearBot(botId);
     }
 }

@@ -123,11 +123,11 @@ public final class BotShadowWeb {
 
         int facingMask = facingLeft ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         int bodyActionId = BotAttackData.actionFor(Hermit.SHADOW_WEB, null);
+        int speed = BotAuraState.attackSpeed(bot, BotAttackData.DEFAULT_ATTACK_SPEED, BotAttackProfile.Route.CLOSE);
         // The host's own melee writer with the web's swingO1 pose.
         if (!GCMovement.broadcastActiveAttack(bot, PacketCreator.closeRangeAttack(bot,
                 Hermit.SHADOW_WEB, level, facingMask, (mobDamage.size() << 4) | 1,
-                mobDamage, BotAttackData.DEFAULT_ATTACK_SPEED,
-                bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId))) return null;
+                mobDamage, speed, bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId, speed))) return null;
 
         // Per-mob status roll, the host's generic attack branch: chance first (the WZ prop,
         // 42-46% by level), then applyStatus with the effect's own monster statuses. The web

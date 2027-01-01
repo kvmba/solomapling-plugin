@@ -287,7 +287,7 @@ public final class BotAttackDriver {
         BotDebuffState status = BotDebuffState.of(bot);
         if (status != null && status.blocksAttack(bot.getJob())) return List.of();
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        long now = System.currentTimeMillis();
+        long now = GCMovement.movementNowMs();
         BotAttackConfig.JobAttacks attacks = availableAttacks(bot, weapon, now, status);
         AttackSelection selection = selectAttack(bot, weapon,
                 attacks.single(), attacks.aoe(), attacks.ultimate(), Choice.AUTO, now);
@@ -333,7 +333,7 @@ public final class BotAttackDriver {
     private static BotAttackProfile primaryProfile(Character bot, WeaponType weapon) {
         BotDebuffState status = BotDebuffState.of(bot);
         if (status != null && status.sealPreventsAttack(bot.getJob())) return null;
-        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis(), status);
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, GCMovement.movementNowMs(), status);
         if (atks.single() != null) {
             return atks.single();
         }
@@ -347,7 +347,7 @@ public final class BotAttackDriver {
             return false;
         }
         WeaponType weapon = BotAttack.resolveEquippedWeaponType(bot);
-        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, System.currentTimeMillis(),
+        BotAttackConfig.JobAttacks atks = availableAttacks(bot, weapon, GCMovement.movementNowMs(),
                 BotDebuffState.of(bot));
         return atks.aoe() != null || atks.ultimate() != null;
     }
@@ -372,7 +372,7 @@ public final class BotAttackDriver {
             return AttackResult.miss("debuffed: cannot attack");
         }
         int botId = bot.getId();
-        long now = System.currentTimeMillis();
+        long now = GCMovement.movementNowMs();
         Long previousAttackAt = nextAttackByBot.get(botId);
         if (!force && previousAttackAt != null && now < previousAttackAt) {
             return AttackResult.miss("on cooldown");
@@ -531,19 +531,22 @@ public final class BotAttackDriver {
         Consumer<Map<Monster, List<Integer>>> onLanded =
                 followUpSkill == 0 || level < BotSkillLevelGate.minLevelForSkill(followUpSkill) ? null
                         : landed -> tryFinalAttack(bot, profile, weapon, followUpSkill, bodyActionId, facingMask, landed.keySet());
+        int baseSpeed = profile.route == BotAttackProfile.Route.RANGED
+                ? BotAttackData.speedFor(weapon, profile.speed) : profile.speed;
+        int speed = BotAuraState.attackSpeed(bot, baseSpeed, profile.route);
+        short hitDelay = (short) BotAttackData.attackTimeMs(profile.hitDelayMs, baseSpeed, speed);
         // The recovery and combat ticks can both choose a cast. Claim the shared cooldown before broadcasting.
-        long cooldownUntil = System.currentTimeMillis() + profile.cooldownMs;
+        long cooldownUntil = GCMovement.movementNowMs() + BotAttackData.attackTimeMs(profile.cooldownMs, baseSpeed, speed);
         if (!force && !claimSwing(botId, previousAttackAt, cooldownUntil)) {
             return AttackResult.miss("on cooldown");
         }
         BotAttackEffects.StrikeResult result = switch (profile.route) {
             case CLOSE  -> BotAttackEffects.meleeStrike(bot, hits, skillId, skillLevel,
-                    bodyActionId, facingMask, profile.speed, profile.hitDelayMs, onLanded);
+                    bodyActionId, facingMask, speed, hitDelay, onLanded);
             case RANGED -> BotAttackEffects.rangedStrike(bot, hits, skillId, skillLevel,
-                    BotAttackData.projectileFor(weapon, bot), bodyActionId, facingMask,
-                    BotAttackData.speedFor(weapon, profile.speed), profile.hitDelayMs, onLanded);
+                    BotAttackData.projectileFor(weapon, bot), bodyActionId, facingMask, speed, hitDelay, onLanded);
             case MAGIC  -> BotAttackEffects.magicStrike(bot, hits, skillId, skillLevel,
-                    bodyActionId, facingMask, profile.speed, profile.hitDelayMs);
+                    bodyActionId, facingMask, speed, hitDelay);
         };
         if (result == BotAttackEffects.StrikeResult.REJECTED) {
             if (!force) nextAttackByBot.remove(botId, cooldownUntil);

@@ -293,13 +293,13 @@ public final class BotMesoBomb {
         }
         int facingMask = facingLeft ? BotAttackData.FACING_LEFT_MASK : BotAttackData.FACING_RIGHT_MASK;
         int bodyActionId = BotAttackData.actionFor(ChiefBandit.MESO_EXPLOSION, null);
+        int speed = BotAuraState.attackSpeed(bot, BotAttackData.DEFAULT_ATTACK_SPEED, BotAttackProfile.Route.CLOSE);
         // The host's own close-range writer: addAttackBody special-cases 4211006 with the
         // per-entry bag-count byte, so this frame is byte-identical to a real player's explosion,
         // prone2 pose included (BotAttackData.actionFor resolves it).
         if (!GCMovement.broadcastActiveAttack(bot, PacketCreator.closeRangeAttack(bot,
                 ChiefBandit.MESO_EXPLOSION, level, facingMask, (mobDamage.size() << 4) | maxLines,
-                mobDamage, BotAttackData.DEFAULT_ATTACK_SPEED,
-                bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId))) return null;
+                mobDamage, speed, bodyActionId, 0), BotAttackData.animationDurationMs(bodyActionId, speed))) return null;
 
         int total = 0;
         boolean killed = false;

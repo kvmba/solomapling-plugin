@@ -18,6 +18,7 @@ import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.FPMage;
 import org.gms.constants.skills.Fighter;
+import org.gms.constants.skills.Gunslinger;
 import org.gms.constants.skills.Hermit;
 import org.gms.constants.skills.Hero;
 import org.gms.constants.skills.ILWizard;
@@ -33,6 +34,7 @@ import org.gms.constants.skills.Sniper;
 import org.gms.constants.skills.Warrior;
 import org.gms.constants.skills.WhiteKnight;
 import org.gms.net.packet.Packet;
+import org.gms.net.server.Server;
 import org.gms.net.server.world.Party;
 import org.gms.net.server.world.World;
 import org.gms.scripting.event.EventInstanceManager;
@@ -879,6 +881,113 @@ class BotCombatRulesTest {
             impact.getValue().run();
             assertEquals(BotComboOrb.MIN_ORBS, BotComboOrb.orbsFor(bot));
         }
+    }
+
+    @Test
+    void gunBoosterRefreshesAndStacksWithPartyInfusionOnlyUpToSpeedTwo() {
+        placeBot(Job.GUNSLINGER, 50, 1);
+        Character caster = mock(Character.class);
+        Party party = mock(Party.class);
+        when(caster.getId()).thenReturn(999);
+        when(caster.getLevel()).thenReturn(150);
+        when(caster.getParty()).thenReturn(party);
+        when(caster.getMap()).thenReturn(map);
+        when(caster.getPosition()).thenReturn(new Point(20, 0));
+        when(bot.getParty()).thenReturn(party);
+        var clock = new AtomicLong(100_000);
+        when(map.getCharacters()).thenAnswer(inv -> {
+            clock.addAndGet(1_000); // time spent between the cast and delivery to the party
+            return List.of(bot, caster);
+        });
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.GUN);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.PENDING)) {
+            movement.when(GCMovement::movementNowMs).thenAnswer(inv -> clock.get());
+            var booster = speedEffect(BuffStat.BOOSTER, -2, 10_000);
+            var infusion = speedEffect(BuffStat.SPEED_INFUSION, -2, 5_000);
+            when(infusion.isPartyBuff()).thenReturn(true);
+            skill(skills, Gunslinger.GUN_BOOSTER, 20, booster);
+            skill(skills, Buccaneer.SPEED_INFUSION, 20, infusion);
+
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            BotBuffEffects.castBuff(bot, Gunslinger.GUN_BOOSTER, true);
+            clock.addAndGet(6_000);
+            BotBuffEffects.castBuff(bot, Gunslinger.GUN_BOOSTER, true);
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            BotBuffEffects.castBuff(caster, Buccaneer.SPEED_INFUSION, true);
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            assertTrue(BotAuraState.visibleAurasFor(bot).contains(Buccaneer.SPEED_INFUSION));
+            assertEquals(4_000, BotAuraState.activeInfusion(BOT_ID).remainingMs());
+            clock.addAndGet(4_000);
+            assertFalse(BotAuraState.visibleAurasFor(bot).contains(Buccaneer.SPEED_INFUSION));
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            BotAuraState.clearBot(BOT_ID);
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+
+            var speeds = ArgumentCaptor.forClass(Integer.class);
+            strikes.verify(() -> BotAttackEffects.rangedStrike(eq(bot), anyMap(), anyInt(), anyInt(),
+                    anyInt(), anyInt(), anyInt(), speeds.capture(), anyShort(), isNull()), times(5));
+            assertEquals(List.of(5, 3, 2, 3, 5), speeds.getAllValues());
+        } finally {
+            BotAuraState.clearBot(999);
+        }
+    }
+
+    @Test
+    void spellBoosterUsesTheLearnedRowAndOnlyStartsAfterAnAcceptedCast() {
+        placeBot(Job.FP_MAGE, 70, 1);
+        try (var skills = mockStatic(SkillFactory.class);
+             var weapons = weapon(WeaponType.WAND);
+             var movement = mockStatic(GCMovement.class);
+             var strikes = mockStatic(BotAttackEffects.class, ignored -> BotAttackEffects.StrikeResult.HIT)) {
+            Skill spell = skill(skills, FPMage.SPELL_BOOSTER, 20, speedEffect(BuffStat.BOOSTER, -2, 200_000));
+            var first = speedEffect(BuffStat.BOOSTER, -1, 10_000);
+            when(spell.getEffect(1)).thenReturn(first);
+            movement.when(GCMovement::movementNowMs).thenReturn(100_000L);
+            movement.when(() -> GCMovement.broadcastStationaryCast(eq(bot), any(), anyInt())).thenReturn(false, true);
+            assertEquals(0, BotBuffEffects.castBuff(bot, FPMage.SPELL_BOOSTER));
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            assertEquals(10_000, BotBuffEffects.castBuff(bot, FPMage.SPELL_BOOSTER));
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            movement.when(GCMovement::movementNowMs).thenReturn(110_000L);
+            assertTrue(BotAttackDriver.forceSingle(bot).hit());
+            var speeds = ArgumentCaptor.forClass(Integer.class);
+            strikes.verify(() -> BotAttackEffects.magicStrike(eq(bot), anyMap(), anyInt(), anyInt(),
+                    anyInt(), anyInt(), speeds.capture(), anyShort()), times(3));
+            assertEquals(List.of(4, 3, 4), speeds.getAllValues());
+        }
+    }
+
+    @Test
+    void playerInfusionExpiresEvenWithoutTheLoginTaskAndDoesNotStackWithAnotherInfusion() {
+        var infusion = speedEffect(BuffStat.SPEED_INFUSION, -1, 5_000);
+        when(infusion.getBuffLocalDuration()).thenReturn(5_000);
+        when(bot.getId()).thenReturn(BOT_ID);
+        when(bot.getBuffEffect(BuffStat.SPEED_INFUSION)).thenReturn(infusion);
+        when(bot.getBuffedStarttime(BuffStat.SPEED_INFUSION)).thenReturn(100_000L);
+        Server server = mock(Server.class);
+        try (var servers = mockStatic(Server.class); var movement = mockStatic(GCMovement.class)) {
+            servers.when(Server::getInstance).thenReturn(server);
+            movement.when(GCMovement::movementNowMs).thenReturn(104_999L);
+            when(server.getCurrentTime()).thenReturn(104_999L);
+            assertEquals(4, BotAuraState.attackSpeed(bot, 4, BotAttackProfile.Route.MAGIC));
+            assertEquals(3, BotAuraState.attackSpeed(bot, 4, BotAttackProfile.Route.CLOSE));
+            BotAuraState.applyAttackSpeed(bot, BuffStat.SPEED_INFUSION,
+                    new BotAuraState.SpeedBuff(Buccaneer.SPEED_INFUSION, infusion, 105_000L));
+            assertEquals(3, BotAuraState.attackSpeed(bot, 4, BotAttackProfile.Route.CLOSE));
+            BotAuraState.clearBot(BOT_ID);
+            when(server.getCurrentTime()).thenReturn(105_000L);
+            assertEquals(4, BotAuraState.attackSpeed(bot, 4, BotAttackProfile.Route.CLOSE));
+        }
+    }
+
+    private static StatEffect speedEffect(BuffStat stat, int modifier, int duration) {
+        var effect = mock(StatEffect.class);
+        when(effect.getStatups()).thenReturn(List.of(new Pair<>(stat, modifier)));
+        when(effect.getX()).thenReturn(modifier);
+        when(effect.getDuration()).thenReturn(duration);
+        return effect;
     }
 
     @Test

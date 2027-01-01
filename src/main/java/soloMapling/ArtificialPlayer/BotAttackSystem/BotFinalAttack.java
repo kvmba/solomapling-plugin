@@ -82,8 +82,10 @@ public final class BotFinalAttack {
                 effect.getDamage());
 
         // The follow-up uses the close-range packet even for bowmen; it carries no ammo projectile.
+        int speed = BotAuraState.attackSpeed(bot, BotAttackData.DEFAULT_ATTACK_SPEED, BotAttackProfile.Route.CLOSE);
+        short delay = (short) BotAttackData.attackTimeMs(FOLLOW_UP_HIT_DELAY_MS, BotAttackData.DEFAULT_ATTACK_SPEED, speed);
         BotAttackEffects.meleeStrike(bot, Map.of(target, List.of(damage)), skillId, skillLevel,
-                bodyActionId, facingMask, BotAttackData.DEFAULT_ATTACK_SPEED, FOLLOW_UP_HIT_DELAY_MS);
+                bodyActionId, facingMask, speed, delay);
     }
 
     /** Release a despawned bot's trigger cooldown (mirrors the other per-bot clearBot hooks). */
