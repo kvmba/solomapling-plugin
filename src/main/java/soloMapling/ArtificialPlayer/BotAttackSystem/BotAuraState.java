@@ -776,6 +776,7 @@ public final class BotAuraState {
         SHADOW_PARTNER_UNTIL.remove(botId);
         BOOSTERS.remove(botId);
         INFUSIONS.remove(botId);
+        BotDefense.clearBot(botId);
         BotDashBurst.clearBot(botId);
     }
 }

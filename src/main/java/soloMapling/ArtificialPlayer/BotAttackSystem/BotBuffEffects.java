@@ -100,10 +100,12 @@ public final class BotBuffEffects {
         // to play the cast animation, and an id that isn't there is a client crash for everyone
         // watching. Ids reach here straight from !bot castbuff/givebuff, so they are not trusted.
         //
-        // This is only an existence check - the cast animation is still fired for a skill with no
-        // resolvable StatEffect, so a legitimate buff's visual is never skipped.
+        // For guards, check eligibility before dismounting or playing the animation. The cast
+        // can block on movement, so recheck before spending MP once movement accepts it.
         Skill skill = SkillFactory.getSkill(skillId);
         if (skill == null) return null;
+        boolean guard = BotDefense.isGuard(skillId);
+        if (guard && BotDefense.guardEffect(bot, skill) == null) return null;
 
         int holdMs = silent ? 0 : BotAttackData.stationaryCastMs(skillId);
         if (holdMs == 0) BotMount.cancelForAction(bot);
@@ -118,7 +120,8 @@ public final class BotBuffEffects {
 
         // The persistent aura needs the buff's stat list (cheap memoized lookup,
         // no applyTo). Skip silently if the skill has no stat ups.
-        StatEffect effect = skillId == Hermit.SHADOW_PARTNER ? BotDamageModel.effectFor(skill, bot.getLevel())
+        StatEffect effect = guard ? BotDefense.castGuard(bot, skill)
+                : skillId == Hermit.SHADOW_PARTNER ? BotDamageModel.effectFor(skill, bot.getLevel())
                 : skill.getEffect(skill.getMaxLevel());
         if (effect == null) return null;
 

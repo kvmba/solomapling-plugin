@@ -7,6 +7,7 @@ import soloMapling.ArtificialPlayer.BotDecoratorSystem.BotDecorate;
 import soloMapling.ArtificialPlayer.BotGeneration;
 import soloMapling.ArtificialPlayer.BotGrindSystem.BotSpotPicker;
 import soloMapling.ArtificialPlayer.BotGrindSystem.FlashJumpTiers;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotTypeManager;
 import soloMapling.ArtificialPlayer.BotTypes.Carnival.CarnivalPqData;
@@ -359,8 +360,10 @@ public final class PqBotSpawner {
             if (bot == null) {
                 continue;
             }
-            bot.setLevel(ThreadLocalRandom.current().nextInt(low, high + 1));
-            BotDecorate.alignCareerToLevel(bot);
+            BotPotionSim.reassignCareer(bot, () -> {
+                bot.setLevel(ThreadLocalRandom.current().nextInt(low, high + 1));
+                BotDecorate.alignCareerToLevel(bot);
+            });
         }
     }
 }

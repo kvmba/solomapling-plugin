@@ -2,10 +2,12 @@ package soloMapling.ArtificialPlayer.BotAttackSystem;
 
 import org.gms.client.BuffStat;
 import org.gms.client.Character;
+import org.gms.client.Client;
 import org.gms.client.Disease;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
+import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.Item;
 import org.gms.client.inventory.WeaponType;
 import org.gms.client.status.MonsterStatus;
@@ -59,6 +61,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotGrindSystem.CombatSpacing;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindBrain;
+import soloMapling.ArtificialPlayer.BotGrindSystem.GrindTickRegistry;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MobHitboxIndex;
 import soloMapling.ArtificialPlayer.BotGrindSystem.RestSpotFinder;
@@ -66,12 +70,17 @@ import soloMapling.ArtificialPlayer.BotGrindSystem.Spot;
 import soloMapling.ArtificialPlayer.BotGrindSystem.SpotFinder;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
+import soloMapling.ArtificialPlayer.BotTypes.CompanionBot;
 import soloMapling.ArtificialPlayer.BotTypes.TownWandererBot;
 import soloMapling.ArtificialPlayer.BotWanderSystem.BotWanderSystem;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.ArtificialPlayer.GCMoveSystem.LodCounts;
+import soloMapling.companion.CompanionRoster;
+import soloMapling.companion.agent.CompanionBrain;
+import soloMapling.companion.survival.CompanionSurvivalController;
 import soloMapling.server.BotTickService;
 import soloMapling.server.BotTiming;
 import soloMapling.server.EventMessageSystem.EventBus;
@@ -327,6 +336,91 @@ class BotCombatRulesTest {
         var deadline = BotDeath.class.getDeclaredField("standUpAtMs");
         deadline.setAccessible(true);
         deadline.setLong(death, 0);
+    }
+
+    @Test
+    void companionRestartsInterruptedFollowOnceAndRejoinsTheSameTrainingTarget() throws Exception {
+        MapleMap town = companionField();
+        Character target = mock(Character.class);
+        when(target.getMap()).thenReturn(map);
+        when(target.getMapId()).thenReturn(100010100);
+        try (var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var wheel = mockStatic(BotTickService.class);
+             var registry = mockStatic(GrindTickRegistry.class, RETURNS_DEEP_STUBS);
+             var grind = mockConstruction(GrindBrain.class);
+             var stocked = mockConstruction(CompanionSurvivalController.class)) {
+            movement.when(() -> GCMovement.isEnabled(bot)).thenReturn(true);
+            CompanionBot owner = CompanionBot.attach(bot, mock(CompanionBrain.class));
+            Runnable tick = startTick(owner, wheel);
+            owner.beginTrainingWith(target);
+            when(target.getMapId()).thenReturn(101000000);
+            tick.run();
+            movement.verify(() -> GCMovement.follow(bot, target), times(2));
+
+            killAndExpire(owner.death());
+            movement.verify(() -> GCMovement.stop(bot));
+            tick.run();
+            assertSame(town, bot.getMap());
+            tick.run();
+            movement.verify(() -> GCMovement.follow(bot, target), times(3));
+            when(target.getMap()).thenReturn(town);
+            when(target.getMapId()).thenReturn(100000000);
+            tick.run();
+            verify(grind.constructed().getFirst(), times(2)).start(bot);
+        } finally {
+            CharacterStorage.removeActiveBot(BOT_ID);
+            CompanionRoster.unregister(BOT_ID);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void companionReplansInterruptedShoppingFromTownWithoutWaitingForTimeout(boolean gear) throws Exception {
+        MapleMap town = companionField();
+        when(bot.getInventory(any())).thenReturn(mock(Inventory.class));
+        when(bot.getClient()).thenReturn(mock(Client.class));
+        when(bot.getJobStyle()).thenReturn(Job.WARRIOR);
+        when(bot.getMeso()).thenReturn(100_000);
+        int destination = gear ? 102000001 : 100000102;
+        try (var weapons = weapon(WeaponType.SWORD1H);
+             var movement = mockStatic(GCMovement.class);
+             var wheel = mockStatic(BotTickService.class);
+             var db = mockStatic(DatabaseConnection.class, RETURNS_DEEP_STUBS);
+             var items = mockStatic(ItemInformationProvider.class);
+             var stocked = gear ? mockConstruction(CompanionSurvivalController.class) : null) {
+            movement.when(() -> GCMovement.isEnabled(bot)).thenReturn(true);
+            CompanionBot owner = CompanionBot.attach(bot, mock(CompanionBrain.class));
+            Runnable tick = startTick(owner, wheel);
+            tick.run();
+            movement.verify(() -> GCMovement.travel(bot, destination));
+            killAndExpire(owner.death());
+            // The 15–30s death outlasts both controllers' normal check intervals.
+            var controller = CompanionBot.class.getDeclaredField(gear ? "gear" : "survival");
+            controller.setAccessible(true);
+            Object trip = controller.get(owner);
+            var check = trip.getClass().getDeclaredField("nextCheckAt");
+            check.setAccessible(true);
+            check.setLong(trip, 0);
+            tick.run();
+            assertSame(town, bot.getMap());
+            movement.verify(() -> GCMovement.travel(bot, destination), times(2));
+        } finally {
+            CharacterStorage.removeActiveBot(BOT_ID);
+            CompanionRoster.unregister(BOT_ID);
+        }
+    }
+
+    private MapleMap companionField() {
+        MapleMap town = sanctuaryFor(100010100, 100000000);
+        when(bot.isAlive()).thenReturn(true);
+        when(bot.getLevel()).thenReturn(35);
+        when(bot.getJob()).thenReturn(Job.FIGHTER);
+        doAnswer(call -> {
+            when(bot.getMap()).thenReturn(town);
+            return null;
+        }).when(bot).changeMap(100000000);
+        return town;
     }
 
     private Runnable startTick(BotSM owner, MockedStatic<BotTickService> wheel) {

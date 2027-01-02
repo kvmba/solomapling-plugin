@@ -12,6 +12,7 @@ import soloMapling.ArtificialPlayer.BotDetailSystem.BotDetailWindow;
 import soloMapling.ArtificialPlayer.BotMedalSystem.BotMedal;
 import soloMapling.ArtificialPlayer.BotDecoratorSystem.BotDecorationQueue;
 import soloMapling.ArtificialPlayer.BotDecoratorSystem.BotEquipChecker;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotMapEntryResponder;
 import soloMapling.ArtificialPlayer.BotSM;
@@ -1047,12 +1048,14 @@ public class EnvironmentManager {
                     debugprint(fmt("Failed to spawn attack test bot at {}", slot.pos()));
                     return;
                 }
-                bot.setLevel(level);
-                bot.setJob(Job.getById(slot.jobForTier(tier)));
-                EquipBot(bot, slot.weaponId());
-                BotFame.apply(bot);   // re-roll: fame was generated from the spawn-time level
-                BotMedal.reroll(bot); // re-roll the title so it matches the forced level/job
-                BotDetailWindow.reroll(bot); // re-roll detail-window data for the forced level
+                BotPotionSim.reassignCareer(bot, () -> {
+                    bot.setLevel(level);
+                    bot.setJob(Job.getById(slot.jobForTier(tier)));
+                    EquipBot(bot, slot.weaponId());
+                    BotFame.apply(bot);
+                    BotMedal.reroll(bot);
+                    BotDetailWindow.reroll(bot);
+                });
                 setAndStartBots(List.of(bot.getId()), BotTypeManager.BotType.TEST_ATTACK_BOT);
             });
         }
@@ -1306,11 +1309,10 @@ public class EnvironmentManager {
         for (int botId : botIds) {
             Character bot = BotHelpers.getCharFromChannelStorage(botId);
             if (bot != null) {
-                bot.setLevel(minLevel + random().nextInt(maxLevel - minLevel + 1));
-                // The job was rolled off the spawn-band level and the dress, fame, title and
-                // detail-window data off the same, so all of it follows the level these bots
-                // actually end up at (see BotDecorate.alignCareerToLevel).
-                BotDecorate.alignCareerToLevel(bot);
+                BotPotionSim.reassignCareer(bot, () -> {
+                    bot.setLevel(minLevel + random().nextInt(maxLevel - minLevel + 1));
+                    BotDecorate.alignCareerToLevel(bot);
+                });
             }
         }
     }

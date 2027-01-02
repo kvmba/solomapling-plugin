@@ -1,6 +1,8 @@
 package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Job;
+import org.gms.client.inventory.WeaponType;
 import org.gms.extension.event.MonsterAttackEvent;
 import org.gms.server.life.Monster;
 import org.gms.server.maps.MapleMap;
@@ -9,9 +11,14 @@ import org.gms.server.maps.MapObjectType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotDefense;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotEnergyCharge;
+import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
 import soloMapling.ArtificialPlayer.BotHealthSystem.BotHealthFloor;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffApplier;
 import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
 import soloMapling.ArtificialPlayer.BotTypes.Expedition.Raid;
@@ -93,7 +100,6 @@ final class BotContactDamage {
     // per-tick contact check on an observed map does not allocate a fresh List each time.
     private static final List<MapObjectType> MONSTER_TYPES = List.of(MapObjectType.MONSTER);
 
-    private static final double DMG_FACTOR  = 0.5;
     private static final double DMG_SPREAD  = 0.20;  // +/- random variance around the scaled value
 
     // A bot already scraping the floor that gets hit again has had its chance to drink: this is
@@ -101,10 +107,7 @@ final class BotContactDamage {
     // bot under a mob does not die the instant it touches bottom.
     private static final double FLOOR_HIT_DEATH_CHANCE = 0.50;
 
-    // Per-job-family feel (keyed on Job.getJobNiche(): 1=warrior, 4=thief; mage/bowman/pirate/beginner
-    // use the base values). Warriors brace against knockback - the damage number still shows, only the
-    // recoil is suppressed, and a warrior that does get knocked barely budges. Thieves dodge far more -
-    // a higher chance the whole hit is a MISS flash (0 dmg, no recoil). All flat per family for now.
+    // Dodge and knockback are independent of the job's incoming damage multiplier.
     private static final int    NICHE_WARRIOR     = 1;
     private static final int    NICHE_THIEF       = 4;
     private static final double BASE_MISS_CHANCE  = 0.10; // 0..1 chance a hit is a MISS flash (0 dmg)
@@ -309,13 +312,19 @@ final class BotContactDamage {
     }
 
     private static MobHitDamage applyDamage(Character bot, int damage) {
-        MobHitDamage resolved = resolveMobHitDamage(bot.getHp(), damage, bot.getCurrentMaxHp());
+        int hp = bot.getHp();
+        int maxHp = bot.getCurrentMaxHp();
+        MobHitDamage resolved = resolveMobHitDamage(hp, damage, maxHp);
         if (resolved.lethal()) {
             BotDeath owner = BotDeath.of(bot);
             if (owner != null) owner.kill();
         } else if (resolved.hpDamage() > 0) {
             bot.safeAddHP(-resolved.hpDamage());
             bot.updatePartyMemberHP();
+            if (BotPotionSim.isUrgent(hp - resolved.hpDamage(), maxHp)) {
+                BotSM owner = CharacterStorage.getBotById(bot.getId());
+                if (owner != null) owner.requestTickWithin(0);
+            }
         }
         return resolved;
     }
@@ -342,6 +351,7 @@ final class BotContactDamage {
 
     private static void applyMobHits(BotMovementState entry, Character bot, RandomGenerator random) {
         double missChance = isThief(bot) ? THIEF_MISS_CHANCE : BASE_MISS_CHANCE;
+        double factor = damageFactor(bot);
         MobHitKnockback recoil = null;
         int botX = bot.getPosition().x;
         for (MobHit hit : entry.nearestHits) {
@@ -350,8 +360,12 @@ final class BotContactDamage {
                 BotDebuffApplier.consider(bot, mob);
                 if (BotEnergyCharge.claimRetaliationBeat(bot)) BotEnergyCharge.strike(bot, mob);
             }
-            int rolled = random.nextDouble() < missChance ? 0 : rollMobDamage(hit.power(), random);
-            MobHitDamage resolved = applyDamage(bot, scaleTakenDamage(bot, rolled));
+            int damage = 0;
+            if (random.nextDouble() >= missChance) {
+                int rolled = rollMobDamage(hit.power(), mob.isBoss() ? factor * 2 : factor, random);
+                damage = BotDefense.mitigate(bot, mob, hit.damageFrom() == -1, scaleTakenDamage(bot, rolled));
+            }
+            MobHitDamage resolved = applyDamage(bot, damage);
             MobHitKnockback kb = resolveMobHitKnockback(botX, hit.originX());
             broadcastDamage(bot, hit.damageFrom(), mob.getId(), resolved.broadcastDamage(), kb.direction());
             if (resolved.broadcastDamage() == 0) continue;
@@ -362,9 +376,8 @@ final class BotContactDamage {
             }
             if (recoil == null) recoil = kb;
         }
-        // Tied attackers roll independently, then share one recoil and one invulnerability window.
-        if (recoil == null) markAlerted(entry);
-        else reactToHit(entry, bot, recoil.airVelX());
+        // A dodge protects against the next tick too. Equidistant attackers still roll independently.
+        reactToHit(entry, bot, recoil == null ? 0 : recoil.airVelX());
     }
 
     /**
@@ -389,18 +402,7 @@ final class BotContactDamage {
         return new MobHitDamage(broadcastDamage, hpDamage, false);
     }
 
-    /**
-     * Whether a hit is beyond what the bot could have drunk through.
-     *
-     * <p>Two ways, because the first one alone almost never fires: a bot's pool is
-     * {@code 50 + 22*(level-1)} (BotPotionSim), so a level-70 bot has ~1568 HP while contact
-     * damage is {@code mob.getPADamage() * 0.5} — a few hundred at most. A single hit that big
-     * is exotic, so "one-shot" by itself would make the whole death state dead code.</p>
-     *
-     * <p>The second way is the ordinary one: the bot was already scraping the floor and this
-     * mob hit it again. Half the time that is the end — it had its chance to drink and did not
-     * get away.</p>
-     */
+    /** A full-pool hit kills outright; smaller hits can finish a bot already at the floor. */
     static boolean lethal(int currentHp, int rolledDamage, int maxHp) {
         if (rolledDamage <= 0) {
             return false;
@@ -412,9 +414,29 @@ final class BotContactDamage {
                 && ThreadLocalRandom.current().nextDouble() < FLOOR_HIT_DEATH_CHANCE;
     }
 
-    // Contact and active attacks share the same spread and HP policy.
-    private static int rollMobDamage(int power, RandomGenerator random) {
-        double base = Math.max(1, power) * DMG_FACTOR;
+    // Only first-job thieves and pirates can still switch branches by changing weapons.
+    private static double damageFactor(Character bot) {
+        Job job = bot.getJob();
+        if (job == null) return 1.0;
+        return switch (job.getJobNiche()) {
+            case NICHE_WARRIOR -> 0.5;
+            case 3 -> 0.85; // bows and crossbows
+            case NICHE_THIEF -> {
+                boolean ranged = job == Job.THIEF ? BotAttack.resolveEquippedWeaponType(bot) == WeaponType.CLAW
+                        : !job.isA(Job.BANDIT);
+                yield ranged ? 0.85 : 0.65;
+            }
+            case 5 -> {
+                boolean ranged = job == Job.PIRATE ? BotAttack.resolveEquippedWeaponType(bot) == WeaponType.GUN
+                        : job.isA(Job.GUNSLINGER);
+                yield ranged ? 0.85 : 0.65;
+            }
+            default -> 1.0;
+        };
+    }
+
+    private static int rollMobDamage(int power, double factor, RandomGenerator random) {
+        double base = Math.max(1, power) * factor;
         double spread = 1.0 + random.nextDouble(-DMG_SPREAD, DMG_SPREAD);
         return (int) Math.max(1, Math.round(base * spread));
     }
@@ -472,7 +494,7 @@ final class BotContactDamage {
     static void reactToHit(BotMovementState entry, Character bot, int knockbackAirVelX) {
         entry.mobHitCooldownMs = BotMovementManager.delayAfterCurrentTick(MOB_HIT_COOLDOWN_MS);
         markAlerted(entry);
-        if (shouldApplyMobKnockback(entry, bot)) applyKnockbackMotion(entry, knockbackAirVelX);
+        if (knockbackAirVelX != 0 && shouldApplyMobKnockback(entry, bot)) applyKnockbackMotion(entry, knockbackAirVelX);
     }
 
     static boolean applyKnockbackMotion(BotMovementState entry, int knockbackAirVelX) {

@@ -761,6 +761,7 @@ class LpqReviewRegressionTest {
     @CsvSource({"4201003, 800", "4201002, 800", "4211005, 1100", "4221000, 1700", "21001001, 0", "4221008, 0"})
     void buffMovementFollowsTheBodyPoseIncludingWalkAliases(int skillId, int holdMs) throws Exception {
         createBot(attackMap(), new Point(0, 0), Job.SHADOWER);
+        when(bot.getLevel()).thenReturn(120); // qualify for Meso Guard before checking its cast pose
         castBuff(skillId, true);
         assertFalse(GCMovement.isAttacking(bot), "silent aura refresh");
         castBuff(skillId, false);

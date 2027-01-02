@@ -2,10 +2,15 @@ package soloMapling.ArtificialPlayer.GCMoveSystem;
 
 import org.gms.client.Character;
 import org.gms.client.Job;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
+import org.gms.client.inventory.WeaponType;
+import org.gms.constants.skills.Magician;
 import org.gms.extension.event.MonsterAttackEvent;
 import org.gms.net.opcodes.SendOpcode;
 import org.gms.net.packet.Packet;
 import org.gms.provider.wz.WZFiles;
+import org.gms.server.StatEffect;
 import org.gms.server.life.Monster;
 import org.gms.server.life.MonsterStats;
 import org.gms.server.maps.MapleMap;
@@ -15,6 +20,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotDefense;
+import soloMapling.ArtificialPlayer.BotCommandsPack.BotAttack;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotDeath;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
+import soloMapling.ArtificialPlayer.BotSM;
+import soloMapling.ArtificialPlayer.BotStatusSystem.BotDebuffState;
+import soloMapling.companion.CompanionRoster;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -78,6 +90,7 @@ class BotMonsterAttackTest {
     @AfterEach
     void cleanup() {
         BotContactDamage.clearBot(BOT_ID);
+        BotDefense.clearBot(BOT_ID);
         MovementClock.reset();
     }
 
@@ -110,9 +123,10 @@ class BotMonsterAttackTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0,1520,-200,250", "1,2000,-120,260", "2,2100,-400,260"})
+    @CsvSource({"0,1520,-200,1000", "1,2000,-120,1040", "2,2100,-400,1040"})
     void snackBarHitsOnceAtTheWzImpactFrame(int index, int delay, int x, int damage) {
         Monster boss = monster(SNACK_BAR, 1, 0, 0, 480);
+        when(boss.isBoss()).thenReturn(true);
         launch(boss, index, true);
         tick(delay - 1);
         assertTrue(packets.isEmpty());
@@ -135,7 +149,7 @@ class BotMonsterAttackTest {
         launch(boss, 2, false);
         when(boss.getPosition()).thenReturn(new Point(600, 0));
         tick(2100);
-        assertEquals(List.of(new Hit(2, 260, SNACK_BAR)), packets);
+        assertEquals(List.of(new Hit(2, 520, SNACK_BAR)), packets);
         assertTrue(state.pendingMobAttacks.isEmpty());
     }
 
@@ -195,22 +209,27 @@ class BotMonsterAttackTest {
     }
 
     @Test
-    void aMissDoesNotBlockNextTickOrRegisterAnAttacker() {
+    void aMissProtectsForTheWholeWindowWithoutRegisteringAnAttacker() {
         Monster boss = monster(SNACK_BAR, 1, 0, 0, 480);
+        state.climbing = false;
         when(random.nextDouble()).thenReturn(0.0, 0.9);
         touchTick(boss);
         assertEquals(List.of(new Hit(-1, 0, SNACK_BAR)), packets);
         assertEquals(5000, hp);
-        assertEquals(0, state.mobHitCooldownMs);
+        assertFalse(state.inAir);
+        for (int ms = 50; ms < 2500; ms += 50) tick(50);
+        assertEquals(1, packets.size());
+        verify(random).nextDouble();
         assertNull(BotContactDamage.lastAttacker(BOT_ID));
+        state.climbing = true;
         touchTick(boss);
-        assertEquals(4760, hp);
+        assertEquals(4520, hp);
         assertTrue(state.mobHitCooldownMs > 0);
         assertEquals(1, BotContactDamage.lastAttacker(BOT_ID).mobOid());
     }
 
     @ParameterizedTest
-    @CsvSource({"0.9,240", "0.0,0"})
+    @CsvSource({"0.9,480", "0.0,0"})
     void equallyCloseMonstersRollIndependentlyAndExcludeTheFartherBody(double firstRoll, int firstDamage) {
         Monster drake = monster(5130100, 1, -32, 12, 165);
         Monster a = monster(SNACK_BAR, 2, 0, 10, 480);
@@ -218,8 +237,8 @@ class BotMonsterAttackTest {
         when(random.nextDouble()).thenReturn(firstRoll, 0.9);
         touchTick(drake, a, b);
         touchTick(drake, a, b);
-        assertEquals(List.of(new Hit(-1, firstDamage, SNACK_BAR), new Hit(-1, 200, SNACK_BAR)), packets);
-        assertEquals(4800 - firstDamage, hp);
+        assertEquals(List.of(new Hit(-1, firstDamage, SNACK_BAR), new Hit(-1, 400, SNACK_BAR)), packets);
+        assertEquals(4600 - firstDamage, hp);
     }
 
     @Test
@@ -229,7 +248,114 @@ class BotMonsterAttackTest {
         launch(boss, 0, true);
         when(map.getMapObjectsInRect(any(), anyList())).thenReturn(List.of(other, boss));
         tick(1520);
-        assertEquals(List.of(new Hit(0, 250, SNACK_BAR), new Hit(-1, 200, SNACK_BAR)), packets);
-        assertEquals(4550, hp);
+        assertEquals(List.of(new Hit(0, 500, SNACK_BAR), new Hit(-1, 400, SNACK_BAR)), packets);
+        assertEquals(4100, hp);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "BEGINNER,,100", "MAGICIAN,,100", "BISHOP,,100", "EVAN4,,100",
+            "WARRIOR,,50", "DRAGONKNIGHT,,50", "ARAN2,,50", "DAWNWARRIOR3,,50",
+            "BOWMASTER,,85", "MARKSMAN,,85", "WINDARCHER1,,85",
+            "THIEF,,65", "THIEF,DAGGER_THIEVES,65", "THIEF,CLAW,85",
+            "ASSASSIN,,85", "SHADOWER,,65", "NIGHTWALKER2,,85",
+            "PIRATE,,65", "PIRATE,KNUCKLE,65", "PIRATE,GUN,85",
+            "BUCCANEER,,65", "CORSAIR,,85", "THUNDERBREAKER2,,65"
+    })
+    void jobAndFirstJobWeaponDetermineContactDamage(Job job, WeaponType weapon, int percent) {
+        when(bot.getJob()).thenReturn(job);
+        Monster normal = monster(5130100, 1, 0, 0, 100);
+        Monster boss = monster(SNACK_BAR, 2, 0, 0, 100);
+        when(boss.isBoss()).thenReturn(true);
+        try (var attacks = mockStatic(BotAttack.class)) {
+            attacks.when(() -> BotAttack.resolveEquippedWeaponType(bot)).thenReturn(weapon);
+            touchTick(normal, boss);
+        }
+        assertEquals(List.of(new Hit(-1, percent, 5130100), new Hit(-1, 2 * percent, SNACK_BAR)), packets);
+        assertEquals(5000 - 3 * percent, hp);
+    }
+
+    @Test
+    void bossSpreadAndWeakenApplyBeforeTheCriticalHealthWakeup() {
+        when(bot.getJob()).thenReturn(Job.BOWMAN);
+        Monster boss = monster(SNACK_BAR, 1, 0, 0, 1400);
+        when(boss.isBoss()).thenReturn(true);
+        when(random.nextDouble(-0.2, 0.2)).thenReturn(0.1);
+        BotSM owner = mock(BotSM.class);
+        BotDebuffState status = mock(BotDebuffState.class);
+        when(owner.status()).thenReturn(status);
+        when(status.takenFactor()).thenReturn(1.35);
+        try (var storage = mockStatic(CharacterStorage.class)) {
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(owner);
+            touchTick(boss);
+            // round(1400 * .85 * 2 * 1.1) = 2618; round(2618 * 1.35) = 3534.
+            assertEquals(1466, hp);
+            verify(owner).requestTickWithin(0);
+        }
+    }
+
+    @Test
+    void bossAttackUsesCompanionMpOnlyAfterDoublingTheHit() {
+        Monster boss = monster(SNACK_BAR, 1, 0, 0, 480);
+        when(boss.isBoss()).thenReturn(true);
+        when(bot.getJob()).thenReturn(Job.BISHOP);
+        when(bot.isAlive()).thenReturn(true);
+        when(bot.getLevel()).thenReturn(120);
+        when(bot.getMp()).thenReturn(612, 600);
+        when(map.getSpawnedMonstersOnMap()).thenReturn(1);
+        Skill guard = mock(Skill.class);
+        StatEffect effect = mock(StatEffect.class);
+        when(guard.getId()).thenReturn(Magician.MAGIC_GUARD);
+        when(bot.getSkillLevel(guard)).thenReturn((byte) 20);
+        when(guard.getEffect(20)).thenReturn(effect);
+        when(effect.getMpCon()).thenReturn((short) 12);
+        when(effect.getX()).thenReturn(80);
+        when(effect.getDuration()).thenReturn(600_000);
+        CompanionRoster.register(BOT_ID);
+        try (var skills = mockStatic(SkillFactory.class)) {
+            skills.when(() -> SkillFactory.getSkill(Magician.MAGIC_GUARD)).thenReturn(guard);
+            ObserverTracker.markObservedNow(map);
+            BotDefense.maintainGuard(bot);
+            launch(boss, 2, true);
+            feet.x = -400;
+            tick(2100);
+            verify(bot).addMP(-12);
+            verify(bot).addMP(-600);
+            assertEquals(List.of(new Hit(2, 440, SNACK_BAR)), packets);
+            assertEquals(4560, hp);
+        } finally {
+            CompanionRoster.unregister(BOT_ID);
+        }
+    }
+
+    @Test
+    void lethalBossContactSendsCompanionHomeAtFullHpAfterOneDeath() throws Exception {
+        CompanionRoster.register(BOT_ID);
+        BotDeath death = new BotDeath(bot);
+        BotSM owner = mock(BotSM.class);
+        when(owner.death()).thenReturn(death);
+        when(map.getReturnMapId()).thenReturn(100000000);
+        doAnswer(i -> hp = i.getArgument(0)).when(bot).updateHp(anyInt());
+        Monster boss = monster(SNACK_BAR, 1, 0, 0, 2500);
+        when(boss.isBoss()).thenReturn(true);
+        try (var storage = mockStatic(CharacterStorage.class)) {
+            storage.when(() -> CharacterStorage.getBotById(BOT_ID)).thenReturn(owner);
+            touchTick(boss);
+            assertTrue(death.isDead());
+            assertEquals(0, hp);
+            assertFalse(death.adoptIfZeroHp());
+            death.kill();
+            verify(bot).updateHp(0);
+            verify(owner).requestTickWithin(250L);
+            var deadline = BotDeath.class.getDeclaredField("standUpAtMs");
+            deadline.setAccessible(true);
+            deadline.setLong(death, 0L);
+            death.tick();
+            verify(bot).changeMap(100000000);
+            assertEquals(5000, hp);
+            assertFalse(death.isCorpse());
+        } finally {
+            CompanionRoster.unregister(BOT_ID);
+        }
     }
 }

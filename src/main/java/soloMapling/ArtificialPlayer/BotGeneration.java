@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotBuffDriver;
 import soloMapling.ArtificialPlayer.BotBuffRequestSystem.BotBuffRequestHandler;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotMovementSystem.MovementCommands;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyCommands;
@@ -292,6 +293,7 @@ public class BotGeneration {
         } else {
             setBotVariables(bot, baseClass, minLevel, maxLevel, forcedJobId);
         }
+        BotPotionSim.initializeTemplate(bot);
         // Pets, if the policy grants them. Level/job/gear are settled above, and
         // the bot is already on its map, so the pets can be shown right away.
         soloMapling.ArtificialPlayer.BotPetSystem.BotPetSystem.grant(bot);

@@ -347,6 +347,16 @@ public final class BotAttackEffects {
         return applyDamageAndLoot(bot, bot.getMap(), mob, damage, damage, (short) 0, skill) == StrikeResult.KILLED;
     }
 
+    /** Power Guard uses the normal kill, loot and quest protections without a weapon swing. */
+    static void reflectDamage(Character bot, Monster mob, int damage) {
+        MapleMap map = bot.getMap();
+        if (!isLiveTarget(map, mob)) return;
+        damage = limitDamage(mob, damage, BotAttackProfile.Route.CLOSE);
+        if (applyDamageAndLoot(bot, map, mob, damage, damage, (short) 0, 0) != StrikeResult.REJECTED) {
+            map.broadcastMessage(bot, PacketCreator.damageMonster(mob.getObjectId(), damage), false);
+        }
+    }
+
     /** The caller of a special attack has already sent its own packet. */
     public static boolean applyExternalHit(Character bot, Monster target, int damage) {
         return applyExternalHit(bot, target, damage, BotAttackProfile.Route.CLOSE);

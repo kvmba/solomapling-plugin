@@ -4,16 +4,16 @@ import org.gms.client.Character;
 import org.gms.constants.id.MapId;
 import org.gms.server.maps.MapleMap;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAuraState;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotDefense;
 import soloMapling.ArtificialPlayer.BotAttackSystem.PublicMapDefense;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
 import soloMapling.ArtificialPlayer.BotDialogueHandler;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotGrindSystem.MapMobIndex;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotSM;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
-import soloMapling.companion.CompanionRoster;
-import soloMapling.server.ExecutorServiceManager;
 
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -94,32 +94,13 @@ public final class BotDeath {
      * because a driver only exists for a bot that has movement enabled, and the driver's job is
      * to move — not to notice it should not.
      *
-     * <p>Synchronized together with {@link #adoptIfZeroHp()}: both arm the episode, and the
-     * driver thread (contact kill) can now meet a macro/grind thread (zero-HP adoption) in the
-     * same window. The monitor keeps "only one markDown per episode" a property instead of a
-     * hope; the overlap only ever meant a restarted lie-down.
+     * <p>Only the thread that claims the episode writes HP and stops movement.
      */
-    public synchronized void kill() {
-        Character chr = this.chr;
-        if (chr == null || !BotHelpers.isBot(chr)) {
-            return; // only artificial characters have this lifecycle
-        }
-        // Persistent companions are excluded: they are real characters with a real inventory,
-        // saved progress, and their own survival loop (potions, supply runs, a controller that
-        // already stops when isAlive() is false). Knocking one over here would cost its owner
-        // experience and leave it lying where a player might be relying on it. They keep the
-        // 5% floor and simply never die from contact.
-        if (CompanionRoster.isCompanion(chr.getId())) {
-            return;
-        }
-        if (down) {
-            return; // already dead — a second killing blow must not restart the wait
-        }
-        // Zero first, so the world sees a corpse on the tick this happens. Everything below is
-        // inert by comparison and can afford to fail.
+    public void kill() {
+        if (chr == null || !BotHelpers.isBot(chr) || !markDown()) return;
         BotClientBinding.runWithBoundPlayer(chr, () -> chr.updateHp(0));
         chr.updatePartyMemberHP(); // headless bots never receive their own stat packet
-        markDown();
+        stopOnDeath();
     }
 
     /**
@@ -142,28 +123,9 @@ public final class BotDeath {
      *
      * @return true when this call adopted the bot — it is down from here on
      */
-    public synchronized boolean adoptIfZeroHp() {
-        if (down || !zeroedTemplateBot()) {
-            return false;
-        }
-        // markDown, not kill(): the HP is already at zero (the host put it there), and kill()
-        // would re-run that mutation plus its party publish for no gain.
-        markDown();
-        // The episode is driven by the macro tick, and an unobserved grinder's next one may be
-        // 4-8 minutes away — that whole stretch would be added to every death. Pull it forward
-        // instead; the wheel re-paces to the corpse's own clock on that tick.
-        //
-        // Dispatched, never inlined: the movement-driver caller reaches this while holding the
-        // bot's movement monitor, and taking the macro monitor from there would close an AB-BA
-        // cycle with the stop path (stopScheduledTask holds the macro monitor and waits for the
-        // movement monitor via GCMovement.disable). Off the driver there is no order to invert.
-        ExecutorServiceManager.runAsync(() -> {
-            BotSM owner = soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage
-                    .getBotById(chr.getId());
-            if (owner != null) {
-                owner.nudgeSoon(250L);
-            }
-        });
+    public boolean adoptIfZeroHp() {
+        if (down || !zeroedBot() || !markDown()) return false;
+        stopOnDeath();
         return true;
     }
 
@@ -176,44 +138,38 @@ public final class BotDeath {
      * that window either.
      */
     public boolean isCorpse() {
-        return down || zeroedTemplateBot();
+        return down || zeroedBot();
     }
 
-    /** The zero-HP half of {@link #isCorpse()}: zeroed, artificial, and nobody's companion. */
-    private boolean zeroedTemplateBot() {
-        Character chr = this.chr;
-        // Most checks come from the shared combat sweep, including on unobserved maps.
-        // Living bots never need a classifier/roster lookup. Recheck HP before adopting a corpse.
-        return chr != null && chr.getHp() <= 0 && needsZeroHpAdoption(
-                BotHelpers.isBot(chr), CompanionRoster.isCompanion(chr.getId()),
-                chr.getMap() != null, chr.getHp());
+    private boolean zeroedBot() {
+        // Keep the common living case free of map and classifier lookups.
+        return chr != null && chr.getHp() <= 0 && BotHelpers.isBot(chr) && chr.getMap() != null;
     }
 
-    /**
-     * Pure form of the adoption predicate, so the rule is testable without a character:
-     * an artificial player at zero HP that is not a companion and still has a map.
-     *
-     * <p>Companions are excluded for the same reason as in {@link #kill()}: they are real
-     * characters with a real survival loop and a host revive of their own, and this episode
-     * must not knock one over.
-     */
-    static boolean needsZeroHpAdoption(boolean artificial, boolean companion, boolean onMap, int hp) {
-        return artificial && !companion && onMap && hp <= 0;
-    }
-
-    private void markDown() {
+    // The movement driver may already hold its lock when it enters here. Never call back into
+    // movement or host code under this monitor: the macro tick can claim the same death.
+    private synchronized boolean markDown() {
+        if (down) return false;
         long now = System.currentTimeMillis();
         // Every timestamp first, then the flag: 'down' is what the macro thread reads, and it
         // must never observe a death whose timers are still the previous episode's.
         passOutAtMs = now;
         standUpAtMs = now + DOWN_MIN_MS + ThreadLocalRandom.current().nextLong(DOWN_MAX_MS - DOWN_MIN_MS);
         nextGrumbleAtMs = now; // let it complain right away
+        down = true;
+        return true;
+    }
+
+    private void stopOnDeath() {
         // Death drops every buff, the hides included: without this, a bot that died while 隐身术 /
         // 橡木桶伪装 was up would stand back up still carrying the immunity until its next swing.
         // Both death paths (kill() and adoptIfZeroHp) come through here.
         BotAuraState.cancelHidesForAction(chr);
-        down = true;
+        BotDefense.clearBot(chr.getId());
         stillTheCorpse(chr);
+        // Wake even a slow grinder without taking the macro monitor under the movement lock.
+        BotSM owner = CharacterStorage.getBotById(chr.getId());
+        if (owner != null) owner.requestTickWithin(250L);
     }
 
     /** Stand up, reset everything, and hand control back to this bot's own behaviour. */
@@ -459,8 +415,7 @@ public final class BotDeath {
         if (chr == null) {
             return null;
         }
-        BotSM owner = soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage
-                .getBotById(chr.getId());
+        BotSM owner = CharacterStorage.getBotById(chr.getId());
         return owner == null ? null : owner.death();
     }
 

@@ -44,20 +44,10 @@ public final class CompanionSurvivalPolicy {
         }
     }
 
-    /**
-     * Whether a potion should be used now.
-     *
-     * <p>{@code current == 0} is a USE case, not an exclusion: the host clamps HP at zero
-     * ({@code AbstractCharacterObject.setHp}) but heals normally from there ({@code addHP} →
-     * {@code updateHp} only clamps the bounds), so a companion drained to 0 HP by a decHP map
-     * (Aqua Road / El Nath / Orbis Tower) is exactly the character that most needs the sip.
-     * Rejecting zero here - and again on the controller's {@code isAlive()} check - left it with
-     * no recovery path at all: the death episode refuses companions, BotPotionSim skips them,
-     * and no server-side regen reaches a headless bot.
-     */
+    /** BotDeath owns revival. An empty MP pool can still be replenished. */
     public static boolean shouldUse(
             Resource resource, int current, int maximum) {
-        if (maximum <= 0 || current < 0 || current >= maximum) {
+        if (current < 0 || current >= maximum || (resource == Resource.HP && current == 0)) {
             return false;
         }
         int threshold = resource == Resource.HP

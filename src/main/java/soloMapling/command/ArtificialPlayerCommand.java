@@ -37,6 +37,7 @@ import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyQueue;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotRecruitManager;
 import soloMapling.ArtificialPlayer.BotMessagingSystem.QueueMonitor;
 import soloMapling.ArtificialPlayer.BotGeneration;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
 import soloMapling.ArtificialPlayer.BotHelpers;
 import soloMapling.ArtificialPlayer.SkillShowSystem.SkillShowController;
 import soloMapling.ArtificialPlayer.BotSM;
@@ -697,19 +698,18 @@ public class ArtificialPlayerCommand extends Command {
                     player.yellowMessage("setlevel: level must be 1-200");
                     break;
                 }
-                fakechar.setLevel(input3);
                 // Keep the advancement inside what the new level can hold, or the bot hits above its
                 // tier (the 玩具塔101 report) and shows a class no player of that level can be.
                 // Deliberately does NOT re-dress: like setjob, this command changes state, not looks -
                 // a GM sets up a look with `equip` and must not have it wiped by a level tweak.
                 Job held = fakechar.getJob();
                 int family = (held == null) ? 0 : held.getJobNiche();
-                fakechar.setJob(Job.getById(
-                        BotDecorate.jobIdForLevel(family, fakechar.getLevel())));
-                // Level feeds the medal's reqPOP gate and the detail-window counts; the job feeds
-                // the medal's reqJob gate. Re-roll both to match the state just set.
-                BotMedal.reroll(fakechar);
-                BotDetailWindow.reroll(fakechar);
+                BotPotionSim.reassignCareer(fakechar, () -> {
+                    fakechar.setLevel(input3);
+                    fakechar.setJob(Job.getById(BotDecorate.jobIdForLevel(family, input3)));
+                    BotMedal.reroll(fakechar);
+                    BotDetailWindow.reroll(fakechar);
+                });
                 // A summon belongs to the job, so a career the new level cannot hold must lose one
                 // it no longer owns (same rule the PQ lobbies follow).
                 BotSummonSystem.realignForCareer(fakechar);
@@ -724,10 +724,11 @@ public class ArtificialPlayerCommand extends Command {
                             + " (e.g. 100 warrior, 200 magician, 230 cleric, 232 bishop, 412 nightlord)");
                     break;
                 }
-                fakechar.setJob(newJob);
-                // Job feeds the medal's reqJob gate, so re-roll the title to match the new class.
-                BotMedal.reroll(fakechar);
-                BotDetailWindow.reroll(fakechar); // the medal collection filters by job too
+                BotPotionSim.reassignCareer(fakechar, () -> {
+                    fakechar.setJob(newJob);
+                    BotMedal.reroll(fakechar);
+                    BotDetailWindow.reroll(fakechar);
+                });
                 // The summon belongs to the job: a class that owns none (or a different one) must
                 // lose the one it was carrying, exactly as a lobby re-derivation does.
                 BotSummonSystem.realignForCareer(fakechar);

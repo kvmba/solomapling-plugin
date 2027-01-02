@@ -19,6 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
 import soloMapling.ArtificialPlayer.BotClientBinding;
+import soloMapling.ArtificialPlayer.BotHealthSystem.BotPotionSim;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.BotPartySystem.BotPartyLogic;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 
@@ -68,11 +70,20 @@ public final class CompanionSurvivalController {
      * owns movement, so the caller must not run combat movement in this tick.
      */
     public boolean tick(Character companion) {
-        if (companion == null || companion.getMap() == null) {
+        return tick(companion, System.currentTimeMillis());
+    }
+
+    boolean tick(Character companion, long now) {
+        if (companion == null || companion.getMap() == null || !companion.isAlive()) {
             return supplyRunActive();
         }
-        long now = System.currentTimeMillis();
-        if (now < nextCheckAt) {
+        boolean urgent = BotPotionSim.isUrgent(companion.getHp(), companion.getCurrentMaxHp());
+        // An early wake consumes the action deadline even when the potion is still on cooldown.
+        if (urgent && now < nextUseAt) {
+            var owner = CharacterStorage.getBotById(companion.getId());
+            if (owner != null) owner.requestTickWithin(nextUseAt - now);
+        }
+        if (now < nextCheckAt && (!urgent || now < nextUseAt)) {
             return supplyRunActive();
         }
         nextCheckAt = now + CHECK_INTERVAL_MS;
@@ -108,9 +119,7 @@ public final class CompanionSurvivalController {
     }
 
     private boolean useNeededPotion(Character companion) {
-        // No isAlive() gate: a companion at 0 HP (drained by a decHP map) must still be able to
-        // drink. The host heals from zero normally - only the host's own death handling treats
-        // zero HP as a corpse, and BotDeath deliberately never adopts companions.
+        if (!CompanionSurvivalPolicy.shouldUse(HP, companion.getHp(), companion.getCurrentMaxHp())) return false;
         List<CompanionSurvivalPolicy.Potion> inventory = inventoryPotions(companion);
         Optional<CompanionSurvivalPolicy.Potion> selected =
                 CompanionSurvivalPolicy.chooseForUse(
@@ -137,7 +146,8 @@ public final class CompanionSurvivalController {
                     || current.getQuantity() <= 0) {
                 return false;
             }
-            if (!effect.applyTo(companion)) {
+            // Death may have won the client binding since the potion was selected.
+            if (!companion.isAlive() || !effect.applyTo(companion)) {
                 return false;
             }
             InventoryManipulator.removeFromSlot(

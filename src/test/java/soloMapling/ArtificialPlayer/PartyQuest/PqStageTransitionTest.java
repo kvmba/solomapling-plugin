@@ -1602,11 +1602,13 @@ class PqStageTransitionTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"true,51,50,0,1150,395", "false,45,50,0,1018,355", "true,51,800,60,1150,602"})
-    void pqBotsSetLevelBasedHpBeforeEnablingMovement(
-            boolean orbis, int level, int templateHp, int hyperBodyPct, int baseHp, int healedHp) {
+    @CsvSource({"true,HUNTER,51,50,0,1528,508", "false,FIGHTER,45,50,0,2896,918",
+            "true,HUNTER,51,1000,60,1528,783"})
+    void pqBotsSetJobAndLevelBasedHpBeforeEnablingMovement(
+            boolean orbis, Job job, int level, int templateHp, int hyperBodyPct, int baseHp, int healedHp) {
         place(member, room(orbis ? OrbisPqData.STAGE_WALKWAY : LudiPqData.ENTRY_MAP));
         when(member.isAlive()).thenReturn(true);
+        when(member.getJob()).thenReturn(job);
         when(member.getLevel()).thenReturn(level);
         when(member.getHp()).thenReturn(50);
         var pool = new AtomicInteger(templateHp);
@@ -1642,9 +1644,10 @@ class PqStageTransitionTest {
         when(member.getEventInstance()).thenReturn(instance);
         when(instance.getIntProperty(anyString())).thenReturn(-1);
         when(member.isAlive()).thenReturn(true);
+        when(member.getJob()).thenReturn(Job.HUNTER);
         when(member.getLevel()).thenReturn(51);
-        when(member.getMaxHp()).thenReturn(1_150);
-        when(member.getCurrentMaxHp()).thenReturn(1_150);
+        when(member.getMaxHp()).thenReturn(1_528);
+        when(member.getCurrentMaxHp()).thenReturn(1_528);
         when(member.getHp()).thenReturn(100);
         OPQOrchestrator run = mock(OPQOrchestrator.class);
         when(run.getSharedContext()).thenReturn(new OPQSharedContext());
@@ -1654,7 +1657,7 @@ class PqStageTransitionTest {
             OPQBot bot = new OPQBot(member);
             bot.setRunning(true);
             bot.updateState();
-            verify(member).updateHp(445);
+            verify(member).updateHp(558);
         }
     }
 

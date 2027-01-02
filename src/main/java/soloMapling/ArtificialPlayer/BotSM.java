@@ -4,6 +4,7 @@ import org.gms.client.Character;
 import org.gms.server.Trade;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapleMap;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotDefense;
 import soloMapling.ArtificialPlayer.BotAttackSystem.PublicMapDefense;
 import soloMapling.ArtificialPlayer.BotAttackSystem.ThrowingStarSelector;
 import soloMapling.ArtificialPlayer.BotCommandsPack.SocialCommands;
@@ -141,9 +142,11 @@ public abstract class BotSM implements EventSubscriber {
                     updateScheduleDelay(death().tickDelayMs());
                     return;
                 }
+                onDeathRecovery();
                 // Re-evaluate the normal cadence even if both maps were observed.
                 cadenceObserved = false;
             }
+            BotDefense.maintainGuard(getChr());
             // A wait between shouts or shop visits must not leave a bot defenseless.
             if (defense.tick(this, potionSim)) {
                 requestTickWithin(GrindTickRegistry.TICK_MS);
@@ -730,6 +733,8 @@ public abstract class BotSM implements EventSubscriber {
     // ticks never overlap for one bot (the wheel's per-entry guard).
     public synchronized void startScheduledTask(long initialDelayMs) {
         if (!getChr().isAwayFromWorld()) {
+            // The movement driver can take hits during the fresh spawn's first-tick delay.
+            BotDefense.maintainGuard(getChr());
             BotTickService.register(getChr().getId(), tickRunnable, initialDelayMs, getRandomDelay());
         }
     }
@@ -875,6 +880,10 @@ public abstract class BotSM implements EventSubscriber {
     }
 
     protected void onPartyTimeout() {
+    }
+
+    /** Runs once on the macro thread after revival and any return trip, before resuming the role. */
+    protected void onDeathRecovery() {
     }
 
     protected boolean checkIfNotRunningOrPaused() {

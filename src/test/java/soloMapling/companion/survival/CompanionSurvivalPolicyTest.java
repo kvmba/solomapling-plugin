@@ -21,15 +21,12 @@ class CompanionSurvivalPolicyTest {
     }
 
     @Test
-    void healsFromZeroHp() {
-        // A decHP map (Aqua Road / El Nath / Orbis Tower) drains a companion to 0 HP, and the host
-        // clamps there but heals normally from there. Zero must be a USE case, not an exclusion,
-        // or the companion has no recovery path at all: the death episode refuses companions,
-        // BotPotionSim skips them, and nothing else regenerates a headless bot.
-        assertTrue(CompanionSurvivalPolicy.shouldUse(HP, 0, 1_000));
-        assertEquals(2000000, CompanionSurvivalPolicy
+    void leavesRevivalToBotDeathButStillRestoresEmptyMp() {
+        assertTrue(CompanionSurvivalPolicy.shouldUse(MP, 0, 1_000));
+        assertFalse(CompanionSurvivalPolicy.shouldUse(HP, 0, 1_000));
+        assertTrue(CompanionSurvivalPolicy
                 .chooseForUse(HP, 0, 1_000, List.of(potion(2000000, 10, 50, 0, 50)))
-                .orElseThrow().itemId());
+                .isEmpty());
     }
 
     @Test

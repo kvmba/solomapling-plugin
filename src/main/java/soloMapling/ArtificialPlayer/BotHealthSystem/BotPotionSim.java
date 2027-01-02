@@ -1,10 +1,13 @@
 package soloMapling.ArtificialPlayer.BotHealthSystem;
 
 import org.gms.client.Character;
+import org.gms.client.Job;
 import org.gms.util.PacketCreator;
 import soloMapling.ArtificialPlayer.BotAttackSystem.BotAttackDriver;
+import soloMapling.ArtificialPlayer.BotAttackSystem.BotDefense;
 import soloMapling.ArtificialPlayer.BotClientBinding;
 import soloMapling.ArtificialPlayer.BotHelpers;
+import soloMapling.ArtificialPlayer.BotMessagingSystem.CharacterStorage;
 import soloMapling.ArtificialPlayer.GCMoveSystem.GCMovement;
 import soloMapling.companion.CompanionRoster;
 
@@ -18,7 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * player, but only persistent companions have a survival loop
  * ({@code CompanionSurvivalController} - potions, shop runs). Template-cloned bots
  * (TrainingBot, FollowerBot, …) are ephemeral decoration with no inventory and no
- * restocking, so their HP only ever goes down and pins at the 1-HP floor forever.
+ * restocking, so they need a simulated recovery between hits.
  *
  * <p>Deliberately not a real potion: these bots carry no USE items, are wiped on
  * restart, and must not touch the economy. This reproduces the player-visible
@@ -47,16 +50,37 @@ public final class BotPotionSim {
      *  Elixir) restore MP and would look wrong over a healing HP bar. */
     private static final int POTION_EFFECT_ITEM = 2000000; // Red Potion
 
-    /** Base max HP at level 1 (matches the host's Character.getDefault). */
-    private static final int BASE_MAX_HP = 50;
-    /** Max HP gained per level. Sits inside the host's levelUp() roll band
-     *  (~10-14 mage, ~20-28 warrior/bowman/thief, ~12-16 beginner). */
-    private static final int MAX_HP_PER_LEVEL = 22;
-    /** The host clamps maxHp to 30000 in reapplyLocalStats - don't exceed it. */
-    private static final int MAX_HP_CAP = 30_000;
-
+    private long lastSipAtMs;
     private long nextSipAtMs = 0L;
-    private int lastMaxHpForLevel = -1;    // level whose max-HP target we already applied
+    private int lastLevel = -1;
+    private Job lastJob;
+
+    /** Only a newly equipped clone spawns at full HP. A role change creates a new potion timer. */
+    public static void initializeTemplate(Character bot) {
+        int target = baseMaxHp(bot.getJob(), bot.getLevel());
+        BotClientBinding.runWithBoundPlayer(bot, () -> setMaxHp(bot, target, true));
+    }
+
+    /** A spawn override can precede the first potion tick, or select a role that never drinks. */
+    public static void reassignCareer(Character bot, Runnable change) {
+        Job oldJob = bot.getJob();
+        int oldLevel = bot.getLevel();
+        int hp = bot.getHp();
+        int fullHp = hp == bot.getCurrentMaxHp() ? hp : 0;
+        change.run();
+        if (BotHelpers.isBot(bot) && !CompanionRoster.isCompanion(bot.getId())) {
+            Job job = bot.getJob();
+            int level = bot.getLevel();
+            // A lower tier can share the skill id but no longer qualify for the old guard's strength.
+            if (job != oldJob || level != oldLevel) BotDefense.clearBot(bot.getId());
+            alignMaxHp(bot, baseMaxHp(job, level), oldJob, oldLevel, fullHp);
+        }
+    }
+
+    private static void setMaxHp(Character bot, int target, boolean fill) {
+        bot.updateMaxHp(target);
+        if (fill) bot.updateHp(bot.getCurrentMaxHp());
+    }
 
     /** Call once per macro tick. Throttled internally; cheap when healthy. */
     public void tick(Character bot) {
@@ -69,14 +93,19 @@ public final class BotPotionSim {
             return;
         }
         long now = System.currentTimeMillis();
-        if (now < nextSipAtMs) {
+        if (!claimSip(bot.getHp(), maxHp, now)) {
+            if (isUrgent(bot.getHp(), maxHp)) {
+                var owner = CharacterStorage.getBotById(bot.getId());
+                if (owner != null) owner.requestTickWithin(lastSipAtMs + URGENT_MIN_GAP_MS - now);
+            }
             return;
         }
-        // Re-arm first: a bot that stays hurt keeps sipping at a fresh random cadence.
-        nextSipAtMs = now + sipGapMs(bot.getHp(), maxHp);
-
-        int healed = Math.min(maxHp, bot.getHp() + (int) (maxHp * HEAL_RATIO));
-        BotClientBinding.runWithBoundPlayer(bot, () -> bot.updateHp(healed));
+        boolean drank = BotClientBinding.withBoundPlayer(bot, () -> {
+            int hp = bot.getHp();
+            if (hp <= 0 || hp >= maxHp) return false;
+            bot.updateHp(Math.min(maxHp, hp + (int) (maxHp * HEAL_RATIO)));
+            return true;
+        });
         // No updatePartyMemberHP() here: updateHp goes through setHp -> dispatchHpChanged ->
         // hpChangeAction, which already registers updatePartyMemberHP() on the map's
         // stat-update queue. Calling it again sends a second, out-of-order party HP packet.
@@ -85,10 +114,24 @@ public final class BotPotionSim {
         // the recovery read as a potion rather than an invisible HP tick. Gated on the map
         // being observed: MapleMap.broadcastMessage skips artificial characters itself, but
         // early-returning avoids building the packet at all when nobody can see it.
-        if (GCMovement.isMapObserved(bot.getMap())) {
+        if (drank && GCMovement.isMapObserved(bot.getMap())) {
             bot.getMap().broadcastMessage(bot,
                     PacketCreator.itemEffect(bot.getId(), POTION_EFFECT_ITEM), false);
         }
+    }
+
+    public static boolean isUrgent(int hp, int maxHp) {
+        return hp <= maxHp * URGENT_HP_RATIO;
+    }
+
+    boolean claimSip(int hp, int maxHp, long now) {
+        // A heavy hit can interrupt a 12-25s top-off delay, but never the minimum sip interval.
+        if (now < nextSipAtMs && (!isUrgent(hp, maxHp) || now - lastSipAtMs < URGENT_MIN_GAP_MS)) {
+            return false;
+        }
+        lastSipAtMs = now;
+        nextSipAtMs = now + sipGapMs(hp, maxHp);
+        return true;
     }
 
     /**
@@ -111,27 +154,59 @@ public final class BotPotionSim {
         return minGap + ThreadLocalRandom.current().nextLong(maxGap - minGap);
     }
 
-    /**
-     * Raises max HP to match the bot's level. Template clones are levelled by assigning
-     * {@code Character.setLevel} directly (TrainingBot.accrueAbstractExp), which bypasses
-     * the host's {@code levelUp()} and so never runs {@code addMaxMPMaxHP} - a bot that
-     * ground from 1 to 70 still carries the template's level-1 pool and gets floored by a
-     * single contact hit.
-     *
-     * <p>Raise the base pool only. Gear and Hyper Body must not mask an under-levelled
-     * base pool. Memoize by level so a healthy bot does not take the stat lock every tick.
-     */
+    // Template clones skip Character.levelUp/changeJob. Compare base HP before gear and Hyper Body.
     private void ensureMaxHp(Character bot) {
         int level = bot.getLevel();
-        if (level == lastMaxHpForLevel) {
-            return;
+        Job job = bot.getJob();
+        if (level == lastLevel && job == lastJob) return;
+        alignMaxHp(bot, baseMaxHp(job, level), lastJob, lastLevel, 0);
+        lastLevel = level;
+        lastJob = job;
+    }
+
+    private static void alignMaxHp(Character bot, int target, Job oldJob, int oldLevel, int fullHp) {
+        int base = bot.getMaxHp();
+        if (base == target && fullHp == 0) return;
+        // Only lower a pool that we derived from the previous career. Keep independent gains.
+        if (target < base && (oldJob == null || base != baseMaxHp(oldJob, oldLevel))) return;
+        // Gear removal can clamp a full bar. Damage or death during the change must stick.
+        BotClientBinding.runWithBoundPlayer(bot, () -> {
+            int hp = bot.getHp();
+            boolean stillFull = fullHp > 0 && hp > 0 && (hp == fullHp || hp == bot.getCurrentMaxHp());
+            setMaxHp(bot, target, stillFull);
+        });
+    }
+
+    /** Mean host rolls, including the first advancement and 325 HP per subsequent non-mage job. */
+    static int baseMaxHp(Job job, int level) {
+        int family = job.getJobNiche();
+        if (family == 2) {
+            int firstJob = job.isA(Job.BLAZEWIZARD1) ? 10 : 8;
+            if (level >= firstJob) return 50 + 14 * (firstJob - 1) + 12 * (level - firstJob);
         }
-        int target = Math.min(MAX_HP_CAP,
-                BASE_MAX_HP + Math.max(0, level - 1) * MAX_HP_PER_LEVEL);
-        if (target > bot.getMaxHp()) {
-            BotClientBinding.runWithBoundPlayer(bot, () -> bot.updateMaxHp(target));
-        }
-        lastMaxHpForLevel = level;
+        if (level < 10 || family == 0) return 50 + 14 * (level - 1);
+        int levels = level - 10;
+        int tier = job.getJobTier();
+        int gain = switch (family) {
+            case 1 -> {
+                if (job.isA(Job.ARAN1)) yield 225 + 46 * levels;
+                int passive = job.isA(Job.DAWNWARRIOR1) ? passiveHp(levels, 1, 4) : passiveHp(level - 12, 2, 4);
+                yield 225 + 26 * levels + passive;
+            }
+            case 3, 4 -> 125 + 22 * levels;
+            case 5 -> 125 + 25 * levels + (job.isA(Job.BRAWLER) || job.isA(Job.THUNDERBREAKER2)
+                    ? passiveHp(level - 30, 1, 3) : 0);
+            default -> 22 * levels;
+        };
+        return Math.min(30_000, 176 + gain + 325 * (tier - 1));
+    }
+
+    // Spend 1 SP at advancement and 3 per level. Warrior needs 5 prerequisite SP (2 left at 12);
+    // Brawler starts at 30. Only future level-ups receive the WZ bonus, capped at skill level 10.
+    private static int passiveHp(int levels, int points, int hpPerPoint) {
+        int total = 0;
+        for (; levels > 0 && points < 10; levels--, points += 3) total += points;
+        return (total + Math.max(0, levels) * 10) * hpPerPoint;
     }
 
     /** True for artificial players that have no survival loop of their own. */

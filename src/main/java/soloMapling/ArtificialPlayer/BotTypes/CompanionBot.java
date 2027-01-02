@@ -248,7 +248,7 @@ public final class CompanionBot extends BotSM implements
     }
 
     private void updateActiveState() {
-        if (getChr() == null || getChr().getMap() == null) {
+        if (getChr() == null || getChr().getMap() == null || death().isCorpse()) {
             return;
         }
         // Player turns remain responsive while supply/gear controllers own movement.
@@ -563,14 +563,25 @@ public final class CompanionBot extends BotSM implements
     }
 
     @Override
+    protected synchronized void onDeathRecovery() {
+        // Death cancelled the actual follow and travel sessions. Keep the player's training
+        // request, but let the next update re-evaluate supplies, gear and follow from this map.
+        combatLifecycle.stop(this::deactivateTrainingCombat);
+        cancelSoloAndShopping();
+    }
+
+    @Override
     public synchronized void stopForRest() {
         stopTraining();
-        // The solo grind is a movement-resuming activity like the others, so the interface
-        // contract ("stops every high-level activity that would resume movement after REST")
-        // covers it too. Stopping only training left a resting companion's GrindBrain swinging:
-        // the 250ms combat sweep is driven by GrindTickRegistry, not by the FSM tick that
-        // waitFor() suspends, so REST/GOODBYE alone never reached it.
+        cancelSoloAndShopping();
+    }
+
+    private void cancelSoloAndShopping() {
         soloGrind.stop(getChr());
+        if (soloFightRegistered) {
+            soloFightRegistered = false;
+            GrindTickRegistry.getInstance().unregister(this);
+        }
         survival.cancel();
         gear.cancel();
     }
@@ -580,7 +591,7 @@ public final class CompanionBot extends BotSM implements
         Character companion = getChr();
         Character target = trainingTarget;
         if (checkIfNotRunningOrPaused() || companion == null
-                || companion.getMap() == null
+                || companion.getMap() == null || death().isCorpse()
                 || survival.supplyRunActive() || gear.gearRunActive()) {
             return;
         }
@@ -638,12 +649,7 @@ public final class CompanionBot extends BotSM implements
 
     @Override
     public synchronized void stopScheduledTask() {
-        stopTraining();
-        soloGrind.stop(getChr());
-        soloFightRegistered = false;
-        GrindTickRegistry.getInstance().unregister(this);
-        survival.cancel();
-        gear.cancel();
+        stopForRest();
         GCMovement.disable(getChr());
         super.stopScheduledTask();
     }
